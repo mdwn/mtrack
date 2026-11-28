@@ -13,7 +13,8 @@
 //
 //! A light show's operations: a cue added, moved or taken out; an effect,
 //! a layer command or a sequence reference of a cue added, changed or taken
-//! out; and the file's palette edited as mtrack's editor edits it. Each works on a `.light` file's
+//! out; the file's palette edited as mtrack's editor edits it; and its
+//! tempo set. Each works on a `.light` file's
 //! [`Document`], which keeps the file as it was written, so that what
 //! [`writer::write`] gives back differs from the file only where the
 //! operation changed it; and each answers its inverse, which, applied to the
@@ -35,7 +36,7 @@ use serde::{Deserialize, Serialize};
 use crate::lighting::effects::LayerSet;
 use crate::lighting::parser::document::{
     Cue, CueEffect, CueLine, Document, DocumentItem, LayerCommand, PaletteSection, SequenceRef,
-    Timestamp,
+    TempoSection, Timestamp,
 };
 use crate::lighting::parser::edit::EffectEdit;
 use crate::lighting::parser::palette_edit::{
@@ -105,6 +106,10 @@ pub const OPERATIONS: &[Operation] = &[
     },
     Operation {
         name: "light_show.set_palette",
+        area: "light_show",
+    },
+    Operation {
+        name: "light_show.set_tempo",
         area: "light_show",
     },
 ];
@@ -221,6 +226,18 @@ pub enum LightShowOp {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         at: Option<usize>,
     },
+    /// The file's `tempo { }` block made `tempo`, whole: its start, tempo,
+    /// time signature and changes (none takes the block out, and the show's
+    /// times are then a song's own tempo's, or seconds). At place `at`
+    /// among the file's items when it keeps their order; else where a new
+    /// block goes, after the file's includes. Whether the file still plays
+    /// with it is [`checked`]'s to say.
+    SetTempo {
+        #[serde(default)]
+        tempo: Option<TempoSection>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        at: Option<usize>,
+    },
 }
 
 impl LightShowOp {
@@ -242,6 +259,7 @@ impl LightShowOp {
             LightShowOp::ReplaceSequence { .. } => "light_show.replace_sequence",
             LightShowOp::EditPalette { .. } => "light_show.edit_palette",
             LightShowOp::SetPalette { .. } => "light_show.set_palette",
+            LightShowOp::SetTempo { .. } => "light_show.set_tempo",
         }
     }
 }
@@ -334,11 +352,34 @@ fn refusal(error: &PaletteEditError) -> String {
 
 /// Where among the file's items its palette is, when it keeps their order.
 fn palette_item(document: &Document) -> Option<usize> {
-    document
-        .items
-        .as_ref()?
-        .iter()
-        .position(|i| *i == DocumentItem::Palette)
+    item(document, DocumentItem::Palette)
+}
+
+/// Where among the file's items its `kind`, when it keeps their order.
+fn item(document: &Document, kind: DocumentItem) -> Option<usize> {
+    document.items.as_ref()?.iter().position(|i| *i == kind)
+}
+
+/// The file's one item of `kind` among its items, when it keeps their
+/// order: at `at` when the file `has` it (where it was), else after the
+/// leading items of `before` (where the writer puts one a file never had);
+/// taken out when it has none.
+fn place_item(
+    document: &mut Document,
+    kind: DocumentItem,
+    has: bool,
+    at: Option<usize>,
+    before: &[DocumentItem],
+) {
+    if let Some(items) = document.items.as_mut() {
+        items.retain(|i| *i != kind);
+        if has {
+            let place = at
+                .filter(|a| *a <= items.len())
+                .unwrap_or_else(|| items.iter().take_while(|i| before.contains(i)).count());
+            items.insert(place, kind);
+        }
+    }
 }
 
 /// Applies `op` to `document`, answering its inverse and what it moved. A
@@ -644,25 +685,35 @@ pub fn apply(document: &mut Document, op: &LightShowOp) -> Result<Applied, OpErr
             let (was, was_at) = (document.palette.clone(), palette_item(document));
             let has = palette.is_some();
             document.palette = palette;
-            if let Some(items) = document.items.as_mut() {
-                items.retain(|i| *i != DocumentItem::Palette);
-                if has {
-                    // Where it was; else after the leading includes and
-                    // tempo, where the writer puts a block a file never had.
-                    let place = at.filter(|a| *a <= items.len()).unwrap_or_else(|| {
-                        items
-                            .iter()
-                            .take_while(|i| {
-                                matches!(i, DocumentItem::Include | DocumentItem::Tempo)
-                            })
-                            .count()
-                    });
-                    items.insert(place, DocumentItem::Palette);
-                }
-            }
+            place_item(
+                document,
+                DocumentItem::Palette,
+                has,
+                at,
+                &[DocumentItem::Include, DocumentItem::Tempo],
+            );
             Ok(Applied {
                 inverse: LightShowOp::SetPalette {
                     palette: was,
+                    at: was_at,
+                },
+                moved: Moved::Nothing,
+            })
+        }
+        LightShowOp::SetTempo { tempo, at } => {
+            let (was, was_at) = (document.tempo.clone(), item(document, DocumentItem::Tempo));
+            let has = tempo.is_some();
+            document.tempo = tempo;
+            place_item(
+                document,
+                DocumentItem::Tempo,
+                has,
+                at,
+                &[DocumentItem::Include],
+            );
+            Ok(Applied {
+                inverse: LightShowOp::SetTempo {
+                    tempo: was,
                     at: was_at,
                 },
                 moved: Moved::Nothing,
@@ -842,6 +893,21 @@ mod tests {
                 continue;
             };
             shows += doc.shows.len();
+            // The tempo: another, none, or one where there was none.
+            let tempo = doc.tempo.clone().unwrap_or_else(a_tempo);
+            let mut faster = tempo.clone();
+            faster.bpm += 1.0;
+            faster.bpm_text = None;
+            for set in [Some(faster), None, Some(a_tempo())] {
+                comes_back(
+                    &doc,
+                    LightShowOp::SetTempo {
+                        tempo: set,
+                        at: None,
+                    },
+                    &path,
+                );
+            }
             if doc.palette.is_none() {
                 comes_back(
                     &doc,
@@ -1003,6 +1069,67 @@ mod tests {
         assert!(tried > 100, "only {tried} operations were tried");
         assert!(commands > 0, "no example has a layer command");
         assert!(references > 0, "no example has a sequence reference");
+    }
+
+    /// A tempo block with a change, as a file writes one.
+    fn a_tempo() -> TempoSection {
+        read("tempo {\n    start: 0.0s\n    bpm: 120\n    time_signature: 4/4\n    changes: [\n        @9/1 { bpm: 140, transition: 4 }\n    ]\n}\nshow \"S\" {\n    @00:00.000\n    all: static color: \"red\", duration: 1s\n}\n")
+            .tempo
+            .unwrap()
+    }
+
+    #[test]
+    fn a_tempo_set_and_taken_back_keeps_its_place_and_is_checked() {
+        // Written after its show, not where a new block goes.
+        let text = "show \"S\" {\n    @1/1\n    all: static color: \"red\", duration: 1beat\n}\n\n# the tempo\ntempo {\n    start: 0.0s\n    bpm: 100\n    time_signature: 3/4\n}\n";
+        let doc = read(text);
+        assert_eq!(writer::write(&doc), text);
+        let layers = LayerSet::standard();
+        assert!(checked(&doc, layers, None, None).is_ok());
+        // Taken out: a show timed by bars no longer plays; put back, where
+        // it was, comment and all.
+        let mut edited = doc.clone();
+        let applied = apply(
+            &mut edited,
+            &LightShowOp::SetTempo {
+                tempo: None,
+                at: None,
+            },
+        )
+        .unwrap();
+        assert!(!writer::write(&edited).contains("tempo {"));
+        assert!(checked(&edited, layers, None, None).is_err());
+        apply(&mut edited, &applied.inverse).unwrap();
+        assert_eq!(writer::write(&edited), text);
+        // Another tempo, with a change: it plays, and the change is written.
+        let mut retimed = doc.clone();
+        apply(
+            &mut retimed,
+            &LightShowOp::SetTempo {
+                tempo: Some(a_tempo()),
+                at: None,
+            },
+        )
+        .unwrap();
+        let written = checked(&retimed, layers, None, None).unwrap();
+        assert!(
+            written.contains("@9/1 { bpm: 140, transition: 4 }"),
+            "{written}"
+        );
+        // One the player refuses is refused by the check, not the operation.
+        let mut stopped = a_tempo();
+        stopped.bpm = 0.0;
+        stopped.bpm_text = None;
+        let mut bad = doc.clone();
+        apply(
+            &mut bad,
+            &LightShowOp::SetTempo {
+                tempo: Some(stopped),
+                at: None,
+            },
+        )
+        .unwrap();
+        assert!(checked(&bad, layers, None, None).is_err());
     }
 
     /// A layer command, as a file writes one.
@@ -1493,13 +1620,17 @@ show "S" {
                 palette: None,
                 at: None,
             },
+            LightShowOp::SetTempo {
+                tempo: None,
+                at: None,
+            },
         ] {
             assert!(named.contains(&op.name()), "{}", op.name());
             // And it says so as data, as it is asked for.
             let json = serde_json::to_value(&op).unwrap();
             assert_eq!(serde_json::from_value::<LightShowOp>(json).unwrap(), op);
         }
-        assert_eq!(named.len(), 15);
+        assert_eq!(named.len(), 16);
         assert!(super::super::OPERATIONS
             .iter()
             .all(|o| o.name.starts_with(o.area)));
