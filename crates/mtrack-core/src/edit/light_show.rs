@@ -11,9 +11,9 @@
 // You should have received a copy of the GNU General Public License along with
 // this program. If not, see <https://www.gnu.org/licenses/>.
 //
-//! A light show's operations: a cue added, moved or taken out, and an
-//! effect, a layer command or a sequence reference of a cue added, changed
-//! or taken out. Each works on a `.light` file's
+//! A light show's operations: a cue added, moved or taken out; an effect,
+//! a layer command or a sequence reference of a cue added, changed or taken
+//! out; and the file's palette edited as mtrack's editor edits it. Each works on a `.light` file's
 //! [`Document`], which keeps the file as it was written, so that what
 //! [`writer::write`] gives back differs from the file only where the
 //! operation changed it; and each answers its inverse, which, applied to the
@@ -34,9 +34,13 @@ use serde::{Deserialize, Serialize};
 
 use crate::lighting::effects::LayerSet;
 use crate::lighting::parser::document::{
-    Cue, CueEffect, CueLine, Document, LayerCommand, SequenceRef, Timestamp,
+    Cue, CueEffect, CueLine, Document, DocumentItem, LayerCommand, PaletteSection, SequenceRef,
+    Timestamp,
 };
 use crate::lighting::parser::edit::EffectEdit;
+use crate::lighting::parser::palette_edit::{
+    PaletteContainer, PaletteEdit, PaletteEditCode, PaletteEditError,
+};
 use crate::lighting::parser::writer;
 
 use super::Operation;
@@ -93,6 +97,14 @@ pub const OPERATIONS: &[Operation] = &[
     },
     Operation {
         name: "light_show.replace_sequence",
+        area: "light_show",
+    },
+    Operation {
+        name: "light_show.edit_palette",
+        area: "light_show",
+    },
+    Operation {
+        name: "light_show.set_palette",
         area: "light_show",
     },
 ];
@@ -194,6 +206,21 @@ pub enum LightShowOp {
         sequence: usize,
         with: SequenceRef,
     },
+    /// The file's palette edited as mtrack's editor edits it
+    /// ([`Document::palette_edited`]): a slot added, recoloured, renamed
+    /// (every reference to it with it) or taken out (refused while it is
+    /// used). A rename is taken back by renaming back; the rest by
+    /// [`LightShowOp::SetPalette`].
+    EditPalette { edit: PaletteEdit },
+    /// The file's `palette { }` block made `palette`, whole, comments and
+    /// all (none takes the block out), at place `at` among the file's items
+    /// when it keeps their order: what takes back a palette edit.
+    SetPalette {
+        #[serde(default)]
+        palette: Option<PaletteSection>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        at: Option<usize>,
+    },
 }
 
 impl LightShowOp {
@@ -213,6 +240,8 @@ impl LightShowOp {
             LightShowOp::InsertSequence { .. } => "light_show.insert_sequence",
             LightShowOp::RemoveSequence { .. } => "light_show.remove_sequence",
             LightShowOp::ReplaceSequence { .. } => "light_show.replace_sequence",
+            LightShowOp::EditPalette { .. } => "light_show.edit_palette",
+            LightShowOp::SetPalette { .. } => "light_show.set_palette",
         }
     }
 }
@@ -270,6 +299,46 @@ pub enum OpError {
     NoSequence(usize),
     #[error("a sequence reference cannot go at {0}: the cue has fewer than that")]
     SequenceOutOfRange(usize),
+    /// A palette edit refused, and why ([`PaletteEditError`]), in words.
+    #[error("{0}")]
+    Palette(String),
+}
+
+/// A palette edit's refusal in words: for a slot in use, where.
+fn refusal(error: &PaletteEditError) -> String {
+    let slot = &error.slot;
+    match error.code {
+        PaletteEditCode::BadName => format!("{slot} is not a name a palette slot can have"),
+        PaletteEditCode::BadColor => format!("that is not a colour mtrack reads, for {slot}"),
+        PaletteEditCode::Exists => format!("the palette has a slot {slot} already"),
+        PaletteEditCode::Unknown => format!("the palette has no slot {slot}"),
+        PaletteEditCode::InUse => {
+            let uses: Vec<String> = error
+                .uses
+                .iter()
+                .map(|u| {
+                    let container = match u.container {
+                        PaletteContainer::Show => "show",
+                        PaletteContainer::Sequence => "sequence",
+                    };
+                    match &u.at {
+                        Some(at) => format!("{container} \"{}\" at {at} ({})", u.name, u.param),
+                        None => format!("{container} \"{}\" ({})", u.name, u.param),
+                    }
+                })
+                .collect();
+            format!("{slot} is still used: {}", uses.join("; "))
+        }
+    }
+}
+
+/// Where among the file's items its palette is, when it keeps their order.
+fn palette_item(document: &Document) -> Option<usize> {
+    document
+        .items
+        .as_ref()?
+        .iter()
+        .position(|i| *i == DocumentItem::Palette)
 }
 
 /// Applies `op` to `document`, answering its inverse and what it moved. A
@@ -548,6 +617,57 @@ pub fn apply(document: &mut Document, op: &LightShowOp) -> Result<Applied, OpErr
                 moved: Moved::Nothing,
             })
         }
+        LightShowOp::EditPalette { edit } => {
+            let (was, at) = (document.palette.clone(), palette_item(document));
+            let result = document.palette_edited(&edit);
+            let Some(next) = result.document else {
+                let why = result
+                    .error
+                    .as_ref()
+                    .map(refusal)
+                    .unwrap_or_else(|| "the palette could not be edited".to_string());
+                return Err(OpError::Palette(why));
+            };
+            *document = next;
+            let inverse = match edit {
+                PaletteEdit::Rename { from, to } => LightShowOp::EditPalette {
+                    edit: PaletteEdit::Rename { from: to, to: from },
+                },
+                _ => LightShowOp::SetPalette { palette: was, at },
+            };
+            Ok(Applied {
+                inverse,
+                moved: Moved::Nothing,
+            })
+        }
+        LightShowOp::SetPalette { palette, at } => {
+            let (was, was_at) = (document.palette.clone(), palette_item(document));
+            let has = palette.is_some();
+            document.palette = palette;
+            if let Some(items) = document.items.as_mut() {
+                items.retain(|i| *i != DocumentItem::Palette);
+                if has {
+                    // Where it was; else after the leading includes and
+                    // tempo, where the writer puts a block a file never had.
+                    let place = at.filter(|a| *a <= items.len()).unwrap_or_else(|| {
+                        items
+                            .iter()
+                            .take_while(|i| {
+                                matches!(i, DocumentItem::Include | DocumentItem::Tempo)
+                            })
+                            .count()
+                    });
+                    items.insert(place, DocumentItem::Palette);
+                }
+            }
+            Ok(Applied {
+                inverse: LightShowOp::SetPalette {
+                    palette: was,
+                    at: was_at,
+                },
+                moved: Moved::Nothing,
+            })
+        }
     }
 }
 
@@ -722,6 +842,18 @@ mod tests {
                 continue;
             };
             shows += doc.shows.len();
+            if doc.palette.is_none() {
+                comes_back(
+                    &doc,
+                    LightShowOp::EditPalette {
+                        edit: PaletteEdit::Add {
+                            name: "accent".into(),
+                            value: "#c01020".into(),
+                        },
+                    },
+                    &path,
+                );
+            }
             for (s, show) in doc.shows.iter().enumerate() {
                 for at in [0, show.cues.len()] {
                     comes_back(
@@ -1041,6 +1173,148 @@ mod tests {
         assert!(blue < new && new < clear, "{now}");
     }
 
+    /// A palette after a sequence, not where a new block goes; comments on
+    /// it; `accent` used by an effect, a sequence's default and an inline
+    /// loop; `spare` used nowhere.
+    const PALETTE: &str = r##"sequence "Hit"(color: palette.accent) {
+    @0.0
+    all: static color: $color, duration: 1s
+}
+
+# the colours
+palette {
+    accent: "#C01020" // red
+    # nobody's
+    spare: "orange"
+}
+
+show "S" {
+    @00:00.000
+    front_wash: static color: palette.accent, duration: 5s
+    loop {
+        @0.0
+        back_wash: static color: palette.accent, duration: 1s
+    } repeats: 2
+}
+"##;
+
+    #[test]
+    fn a_palette_edit_is_taken_back_text_for_text() {
+        let doc = read(PALETTE);
+        let text = writer::write(&doc);
+        assert!(
+            crate::lighting::parser::parse_light_shows(&text).is_ok(),
+            "{text}"
+        );
+        for edit in [
+            PaletteEdit::Add {
+                name: "third".into(),
+                value: "rgb(1, 2, 3)".into(),
+            },
+            PaletteEdit::Set {
+                name: "accent".into(),
+                value: "#00ff00".into(),
+            },
+            PaletteEdit::Rename {
+                from: "accent".into(),
+                to: "lead".into(),
+            },
+            PaletteEdit::Remove {
+                name: "spare".into(),
+            },
+        ] {
+            comes_back(
+                &doc,
+                LightShowOp::EditPalette { edit },
+                Path::new("PALETTE"),
+            );
+        }
+        // A rename follows every reference, and its undo every one back.
+        let mut renamed = doc.clone();
+        apply(
+            &mut renamed,
+            &LightShowOp::EditPalette {
+                edit: PaletteEdit::Rename {
+                    from: "accent".into(),
+                    to: "lead".into(),
+                },
+            },
+        )
+        .unwrap();
+        let now = writer::write(&renamed);
+        assert_eq!(now.matches("palette.lead").count(), 3, "{now}");
+        assert!(!now.contains("palette.accent"), "{now}");
+        // The last slot out takes the block, and back puts it where it was.
+        let mut bare = read(&PALETTE.replace("palette.accent", "\"red\""));
+        let original = writer::write(&bare);
+        let mut undo = Vec::new();
+        for name in ["accent", "spare"] {
+            let applied = apply(
+                &mut bare,
+                &LightShowOp::EditPalette {
+                    edit: PaletteEdit::Remove { name: name.into() },
+                },
+            )
+            .unwrap();
+            undo.push(applied.inverse);
+        }
+        assert!(!writer::write(&bare).contains("palette {"));
+        for inverse in undo.iter().rev() {
+            apply(&mut bare, inverse).unwrap();
+        }
+        assert_eq!(writer::write(&bare), original);
+    }
+
+    #[test]
+    fn a_slot_still_used_stays_and_says_where() {
+        let doc = read(PALETTE);
+        let mut edited = doc.clone();
+        let refused = apply(
+            &mut edited,
+            &LightShowOp::EditPalette {
+                edit: PaletteEdit::Remove {
+                    name: "accent".into(),
+                },
+            },
+        );
+        let Err(OpError::Palette(why)) = refused else {
+            panic!("{refused:?}");
+        };
+        assert!(why.starts_with("accent is still used: "), "{why}");
+        assert!(why.contains(r#"sequence "Hit" (color)"#), "{why}");
+        assert!(why.contains(r#"show "S" at @00:00.000 (color)"#), "{why}");
+        assert_eq!(edited, doc);
+        for (edit, said) in [
+            (
+                PaletteEdit::Add {
+                    name: "spare".into(),
+                    value: "red".into(),
+                },
+                "the palette has a slot spare already",
+            ),
+            (
+                PaletteEdit::Set {
+                    name: "accent".into(),
+                    value: "not a colour".into(),
+                },
+                "that is not a colour mtrack reads, for accent",
+            ),
+            (
+                PaletteEdit::Rename {
+                    from: "nope".into(),
+                    to: "x".into(),
+                },
+                "the palette has no slot nope",
+            ),
+        ] {
+            assert_eq!(
+                apply(&mut edited, &LightShowOp::EditPalette { edit }),
+                Err(OpError::Palette(said.into()))
+            );
+        }
+        assert_eq!(edited, doc);
+    }
+
     #[test]
     fn what_is_not_there_is_refused_and_the_document_kept() {
         let doc = read(SHOW);
@@ -1212,13 +1486,20 @@ mod tests {
                 sequence: 0,
                 with: a_reference(),
             },
+            LightShowOp::EditPalette {
+                edit: PaletteEdit::Remove { name: "x".into() },
+            },
+            LightShowOp::SetPalette {
+                palette: None,
+                at: None,
+            },
         ] {
             assert!(named.contains(&op.name()), "{}", op.name());
             // And it says so as data, as it is asked for.
             let json = serde_json::to_value(&op).unwrap();
             assert_eq!(serde_json::from_value::<LightShowOp>(json).unwrap(), op);
         }
-        assert_eq!(named.len(), 13);
+        assert_eq!(named.len(), 15);
         assert!(super::super::OPERATIONS
             .iter()
             .all(|o| o.name.starts_with(o.area)));

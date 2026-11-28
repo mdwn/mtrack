@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A light show's palette edits as operations**: `edit::light_show` has `edit_palette`, which makes a
+  slot added, recoloured, renamed (every reference with it) or taken out as the editor's palette card
+  does (`Document::palette_edited`), and `set_palette`, the block put back whole, comments and its
+  place among the file's items included. Each answers its inverse: a rename renames back, the rest
+  set the block back. A refusal says why in words, and for a slot still used, where.
 - **A cue's layer commands and sequence references as operations**: `mtrack-core`'s light-show
   operations (`edit::light_show`) put in, take out and replace a cue's commands (`clear`, `freeze`,
   `unfreeze`, `master`) and its sequence references, as they do its effects: each answers its
