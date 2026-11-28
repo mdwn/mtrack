@@ -40,7 +40,7 @@ use crate::tempo::TempoMap;
 /// How far past the last written end the timeline reaches.
 const TAIL: Duration = Duration::from_secs(5);
 
-/// Grid lines are drawn for at most this many beats.
+/// A layout draws at most this many grid lines.
 const MAX_GRID_LINES: usize = 100_000;
 
 /// A file laid out in time.
@@ -104,7 +104,19 @@ pub struct GridLine {
     /// The beat, 1-based, as the beat grid counts it: one per denominator
     /// note, so a 6/8 bar has six.
     pub beat: u32,
+    /// Its part of the beat, when the layout was asked for parts
+    /// ([`layout_in_parts`]): 0 on the beat.
+    #[serde(skip_serializing_if = "is_zero")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub part: u32,
+    /// The beat a cue on this line is written at, `@measure/cue_beat`: a
+    /// timestamp counts quarter notes, so 6/8's fourth line is `2.5`.
+    pub cue_beat: f64,
     pub kind: GridLineKind,
+}
+
+fn is_zero(n: &u32) -> bool {
+    *n == 0
 }
 
 #[cfg_attr(feature = "tsify", derive(tsify::Tsify))]
@@ -113,6 +125,8 @@ pub struct GridLine {
 pub enum GridLineKind {
     Measure,
     Beat,
+    /// A part of a beat, between its beat and the next.
+    Part,
 }
 
 /// A show's cues in time.
@@ -239,6 +253,21 @@ pub fn layout(
     reader: &dyn IncludeReader,
     until: Duration,
 ) -> Layout {
+    layout_in_parts(layers, source, path, external, reader, until, 1)
+}
+
+/// [`layout`], its grids with each beat in `parts` even parts: lines of
+/// [`GridLineKind::Part`] between the beats, for a timeline snapping to a
+/// half, a quarter, an eighth or a sixteenth of a beat.
+pub fn layout_in_parts(
+    layers: &LayerSet,
+    source: &str,
+    path: Option<&Path>,
+    external: Option<&TempoMap>,
+    reader: &dyn IncludeReader,
+    until: Duration,
+    parts: u32,
+) -> Layout {
     let parsed = match parse_file_with(source, path, None, external, reader, layers) {
         Ok(parsed) => parsed,
         Err(error) => {
@@ -260,7 +289,7 @@ pub fn layout(
     let shows = parsed
         .shows
         .values()
-        .map(|show| show_layout(show, horizon, layers))
+        .map(|show| show_layout(show, horizon, layers, parts))
         .collect();
 
     let sequences = parsed
@@ -284,7 +313,7 @@ pub fn layout(
                     cues: cue_layouts(&cues, horizon, &tempo_map, layers),
                     tempo: tempo_map
                         .filter(|_| own_tempo)
-                        .map(|map| TempoLayout::new(&map, horizon, &steps)),
+                        .map(|map| TempoLayout::new(&map, horizon, &steps, parts)),
                     error: None,
                     end_ms: ms(end),
                 }
@@ -304,7 +333,7 @@ pub fn layout(
         tempo: parsed
             .tempo_map
             .as_ref()
-            .map(|map| TempoLayout::new(map, horizon, &[])),
+            .map(|map| TempoLayout::new(map, horizon, &[], parts)),
         shows,
         sequences,
         end_ms: ms(end),
@@ -346,7 +375,7 @@ fn shifted(steps: &[(Duration, Duration)], at: Duration) -> Duration {
     at.saturating_add(shift)
 }
 
-fn show_layout(show: &ParsedShow, horizon: Duration, layers: &LayerSet) -> ShowLayout {
+fn show_layout(show: &ParsedShow, horizon: Duration, layers: &LayerSet, parts: u32) -> ShowLayout {
     let steps = offset_steps(&show.cues);
     ShowLayout {
         name: show.name.clone(),
@@ -355,7 +384,7 @@ fn show_layout(show: &ParsedShow, horizon: Duration, layers: &LayerSet) -> ShowL
             .tempo_map
             .as_ref()
             .filter(|_| show.own_tempo || !steps.is_empty())
-            .map(|map| TempoLayout::new(map, horizon, &steps)),
+            .map(|map| TempoLayout::new(map, horizon, &steps, parts)),
         end_ms: ms(written_end(&show.cues)),
     }
 }
@@ -482,17 +511,23 @@ fn cue_layout(
 }
 
 impl TempoLayout {
-    /// `map`'s lines and stretches up to `horizon`, each score time moved
-    /// by the offset in force there (`steps`, see [`offset_steps`]).
-    pub(crate) fn new(map: &TempoMap, horizon: Duration, steps: &[(Duration, Duration)]) -> Self {
+    /// `map`'s lines (each beat in `parts`) and stretches up to `horizon`,
+    /// each score time moved by the offset in force there (`steps`, see
+    /// [`offset_steps`]).
+    pub(crate) fn new(
+        map: &TempoMap,
+        horizon: Duration,
+        steps: &[(Duration, Duration)],
+        parts: u32,
+    ) -> Self {
         let at = |time: Duration| ms(shifted(steps, time));
         let mut grid = Vec::new();
         let mut signature_bars = Vec::new();
-        for (measure, beat, time) in map.grid_beats() {
+        for (measure, beat, part, cue_beat, time) in map.grid_parts(parts) {
             if grid.len() >= MAX_GRID_LINES || time > horizon {
                 break;
             }
-            let downbeat = beat == 1;
+            let downbeat = beat == 1 && part == 0;
             if downbeat
                 && measure > 1
                 && map.time_signature_at_measure(measure)
@@ -504,10 +539,14 @@ impl TempoLayout {
                 ms: at(time),
                 measure,
                 beat,
+                part,
+                cue_beat,
                 kind: if downbeat {
                     GridLineKind::Measure
-                } else {
+                } else if part == 0 {
                     GridLineKind::Beat
+                } else {
+                    GridLineKind::Part
                 },
             });
         }
@@ -715,6 +754,72 @@ mod tests {
             .collect();
         let eighths: Vec<(u32, f64)> = (1..=6).map(|b| (b, f64::from(b - 1) * 250.0)).collect();
         assert_eq!(bar, eighths);
+    }
+
+    #[test]
+    fn a_cue_written_at_a_lines_beat_fires_on_the_line() {
+        // In 6/8, in quarters of a beat, through a ramp and a change of
+        // metre: every line, part or not, is where a cue at its `cue_beat`
+        // fires.
+        let tempo = "tempo {\n    bpm: 120\n    time_signature: 6/8\n    changes: [\n        @2/1 { bpm: 180, transition: 4 },\n        @4/1 { time_signature: 7/16 }\n    ]\n}\n";
+        let laid = layout_in_parts(
+            LayerSet::standard(),
+            &format!("{tempo}show \"S\" {{\n    @1/1\n    all: static, color: \"red\", duration: 1s\n}}\n"),
+            None,
+            None,
+            &Sources::none(),
+            Duration::from_secs(8),
+            4,
+        );
+        let grid = laid.tempo.expect("tempo").grid;
+        let first: Vec<(u32, u32, f64)> = grid
+            .iter()
+            .take(5)
+            .map(|l| (l.beat, l.part, l.cue_beat))
+            .collect();
+        assert_eq!(
+            first,
+            vec![
+                (1, 0, 1.0),
+                (1, 1, 1.125),
+                (1, 2, 1.25),
+                (1, 3, 1.375),
+                (2, 0, 1.5)
+            ]
+        );
+        let kinds: Vec<GridLineKind> = grid.iter().take(5).map(|l| l.kind).collect();
+        use GridLineKind::{Beat, Measure, Part};
+        assert_eq!(kinds, vec![Measure, Part, Part, Part, Beat]);
+        let lines: Vec<&GridLine> = grid.iter().filter(|l| l.measure <= 4).collect();
+        assert!(lines.len() > 4 * 6 * 4 - 8, "every part of bars 1 to 4");
+        let cues: String = lines
+            .iter()
+            .map(|l| {
+                format!(
+                    "    @{}/{}\n    all: static, color: \"red\", duration: 1s\n",
+                    l.measure, l.cue_beat
+                )
+            })
+            .collect();
+        let fired = lay(&format!("{tempo}show \"S\" {{\n{cues}}}\n"));
+        assert_eq!(fired.error, None);
+        for (line, cue) in lines.iter().zip(&fired.shows[0].cues) {
+            close(
+                cue.ms,
+                line.ms,
+                &format!(
+                    "@{}/{} ({} of beat {})",
+                    line.measure, line.cue_beat, line.part, line.beat
+                ),
+            );
+        }
+        assert_eq!(fired.shows[0].cues.len(), lines.len());
+        // Without parts, the lines are the beats.
+        let beats = lay(&format!("{tempo}show \"S\" {{\n{cues}}}\n"))
+            .tempo
+            .unwrap()
+            .grid;
+        assert!(beats.iter().all(|l| l.part == 0 && l.kind != Part));
     }
 
     #[test]

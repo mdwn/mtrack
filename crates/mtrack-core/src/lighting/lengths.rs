@@ -99,6 +99,15 @@ pub fn snapped_length(
     secs(end).then_some(end * 1000.0 - at_ms)
 }
 
+/// The step a length snaps to for `parts` even parts of the beat the grid
+/// counts at `at_ms` (one a denominator note: an eighth in 6/8), in the
+/// quarter-note beats [`snapped_length`] takes. `None` when the time is
+/// not one.
+pub fn grid_step(map: &TempoMap, at_ms: f64, parts: u32) -> Option<f64> {
+    let sig = map.time_signature_at_time(self::at_ms(at_ms)?, 0.0);
+    Some(4.0 / sig.denominator as f64 / parts.max(1) as f64)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -131,6 +140,18 @@ mod tests {
         );
         assert_eq!(snapped_length(&map, 0.0, 1300.0, Some(0.0)), None);
         assert_eq!(snapped_length(&map, -5.0, 1000.0, None), None);
+    }
+
+    #[test]
+    fn a_length_snaps_to_the_grids_beat_or_a_part_of_it() {
+        let eights = TempoMap::new(Duration::ZERO, 120.0, TimeSignature::new(6, 8), Vec::new());
+        // An eighth in 6/8 is half a quarter-note beat: 250 ms here.
+        assert_eq!(grid_step(&eights, 0.0, 1), Some(0.5));
+        assert_eq!(grid_step(&eights, 0.0, 4), Some(0.125));
+        assert_eq!(grid_step(&map(), 0.0, 2), Some(0.5));
+        assert_eq!(grid_step(&map(), -1.0, 1), None);
+        let step = grid_step(&eights, 0.0, 1).unwrap();
+        assert_eq!(snapped_length(&eights, 0.0, 600.0, Some(step)), Some(500.0));
     }
 
     #[test]

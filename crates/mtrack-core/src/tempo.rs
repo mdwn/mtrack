@@ -1156,6 +1156,30 @@ impl TempoMap {
         })
     }
 
+    /// The lines of [`Self::grid_beats`] with each beat in `parts` even
+    /// parts (at least one): each line's measure, its beat, its part of the
+    /// beat (0 on the beat), the beat a cue there is written at
+    /// (`@measure/beat` counts quarter notes, so 6/8's second beat is `1.5`)
+    /// and its time.
+    pub fn grid_parts(
+        &self,
+        parts: u32,
+    ) -> impl Iterator<Item = (u32, u32, u32, f64, Duration)> + '_ {
+        let parts = parts.max(1);
+        let metres = &self.segments.metres;
+        (1..=u32::MAX).flat_map(move |measure| {
+            let metre = metres.at_measure(measure);
+            let step = 4.0 / metre.denominator as f64;
+            (0..metre.grid_beats_per_measure()).flat_map(move |k| {
+                (0..parts).map(move |part| {
+                    let written = 1.0 + (k as f64 + part as f64 / parts as f64) * step;
+                    let beats = metres.beats_at(measure, written);
+                    (measure, k + 1, part, written, self.segments.time_at(beats))
+                })
+            })
+        })
+    }
+
     /// Convert a duration in beats to absolute Duration at a given time.
     ///
     /// Computed as a position problem, like [`TempoMap::measures_to_duration`]:
