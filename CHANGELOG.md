@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A light show's tempo as an operation**: `edit::light_show`'s `set_tempo` makes a `.light` file's
+  `tempo { }` block another (its start, tempo, time signature and changes) or takes it out, and
+  answers its inverse, which puts the block back as it was, comments and its place among the file's
+  items included. Whether the file still plays with it is `checked`'s to say, as for every operation.
 - **A light show's palette edits as operations**: `edit::light_show` has `edit_palette`, which makes a
   slot added, recoloured, renamed (every reference with it) or taken out as the editor's palette card
   does (`Document::palette_edited`), and `set_palette`, the block put back whole, comments and its
