@@ -89,7 +89,56 @@ pub struct Vocabulary {
     pub chase_directions: Vec<&'static str>,
     pub chase_patterns: Vec<&'static str>,
     pub layer_commands: Vec<LayerCommandType>,
+    /// Each layer command and the parameters it takes.
+    pub commands: Vec<CommandWords>,
     pub loops: Vec<&'static str>,
+}
+
+/// A layer command, its keyword, and the parameters it takes.
+#[cfg_attr(feature = "tsify", derive(tsify::Tsify))]
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct CommandWords {
+    pub command: LayerCommandType,
+    pub keyword: &'static str,
+    pub params: Vec<CommandParam>,
+}
+
+/// A parameter of a layer command: what its value is, and whether the
+/// command must have it.
+#[cfg_attr(feature = "tsify", derive(tsify::Tsify))]
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct CommandParam {
+    pub name: &'static str,
+    pub field: Field,
+    pub required: bool,
+}
+
+/// The parameters `command` takes, as the parser and the player read them:
+/// `layer` on every one, and required but on `clear` (which without one is
+/// every layer); `intensity` and `speed` on `master` alone.
+pub fn command_params(command: LayerCommandType) -> Vec<CommandParam> {
+    let layer = |required| CommandParam {
+        name: "layer",
+        field: Field::Layer,
+        required,
+    };
+    match command {
+        LayerCommandType::Clear => vec![layer(false)],
+        LayerCommandType::Freeze | LayerCommandType::Unfreeze => vec![layer(true)],
+        LayerCommandType::Master => vec![
+            layer(true),
+            CommandParam {
+                name: "intensity",
+                field: Field::Level,
+                required: false,
+            },
+            CommandParam {
+                name: "speed",
+                field: Field::Scale,
+                required: false,
+            },
+        ],
+    }
 }
 
 /// An effect and the parameters it reads (`EffectKind::params`).
@@ -129,6 +178,8 @@ pub enum Field {
     Frequency,
     /// An angle in degrees.
     Degrees,
+    /// A multiplier, which may be above one: `2`, `0.5`, or `50%`.
+    Scale,
     /// A colour: a name, `#rrggbb`, `rgb(…)`, or a palette slot, edited by
     /// [`EffectEdit::Colors`]. `many` when the effect takes several, in
     /// order.
@@ -220,6 +271,14 @@ pub fn vocabulary(layers: &LayerSet) -> Vocabulary {
         chase_directions: words(&CHASE_DIRECTIONS),
         chase_patterns: words(&CHASE_PATTERNS),
         layer_commands: LAYER_COMMAND_KEYWORDS.iter().map(|(c, _)| *c).collect(),
+        commands: LAYER_COMMAND_KEYWORDS
+            .iter()
+            .map(|(command, keyword)| CommandWords {
+                command: *command,
+                keyword,
+                params: command_params(*command),
+            })
+            .collect(),
         loops: words(&SEQUENCE_LOOPS),
     }
 }
@@ -513,10 +572,48 @@ mod tests {
             Field::Length => vec!["2s".into(), "2beats".into(), "1measure".into()],
             Field::Speed | Field::Frequency => vec!["2".into()],
             Field::Degrees => vec!["45deg".into()],
+            Field::Scale => vec!["2".into(), "0.5".into(), "150%".into()],
             Field::Color { .. } => vec!["\"#3A6EA5\"".into(), "\"blue\"".into()],
             Field::Aim { point: true } => vec!["\"stage\"".into()],
             Field::Aim { point: false } => vec!["45deg".into()],
         }
+    }
+
+    #[test]
+    fn every_layer_command_takes_what_it_says_and_needs_what_it_must() {
+        let words = vocabulary(LayerSet::standard());
+        assert_eq!(words.commands.len(), LAYER_COMMAND_KEYWORDS.len());
+        let plays = |line: &str| {
+            super::super::parse_light_shows(&format!(
+                "show \"S\" {{\n    @0:00.000\n    {line}\n}}\n"
+            ))
+            .is_ok()
+        };
+        for command in &words.commands {
+            let k = command.keyword;
+            // Each parameter, at each value it takes, with the layer it may
+            // need.
+            for param in &command.params {
+                for value in written(&param.field) {
+                    let with = if param.name == "layer" {
+                        format!("{k}({}: {value})", param.name)
+                    } else {
+                        format!("{k}(layer: foreground, {}: {value})", param.name)
+                    };
+                    assert!(plays(&with), "{with}");
+                }
+            }
+            // Without its layer: as it says.
+            let layer = command.params.iter().find(|p| p.name == "layer").unwrap();
+            assert_eq!(plays(&format!("{k}()")), !layer.required, "{k}()");
+        }
+        let master = words
+            .commands
+            .iter()
+            .find(|c| c.command == LayerCommandType::Master)
+            .unwrap();
+        let names: Vec<&str> = master.params.iter().map(|p| p.name).collect();
+        assert_eq!(names, ["layer", "intensity", "speed"]);
     }
 
     #[test]
