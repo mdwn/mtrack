@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A cue's layer commands and sequence references as operations**: `mtrack-core`'s light-show
+  operations (`edit::light_show`) put in, take out and replace a cue's commands (`clear`, `freeze`,
+  `unfreeze`, `master`) and its sequence references, as they do its effects: each answers its
+  inverse, which puts the line back between the lines it was between, comments and all. The
+  vocabulary says each command's parameters (`commands`): `layer` on every one, required but on
+  `clear`, and `intensity` and `speed` on `master` alone, `speed` a new kind of field, `scale`.
 - **A light show's grid in parts of a beat, and each line's written beat**: `mtrack-core`'s
   `layout_in_parts` lays a show out with each beat in even parts (a half, a quarter, an eighth, a
   sixteenth), lines of a new kind, `part`, between the beats, for a timeline snapping finer than a

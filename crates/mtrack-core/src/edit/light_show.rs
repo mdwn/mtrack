@@ -11,16 +11,18 @@
 // You should have received a copy of the GNU General Public License along with
 // this program. If not, see <https://www.gnu.org/licenses/>.
 //
-//! A light show's operations: a cue added, moved or taken out, an effect
-//! added, changed or taken out. Each works on a `.light` file's
+//! A light show's operations: a cue added, moved or taken out, and an
+//! effect, a layer command or a sequence reference of a cue added, changed
+//! or taken out. Each works on a `.light` file's
 //! [`Document`], which keeps the file as it was written, so that what
 //! [`writer::write`] gives back differs from the file only where the
 //! operation changed it; and each answers its inverse, which, applied to the
 //! result, gives back the document it was applied to, comments and all.
 //!
 //! An operation names a show by its place among the file's shows, a cue by
-//! its place among the show's cues as written, and an effect by its place
-//! among the cue's effects. [`Applied::moved`] says how an operation moved
+//! its place among the show's cues as written, and an effect, a command or a
+//! sequence reference by its place among the cue's effects, commands or
+//! references. [`Applied::moved`] says how an operation moved
 //! the places after it, for whoever keeps its own names for them.
 //!
 //! What an operation does not do is decide whether the file still plays:
@@ -31,7 +33,9 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 use crate::lighting::effects::LayerSet;
-use crate::lighting::parser::document::{Cue, CueEffect, CueLine, Document, Timestamp};
+use crate::lighting::parser::document::{
+    Cue, CueEffect, CueLine, Document, LayerCommand, SequenceRef, Timestamp,
+};
 use crate::lighting::parser::edit::EffectEdit;
 use crate::lighting::parser::writer;
 
@@ -65,6 +69,30 @@ pub const OPERATIONS: &[Operation] = &[
     },
     Operation {
         name: "light_show.edit_effect",
+        area: "light_show",
+    },
+    Operation {
+        name: "light_show.insert_command",
+        area: "light_show",
+    },
+    Operation {
+        name: "light_show.remove_command",
+        area: "light_show",
+    },
+    Operation {
+        name: "light_show.replace_command",
+        area: "light_show",
+    },
+    Operation {
+        name: "light_show.insert_sequence",
+        area: "light_show",
+    },
+    Operation {
+        name: "light_show.remove_sequence",
+        area: "light_show",
+    },
+    Operation {
+        name: "light_show.replace_sequence",
         area: "light_show",
     },
 ];
@@ -118,6 +146,54 @@ pub enum LightShowOp {
         effect: usize,
         edit: EffectEdit,
     },
+    /// `command` (`clear()`, `freeze(…)`, …) put at place `at` among the
+    /// cue's layer commands; `line` as for [`LightShowOp::InsertEffect`].
+    InsertCommand {
+        show: usize,
+        cue: usize,
+        at: usize,
+        command: LayerCommand,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        line: Option<usize>,
+    },
+    /// The layer command at place `command` taken out, with its comments.
+    RemoveCommand {
+        show: usize,
+        cue: usize,
+        command: usize,
+    },
+    /// The layer command at place `command` made `with`, whole.
+    ReplaceCommand {
+        show: usize,
+        cue: usize,
+        command: usize,
+        with: LayerCommand,
+    },
+    /// `sequence`, a reference that starts a sequence (or, with `stop`,
+    /// stops one), put at place `at` among the cue's references; `line` as
+    /// for [`LightShowOp::InsertEffect`].
+    InsertSequence {
+        show: usize,
+        cue: usize,
+        at: usize,
+        sequence: SequenceRef,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        line: Option<usize>,
+    },
+    /// The sequence reference at place `sequence` taken out, with its
+    /// comments.
+    RemoveSequence {
+        show: usize,
+        cue: usize,
+        sequence: usize,
+    },
+    /// The sequence reference at place `sequence` made `with`, whole.
+    ReplaceSequence {
+        show: usize,
+        cue: usize,
+        sequence: usize,
+        with: SequenceRef,
+    },
 }
 
 impl LightShowOp {
@@ -131,6 +207,12 @@ impl LightShowOp {
             LightShowOp::RemoveEffect { .. } => "light_show.remove_effect",
             LightShowOp::ReplaceEffect { .. } => "light_show.replace_effect",
             LightShowOp::EditEffect { .. } => "light_show.edit_effect",
+            LightShowOp::InsertCommand { .. } => "light_show.insert_command",
+            LightShowOp::RemoveCommand { .. } => "light_show.remove_command",
+            LightShowOp::ReplaceCommand { .. } => "light_show.replace_command",
+            LightShowOp::InsertSequence { .. } => "light_show.insert_sequence",
+            LightShowOp::RemoveSequence { .. } => "light_show.remove_sequence",
+            LightShowOp::ReplaceSequence { .. } => "light_show.replace_sequence",
         }
     }
 }
@@ -149,6 +231,14 @@ pub enum Moved {
     EffectInserted { show: usize, cue: usize, at: usize },
     /// The effect at `at` was taken out: those after it are one earlier.
     EffectRemoved { show: usize, cue: usize, at: usize },
+    /// A layer command was put at `at` in the cue.
+    CommandInserted { show: usize, cue: usize, at: usize },
+    /// The layer command at `at` was taken out.
+    CommandRemoved { show: usize, cue: usize, at: usize },
+    /// A sequence reference was put at `at` in the cue.
+    SequenceInserted { show: usize, cue: usize, at: usize },
+    /// The sequence reference at `at` was taken out.
+    SequenceRemoved { show: usize, cue: usize, at: usize },
 }
 
 /// What applying an operation did.
@@ -172,6 +262,14 @@ pub enum OpError {
     CueOutOfRange(usize),
     #[error("an effect cannot go at {0}: the cue has fewer effects than that")]
     EffectOutOfRange(usize),
+    #[error("the cue has no layer command {0}")]
+    NoCommand(usize),
+    #[error("a layer command cannot go at {0}: the cue has fewer than that")]
+    CommandOutOfRange(usize),
+    #[error("the cue has no sequence reference {0}")]
+    NoSequence(usize),
+    #[error("a sequence reference cannot go at {0}: the cue has fewer than that")]
+    SequenceOutOfRange(usize),
 }
 
 /// Applies `op` to `document`, answering its inverse and what it moved. A
@@ -231,19 +329,8 @@ pub fn apply(document: &mut Document, op: &LightShowOp) -> Result<Applied, OpErr
             if at > found.effects.len() {
                 return Err(OpError::EffectOutOfRange(at));
             }
-            if let Some(lines) = found.lines.as_mut() {
-                let place = line.filter(|l| *l <= lines.len()).unwrap_or_else(|| {
-                    // Just after the effect before it; the first, just
-                    // before the effect that was first, or first of all.
-                    match at.checked_sub(1) {
-                        Some(before) => nth_effect_line(lines, before).map(|l| l + 1),
-                        None => nth_effect_line(lines, 0),
-                    }
-                    .unwrap_or(0)
-                });
-                lines.insert(place, CueLine::Effect);
-            }
-            found.effects.insert(at, effect);
+            let lines = found.lines.as_mut();
+            insert_lined(&mut found.effects, lines, CueLine::Effect, at, effect, line);
             Ok(Applied {
                 inverse: LightShowOp::RemoveEffect {
                     show,
@@ -258,15 +345,8 @@ pub fn apply(document: &mut Document, op: &LightShowOp) -> Result<Applied, OpErr
             if effect >= found.effects.len() {
                 return Err(OpError::NoEffect(effect));
             }
-            let line = found
-                .lines
-                .as_mut()
-                .and_then(|lines| nth_effect_line(lines, effect).map(|l| (lines, l)))
-                .map(|(lines, l)| {
-                    lines.remove(l);
-                    l
-                });
-            let gone = found.effects.remove(effect);
+            let lines = found.lines.as_mut();
+            let (gone, line) = remove_lined(&mut found.effects, lines, CueLine::Effect, effect);
             Ok(Applied {
                 inverse: LightShowOp::InsertEffect {
                     show,
@@ -319,7 +399,199 @@ pub fn apply(document: &mut Document, op: &LightShowOp) -> Result<Applied, OpErr
                 moved: Moved::Nothing,
             })
         }
+        LightShowOp::InsertCommand {
+            show,
+            cue,
+            at,
+            command,
+            line,
+        } => {
+            let found = cue_mut(document, show, cue)?;
+            if at > found.commands.len() {
+                return Err(OpError::CommandOutOfRange(at));
+            }
+            let lines = found.lines.as_mut();
+            insert_lined(
+                &mut found.commands,
+                lines,
+                CueLine::Command,
+                at,
+                command,
+                line,
+            );
+            Ok(Applied {
+                inverse: LightShowOp::RemoveCommand {
+                    show,
+                    cue,
+                    command: at,
+                },
+                moved: Moved::CommandInserted { show, cue, at },
+            })
+        }
+        LightShowOp::RemoveCommand { show, cue, command } => {
+            let found = cue_mut(document, show, cue)?;
+            if command >= found.commands.len() {
+                return Err(OpError::NoCommand(command));
+            }
+            let lines = found.lines.as_mut();
+            let (gone, line) = remove_lined(&mut found.commands, lines, CueLine::Command, command);
+            Ok(Applied {
+                inverse: LightShowOp::InsertCommand {
+                    show,
+                    cue,
+                    at: command,
+                    command: gone,
+                    line,
+                },
+                moved: Moved::CommandRemoved {
+                    show,
+                    cue,
+                    at: command,
+                },
+            })
+        }
+        LightShowOp::ReplaceCommand {
+            show,
+            cue,
+            command,
+            with,
+        } => {
+            let found = cue_mut(document, show, cue)?
+                .commands
+                .get_mut(command)
+                .ok_or(OpError::NoCommand(command))?;
+            let was = std::mem::replace(found, with);
+            Ok(Applied {
+                inverse: LightShowOp::ReplaceCommand {
+                    show,
+                    cue,
+                    command,
+                    with: was,
+                },
+                moved: Moved::Nothing,
+            })
+        }
+        LightShowOp::InsertSequence {
+            show,
+            cue,
+            at,
+            sequence,
+            line,
+        } => {
+            let found = cue_mut(document, show, cue)?;
+            if at > found.sequences.len() {
+                return Err(OpError::SequenceOutOfRange(at));
+            }
+            let lines = found.lines.as_mut();
+            insert_lined(
+                &mut found.sequences,
+                lines,
+                CueLine::Reference,
+                at,
+                sequence,
+                line,
+            );
+            Ok(Applied {
+                inverse: LightShowOp::RemoveSequence {
+                    show,
+                    cue,
+                    sequence: at,
+                },
+                moved: Moved::SequenceInserted { show, cue, at },
+            })
+        }
+        LightShowOp::RemoveSequence {
+            show,
+            cue,
+            sequence,
+        } => {
+            let found = cue_mut(document, show, cue)?;
+            if sequence >= found.sequences.len() {
+                return Err(OpError::NoSequence(sequence));
+            }
+            let lines = found.lines.as_mut();
+            let (gone, line) =
+                remove_lined(&mut found.sequences, lines, CueLine::Reference, sequence);
+            Ok(Applied {
+                inverse: LightShowOp::InsertSequence {
+                    show,
+                    cue,
+                    at: sequence,
+                    sequence: gone,
+                    line,
+                },
+                moved: Moved::SequenceRemoved {
+                    show,
+                    cue,
+                    at: sequence,
+                },
+            })
+        }
+        LightShowOp::ReplaceSequence {
+            show,
+            cue,
+            sequence,
+            with,
+        } => {
+            let found = cue_mut(document, show, cue)?
+                .sequences
+                .get_mut(sequence)
+                .ok_or(OpError::NoSequence(sequence))?;
+            let was = std::mem::replace(found, with);
+            Ok(Applied {
+                inverse: LightShowOp::ReplaceSequence {
+                    show,
+                    cue,
+                    sequence,
+                    with: was,
+                },
+                moved: Moved::Nothing,
+            })
+        }
     }
+}
+
+/// `item` put at place `at` among `items`, and a line of `kind` for it
+/// among the cue's `lines` (when it keeps them): at `line`, the inverse of
+/// a removal putting it back where it was; else just after the one of its
+/// kind before it, or for the first, just before the one that was first,
+/// or first of all.
+fn insert_lined<T>(
+    items: &mut Vec<T>,
+    lines: Option<&mut Vec<CueLine>>,
+    kind: CueLine,
+    at: usize,
+    item: T,
+    line: Option<usize>,
+) {
+    if let Some(lines) = lines {
+        let place = line.filter(|l| *l <= lines.len()).unwrap_or_else(|| {
+            match at.checked_sub(1) {
+                Some(before) => nth_line(lines, kind, before).map(|l| l + 1),
+                None => nth_line(lines, kind, 0),
+            }
+            .unwrap_or(0)
+        });
+        lines.insert(place, kind);
+    }
+    items.insert(at, item);
+}
+
+/// The item at place `n` of `items` taken out, with its line of `kind`
+/// among the cue's `lines`: the item, and where its line was.
+fn remove_lined<T>(
+    items: &mut Vec<T>,
+    lines: Option<&mut Vec<CueLine>>,
+    kind: CueLine,
+    n: usize,
+) -> (T, Option<usize>) {
+    let line = lines
+        .and_then(|lines| nth_line(lines, kind, n).map(|l| (lines, l)))
+        .map(|(lines, l)| {
+            lines.remove(l);
+            l
+        });
+    (items.remove(n), line)
 }
 
 /// A new cue at `timestamp`, with nothing under it.
@@ -343,12 +615,12 @@ pub fn checked(
         .map_err(|e| e.to_string())
 }
 
-/// Where among a cue's lines, as written, its `n`th effect is.
-fn nth_effect_line(lines: &[CueLine], n: usize) -> Option<usize> {
+/// Where among a cue's lines, as written, its `n`th line of `kind` is.
+fn nth_line(lines: &[CueLine], kind: CueLine, n: usize) -> Option<usize> {
     lines
         .iter()
         .enumerate()
-        .filter(|(_, line)| **line == CueLine::Effect)
+        .filter(|(_, line)| **line == kind)
         .nth(n)
         .map(|(at, _)| at)
 }
@@ -443,6 +715,7 @@ mod tests {
     #[test]
     fn every_operation_on_every_example_is_taken_back_text_for_text() {
         let (mut tried, mut shows) = (0, 0);
+        let (mut commands, mut references) = (0, 0);
         for (path, text) in examples() {
             // Fixture types and venues are files of their own kinds.
             let Some(doc) = document(&text, None).document else {
@@ -520,12 +793,161 @@ mod tests {
                         );
                         tried += 3;
                     }
+                    for at in [0, cue.commands.len()] {
+                        comes_back(
+                            &doc,
+                            LightShowOp::InsertCommand {
+                                show: s,
+                                cue: c,
+                                at,
+                                command: a_command(),
+                                line: None,
+                            },
+                            &path,
+                        );
+                    }
+                    for k in 0..cue.commands.len() {
+                        comes_back(
+                            &doc,
+                            LightShowOp::RemoveCommand {
+                                show: s,
+                                cue: c,
+                                command: k,
+                            },
+                            &path,
+                        );
+                        comes_back(
+                            &doc,
+                            LightShowOp::ReplaceCommand {
+                                show: s,
+                                cue: c,
+                                command: k,
+                                with: a_command(),
+                            },
+                            &path,
+                        );
+                        commands += 1;
+                    }
+                    for at in [0, cue.sequences.len()] {
+                        comes_back(
+                            &doc,
+                            LightShowOp::InsertSequence {
+                                show: s,
+                                cue: c,
+                                at,
+                                sequence: a_reference(),
+                                line: None,
+                            },
+                            &path,
+                        );
+                    }
+                    for r in 0..cue.sequences.len() {
+                        comes_back(
+                            &doc,
+                            LightShowOp::RemoveSequence {
+                                show: s,
+                                cue: c,
+                                sequence: r,
+                            },
+                            &path,
+                        );
+                        comes_back(
+                            &doc,
+                            LightShowOp::ReplaceSequence {
+                                show: s,
+                                cue: c,
+                                sequence: r,
+                                with: a_reference(),
+                            },
+                            &path,
+                        );
+                        references += 1;
+                    }
                     tried += 4;
                 }
             }
         }
         assert!(shows > 5, "only {shows} shows were read");
         assert!(tried > 100, "only {tried} operations were tried");
+        assert!(commands > 0, "no example has a layer command");
+        assert!(references > 0, "no example has a sequence reference");
+    }
+
+    /// A layer command, as a file writes one.
+    fn a_command() -> LayerCommand {
+        read("show \"S\" {\n    @00:00.000\n    freeze(layer: foreground)\n}\n").shows[0].cues[0]
+            .commands[0]
+            .clone()
+    }
+
+    /// A sequence reference, as a file writes one.
+    fn a_reference() -> SequenceRef {
+        read("sequence \"Hit\" {\n    @0.0\n    all: static color: \"red\", duration: 1s\n}\nshow \"S\" {\n    @00:00.000\n    sequence \"Hit\", loop: 2\n}\n")
+            .shows[0]
+            .cues[0]
+            .sequences[0]
+            .clone()
+    }
+
+    #[test]
+    fn a_command_or_a_reference_taken_out_comes_back_between_its_lines() {
+        let doc = read(SHOW);
+        let mut edited = doc.clone();
+        let applied = apply(
+            &mut edited,
+            &LightShowOp::RemoveCommand {
+                show: 0,
+                cue: 0,
+                command: 0,
+            },
+        )
+        .unwrap();
+        assert!(!writer::write(&edited).contains("clear("));
+        assert_eq!(
+            applied.moved,
+            Moved::CommandRemoved {
+                show: 0,
+                cue: 0,
+                at: 0
+            }
+        );
+        apply(&mut edited, &applied.inverse).unwrap();
+        // Between the two effects, as written, with its comment.
+        let now = writer::write(&edited);
+        assert!(now.find(r#""blue""#) < now.find("clear("), "{now}");
+        assert!(now.find("clear(") < now.find(r#""red""#), "{now}");
+        assert!(now.contains("// clear it"), "{now}");
+        assert_eq!(now, writer::write(&doc));
+
+        // A reference put in a cue that has none: after its other lines'
+        // timestamp, and it plays.
+        let mut started = read(&format!(
+            "sequence \"Hit\" {{\n    @0.0\n    all: static color: \"red\", duration: 1s\n}}\n{SHOW}"
+        ));
+        let applied = apply(
+            &mut started,
+            &LightShowOp::InsertSequence {
+                show: 0,
+                cue: 1,
+                at: 0,
+                sequence: a_reference(),
+                line: None,
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            applied.moved,
+            Moved::SequenceInserted {
+                show: 0,
+                cue: 1,
+                at: 0
+            }
+        );
+        let text = checked(&started, LayerSet::standard(), None, None).unwrap();
+        assert!(
+            text.contains("@00:05.000\n    sequence \"Hit\", loop: 2"),
+            "{text}"
+        );
     }
 
     const SHOW: &str = r#"show "Test" {
@@ -648,6 +1070,43 @@ mod tests {
                 },
                 OpError::CueOutOfRange(3),
             ),
+            (
+                LightShowOp::RemoveCommand {
+                    show: 0,
+                    cue: 1,
+                    command: 0,
+                },
+                OpError::NoCommand(0),
+            ),
+            (
+                LightShowOp::InsertCommand {
+                    show: 0,
+                    cue: 0,
+                    at: 2,
+                    command: a_command(),
+                    line: None,
+                },
+                OpError::CommandOutOfRange(2),
+            ),
+            (
+                LightShowOp::ReplaceSequence {
+                    show: 0,
+                    cue: 0,
+                    sequence: 0,
+                    with: a_reference(),
+                },
+                OpError::NoSequence(0),
+            ),
+            (
+                LightShowOp::InsertSequence {
+                    show: 0,
+                    cue: 0,
+                    at: 1,
+                    sequence: a_reference(),
+                    line: None,
+                },
+                OpError::SequenceOutOfRange(1),
+            ),
         ] {
             assert_eq!(apply(&mut edited, &op), Err(why));
         }
@@ -717,13 +1176,49 @@ mod tests {
                 effect: 0,
                 edit: EffectEdit::Remove { names: vec![] },
             },
+            LightShowOp::InsertCommand {
+                show: 0,
+                cue: 0,
+                at: 0,
+                command: a_command(),
+                line: None,
+            },
+            LightShowOp::RemoveCommand {
+                show: 0,
+                cue: 0,
+                command: 0,
+            },
+            LightShowOp::ReplaceCommand {
+                show: 0,
+                cue: 0,
+                command: 0,
+                with: a_command(),
+            },
+            LightShowOp::InsertSequence {
+                show: 0,
+                cue: 0,
+                at: 0,
+                sequence: a_reference(),
+                line: None,
+            },
+            LightShowOp::RemoveSequence {
+                show: 0,
+                cue: 0,
+                sequence: 0,
+            },
+            LightShowOp::ReplaceSequence {
+                show: 0,
+                cue: 0,
+                sequence: 0,
+                with: a_reference(),
+            },
         ] {
             assert!(named.contains(&op.name()), "{}", op.name());
             // And it says so as data, as it is asked for.
             let json = serde_json::to_value(&op).unwrap();
             assert_eq!(serde_json::from_value::<LightShowOp>(json).unwrap(), op);
         }
-        assert_eq!(named.len(), 7);
+        assert_eq!(named.len(), 13);
         assert!(super::super::OPERATIONS
             .iter()
             .all(|o| o.name.starts_with(o.area)));
