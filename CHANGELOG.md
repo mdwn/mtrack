@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A light show's grid in parts of a beat, and each line's written beat**: `mtrack-core`'s
+  `layout_in_parts` lays a show out with each beat in even parts (a half, a quarter, an eighth, a
+  sixteenth), lines of a new kind, `part`, between the beats, for a timeline snapping finer than a
+  beat. Every grid line now says the beat a cue on it is written at (`cue_beat`): a timestamp
+  counts quarter notes, so in 6/8 the fourth line is `@1/2.5`, where its `beat` is 4.
+  `lengths::grid_step` is the step a dragged length snaps by for the grid's beat, or a part of it,
+  in the quarter-note beats `snapped_length` takes. `layout` is as it was.
 - **A demo mode in the phone app**: **Try the demo**, a quiet button on the connect screen, lets
   anyone use every tab of the app with no player, no Bluetooth and no network, against a player
   simulated inside the app: invented songs, playlists, levels, a lock, the ambient light and a small
