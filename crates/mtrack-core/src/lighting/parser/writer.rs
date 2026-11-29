@@ -588,16 +588,19 @@ fn cue_lines(cue: &Cue, lines: &mut Vec<String>) {
     } else {
         &[]
     };
+    // A `reset_measures` taken out leaves its comments where it was, as
+    // offset lines do.
+    let reset = cue.reset_measures == Some(true);
+    let reset_gone = !reset
+        && (cue.reset_comments_before.iter().flatten().next().is_some()
+            || some(&cue.reset_comment).is_some());
     let loops = cue.loops.as_deref().unwrap_or_default();
     let counts = [
         (CueLine::Effect, cue.effects.len()),
         (CueLine::Command, cue.commands.len()),
         (CueLine::Reference, cue.sequences.len()),
         (CueLine::Offset, offsets.len() + removed.len()),
-        (
-            CueLine::Reset,
-            usize::from(cue.reset_measures == Some(true)),
-        ),
+        (CueLine::Reset, usize::from(reset || reset_gone)),
         (CueLine::Loop, loops.len()),
     ];
     let lines_of = |list: &Option<Vec<String>>| list.iter().flatten().cloned().collect::<Vec<_>>();
@@ -646,6 +649,11 @@ fn cue_lines(cue: &Cue, lines: &mut Vec<String>) {
                     emit(lines, lines_of(&o.comments_before), text, &o.comment);
                 }
             },
+            CueLine::Reset if reset_gone => {
+                let mut above = lines_of(&cue.reset_comments_before);
+                above.extend(some(&cue.reset_comment).map(str::to_string));
+                lines.extend(above.iter().map(|c| format!("    {c}")));
+            }
             CueLine::Reset => {
                 let above = lines_of(&cue.reset_comments_before);
                 emit(

@@ -145,6 +145,10 @@ pub const OPERATIONS: &[Operation] = &[
         name: "light_show.set_sequence_head",
         area: "light_show",
     },
+    Operation {
+        name: "light_show.set_cue_measures",
+        area: "light_show",
+    },
 ];
 
 /// The cues an operation works on: a show's, or a sequence's the file
@@ -346,6 +350,23 @@ pub enum LightShowOp {
         #[serde(default)]
         length: Option<String>,
     },
+    /// The cue's measure numbering: `offset` the measures its `offset N
+    /// measures` lines add up to (none takes them out), and
+    /// `reset` whether it holds a `reset_measures`. The lines' own comments
+    /// stay with the cue. `lines` is the order of all the cue's lines as
+    /// written, when an inverse puts it back; without it, a line put in
+    /// goes last (an offset before the reset) and the others keep theirs.
+    SetCueMeasures {
+        #[serde(alias = "show")]
+        on: Timeline,
+        cue: usize,
+        #[serde(default)]
+        offset: Option<u32>,
+        #[serde(default)]
+        reset: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        lines: Option<Vec<CueLine>>,
+    },
 }
 
 impl LightShowOp {
@@ -375,6 +396,7 @@ impl LightShowOp {
             LightShowOp::UndefineSequence { .. } => "light_show.undefine_sequence",
             LightShowOp::RenameSequence { .. } => "light_show.rename_sequence",
             LightShowOp::SetSequenceHead { .. } => "light_show.set_sequence_head",
+            LightShowOp::SetCueMeasures { .. } => "light_show.set_cue_measures",
         }
     }
 }
@@ -998,6 +1020,72 @@ pub fn apply(document: &mut Document, op: &LightShowOp) -> Result<Applied, OpErr
                 moved: Moved::Nothing,
             })
         }
+        LightShowOp::SetCueMeasures {
+            on,
+            cue,
+            offset,
+            reset,
+            lines,
+        } => {
+            let found = cue_mut(document, on, cue)?;
+            let was_offset = std::mem::replace(&mut found.offset_measures, offset);
+            let was_reset = std::mem::replace(&mut found.reset_measures, reset.then_some(true));
+            let was_lines = found.lines.clone();
+            match lines {
+                Some(lines) => found.lines = Some(lines),
+                None => measure_lines(found),
+            }
+            Ok(Applied {
+                inverse: LightShowOp::SetCueMeasures {
+                    on,
+                    cue,
+                    offset: was_offset,
+                    reset: was_reset == Some(true),
+                    lines: was_lines,
+                },
+                moved: Moved::Nothing,
+            })
+        }
+    }
+}
+
+/// The cue's `lines`, when it keeps them, holding as many offset and reset
+/// lines as the writer writes for it now: the last of a kind taken out
+/// while there are too many, a new one put last (an offset just before the
+/// reset) while too few. An offset's lines are written as read while they
+/// add up to its sum (or, taken out, as the comments they leave), else as
+/// one; a reset taken out keeps its line for its comments.
+fn measure_lines(cue: &mut Cue) {
+    let read = cue.offsets.as_deref().unwrap_or_default();
+    let sum: u64 = read.iter().map(|l| u64::from(l.measures)).sum();
+    let offsets = match cue.offset_measures {
+        Some(m) if read.is_empty() || sum != u64::from(m) => 1,
+        _ => read.len(),
+    };
+    let reset = cue.reset_measures == Some(true)
+        || cue.reset_comments_before.iter().flatten().next().is_some()
+        || cue.reset_comment.as_deref().is_some_and(|c| !c.is_empty());
+    let Some(lines) = cue.lines.as_mut() else {
+        return;
+    };
+    for (kind, want) in [
+        (CueLine::Offset, offsets),
+        (CueLine::Reset, usize::from(reset)),
+    ] {
+        while lines.iter().filter(|k| **k == kind).count() > want {
+            let last = lines.iter().rposition(|k| *k == kind).unwrap_or_default();
+            lines.remove(last);
+        }
+        while lines.iter().filter(|k| **k == kind).count() < want {
+            let at = match kind {
+                CueLine::Offset => lines
+                    .iter()
+                    .position(|k| *k == CueLine::Reset)
+                    .unwrap_or(lines.len()),
+                _ => lines.len(),
+            };
+            lines.insert(at, kind);
+        }
     }
 }
 
@@ -1328,6 +1416,19 @@ mod tests {
                         },
                         &path,
                     );
+                    for (offset, reset) in [(Some(3), true), (None, false)] {
+                        comes_back(
+                            &doc,
+                            LightShowOp::SetCueMeasures {
+                                on,
+                                cue: c,
+                                offset,
+                                reset,
+                                lines: None,
+                            },
+                            &path,
+                        );
+                    }
                     for at in [0, cue.effects.len()] {
                         comes_back(
                             &doc,
@@ -2128,13 +2229,20 @@ show "S" {
                 params: None,
                 length: Some("1measure".into()),
             },
+            LightShowOp::SetCueMeasures {
+                on: Timeline::Show(0),
+                cue: 0,
+                offset: Some(4),
+                reset: true,
+                lines: None,
+            },
         ] {
             assert!(named.contains(&op.name()), "{}", op.name());
             // And it says so as data, as it is asked for.
             let json = serde_json::to_value(&op).unwrap();
             assert_eq!(serde_json::from_value::<LightShowOp>(json).unwrap(), op);
         }
-        assert_eq!(named.len(), 23);
+        assert_eq!(named.len(), 24);
         assert!(super::super::OPERATIONS
             .iter()
             .all(|o| o.name.starts_with(o.area)));
@@ -2324,5 +2432,143 @@ show "S" {
             serde_json::to_value(&op).unwrap(),
             serde_json::json!({"op": "remove_cue", "on": {"sequence": 3}, "cue": 0})
         );
+    }
+    const MEASURES: &str = "tempo {\n    start: 0.0s\n    bpm: 120\n    time_signature: 4/4\n}\n\nsequence \"Hit\" {\n    @1/1\n    all: static, color: \"red\", duration: 1beat\n}\n\nshow \"S\" {\n    @3/1\n    all: static, color: \"red\", duration: 1beat\n    # two, then two more\n    offset 2 measures # first\n    offset 2 measures # second\n\n    @6/1\n    # back to the score's numbers\n    reset_measures # here\n\n    @10/1\n    all: static, color: \"red\", duration: 1beat\n}\n";
+
+    #[test]
+    fn a_cues_offset_and_reset_are_set_and_taken_back_with_their_comments() {
+        let mut doc = read(MEASURES);
+        assert_eq!(writer::write(&doc), MEASURES);
+        let show = Timeline::Show(0);
+        // A new sum is one line, the comments of the two kept on it.
+        let applied = apply(
+            &mut doc,
+            &LightShowOp::SetCueMeasures {
+                on: show,
+                cue: 0,
+                offset: Some(5),
+                reset: false,
+                lines: None,
+            },
+        )
+        .unwrap();
+        assert_eq!(applied.moved, Moved::Nothing);
+        let written = checked(&doc, LayerSet::standard(), None, None).unwrap();
+        assert!(written.contains("offset 5 measures # second"), "{written}");
+        assert!(written.contains("# first"), "{written}");
+        assert_eq!(written.matches("offset").count(), 1, "{written}");
+        apply(&mut doc, &applied.inverse).unwrap();
+        assert_eq!(writer::write(&doc), MEASURES);
+        // The reset taken out leaves its comments; put on a cue that had none.
+        let off = apply(
+            &mut doc,
+            &LightShowOp::SetCueMeasures {
+                on: show,
+                cue: 1,
+                offset: None,
+                reset: false,
+                lines: None,
+            },
+        )
+        .unwrap();
+        let on = apply(
+            &mut doc,
+            &LightShowOp::SetCueMeasures {
+                on: show,
+                cue: 2,
+                offset: Some(1),
+                reset: true,
+                lines: None,
+            },
+        )
+        .unwrap();
+        let written = checked(&doc, LayerSet::standard(), None, None).unwrap();
+        let at10 = &written[written.find("@10/1").unwrap()..];
+        assert!(
+            at10.contains("offset 1 measures") && at10.contains("reset_measures"),
+            "{written}"
+        );
+        assert!(!written[..written.find("@10/1").unwrap()].contains("reset_measures"));
+        assert!(
+            written.contains("# back to the score's numbers"),
+            "{written}"
+        );
+        let read_again = read(&written);
+        assert_eq!(read_again.shows[0].cues[2].offset_measures, Some(1));
+        assert_eq!(read_again.shows[0].cues[2].reset_measures, Some(true));
+        apply(&mut doc, &on.inverse).unwrap();
+        apply(&mut doc, &off.inverse).unwrap();
+        assert_eq!(writer::write(&doc), MEASURES);
+        // A sequence's cue takes them too; one not there is refused.
+        let hit = Timeline::Sequence { sequence: 0 };
+        let applied = apply(
+            &mut doc,
+            &LightShowOp::SetCueMeasures {
+                on: hit,
+                cue: 0,
+                offset: None,
+                reset: true,
+                lines: None,
+            },
+        )
+        .unwrap();
+        assert!(checked(&doc, LayerSet::standard(), None, None).is_ok());
+        assert_eq!(doc.sequences[0].cues[0].reset_measures, Some(true));
+        apply(&mut doc, &applied.inverse).unwrap();
+        assert_eq!(writer::write(&doc), MEASURES);
+        assert_eq!(
+            apply(
+                &mut doc,
+                &LightShowOp::SetCueMeasures {
+                    on: show,
+                    cue: 3,
+                    offset: Some(1),
+                    reset: false,
+                    lines: None,
+                },
+            )
+            .unwrap_err(),
+            OpError::NoCue(3)
+        );
+    }
+    #[test]
+    fn a_cues_lines_keep_their_order_through_the_text_and_back() {
+        // An editor that keeps the file as text reads it again between an
+        // edit and its inverse.
+        let text = "show \"S\" {\n    @1/1\n    offset 1 measures\n    clear()\n    all: static, color: \"red\", duration: 1s\n\n    @2/1\n    all: static, color: \"red\", duration: 1s\n}\n";
+        let show = Timeline::Show(0);
+        for (offset, reset) in [
+            (Some(2), true),
+            (None, true),
+            (None, false),
+            (Some(1), true),
+        ] {
+            let mut doc = read(text);
+            let applied = apply(
+                &mut doc,
+                &LightShowOp::SetCueMeasures {
+                    on: show,
+                    cue: 0,
+                    offset,
+                    reset,
+                    lines: None,
+                },
+            )
+            .unwrap();
+            let written = writer::write(&doc);
+            let first = &written[..written.find("@2/1").unwrap()];
+            let clear = first.find("clear()").unwrap();
+            let all = first.find("all:").unwrap();
+            assert!(clear < all, "{written}");
+            if let Some(o) = first.find("offset") {
+                assert!(o < clear, "{written}");
+            }
+            if reset {
+                assert!(first.find("reset_measures").unwrap() > all, "{written}");
+            }
+            let mut again = read(&written);
+            apply(&mut again, &applied.inverse).unwrap();
+            assert_eq!(writer::write(&again), text, "{offset:?} {reset}");
+        }
     }
 }
