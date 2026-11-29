@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A light show's shows, and the whole file, as operations**: `edit::light_show`'s `insert_show`
+  and `remove_show` add a show to a `.light` file and take one out, its cues and comments with it;
+  the inverse of a removal puts it back between the items it was between. `set_document` puts the
+  whole file, as its text reads, and answers the file as it was; it says that any place may have
+  moved (`Moved::Everything`), for whoever keeps names for them. `LightShow::named` is a show with
+  no cues, as an editor adds one.
 - **A light show's tempo as an operation**: `edit::light_show`'s `set_tempo` makes a `.light` file's
   `tempo { }` block another (its start, tempo, time signature and changes) or takes it out, and
   answers its inverse, which puts the block back as it was, comments and its place among the file's
