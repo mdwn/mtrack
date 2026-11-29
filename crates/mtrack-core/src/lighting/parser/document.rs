@@ -1774,6 +1774,24 @@ impl LightShow {
     }
 }
 
+impl Sequence {
+    /// A sequence called `name` with no parameters, length or cues, as an
+    /// editor defines one.
+    pub fn named(name: impl Into<String>) -> Sequence {
+        Sequence {
+            name: name.into(),
+            params: None,
+            length: None,
+            cues: Vec::new(),
+            line: None,
+            comments_before: None,
+            comment: None,
+            comments_after: None,
+            close_comment: None,
+        }
+    }
+}
+
 impl Cue {
     /// A cue at `timestamp` with nothing under it, as an editor adds one.
     pub fn at(timestamp: Timestamp) -> Cue {
