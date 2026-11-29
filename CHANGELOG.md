@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A cue's measure numbering as an operation**: `edit::light_show`'s `set_cue_measures` sets what a
+  cue's `offset N measures` lines add up to, or takes them out, and whether it holds a
+  `reset_measures`, on a show's cue or a sequence's, and answers its inverse, which puts the lines
+  back as they were written. A `reset_measures` taken out leaves its comments where it was, as
+  offset lines already did.
+
 - **A light show's sequences, and their cues, as operations**: `edit::light_show`'s
   `define_sequence` and `undefine_sequence` add a sequence to a `.light` file and take one out (a
   file's first goes just before its first show); `rename_sequence` renames one and every reference
