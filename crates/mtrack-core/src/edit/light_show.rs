@@ -11,10 +11,11 @@
 // You should have received a copy of the GNU General Public License along with
 // this program. If not, see <https://www.gnu.org/licenses/>.
 //
-//! A light show's operations: a cue added, moved or taken out; an effect,
-//! a layer command or a sequence reference of a cue added, changed or taken
-//! out; the file's palette edited as mtrack's editor edits it; and its
-//! tempo set. Each works on a `.light` file's
+//! A light show's operations: a show added or taken out; a cue added, moved
+//! or taken out; an effect, a layer command or a sequence reference of a cue
+//! added, changed or taken out; the file's palette edited as mtrack's editor
+//! edits it; its tempo set; and the whole file put, as its text puts it.
+//! Each works on a `.light` file's
 //! [`Document`], which keeps the file as it was written, so that what
 //! [`writer::write`] gives back differs from the file only where the
 //! operation changed it; and each answers its inverse, which, applied to the
@@ -35,8 +36,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::lighting::effects::LayerSet;
 use crate::lighting::parser::document::{
-    Cue, CueEffect, CueLine, Document, DocumentItem, LayerCommand, PaletteSection, SequenceRef,
-    TempoSection, Timestamp,
+    Cue, CueEffect, CueLine, Document, DocumentItem, LayerCommand, LightShow, PaletteSection,
+    SequenceRef, TempoSection, Timestamp,
 };
 use crate::lighting::parser::edit::EffectEdit;
 use crate::lighting::parser::palette_edit::{
@@ -110,6 +111,18 @@ pub const OPERATIONS: &[Operation] = &[
     },
     Operation {
         name: "light_show.set_tempo",
+        area: "light_show",
+    },
+    Operation {
+        name: "light_show.insert_show",
+        area: "light_show",
+    },
+    Operation {
+        name: "light_show.remove_show",
+        area: "light_show",
+    },
+    Operation {
+        name: "light_show.set_document",
         area: "light_show",
     },
 ];
@@ -238,6 +251,24 @@ pub enum LightShowOp {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         at: Option<usize>,
     },
+    /// `show` put at place `at` among the file's shows. `item` is where
+    /// among all the file's items, as written, it goes: by the inverse of a
+    /// removal, which puts it back where it was; without one, after the
+    /// show before it, or for the first, just before the one that was
+    /// first, or last of all in a file with none.
+    InsertShow {
+        at: usize,
+        show: LightShow,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        item: Option<usize>,
+    },
+    /// The show at place `show` taken out, its cues and comments with it.
+    RemoveShow { show: usize },
+    /// The whole file made `document`: what a file's text puts, read by
+    /// [`document`](crate::lighting::parser::document::document) against
+    /// the file's own path. Any place may have moved, and it says so
+    /// ([`Moved::Everything`]).
+    SetDocument { document: Box<Document> },
 }
 
 impl LightShowOp {
@@ -260,6 +291,9 @@ impl LightShowOp {
             LightShowOp::EditPalette { .. } => "light_show.edit_palette",
             LightShowOp::SetPalette { .. } => "light_show.set_palette",
             LightShowOp::SetTempo { .. } => "light_show.set_tempo",
+            LightShowOp::InsertShow { .. } => "light_show.insert_show",
+            LightShowOp::RemoveShow { .. } => "light_show.remove_show",
+            LightShowOp::SetDocument { .. } => "light_show.set_document",
         }
     }
 }
@@ -286,6 +320,13 @@ pub enum Moved {
     SequenceInserted { show: usize, cue: usize, at: usize },
     /// The sequence reference at `at` was taken out.
     SequenceRemoved { show: usize, cue: usize, at: usize },
+    /// A show was put at `at`: the file's shows from `at` on are one later.
+    ShowInserted { at: usize },
+    /// The show at `at` was taken out: those after it are one earlier.
+    ShowRemoved { at: usize },
+    /// The file was put whole: any place may have moved, and whoever keeps
+    /// its own names for them gives them again.
+    Everything,
 }
 
 /// What applying an operation did.
@@ -301,6 +342,8 @@ pub struct Applied {
 pub enum OpError {
     #[error("the file has no show {0}")]
     NoShow(usize),
+    #[error("a show cannot go at {0}: the file has fewer shows than that")]
+    ShowOutOfRange(usize),
     #[error("the show has no cue {0}")]
     NoCue(usize),
     #[error("the cue has no effect {0}")]
@@ -719,18 +762,65 @@ pub fn apply(document: &mut Document, op: &LightShowOp) -> Result<Applied, OpErr
                 moved: Moved::Nothing,
             })
         }
+        LightShowOp::InsertShow { at, show, item } => {
+            if at > document.shows.len() {
+                return Err(OpError::ShowOutOfRange(at));
+            }
+            // A file's first show goes last, where the writer puts one.
+            let item = item.or_else(|| {
+                let items = document.items.as_ref()?;
+                (!items.contains(&DocumentItem::Show)).then_some(items.len())
+            });
+            let items = document.items.as_mut();
+            insert_lined(
+                &mut document.shows,
+                items,
+                DocumentItem::Show,
+                at,
+                show,
+                item,
+            );
+            Ok(Applied {
+                inverse: LightShowOp::RemoveShow { show: at },
+                moved: Moved::ShowInserted { at },
+            })
+        }
+        LightShowOp::RemoveShow { show } => {
+            if show >= document.shows.len() {
+                return Err(OpError::NoShow(show));
+            }
+            let items = document.items.as_mut();
+            let (gone, item) = remove_lined(&mut document.shows, items, DocumentItem::Show, show);
+            Ok(Applied {
+                inverse: LightShowOp::InsertShow {
+                    at: show,
+                    show: gone,
+                    item,
+                },
+                moved: Moved::ShowRemoved { at: show },
+            })
+        }
+        LightShowOp::SetDocument { document: put } => {
+            let was = std::mem::replace(document, *put);
+            Ok(Applied {
+                inverse: LightShowOp::SetDocument {
+                    document: Box::new(was),
+                },
+                moved: Moved::Everything,
+            })
+        }
     }
 }
 
 /// `item` put at place `at` among `items`, and a line of `kind` for it
-/// among the cue's `lines` (when it keeps them): at `line`, the inverse of
+/// among the cue's `lines` (or the file's items) when it keeps them: at `line`, the inverse of
 /// a removal putting it back where it was; else just after the one of its
 /// kind before it, or for the first, just before the one that was first,
 /// or first of all.
-fn insert_lined<T>(
+fn insert_lined<T, K: Copy + PartialEq>(
     items: &mut Vec<T>,
-    lines: Option<&mut Vec<CueLine>>,
-    kind: CueLine,
+    lines: Option<&mut Vec<K>>,
+    kind: K,
     at: usize,
     item: T,
     line: Option<usize>,
@@ -749,11 +839,11 @@ fn insert_lined<T>(
 }
 
 /// The item at place `n` of `items` taken out, with its line of `kind`
-/// among the cue's `lines`: the item, and where its line was.
-fn remove_lined<T>(
+/// among the cue's `lines` (or the file's items): the item, and where its line was.
+fn remove_lined<T, K: Copy + PartialEq>(
     items: &mut Vec<T>,
-    lines: Option<&mut Vec<CueLine>>,
-    kind: CueLine,
+    lines: Option<&mut Vec<K>>,
+    kind: K,
     n: usize,
 ) -> (T, Option<usize>) {
     let line = lines
@@ -768,6 +858,11 @@ fn remove_lined<T>(
 /// A new cue at `timestamp`, with nothing under it.
 pub fn new_cue(timestamp: Timestamp) -> Cue {
     Cue::at(timestamp)
+}
+
+/// A new show called `name`, with no cues.
+pub fn new_show(name: &str) -> LightShow {
+    LightShow::named(name)
 }
 
 /// `document` written as its file, when the player would load that file:
@@ -786,8 +881,9 @@ pub fn checked(
         .map_err(|e| e.to_string())
 }
 
-/// Where among a cue's lines, as written, its `n`th line of `kind` is.
-fn nth_line(lines: &[CueLine], kind: CueLine, n: usize) -> Option<usize> {
+/// Where among a cue's lines (or a file's items), as written, its `n`th of
+/// `kind` is.
+fn nth_line<K: PartialEq>(lines: &[K], kind: K, n: usize) -> Option<usize> {
     lines
         .iter()
         .enumerate()
@@ -796,10 +892,7 @@ fn nth_line(lines: &[CueLine], kind: CueLine, n: usize) -> Option<usize> {
         .map(|(at, _)| at)
 }
 
-fn show_mut(
-    document: &mut Document,
-    show: usize,
-) -> Result<&mut crate::lighting::parser::document::LightShow, OpError> {
+fn show_mut(document: &mut Document, show: usize) -> Result<&mut LightShow, OpError> {
     document.shows.get_mut(show).ok_or(OpError::NoShow(show))
 }
 
@@ -920,7 +1013,26 @@ mod tests {
                     &path,
                 );
             }
+            for at in [0, doc.shows.len()] {
+                comes_back(
+                    &doc,
+                    LightShowOp::InsertShow {
+                        at,
+                        show: new_show("Encore"),
+                        item: None,
+                    },
+                    &path,
+                );
+            }
+            comes_back(
+                &doc,
+                LightShowOp::SetDocument {
+                    document: Box::new(read(SHOW)),
+                },
+                &path,
+            );
             for (s, show) in doc.shows.iter().enumerate() {
+                comes_back(&doc, LightShowOp::RemoveShow { show: s }, &path);
                 for at in [0, show.cues.len()] {
                     comes_back(
                         &doc,
@@ -1508,10 +1620,94 @@ show "S" {
                 },
                 OpError::SequenceOutOfRange(1),
             ),
+            (
+                LightShowOp::InsertShow {
+                    at: 2,
+                    show: new_show("B"),
+                    item: None,
+                },
+                OpError::ShowOutOfRange(2),
+            ),
+            (LightShowOp::RemoveShow { show: 1 }, OpError::NoShow(1)),
         ] {
             assert_eq!(apply(&mut edited, &op), Err(why));
         }
         assert_eq!(edited, doc);
+    }
+
+    #[test]
+    fn a_show_taken_out_comes_back_between_the_items_it_was_between() {
+        let text = "show \"A\" {\n    @00:00.000\n    all: static color: \"red\", duration: 1s\n}\n\nsequence \"X\" {\n    @00:00.000\n    all: static color: \"blue\", duration: 1s\n}\n\n# the second\nshow \"B\" {\n    @00:01.000\n    all: static color: \"green\", duration: 1s\n}\n";
+        let doc = read(text);
+        let mut edited = doc.clone();
+        let applied = apply(&mut edited, &LightShowOp::RemoveShow { show: 0 }).unwrap();
+        assert_eq!(applied.moved, Moved::ShowRemoved { at: 0 });
+        assert!(!writer::write(&edited).contains("show \"A\""));
+        apply(&mut edited, &applied.inverse).unwrap();
+        assert_eq!(writer::write(&edited), writer::write(&doc));
+        assert_eq!(edited, doc);
+
+        // A new show goes after the show before it, its comments its own.
+        let applied = apply(
+            &mut edited,
+            &LightShowOp::InsertShow {
+                at: 1,
+                show: new_show("Encore"),
+                item: None,
+            },
+        )
+        .unwrap();
+        assert_eq!(applied.moved, Moved::ShowInserted { at: 1 });
+        let written = writer::write(&edited);
+        let (a, x, encore, b) = (
+            written.find("show \"A\"").unwrap(),
+            written.find("sequence \"X\"").unwrap(),
+            written.find("show \"Encore\"").unwrap(),
+            written.find("show \"B\"").unwrap(),
+        );
+        assert!(a < encore && encore < x && x < b, "{written}");
+        assert_eq!(read(&written).shows[1].name, "Encore");
+        let c = checked(&edited, LayerSet::standard(), None, None);
+        assert!(c.is_ok(), "{c:?}");
+    }
+
+    #[test]
+    fn a_files_first_show_goes_last() {
+        let doc = read("palette {\n    accent: \"#c01020\"\n}\n");
+        let mut edited = doc.clone();
+        apply(
+            &mut edited,
+            &LightShowOp::InsertShow {
+                at: 0,
+                show: new_show("First"),
+                item: None,
+            },
+        )
+        .unwrap();
+        let written = writer::write(&edited);
+        assert!(
+            written.find("palette").unwrap() < written.find("show \"First\"").unwrap(),
+            "{written}"
+        );
+    }
+
+    #[test]
+    fn a_file_put_whole_is_taken_back_whole_and_says_everything_moved() {
+        let doc = read(SHOW);
+        let mut edited = doc.clone();
+        let text = "# all new\nshow \"Other\" {\n    @00:02.000\n    all: static color: \"white\", duration: 1s\n}\n";
+        let applied = apply(
+            &mut edited,
+            &LightShowOp::SetDocument {
+                document: Box::new(read(text)),
+            },
+        )
+        .unwrap();
+        assert_eq!(applied.moved, Moved::Everything);
+        assert_eq!(writer::write(&edited), text);
+        apply(&mut edited, &applied.inverse).unwrap();
+        assert_eq!(edited, doc);
+        assert_eq!(writer::write(&edited), SHOW);
     }
 
     #[test]
@@ -1624,13 +1820,22 @@ show "S" {
                 tempo: None,
                 at: None,
             },
+            LightShowOp::InsertShow {
+                at: 0,
+                show: new_show("S"),
+                item: None,
+            },
+            LightShowOp::RemoveShow { show: 0 },
+            LightShowOp::SetDocument {
+                document: Box::default(),
+            },
         ] {
             assert!(named.contains(&op.name()), "{}", op.name());
             // And it says so as data, as it is asked for.
             let json = serde_json::to_value(&op).unwrap();
             assert_eq!(serde_json::from_value::<LightShowOp>(json).unwrap(), op);
         }
-        assert_eq!(named.len(), 16);
+        assert_eq!(named.len(), 19);
         assert!(super::super::OPERATIONS
             .iter()
             .all(|o| o.name.starts_with(o.area)));

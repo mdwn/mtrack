@@ -1758,6 +1758,22 @@ fn cues(
     Ok(cues)
 }
 
+impl LightShow {
+    /// A show called `name` with no cues, as an editor adds one.
+    pub fn named(name: impl Into<String>) -> LightShow {
+        LightShow {
+            name: name.into(),
+            unnamed: None,
+            cues: Vec::new(),
+            line: None,
+            comments_before: None,
+            comment: None,
+            comments_after: None,
+            close_comment: None,
+        }
+    }
+}
+
 impl Cue {
     /// A cue at `timestamp` with nothing under it, as an editor adds one.
     pub fn at(timestamp: Timestamp) -> Cue {
