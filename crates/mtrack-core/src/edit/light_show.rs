@@ -353,7 +353,9 @@ pub enum LightShowOp {
     /// The cue's measure numbering: `offset` the measures its `offset N
     /// measures` lines add up to (none takes them out), and
     /// `reset` whether it holds a `reset_measures`. The lines' own comments
-    /// stay with the cue, for its inverse to put them back.
+    /// stay with the cue. `lines` is the order of all the cue's lines as
+    /// written, when an inverse puts it back; without it, a line put in
+    /// goes last (an offset before the reset) and the others keep theirs.
     SetCueMeasures {
         #[serde(alias = "show")]
         on: Timeline,
@@ -362,6 +364,8 @@ pub enum LightShowOp {
         offset: Option<u32>,
         #[serde(default)]
         reset: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        lines: Option<Vec<CueLine>>,
     },
 }
 
@@ -1021,19 +1025,66 @@ pub fn apply(document: &mut Document, op: &LightShowOp) -> Result<Applied, OpErr
             cue,
             offset,
             reset,
+            lines,
         } => {
             let found = cue_mut(document, on, cue)?;
             let was_offset = std::mem::replace(&mut found.offset_measures, offset);
             let was_reset = std::mem::replace(&mut found.reset_measures, reset.then_some(true));
+            let was_lines = found.lines.clone();
+            match lines {
+                Some(lines) => found.lines = Some(lines),
+                None => measure_lines(found),
+            }
             Ok(Applied {
                 inverse: LightShowOp::SetCueMeasures {
                     on,
                     cue,
                     offset: was_offset,
                     reset: was_reset == Some(true),
+                    lines: was_lines,
                 },
                 moved: Moved::Nothing,
             })
+        }
+    }
+}
+
+/// The cue's `lines`, when it keeps them, holding as many offset and reset
+/// lines as the writer writes for it now: the last of a kind taken out
+/// while there are too many, a new one put last (an offset just before the
+/// reset) while too few. An offset's lines are written as read while they
+/// add up to its sum (or, taken out, as the comments they leave), else as
+/// one; a reset taken out keeps its line for its comments.
+fn measure_lines(cue: &mut Cue) {
+    let read = cue.offsets.as_deref().unwrap_or_default();
+    let sum: u64 = read.iter().map(|l| u64::from(l.measures)).sum();
+    let offsets = match cue.offset_measures {
+        Some(m) if read.is_empty() || sum != u64::from(m) => 1,
+        _ => read.len(),
+    };
+    let reset = cue.reset_measures == Some(true)
+        || cue.reset_comments_before.iter().flatten().next().is_some()
+        || cue.reset_comment.as_deref().is_some_and(|c| !c.is_empty());
+    let Some(lines) = cue.lines.as_mut() else {
+        return;
+    };
+    for (kind, want) in [
+        (CueLine::Offset, offsets),
+        (CueLine::Reset, usize::from(reset)),
+    ] {
+        while lines.iter().filter(|k| **k == kind).count() > want {
+            let last = lines.iter().rposition(|k| *k == kind).unwrap_or_default();
+            lines.remove(last);
+        }
+        while lines.iter().filter(|k| **k == kind).count() < want {
+            let at = match kind {
+                CueLine::Offset => lines
+                    .iter()
+                    .position(|k| *k == CueLine::Reset)
+                    .unwrap_or(lines.len()),
+                _ => lines.len(),
+            };
+            lines.insert(at, kind);
         }
     }
 }
@@ -1373,6 +1424,7 @@ mod tests {
                                 cue: c,
                                 offset,
                                 reset,
+                                lines: None,
                             },
                             &path,
                         );
@@ -2182,6 +2234,7 @@ show "S" {
                 cue: 0,
                 offset: Some(4),
                 reset: true,
+                lines: None,
             },
         ] {
             assert!(named.contains(&op.name()), "{}", op.name());
@@ -2395,6 +2448,7 @@ show "S" {
                 cue: 0,
                 offset: Some(5),
                 reset: false,
+                lines: None,
             },
         )
         .unwrap();
@@ -2413,6 +2467,7 @@ show "S" {
                 cue: 1,
                 offset: None,
                 reset: false,
+                lines: None,
             },
         )
         .unwrap();
@@ -2423,6 +2478,7 @@ show "S" {
                 cue: 2,
                 offset: Some(1),
                 reset: true,
+                lines: None,
             },
         )
         .unwrap();
@@ -2452,6 +2508,7 @@ show "S" {
                 cue: 0,
                 offset: None,
                 reset: true,
+                lines: None,
             },
         )
         .unwrap();
@@ -2467,10 +2524,51 @@ show "S" {
                     cue: 3,
                     offset: Some(1),
                     reset: false,
+                    lines: None,
                 },
             )
             .unwrap_err(),
             OpError::NoCue(3)
         );
+    }
+    #[test]
+    fn a_cues_lines_keep_their_order_through_the_text_and_back() {
+        // An editor that keeps the file as text reads it again between an
+        // edit and its inverse.
+        let text = "show \"S\" {\n    @1/1\n    offset 1 measures\n    clear()\n    all: static, color: \"red\", duration: 1s\n\n    @2/1\n    all: static, color: \"red\", duration: 1s\n}\n";
+        let show = Timeline::Show(0);
+        for (offset, reset) in [
+            (Some(2), true),
+            (None, true),
+            (None, false),
+            (Some(1), true),
+        ] {
+            let mut doc = read(text);
+            let applied = apply(
+                &mut doc,
+                &LightShowOp::SetCueMeasures {
+                    on: show,
+                    cue: 0,
+                    offset,
+                    reset,
+                    lines: None,
+                },
+            )
+            .unwrap();
+            let written = writer::write(&doc);
+            let first = &written[..written.find("@2/1").unwrap()];
+            let clear = first.find("clear()").unwrap();
+            let all = first.find("all:").unwrap();
+            assert!(clear < all, "{written}");
+            if let Some(o) = first.find("offset") {
+                assert!(o < clear, "{written}");
+            }
+            if reset {
+                assert!(first.find("reset_measures").unwrap() > all, "{written}");
+            }
+            let mut again = read(&written);
+            apply(&mut again, &applied.inverse).unwrap();
+            assert_eq!(writer::write(&again), text, "{offset:?} {reset}");
+        }
     }
 }
