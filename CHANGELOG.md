@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A light show's sequences, and their cues, as operations**: `edit::light_show`'s
+  `define_sequence` and `undefine_sequence` add a sequence to a `.light` file and take one out (a
+  file's first goes just before its first show); `rename_sequence` renames one and every reference
+  to it in the file, refusing a name the file defines or refers to already; `set_sequence_head`
+  sets its parameters and `length:`. Each answers its inverse. The cue operations work on a
+  sequence's cues as on a show's: they name what they work on by `Timeline`, `on: 0` for a show and
+  `on: {"sequence": 0}` for a sequence, and still read `show: 0` as they were written before.
+  `Sequence::named` is a sequence with no cues, as an editor defines one.
+
 - **A light show's shows, and the whole file, as operations**: `edit::light_show`'s `insert_show`
   and `remove_show` add a show to a `.light` file and take one out, its cues and comments with it;
   the inverse of a removal puts it back between the items it was between. `set_document` puts the
