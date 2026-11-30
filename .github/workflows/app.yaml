@@ -181,8 +181,9 @@ jobs:
     steps:
     - uses: actions/checkout@v7
     - name: Install protoc
-      # The runner's Homebrew protoc is new enough for proto3 optional.
-      run: brew install protobuf
+      # The pinned, digest-checked release, as everywhere else: Homebrew's
+      # is whatever it ships that day.
+      run: ./scripts/install-protoc.sh
     # The stage page's toolchain, as in the Android job.
     - uses: actions/setup-node@v7
       with:
