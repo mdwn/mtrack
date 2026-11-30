@@ -64,7 +64,7 @@ if [ "$BINARYEN_VERSION" != "130" ]; then
 fi
 
 echo "Fetching ${asset}"
-curl -fsSL --retry 3 -o "$tmp/binaryen.tar.gz" "$url"
+curl -fsSL --retry 3 --retry-all-errors -o "$tmp/binaryen.tar.gz" "$url"
 # Verified against the pinned digest before anything is unpacked, so a
 # changed or substituted asset fails here rather than installing.
 if command -v sha256sum >/dev/null; then

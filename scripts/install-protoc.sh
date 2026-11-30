@@ -74,7 +74,7 @@ trap 'rm -rf "$tmp"' EXIT INT TERM
 echo "Fetching ${asset}"
 # -f so an HTTP error becomes a failure here rather than a saved error page that
 # fails later as a confusing unzip error.
-curl -fsSL --retry 3 -o "$tmp/protoc.zip" "$url"
+curl -fsSL --retry 3 --retry-all-errors -o "$tmp/protoc.zip" "$url"
 # Verified against the pinned digest before anything is unpacked, so a
 # changed or substituted asset fails here rather than installing.
 if command -v sha256sum >/dev/null; then

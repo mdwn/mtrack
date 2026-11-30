@@ -90,7 +90,7 @@ install_tool() {
     fi
     sha="$(digest "$tool" "$version")"
     echo "Fetching ${url##*/}"
-    curl -fsSL --retry 3 -o "$tmp/$tool.tar.gz" "$url"
+    curl -fsSL --retry 3 --retry-all-errors -o "$tmp/$tool.tar.gz" "$url"
     if command -v sha256sum >/dev/null; then
         echo "$sha  $tmp/$tool.tar.gz" | sha256sum -c - >/dev/null
     else
