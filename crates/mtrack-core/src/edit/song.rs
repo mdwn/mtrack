@@ -39,8 +39,8 @@ use serde::{Deserialize, Serialize};
 use crate::config::{Section, Song, TempoConfig, Track};
 
 use super::yaml::{
-    blocks, entries, indented, insert_entry, item_text, put_block, remove_entry, replace_entry,
-    set_part, top_key, yaml, Kind,
+    blocks, entries, indented, insert_entry, item_text, list_steps, put_block, remove_entry,
+    replace_entry, set_part, top_key, yaml, Kind, Step,
 };
 use super::Operation;
 
@@ -365,6 +365,175 @@ pub fn checked(text: &str) -> Result<Song, Vec<String>> {
     let song = read(text).map_err(|e| vec![e.to_string()])?;
     song.validate()?;
     Ok(song)
+}
+
+/// `text`, a song's file, with its key `key` made `value` (as its YAML reads,
+/// JSON here) or taken out (`None`), by this module's operations: sections
+/// and tracks changed, put in and taken out among the others as the lists
+/// differ (those they share kept as written), the palette slot by slot, the
+/// tempo map set whole, any other part set whole. What a service that works
+/// out a song's new settings writes, so that nothing but these operations
+/// edits a song's file (decision 0402 of the hub). Refused when the song
+/// would not read with it.
+pub fn set(text: &str, key: &str, value: Option<serde_json::Value>) -> Result<String, OpError> {
+    let mut text = text.to_string();
+    let from = read(&text)?;
+    // The song as it would be: what its lists and slots are made.
+    let mut meant =
+        serde_json::to_value(&from).map_err(|e| OpError::Unwritable("song", e.to_string()))?;
+    if let Some(fields) = meant.as_object_mut() {
+        match &value {
+            Some(value) => fields.insert(key.to_string(), value.clone()),
+            None => fields.remove(key),
+        };
+    }
+    let to: Song =
+        serde_json::from_value(meant).map_err(|e| OpError::NotASetting("song", e.to_string()))?;
+    let mut ops: Vec<SongOp> = Vec::new();
+    match key {
+        "kind" => {}
+        "sections" => {
+            let (old, new) = (from.sections(), to.sections());
+            for step in list_steps(old, new) {
+                ops.push(match step {
+                    Step::Remove(at) => SongOp::RemoveSection {
+                        section: at,
+                        was: None,
+                    },
+                    Step::Insert(at, j) => SongOp::InsertSection {
+                        at,
+                        section: new[j].clone(),
+                        text: None,
+                        was: None,
+                    },
+                    Step::Replace(at, j) => SongOp::ReplaceSection {
+                        section: at,
+                        with: new[j].clone(),
+                        text: None,
+                        was: None,
+                    },
+                });
+            }
+        }
+        "tracks" => {
+            let (old, new) = (from.tracks(), to.tracks());
+            for step in list_steps(old, new) {
+                ops.push(match step {
+                    Step::Remove(at) => SongOp::RemoveTrack {
+                        track: at,
+                        was: None,
+                    },
+                    Step::Insert(at, j) => SongOp::InsertTrack {
+                        at,
+                        track: new[j].clone(),
+                        text: None,
+                        was: None,
+                    },
+                    Step::Replace(at, j) => SongOp::ReplaceTrack {
+                        track: at,
+                        with: new[j].clone(),
+                        text: None,
+                        was: None,
+                    },
+                });
+            }
+        }
+        "tempo" => ops.push(SongOp::SetTempo {
+            tempo: to.tempo().cloned(),
+            text: None,
+            before: None,
+            gap: None,
+        }),
+        "palette" => {
+            let (old, new) = (from.palette(), to.palette());
+            for slot in old.keys().chain(new.keys()) {
+                if old.get(slot) != new.get(slot) {
+                    ops.push(SongOp::SetPaletteColor {
+                        slot: slot.clone(),
+                        color: new.get(slot).cloned(),
+                        at: None,
+                        text: None,
+                        was: None,
+                    });
+                }
+            }
+        }
+        other => {
+            let part: SongPart = serde_json::from_value(serde_json::Value::String(
+                other.to_string(),
+            ))
+            .map_err(|_| OpError::NotASetting("song", format!("{other:?} is no part of a song")))?;
+            ops.push(SongOp::SetPart {
+                part,
+                value,
+                text: None,
+                before: None,
+                gap: None,
+            });
+        }
+    }
+    for op in ops {
+        apply(&mut text, &op)?;
+    }
+    Ok(text)
+}
+
+/// `text`, a song's file, brought to say `to`: each key that differs [`set`]
+/// to `to`'s, or taken out when `to`'s is what a song without it reads as,
+/// so the rest of the file, its comments and all, stays as written. What a
+/// service that makes a new song from an old one writes. Refused when what
+/// it makes does not read back as `to`.
+pub fn bring(text: &str, to: &Song) -> Result<String, OpError> {
+    let unwritable = |e: serde_json::Error| OpError::Unwritable("song", e.to_string());
+    let was = serde_json::to_value(read(text)?).map_err(unwritable)?;
+    let want = serde_json::to_value(to).map_err(unwritable)?;
+    let none = serde_json::Map::new();
+    let (was, wanted) = (
+        was.as_object().unwrap_or(&none),
+        want.as_object().unwrap_or(&none),
+    );
+    let mut keys: Vec<&String> = was.keys().chain(wanted.keys()).collect();
+    keys.sort();
+    keys.dedup();
+    let mut text = text.to_string();
+    for key in keys {
+        if key == "kind" || was.get(key) == wanted.get(key) {
+            continue;
+        }
+        let value = wanted.get(key).filter(|v| !v.is_null()).cloned();
+        let value = match value {
+            Some(value) if value == default_of::<Song>(&want, key)? => None,
+            value => value,
+        };
+        text = set(&text, key, value)?;
+    }
+    if serde_json::to_value(read(&text)?).map_err(unwritable)? != want {
+        return Err(OpError::NotAsMeant("song"));
+    }
+    Ok(text)
+}
+
+/// What `whole` (a config of type `T`, as JSON) has for `key` when its file
+/// does not write it: its default, or nothing.
+fn default_of<T: Serialize + serde::de::DeserializeOwned>(
+    whole: &serde_json::Value,
+    key: &str,
+) -> Result<serde_json::Value, OpError> {
+    let mut without = whole.clone();
+    if let Some(fields) = without.as_object_mut() {
+        fields.remove(key);
+    }
+    Ok(serde_json::from_value::<T>(without)
+        .ok()
+        .and_then(|read| serde_json::to_value(read).ok())
+        .and_then(|read| read.get(key).cloned())
+        .unwrap_or(serde_json::Value::Null))
+}
+
+/// `text` put as a song's whole file, as a text editor saves it: the text,
+/// when mtrack would take it ([`checked`]), else what is wrong with it.
+pub fn put(text: &str) -> Result<String, Vec<String>> {
+    checked(text).map(|_| text.to_string())
 }
 
 /// `text` read as a song, as mtrack reads one, unchecked: what an editor
@@ -1218,6 +1387,91 @@ palette:
             },
         );
         assert_eq!(gone, "name: x\ntracks: []\n");
+    }
+
+    /// `text`'s song with `change` made to it, as JSON.
+    fn changed(text: &str, change: impl Fn(&mut serde_json::Value)) -> Song {
+        let mut value = serde_json::to_value(read(text).unwrap()).unwrap();
+        change(&mut value);
+        serde_json::from_value(value).unwrap()
+    }
+
+    #[test]
+    fn a_song_brought_to_itself_is_its_text_byte_for_byte() {
+        for text in examples() {
+            assert_eq!(bring(&text, &read(&text).unwrap()).unwrap(), text);
+        }
+    }
+
+    #[test]
+    fn a_song_brought_to_another_changes_only_what_differs() {
+        let to = changed(SONG, |v| {
+            // The chorus moved first, the verse recoloured, a track added,
+            // a palette slot changed and one added, and it loops.
+            let sections = v["sections"].as_array_mut().unwrap();
+            let chorus = sections.remove(2);
+            sections.insert(0, chorus);
+            v["sections"][2]["color"] = serde_json::json!("#000000");
+            v["tracks"]
+                .as_array_mut()
+                .unwrap()
+                .push(serde_json::json!({ "name": "bass", "file": "bass.wav" }));
+            v["palette"]["front"] = serde_json::json!("red");
+            v["palette"]["accent"] = serde_json::json!("blue");
+            v["loop_playback"] = serde_json::json!(true);
+        });
+        let edited = bring(SONG, &to).unwrap();
+        assert_eq!(
+            serde_json::to_value(read(&edited).unwrap()).unwrap(),
+            serde_json::to_value(&to).unwrap()
+        );
+        // What it did not change is as written, comments and all.
+        for kept in [
+            "# The opener.",
+            "file: click.wav # the click",
+            "  # Before the band comes in.\n  - name: intro",
+            "# The light shows.\nlighting:",
+            "  back: blue\n",
+        ] {
+            assert!(edited.contains(kept), "{kept:?} in {edited}");
+        }
+        for text in examples() {
+            let to = changed(&text, |v| {
+                v["name"] = serde_json::json!("Renamed");
+                v["loop_playback"] = serde_json::json!(true);
+            });
+            let edited = bring(&text, &to).unwrap();
+            assert_eq!(read(&edited).unwrap().name(), "Renamed");
+        }
+    }
+
+    #[test]
+    fn a_key_set_as_written_is_written_so_and_a_default_brought_back_is_taken_out() {
+        // A sample as a request names it: written so, not with every
+        // default spelled out.
+        let edited = set(
+            SONG,
+            "samples",
+            Some(serde_json::json!({ "hit": { "file": "hit.wav" } })),
+        )
+        .unwrap();
+        assert!(
+            edited.contains("samples:\n  hit:\n    file: hit.wav\n"),
+            "{edited}"
+        );
+        assert!(!edited.contains("fade_time_ms"), "{edited}");
+        // Looping on, then back to the default: the key goes.
+        let looping = set(SONG, "loop_playback", Some(serde_json::json!(true))).unwrap();
+        let back = bring(&looping, &read(SONG).unwrap()).unwrap();
+        assert_eq!(back, SONG);
+        // A key that is no part of a song is refused.
+        assert!(set(SONG, "nonsense", Some(serde_json::json!(1))).is_err());
+    }
+
+    #[test]
+    fn a_whole_song_put_is_checked_as_mtrack_checks_one() {
+        assert_eq!(put(SONG).unwrap(), SONG);
+        assert!(put("name: \"\"\ntracks: []\n").is_err());
     }
 
     #[test]

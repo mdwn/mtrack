@@ -594,3 +594,100 @@ pub(super) fn set_whole<T: Serialize + serde::de::DeserializeOwned>(
         gap: next_gap,
     })
 }
+
+/// A step that brings a list towards another ([`list_steps`]): at a place
+/// in the list as it is when the step is taken.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Step {
+    /// The entry at this place taken out.
+    Remove(usize),
+    /// The new list's entry `.1` put in at this place.
+    Insert(usize, usize),
+    /// The entry at this place made the new list's entry `.1`.
+    Replace(usize, usize),
+}
+
+/// The steps that bring the list `from` to `to`, in the order they are
+/// taken: the entries the two have in common, in order, are kept (the
+/// longest such run), and of the rest an entry taken out where another is
+/// put in is changed in place, so that what was written above it stays.
+pub(super) fn list_steps<T: PartialEq>(from: &[T], to: &[T]) -> Vec<Step> {
+    let (n, m) = (from.len(), to.len());
+    // The longest common run from each pair of places onward.
+    let mut common = vec![vec![0usize; m + 1]; n + 1];
+    for i in (0..n).rev() {
+        for j in (0..m).rev() {
+            common[i][j] = if from[i] == to[j] {
+                common[i + 1][j + 1] + 1
+            } else {
+                common[i + 1][j].max(common[i][j + 1])
+            };
+        }
+    }
+    let mut steps = Vec::new();
+    let (mut i, mut j, mut at) = (0, 0, 0);
+    while i < n || j < m {
+        if i < n && j < m && from[i] == to[j] {
+            (i, j, at) = (i + 1, j + 1, at + 1);
+        } else if i < n && j < m && common[i + 1][j + 1] == common[i][j] {
+            // Neither kept: the one changed into the other.
+            steps.push(Step::Replace(at, j));
+            (i, j, at) = (i + 1, j + 1, at + 1);
+        } else if j < m && (i == n || common[i][j + 1] >= common[i + 1][j]) {
+            steps.push(Step::Insert(at, j));
+            (j, at) = (j + 1, at + 1);
+        } else {
+            steps.push(Step::Remove(at));
+            i += 1;
+        }
+    }
+    steps
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `from` with `steps` taken.
+    fn take<T: Clone>(from: &[T], to: &[T], steps: &[Step]) -> Vec<T> {
+        let mut list = from.to_vec();
+        for step in steps {
+            match *step {
+                Step::Remove(at) => {
+                    list.remove(at);
+                }
+                Step::Insert(at, j) => list.insert(at, to[j].clone()),
+                Step::Replace(at, j) => list[at] = to[j].clone(),
+            }
+        }
+        list
+    }
+
+    #[test]
+    fn a_lists_steps_bring_it_to_the_other_keeping_what_they_share() {
+        let cases: [(&[char], &[char]); 8] = [
+            (&[], &[]),
+            (&['a', 'b'], &['a', 'b']),
+            (&[], &['a', 'b']),
+            (&['a', 'b'], &[]),
+            (&['a', 'b', 'c'], &['a', 'x', 'c']),
+            (&['a', 'b', 'c'], &['c', 'a', 'b']),
+            (&['a', 'b', 'c', 'd'], &['b', 'd', 'e']),
+            (&['a', 'b'], &['b', 'a']),
+        ];
+        for (from, to) in cases {
+            let steps = list_steps(from, to);
+            assert_eq!(take(from, to, &steps), to, "{from:?} to {to:?}: {steps:?}");
+        }
+        // One changed in place is a change, not a removal and a putting in.
+        assert_eq!(
+            list_steps(&['a', 'b', 'c'], &['a', 'x', 'c']),
+            [Step::Replace(1, 1)]
+        );
+        // What they share is not touched.
+        assert_eq!(
+            list_steps(&['a', 'b', 'c'], &['c', 'a', 'b']),
+            [Step::Insert(0, 0), Step::Remove(3)]
+        );
+    }
+}

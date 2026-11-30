@@ -168,6 +168,70 @@ pub fn apply(text: &mut String, op: &ProfileOp) -> Result<Applied, OpError> {
     })
 }
 
+/// `text`, a hardware profile's file, brought to say `to`, by this module's operations:
+/// each part that differs set whole, or taken out, so the rest of the file,
+/// its comments and all, stays as written. What a service that makes a new
+/// config from an old one writes, so that nothing but these operations
+/// edits it. Refused when what it makes does not read back as `to`.
+pub fn bring(text: &str, to: &Profile) -> Result<String, OpError> {
+    let mut text = text.to_string();
+    let unwritable = |e: serde_json::Error| OpError::Unwritable("profile", e.to_string());
+    let was = serde_json::to_value(read(&text)?).map_err(unwritable)?;
+    let want = serde_json::to_value(to).map_err(unwritable)?;
+    let none = serde_json::Map::new();
+    let (was, wanted) = (
+        was.as_object().unwrap_or(&none),
+        want.as_object().unwrap_or(&none),
+    );
+    let mut keys: Vec<&String> = was.keys().chain(wanted.keys()).collect();
+    keys.sort();
+    keys.dedup();
+    for key in keys {
+        if key == "kind" || was.get(key) == wanted.get(key) {
+            continue;
+        }
+        let part: ProfilePart = serde_json::from_value(serde_json::Value::String(key.clone()))
+            .map_err(|_| OpError::NotAsMeant("profile"))?;
+        apply(
+            &mut text,
+            &ProfileOp::SetPart {
+                part,
+                value: match wanted.get(key).filter(|v| !v.is_null()).cloned() {
+                    // What it reads as unwritten is taken out, not written.
+                    Some(value) if value == default_of(&want, key) => None,
+                    value => value,
+                },
+                text: None,
+                before: None,
+                gap: None,
+            },
+        )?;
+    }
+    if serde_json::to_value(read(&text)?).map_err(unwritable)? != want {
+        return Err(OpError::NotAsMeant("profile"));
+    }
+    Ok(text)
+}
+
+/// What `whole` (as JSON) has for `key` when its file does not write it.
+fn default_of(whole: &serde_json::Value, key: &str) -> serde_json::Value {
+    let mut without = whole.clone();
+    if let Some(fields) = without.as_object_mut() {
+        fields.remove(key);
+    }
+    serde_json::from_value::<Profile>(without)
+        .ok()
+        .and_then(|read| serde_json::to_value(read).ok())
+        .and_then(|read| read.get(key).cloned())
+        .unwrap_or(serde_json::Value::Null)
+}
+
+/// `text` put as a hardware profile's whole file, as a text editor saves it: the text,
+/// when mtrack would take it ([`checked`]), else what is wrong with it.
+pub fn put(text: &str) -> Result<String, Vec<String>> {
+    checked(text).map(|_| text.to_string())
+}
+
 /// `text` read as a hardware profile, as mtrack reads one, unchecked.
 pub fn read(text: &str) -> Result<Profile, OpError> {
     read_as(text).map_err(OpError::Unreadable)
@@ -194,6 +258,32 @@ mod tests {
         apply(&mut back, &applied.inverse).unwrap_or_else(|e| panic!("{:?}: {e}", applied.inverse));
         assert_eq!(back, text, "{op:?}, taken back by {:?}", applied.inverse);
         edited
+    }
+
+    #[test]
+    fn brought_to_another_it_changes_only_what_differs() {
+        let files: Vec<String> = profiles().to_vec();
+        for path in files {
+            let text = std::fs::read_to_string(&path).unwrap();
+            let read = super::read(&text).unwrap();
+            assert_eq!(bring(&text, &read).unwrap(), text, "{path}");
+            let mut value = serde_json::to_value(&read).unwrap();
+            {
+                let v = &mut value;
+                v["hostname"] = serde_json::json!("another-host");
+            }
+            let to: Profile = serde_json::from_value(value).unwrap();
+            let edited = bring(&text, &to).unwrap();
+            assert_eq!(
+                serde_json::to_value(super::read(&edited).unwrap()).unwrap(),
+                serde_json::to_value(&to).unwrap(),
+                "{path}"
+            );
+            // Every comment it had, it has.
+            for line in text.lines().filter(|l| l.trim_start().starts_with('#')) {
+                assert!(edited.contains(line), "{path}: {line:?}");
+            }
+        }
     }
 
     #[test]
