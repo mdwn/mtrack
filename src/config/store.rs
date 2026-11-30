@@ -763,9 +763,7 @@ impl ConfigStore {
         let written = if let Some(dir) = self.directory_profiles(&guard) {
             persist_gains_to_profile_file(&dir, hostname, &gains)
         } else {
-            to_yaml_string(&*guard)
-                .map_err(|e| ConfigError::StoreSerialization(e.to_string()))
-                .and_then(|yaml| staged_write(&self.path, &yaml).map_err(ConfigError::StoreIo))
+            write_config(&self.path, &guard)
         };
         if let Err(e) = written {
             *guard = rollback;
@@ -961,6 +959,28 @@ profiles:
             .build()
             .and_then(|c| c.try_deserialize())
             .unwrap()
+    }
+
+    /// A write changes only what it changes: the rest of the file, its
+    /// comments with it, is as it was written, as mtrack-core's operations
+    /// bring it (decision 0402 of the mtrack hub). It was rewritten whole.
+    #[tokio::test]
+    async fn a_write_keeps_the_rest_of_the_file_and_its_comments() {
+        let yaml = "# Where the songs are.\nsongs: songs # beside this file\n\n# The set we open with.\nactive_playlist: playlist\n";
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.yaml");
+        std::fs::write(&path, yaml).unwrap();
+        let player = Player::deserialize(&path).unwrap();
+        let store = ConfigStore::new(player, path.clone());
+        store
+            .set_active_playlist("Brimming Horn".to_string())
+            .await
+            .unwrap();
+        let written = std::fs::read_to_string(&path).unwrap();
+        assert_eq!(
+            written,
+            "# Where the songs are.\nsongs: songs # beside this file\n\n# The set we open with.\nactive_playlist: Brimming Horn\n"
+        );
     }
 
     /// A subsystem update must reach the profile that owns the setting, not the

@@ -357,7 +357,7 @@ pub async fn start(
                     annotate_write(crate::util::WriteTarget::Directory(&config_dir), e)
                 })?;
             }
-            let yaml = crate::util::to_yaml_string(&default_config)?;
+            let yaml = mtrack_core::edit::config::new_file(&default_config)?;
             crate::util::write_file(player_path, yaml.as_bytes())
                 .map_err(|e| annotate_write(crate::util::WriteTarget::File(player_path), e))?;
             default_config

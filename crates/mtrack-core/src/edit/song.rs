@@ -471,9 +471,20 @@ pub fn set(
                 other.to_string(),
             ))
             .map_err(|_| OpError::NotASetting("song", format!("{other:?} is no part of a song")))?;
+            // A list written an entry a line, changed entry by entry: those
+            // it keeps stay as written, comments and all.
+            let written = written.map(str::to_string).or_else(|| {
+                let old = serde_json::to_value(&from)
+                    .ok()?
+                    .get(other)?
+                    .as_array()?
+                    .clone();
+                let new = value.as_ref()?.as_array()?.clone();
+                list_written(&text, other, &old, &new)
+            });
             ops.push(SongOp::SetPart {
                 part,
-                text: value.as_ref().and(written.map(str::to_string)),
+                text: value.as_ref().and(written),
                 value,
                 before: None,
                 gap: None,
@@ -484,6 +495,32 @@ pub fn set(
         apply(&mut text, &op)?;
     }
     Ok(text)
+}
+
+/// The list `key` of `text`, written an entry a line, as it would be with
+/// `old`'s entries changed, put in and taken out to make `new`'s, its key and
+/// all: what [`set`] writes a list as, so the entries it keeps stay as
+/// written. `None` when the list is not written so.
+fn list_written(
+    text: &str,
+    key: &str,
+    old: &[serde_json::Value],
+    new: &[serde_json::Value],
+) -> Option<String> {
+    let mut scratch = text.to_string();
+    for step in list_steps(old, new) {
+        scratch = match step {
+            Step::Remove(at) => remove_entry(&scratch, key, Kind::Sequence, at)?.0,
+            Step::Insert(at, j) => {
+                insert_entry(&scratch, key, Kind::Sequence, at, &item_text(&new[j]).ok()?)?
+            }
+            Step::Replace(at, j) => {
+                replace_entry(&scratch, key, Kind::Sequence, at, &item_text(&new[j]).ok()?)?.0
+            }
+        };
+    }
+    let block = blocks(&scratch).into_iter().find(|b| b.key == key)?;
+    Some(scratch[block.span].to_string())
 }
 
 /// `text`, a song's file, brought to say `to`: each key that differs [`set`]

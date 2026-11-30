@@ -44,3 +44,6 @@ pub mod tui;
 pub mod verify;
 pub use mtrack_core::{playlist, position, song_cache, tempo, util};
 pub mod webui;
+
+#[cfg(test)]
+mod edit_guard;

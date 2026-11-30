@@ -367,7 +367,6 @@ pub(crate) async fn save(
         ));
     }
 
-
     // Before `profile_path`, which canonicalizes the directory and fails if
     // it is missing -- a creation after that call can never run.
     let profiles_dir = ensure_dir(profiles_dir, project).await?;
