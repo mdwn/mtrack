@@ -461,6 +461,13 @@ impl Player {
 
                     match auto_play {
                         Some(gap) => player.schedule_auto_play(gap),
+                        // A song that failed stopped every output: as at a
+                        // stop, the stage goes dark with no ambient to go
+                        // to. One that ended holds its look.
+                        None if !succeeded => {
+                            player.stopped_ambient(true);
+                            player.reload_deferred_hardware();
+                        }
                         None => {
                             player.idle_ambient(true);
                             player.reload_deferred_hardware();
@@ -784,8 +791,9 @@ impl Player {
         }
         // Stopped, or a stop after a pause: between songs either way. A cut
         // ending is "now": ambient comes in at once, over its lights going
-        // dark, rather than after the rest of its delay.
-        self.idle_ambient(!ending);
+        // dark, rather than after the rest of its delay. With no ambient,
+        // the stage goes dark rather than holding the stopped song.
+        self.stopped_ambient(!ending);
         self.reload_deferred_hardware();
         song
     }
@@ -955,12 +963,21 @@ impl Player {
     /// delay is up (`hold`) or at once.
     pub(super) fn idle_ambient(&self, hold: bool) {
         let past_last_entry = self.transport.lock().past_last_entry;
-        self.idle_ambient_at(hold, past_last_entry);
+        self.idle_ambient_at(hold, past_last_entry, false);
     }
 
-    /// [`Player::idle_ambient`] with the transport's `past_last_entry` read
-    /// already, for a caller holding the transport lock.
-    fn idle_ambient_at(&self, hold: bool, past_last_entry: bool) {
+    /// The player has stopped, by a stop or because an output failed: as
+    /// [`Player::idle_ambient`], but with no ambient light the stage goes
+    /// dark rather than holding the stopped song's look.
+    pub(super) fn stopped_ambient(&self, hold: bool) {
+        let past_last_entry = self.transport.lock().past_last_entry;
+        self.idle_ambient_at(hold, past_last_entry, true);
+    }
+
+    /// [`Player::idle_ambient`] (or, `stopped`, [`Player::stopped_ambient`])
+    /// with the transport's `past_last_entry` read already, for a caller
+    /// holding the transport lock.
+    fn idle_ambient_at(&self, hold: bool, past_last_entry: bool, stopped: bool) {
         let dmx_engine = self.hardware.read().dmx_engine.clone();
         if let Some(dmx_engine) = dmx_engine {
             // An engine new since the mode was set (a hardware reload) takes
@@ -970,7 +987,11 @@ impl Player {
                 dmx_engine.set_ambient_mode(mode);
             }
             let ambient = self.waiting_ambient(past_last_entry);
-            dmx_engine.idle_ambient(ambient.as_ref(), hold);
+            if stopped {
+                dmx_engine.stop_ambient(ambient.as_ref(), hold);
+            } else {
+                dmx_engine.idle_ambient(ambient.as_ref(), hold);
+            }
         }
     }
 
@@ -1015,7 +1036,7 @@ impl Player {
             // lights start -- between the look and the dark.
             let transport = self.transport.lock();
             if transport.auto_play.waiting.is_some() {
-                self.idle_ambient_at(true, transport.past_last_entry);
+                self.idle_ambient_at(true, transport.past_last_entry, false);
             }
         }
     }

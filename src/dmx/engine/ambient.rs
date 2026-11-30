@@ -351,6 +351,20 @@ impl Engine {
         }
     }
 
+    /// The player stopped, by a stop or because an output failed and every
+    /// output stopped with it: ambient light as [`Engine::idle_ambient`],
+    /// but with none to go to, the stage goes dark over the default fade
+    /// rather than holding the stopped song's look (design/audit.md, #840).
+    /// A song that ends by itself holds its last frame, as before.
+    pub fn stop_ambient(&self, playlist: Option<&PlaylistAmbient>, hold: bool) {
+        self.idle_ambient(playlist, hold);
+        let rebuilding = self.rebuilding();
+        let mut state = self.ambient.lock();
+        if state.mode == AmbientMode::Auto && state.phase == Phase::Off && state.ambient.is_none() {
+            self.darken_stage(&rebuilding, &mut state, fade_out(None));
+        }
+    }
+
     /// A stop, pause or seek cuts a loop break's fade short: the looping
     /// song's lights go the rest of the way out over ambient's `fade_out`,
     /// if that is sooner, rather than holding what they lit that nothing
@@ -968,6 +982,34 @@ mod tests {
         assert_eq!(engine.ambient_status().unwrap().state, "pending");
         assert_eq!(tick(&engine), (255.0, 0.0, 0.0));
         sleep(Duration::from_millis(1100));
+        assert_eq!(tick(&engine), (0.0, 0.0, 255.0));
+        Ok(())
+    }
+
+    #[test]
+    fn a_stop_with_no_ambient_goes_dark_and_an_end_holds() -> Result<(), Box<dyn Error>> {
+        let none = config::ambient::PlaylistAmbient::Off;
+        let (_dir, engine) = ambient_engine(BLUE, ("0s", "0s", "0s"))?;
+        start_song(&engine, RED);
+        song_frame(&engine, 1.0);
+        engine.stop_lighting_timeline();
+        // A song that ends by itself, with no ambient, holds its look.
+        engine.idle_ambient(Some(&none), true);
+        assert_eq!(tick(&engine), (255.0, 0.0, 0.0));
+
+        start_song(&engine, RED);
+        song_frame(&engine, 1.0);
+        engine.stop_lighting_timeline();
+        // A stop goes dark over the default fade.
+        engine.stop_ambient(Some(&none), true);
+        sleep(config::ambient::DEFAULT_AMBIENT_FADE_OUT + Duration::from_millis(200));
+        assert_eq!(tick(&engine), (0.0, 0.0, 0.0), "dark, not the stopped song");
+
+        // With ambient light to go to, a stop goes to it.
+        start_song(&engine, RED);
+        song_frame(&engine, 1.0);
+        engine.stop_lighting_timeline();
+        engine.stop_ambient(None, false);
         assert_eq!(tick(&engine), (0.0, 0.0, 255.0));
         Ok(())
     }
