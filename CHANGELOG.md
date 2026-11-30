@@ -17,12 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   inverse. `checked` reads and validates each as mtrack does. Each part enum lists its parts
   (`ALL`).
 
-### Fixed
-
-- **A part of a config file taken out and put back lands where it was**: the inverse of taking out
-  a whole part (a song's tempo map or other part, a playlist's ambient light) carries how many lines
-  it was from the part after it (`gap`), so it comes back on its own side of a comment paragraph
-  set apart from it by blank lines, rather than just above the next part's comments.
+- **A song's tempo guess in mtrack-core**: `audio::midi_tempo` and `audio::guessed_tempo` move from
+  the player into mtrack-core, and `midi_tempo::guess_for_song` is the rule the web UI's tempo
+  guess follows (the song's MIDI tempo events, aligned to its click, else its beat grid), for any
+  editor to suggest a song's `tempo:` with. The player re-exports both as before.
 
 - **A song's tracks and the rest of its settings as operations**: `edit::song`'s `insert_track`,
   `remove_track` and `replace_track` add, take out and change a track among the song's, as a
@@ -657,6 +655,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   another song's, and a beat grid with too few beats to guess from are `FAILED_PRECONDITION` (409
   and 422). The routes had no version to check and the RPCs add none: the last save wins, as it
   did. See [gRPC](docs/src/interfaces/grpc.md).
+
+### Fixed
+
+- **A part of a config file taken out and put back lands where it was**: the inverse of taking out
+  a whole part (a song's tempo map or other part, a playlist's ambient light) carries how many lines
+  it was from the part after it (`gap`), so it comes back on its own side of a comment paragraph
+  set apart from it by blank lines, rather than just above the next part's comments.
 
 ## [0.18.5] - 2026-11-25
 
