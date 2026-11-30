@@ -1333,16 +1333,18 @@ mod run_playback_tests {
         // machine could hold the thread past any bound on lateness.
         let time = VirtualTime::new(&[], 1);
         let loop_break = AtomicBool::new(false);
-        let wall = WallOnly {
+        let wall = SetsAt {
             time: &time,
-            break_at: 1.65,
-            loop_break: &loop_break,
+            audio: false,
+            at: 1.65,
+            flag: &loop_break,
         };
         let sent = play_streams_on(
             &wall,
             &make_events(&[0, 300, 900]),
             &loop_break,
             passes(&[600, 1_200], 600, 400),
+            None,
         );
 
         // Pass 0 at 0, pass 1 at 0.6, pass 2 at 1.2: the first pass's
@@ -1379,16 +1381,18 @@ mod run_playback_tests {
         // tells a late pass from a wrong one.
         let time = VirtualTime::new(&[], 1);
         let loop_break = AtomicBool::new(false);
-        let wall = WallOnly {
+        let wall = SetsAt {
             time: &time,
-            break_at: 1.25,
-            loop_break: &loop_break,
+            audio: false,
+            at: 1.25,
+            flag: &loop_break,
         };
         let sent = play_streams_on(
             &wall,
             &make_events(&[0, 100]),
             &loop_break,
             passes(&[500, 1_000], 500, 0),
+            None,
         );
 
         let expected = [
@@ -1408,38 +1412,47 @@ mod run_playback_tests {
         }
     }
 
-    /// [`VirtualTime`] on a rig with no audio device (its wall clock
-    /// alone), breaking the loop once it reads `break_at`.
-    struct WallOnly<'a> {
+    /// [`VirtualTime`], which sets `flag` once its wall clock reads `at`:
+    /// a loop broken, or the beat clock's Start sent, at a chosen moment.
+    /// With `audio` the device's counter is read as on a rig; without, the
+    /// notes keep to the wall clock alone.
+    struct SetsAt<'a> {
         time: &'a VirtualTime,
-        break_at: f64,
-        loop_break: &'a AtomicBool,
+        audio: bool,
+        at: f64,
+        flag: &'a AtomicBool,
     }
 
-    impl NoteTime for WallOnly<'_> {
+    impl NoteTime for SetsAt<'_> {
         fn wall(&self) -> f64 {
             self.time.wall()
         }
 
         fn reading(&self) -> Option<f64> {
-            None
+            if self.audio {
+                self.time.reading()
+            } else {
+                None
+            }
         }
 
         fn sleep(&self, length: Duration, precise: bool) {
             self.time.sleep(length, precise);
-            if self.wall() >= self.break_at {
-                self.loop_break.store(true, Ordering::Relaxed);
+            if self.wall() >= self.at {
+                self.flag.store(true, Ordering::Release);
             }
         }
     }
 
-    /// Plays `midi` on `time`, following `jumps` until `loop_break`; each
-    /// note on with when it went out (seconds) and its key.
+    /// Plays `midi` on `time`, following `jumps` until `loop_break`, the
+    /// first note waiting for `transport` if given; each note on with when
+    /// it went out (seconds) and its key.
     fn play_streams_on(
         time: &(dyn NoteTime + Sync),
         midi: &crate::midi::playback::PrecomputedMidi,
         loop_break: &AtomicBool,
         jumps: Arc<crate::playsync::SectionJumpLog>,
+        transport: Option<&AtomicBool>,
     ) -> Vec<(f64, u8)> {
         struct Sender<'a>(&'a (dyn NoteTime + Sync), Vec<(f64, u8)>);
         impl MidiSender for Sender<'_> {
@@ -1461,7 +1474,7 @@ mod run_playback_tests {
                 exclude_channels: &HashSet::new(),
                 time,
                 delay: Duration::ZERO,
-                transport: None,
+                transport,
             },
             &mut crate::playsync::JumpCursor::new(jumps),
             &mut sender,
@@ -3130,45 +3143,73 @@ mod run_playback_tests {
             // Generous for a loaded machine, whose threads can wake tens of
             // milliseconds late: the note's time itself (it was 26ms late)
             // is tested in virtual time, in
-            // notes_follow_a_jittery_audio_clock_running_slow_or_fast. The
-            // order cannot flake: the note waits for Start to have gone.
-            assert!(note >= start, "{rate}x: the note went before Start");
-            assert!(
-                note - start < Duration::from_millis(100),
-                "{rate}x: the note went {:?} after Start",
+            // notes_follow_a_jittery_audio_clock_running_slow_or_fast. Nor is
+            // the order asserted here: the note waits for Start only
+            // TRANSPORT_WAIT, so a beat clock thread woken later than that
+            // lets it go first. The order is tested in virtual time, in
+            // notes_wait_for_the_beat_clocks_start.
+            let apart = if note >= start {
                 note - start
+            } else {
+                start - note
+            };
+            assert!(
+                apart < Duration::from_millis(100),
+                "{rate}x: the note went {apart:?} from Start"
             );
         }
     }
 
-    /// A note due with the beat clock's Start goes out after it: the
-    /// notes wait for the beat clock to send it (here 8ms late).
+    /// Notes due before the beat clock's Start wait for it: sent 8ms after
+    /// they are due, every one goes out after it, the first at once. In
+    /// virtual time, where Start comes exactly when chosen: a thread
+    /// standing in for the beat clock could wake later than the wait lasts.
     #[test]
     fn notes_wait_for_the_beat_clocks_start() {
-        let transport = Arc::new(AtomicBool::new(false));
-        let set_at = Arc::new(parking_lot::Mutex::new(None));
-        let setter = thread::spawn({
-            let transport = transport.clone();
-            let set_at = set_at.clone();
-            move || {
-                // The notes are due 20ms in: Start comes 8ms after.
-                std::thread::sleep(Duration::from_millis(28));
-                *set_at.lock() = Some(std::time::Instant::now());
-                transport.store(true, Ordering::Release);
-            }
-        });
-        let callbacks = callbacks(1.0, 1024, 0.0, false, 0.0, 1.0);
-        let (_, sent) = play_on_audio(
-            callbacks,
-            1024,
-            &[0, 0, 5],
-            Some(transport),
+        let time = VirtualTime::new(&callbacks(1.0, 1024, 0.0, false, 0.0, 1.0), 1024);
+        let transport = AtomicBool::new(false);
+        let start = SetsAt {
+            time: &time,
+            audio: true,
+            at: 0.008,
+            flag: &transport,
+        };
+        let sent = play_streams_on(
+            &start,
+            &make_events(&[0, 0, 5]),
+            &AtomicBool::new(false),
             passes(&[], 0, 0),
+            Some(&transport),
         );
-        assert_eq!(sent.len(), 3);
-        setter.join().unwrap();
-        let set_at = set_at.lock().expect("never set");
-        assert!(sent.iter().all(|sent| *sent >= set_at));
+        assert_eq!(sent.len(), 3, "{sent:?}");
+        assert!(sent.iter().all(|(at, _)| *at >= 0.008), "{sent:?}");
+        assert!(sent[0].0 < 0.009, "{sent:?}");
+    }
+
+    /// A Start that never comes holds the notes back for the wait only:
+    /// they go out TRANSPORT_WAIT after they are due, not never.
+    #[test]
+    fn notes_go_without_a_start_that_never_comes() {
+        let time = VirtualTime::new(&callbacks(1.0, 1024, 0.0, false, 0.0, 1.0), 1024);
+        let transport = AtomicBool::new(false);
+        let never = SetsAt {
+            time: &time,
+            audio: true,
+            at: f64::INFINITY,
+            flag: &AtomicBool::new(false),
+        };
+        let sent = play_streams_on(
+            &never,
+            &make_events(&[0, 100]),
+            &AtomicBool::new(false),
+            passes(&[], 0, 0),
+            Some(&transport),
+        );
+        let wait = super::notes::TRANSPORT_WAIT.as_secs_f64();
+        assert_eq!(sent.len(), 2, "{sent:?}");
+        assert!((sent[0].0 - wait).abs() < 0.001, "{sent:?}");
+        // Only the first note waits: the next keeps its own time.
+        assert!((sent[1].0 - 0.1).abs() < 0.001, "{sent:?}");
     }
 
     /// The beat clock's sender says so once it has sent Start or
