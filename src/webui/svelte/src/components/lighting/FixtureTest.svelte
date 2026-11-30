@@ -372,9 +372,9 @@
   <summary class="ftest__summary">
     <span class="ftest__title">{$t("lighting.test.title")}</span>
     {#if live}
-      <span class="badge ftest__badge" data-testid="ftest-live-badge"
-        >{$t("lighting.test.liveBadge")}</span
-      >
+      <span class="badge ftest__badge" data-testid="ftest-live-badge">
+        {$t("lighting.test.liveBadge")}
+      </span>
     {/if}
   </summary>
 
@@ -395,16 +395,18 @@
         >
           <p>{$t(`lighting.test.unavailable.${unavailable}`)}</p>
           {#if unavailable === "locked"}
-            <button class="btn btn-sm" type="button" onclick={unlock}
-              >{$t("lighting.test.unlock")}</button
-            >
+            <button class="btn btn-sm" type="button" onclick={unlock}>
+              {$t("lighting.test.unlock")}
+            </button>
           {:else if unavailable === "no_dmx" || unavailable === "no_universes"}
             <a
               class="btn btn-sm"
               href={profileName
                 ? `#/config/${encodeURIComponent(profileName)}/lighting`
-                : "#/config"}>{$t("lighting.test.setUpDmx")}</a
+                : "#/config"}
             >
+              {$t("lighting.test.setUpDmx")}
+            </a>
           {/if}
         </div>
       {/if}
@@ -421,13 +423,11 @@
               data-testid="ftest-mode"
             >
               {#each options.modes as m (m.name)}
-                <option value={m.name} disabled={!m.drivable}
-                  >{m.name} — {$t("lighting.test.channelCount", {
+                <option value={m.name} disabled={!m.drivable}>
+                  {m.name} — {$t("lighting.test.channelCount", {
                     values: { count: m.footprint },
-                  })}{m.drivable
-                    ? ""
-                    : ` (${$t("lighting.test.cannotDrive")})`}</option
-                >
+                  })}{m.drivable ? "" : ` (${$t("lighting.test.cannotDrive")})`}
+                </option>
               {/each}
             </select>
           </div>
@@ -442,20 +442,20 @@
               data-testid="ftest-universe"
             >
               {#each options.universes as u (u.universe)}
-                <option value={u.universe}
-                  >{u.universe} · {u.name}{u.patched === false
+                <option value={u.universe}>
+                  {u.universe} · {u.name}{u.patched === false
                     ? ` — ${$t("lighting.test.unpatchedShort")}`
-                    : ""}</option
-                >
+                    : ""}
+                </option>
               {/each}
             </select>
           {:else}
             <p class="ftest__quiet">{$t("lighting.test.noUniverses")}</p>
           {/if}
           {#if chosenUniverse?.patched === false}
-            <span class="field-hint ftest__warn" data-testid="ftest-unpatched"
-              >{$t("lighting.test.unpatched")}</span
-            >
+            <span class="field-hint ftest__warn" data-testid="ftest-unpatched">
+              {$t("lighting.test.unpatched")}
+            </span>
           {/if}
         </div>
         <div class="field">
@@ -473,13 +473,13 @@
               if (Number.isFinite(v) && v >= 1) address = Math.round(v);
             }}
           />
-          <span class="field-hint" data-testid="ftest-span"
-            >{footprint > 1
+          <span class="field-hint" data-testid="ftest-span">
+            {footprint > 1
               ? $t("lighting.test.span", {
                   values: { from: address, to: last },
                 })
-              : $t("lighting.test.spanOne", { values: { at: address } })}</span
-          >
+              : $t("lighting.test.spanOne", { values: { at: address } })}
+          </span>
         </div>
       </div>
 
@@ -497,17 +497,19 @@
           <span>{$t("lighting.test.send")}</span>
         </label>
         {#if live}
-          <span class="ftest__live" role="status" data-testid="ftest-live"
-            >{$t("lighting.test.live", {
+          <span class="ftest__live" role="status" data-testid="ftest-live">
+            {$t("lighting.test.live", {
               values: { universe: universe ?? "", from: address, to: last },
-            })}</span
-          >
+            })}
+          </span>
           <button
             class="btn btn-sm btn-danger"
             type="button"
             data-testid="ftest-stop"
-            onclick={stop}>{$t("lighting.test.stop")}</button
+            onclick={stop}
           >
+            {$t("lighting.test.stop")}
+          </button>
         {:else if ready}
           <span class="field-hint">{$t("lighting.test.sendHint")}</span>
         {/if}
@@ -541,15 +543,19 @@
                     if (!mode?.controls?.color) setValue("dimmer", 1);
                     else setColor(hex);
                   }
-                }}>{$t(`lighting.test.swatch.${key}`)}</button
+                }}
               >
+                {$t(`lighting.test.swatch.${key}`)}
+              </button>
             {/each}
             <button
               class="btn btn-sm"
               type="button"
               data-testid="ftest-blackout"
-              onclick={blackout}>{$t("lighting.test.blackout")}</button
+              onclick={blackout}
             >
+              {$t("lighting.test.blackout")}
+            </button>
           </div>
 
           <div class="ftest__row" class:ftest__row--off={!mode.controls.color}>
@@ -584,13 +590,13 @@
                     Number((e.currentTarget as HTMLInputElement).value) / 100,
                   )}
               />
-              <span class="ftest__value"
-                >{Math.round(controls.dimmer * 100)}%</span
-              >
+              <span class="ftest__value">
+                {Math.round(controls.dimmer * 100)}%
+              </span>
               {#if mode.controls.dimmer === "folded"}
-                <span class="field-hint"
-                  >{$t("lighting.test.dimmerFolded")}</span
-                >
+                <span class="field-hint">
+                  {$t("lighting.test.dimmerFolded")}
+                </span>
               {/if}
             {:else}
               <span class="ftest__na">{$t("lighting.test.notInMode")}</span>
@@ -633,17 +639,17 @@
                     Number((e.currentTarget as HTMLInputElement).value),
                   )}
               />
-              <span class="ftest__value"
-                >{controls.strobe === null
+              <span class="ftest__value">
+                {controls.strobe === null
                   ? $t("lighting.test.strobeOff")
                   : $t("lighting.test.hz", {
                       values: { hz: controls.strobe },
-                    })}</span
-              >
+                    })}
+              </span>
             {:else}
-              <span class="ftest__na" data-testid="ftest-strobe-na"
-                >{$t("lighting.test.notInMode")}</span
-              >
+              <span class="ftest__na" data-testid="ftest-strobe-na">
+                {$t("lighting.test.notInMode")}
+              </span>
             {/if}
           </div>
 
@@ -663,9 +669,9 @@
                     Number((e.currentTarget as HTMLInputElement).value) / 100,
                   )}
               />
-              <span class="ftest__value"
-                >{Math.round((controls.levels[level] ?? 0) * 100)}%</span
-              >
+              <span class="ftest__value">
+                {Math.round((controls.levels[level] ?? 0) * 100)}%
+              </span>
             </div>
           {/each}
 
@@ -725,9 +731,9 @@
                   {$t("lighting.test.help.unpatched", {
                     values: { universe: universe ?? "" },
                   })}
-                  <a href={oladUrl} target="_blank" rel="noopener"
-                    >{$t("lighting.test.help.openOlad")}</a
-                  >
+                  <a href={oladUrl} target="_blank" rel="noopener">
+                    {$t("lighting.test.help.openOlad")}
+                  </a>
                 </li>
               {/if}
               <li data-testid="ftest-cause-address">
@@ -806,16 +812,17 @@
                   </td>
                   <td>
                     {#if manual}
-                      <span class="badge" data-testid="ftest-raw-manual"
-                        >{$t("lighting.test.raw.manual")}</span
-                      >
+                      <span class="badge" data-testid="ftest-raw-manual">
+                        {$t("lighting.test.raw.manual")}
+                      </span>
                       <button
                         class="btn btn-sm"
                         type="button"
                         data-testid="ftest-raw-reset"
                         onclick={() => resetRaw(ch.offset)}
-                        >{$t("lighting.test.raw.reset")}</button
                       >
+                        {$t("lighting.test.raw.reset")}
+                      </button>
                     {/if}
                   </td>
                 </tr>

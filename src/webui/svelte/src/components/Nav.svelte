@@ -100,8 +100,10 @@
       stroke="currentColor"
       stroke-width="1.7"
       stroke-linecap="round"
-      stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h16" /></svg
+      stroke-linejoin="round"
     >
+      <path d="M4 7h16M4 12h16M4 17h16" />
+    </svg>
   </button>
   <a class="topnav__brand" href="#/">
     <BrandMark />
@@ -135,19 +137,19 @@
           aria-hidden="true"
         >
           {#if $playbackStore.is_playing}
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"
-              ><rect x="6" y="5" width="4" height="14" rx="1" /><rect
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor">
+              <rect x="6" y="5" width="4" height="14" rx="1" /><rect
                 x="14"
                 y="5"
                 width="4"
                 height="14"
                 rx="1"
-              /></svg
-            >
+              />
+            </svg>
           {:else}
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"
-              ><path d="M8 5v14l11-7z" /></svg
-            >
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M8 5v14l11-7z" />
+            </svg>
           {/if}
         </span>
         <span class="topnav__transport-song">{$playbackStore.song_name}</span>
@@ -170,10 +172,11 @@
           stroke-width="1.7"
           stroke-linecap="round"
           stroke-linejoin="round"
-          ><circle cx="12" cy="12" r="4" /><path
-            d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"
-          /></svg
         >
+          <circle cx="12" cy="12" r="4" /><path
+            d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"
+          />
+        </svg>
       {:else if $themeChoice === "dark"}
         <!-- Moon -->
         <svg
@@ -185,8 +188,9 @@
           stroke-width="1.7"
           stroke-linecap="round"
           stroke-linejoin="round"
-          ><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" /></svg
         >
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+        </svg>
       {:else}
         <!-- Half (system) -->
         <svg
@@ -198,11 +202,12 @@
           stroke-width="1.7"
           stroke-linecap="round"
           stroke-linejoin="round"
-          ><circle cx="12" cy="12" r="9" /><path
+        >
+          <circle cx="12" cy="12" r="9" /><path
             d="M12 3v18"
             stroke-linecap="round"
-          /><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" /></svg
-        >
+          /><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" />
+        </svg>
       {/if}
     </button>
     <button
@@ -227,10 +232,11 @@
           stroke-width="2"
           stroke-linecap="round"
           stroke-linejoin="round"
-          ><rect x="5" y="11" width="14" height="10" rx="2" /><path
-            d="M8 11V8a4 4 0 0 1 8 0v3"
-          /></svg
         >
+          <rect x="5" y="11" width="14" height="10" rx="2" /><path
+            d="M8 11V8a4 4 0 0 1 8 0v3"
+          />
+        </svg>
       {:else}
         <svg
           width="14"
@@ -241,10 +247,11 @@
           stroke-width="2"
           stroke-linecap="round"
           stroke-linejoin="round"
-          ><rect x="5" y="11" width="14" height="10" rx="2" /><path
-            d="M8 11V8a4 4 0 0 1 7.8-1"
-          /></svg
         >
+          <rect x="5" y="11" width="14" height="10" rx="2" /><path
+            d="M8 11V8a4 4 0 0 1 7.8-1"
+          />
+        </svg>
       {/if}
     </button>
     <a
@@ -312,8 +319,10 @@
       class="btn btn-sm update-banner__reload"
       type="button"
       data-testid="ui-updated-reload"
-      onclick={() => location.reload()}>{$t("nav.uiUpdatedReload")}</button
+      onclick={() => location.reload()}
     >
+      {$t("nav.uiUpdatedReload")}
+    </button>
   </div>
 {/if}
 

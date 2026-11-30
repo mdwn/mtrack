@@ -198,9 +198,9 @@
       {:else if renderer === "loading"}
         <span>{$t("common.loading")}</span>
       {:else}
-        <span data-testid="ft-viewer-none"
-          >{$t("lighting.gdtfDetails.noModel")}</span
-        >
+        <span data-testid="ft-viewer-none">
+          {$t("lighting.gdtfDetails.noModel")}
+        </span>
       {/if}
     </div>
   {/if}

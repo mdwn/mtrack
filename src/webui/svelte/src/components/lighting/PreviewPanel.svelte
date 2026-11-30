@@ -202,8 +202,10 @@
                     style:left="{seg.start}%"
                     style:width="{seg.width}%"
                     style:--section={seg.color}
-                    title={seg.name}>{seg.name}</span
+                    title={seg.name}
                   >
+                    {seg.name}
+                  </span>
                 {/each}
               </div>
             {/if}
@@ -224,8 +226,9 @@
             class="preview__clock"
             for="preview-time"
             data-testid="preview-clock"
-            >{rules.clock(time, 1)} / {rules.clock(duration, 0)}</output
           >
+            {rules.clock(time, 1)} / {rules.clock(duration, 0)}
+          </output>
         </div>
       </div>
     </div>
@@ -250,10 +253,11 @@
             <ul class="preview__activity" data-testid="preview-activity">
               {#each activity as row (row.group)}
                 <li>
-                  <strong>{row.group}</strong
-                  >{#each row.effects as effect, i (i)}
-                    <span class="preview__effect"
-                      >{i === 0 ? ": " : "; "}{$t("preview.effect", {
+                  <strong>
+                    {row.group}
+                  </strong>{#each row.effects as effect, i (i)}
+                    <span class="preview__effect">
+                      {i === 0 ? ": " : "; "}{$t("preview.effect", {
                         values: {
                           kind: $t(`preview.kind.${effect.kind}`, {
                             default: effect.kind.toLowerCase(),
@@ -262,8 +266,8 @@
                           elapsed: effect.elapsed.toFixed(1),
                           duration: effect.duration.toFixed(1),
                         },
-                      })}</span
-                    >
+                      })}
+                    </span>
                   {/each}
                 </li>
               {/each}
@@ -281,11 +285,11 @@
             </p>
           {:else}
             <details>
-              <summary data-testid="preview-untouched-count"
-                >{$t("preview.untouchedCount", {
+              <summary data-testid="preview-untouched-count">
+                {$t("preview.untouchedCount", {
                   values: { count: untouched.length },
-                })}</summary
-              >
+                })}
+              </summary>
               <p class="preview__names" data-testid="preview-untouched-names">
                 {untouched.join(", ")}
               </p>
@@ -297,8 +301,10 @@
         <a
           class="btn btn-sm preview__open"
           data-testid="preview-open-timeline"
-          href={timelineLink(songName, time)}>{$t("preview.openTimeline")}</a
+          href={timelineLink(songName, time)}
         >
+          {$t("preview.openTimeline")}
+        </a>
       </div>
     {/if}
   {/if}

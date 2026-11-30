@@ -351,9 +351,9 @@
       </span>
       <div class="field-row-2">
         <div class="field">
-          <label for="lighting-fixture-types-dir"
-            >{$t("lighting.fixtureTypesDir")}</label
-          >
+          <label for="lighting-fixture-types-dir">
+            {$t("lighting.fixtureTypesDir")}
+          </label>
           <input
             id="lighting-fixture-types-dir"
             class="input"
@@ -387,16 +387,16 @@
 
     <!-- Current Venue -->
     <div class="field">
-      <label for="lighting-venue"
-        >{$t("lighting.currentVenue")}<Tooltip
+      <label for="lighting-venue">
+        {$t("lighting.currentVenue")}<Tooltip
           text={$t("tooltips.lighting.currentVenue")}
-        /></label
-      >
+        />
+      </label>
       {#if !venuesLoaded}
         <select id="lighting-venue" class="input" disabled>
-          <option value={lighting.current_venue ?? ""}
-            >{lighting.current_venue ?? $t("lighting.noneVenue")}</option
-          >
+          <option value={lighting.current_venue ?? ""}>
+            {lighting.current_venue ?? $t("lighting.noneVenue")}
+          </option>
         </select>
       {:else if venueNames.length > 0}
         <select
@@ -437,19 +437,21 @@
           class="btn btn-sm"
           onclick={addLayer}
           disabled={layerList.length >= MAX_LAYERS}
-          data-testid="layer-add">{$t("common.add")}</button
+          data-testid="layer-add"
         >
+          {$t("common.add")}
+        </button>
       </div>
       <span class="field-hint">{$t("lighting.layersHint")}</span>
       {#each layerRows as row, position (row.index)}
         <div class="layer-row" data-testid="layer-row">
-          <span class="layer-place"
-            >{position === 0
+          <span class="layer-place">
+            {position === 0
               ? $t("lighting.layerTop")
               : row.index === 0
                 ? $t("lighting.layerBottom")
-                : ""}</span
-          >
+                : ""}
+          </span>
           <input
             class="input layer-name"
             aria-label={$t("lighting.layerName")}
@@ -466,22 +468,28 @@
             title={$t("lighting.layerMoveUp")}
             aria-label={$t("lighting.layerMoveUp")}
             disabled={row.index === layerList.length - 1}
-            onclick={() => moveLayer(row.index, 1)}>&#9650;</button
+            onclick={() => moveLayer(row.index, 1)}
           >
+            &#9650;
+          </button>
           <button
             class="btn btn-sm"
             title={$t("lighting.layerMoveDown")}
             aria-label={$t("lighting.layerMoveDown")}
             disabled={row.index === 0}
-            onclick={() => moveLayer(row.index, -1)}>&#9660;</button
+            onclick={() => moveLayer(row.index, -1)}
           >
+            &#9660;
+          </button>
           <button
             class="btn btn-danger btn-sm"
             title={$t("common.remove")}
             aria-label={$t("common.remove")}
             disabled={layerList.length <= 1}
-            onclick={() => removeLayer(row.index)}>X</button
+            onclick={() => removeLayer(row.index)}
           >
+            X
+          </button>
         </div>
       {/each}
       {#if layerError}
@@ -512,9 +520,9 @@
       <div class="field-row-3">
         {#each ambientTimings as timing (timing.key)}
           <div class="field">
-            <label for={`lighting-ambient-${timing.key}`}
-              >{$t(timing.label)}</label
-            >
+            <label for={`lighting-ambient-${timing.key}`}>
+              {$t(timing.label)}
+            </label>
             <input
               id={`lighting-ambient-${timing.key}`}
               class="input"
@@ -541,8 +549,9 @@
             text={$t("tooltips.lighting.logicalGroups")}
           />
         </h4>
-        <button class="btn btn-sm" onclick={addGroup}>{$t("common.add")}</button
-        >
+        <button class="btn btn-sm" onclick={addGroup}>
+          {$t("common.add")}
+        </button>
       </div>
       <span class="field-hint">
         {$t("lighting.logicalGroupsHint")}
@@ -564,30 +573,32 @@
           >
             <span class="group-name">{name}</span>
             <div class="group-controls">
-              <span class="constraint-count"
-                >{$t("lighting.constraintCount", {
+              <span class="constraint-count">
+                {$t("lighting.constraintCount", {
                   values: { count: group.constraints?.length ?? 0 },
-                })}</span
-              >
+                })}
+              </span>
               <button
                 class="btn btn-danger btn-sm"
                 onclick={(e) => {
                   e.stopPropagation();
                   removeGroup(name);
-                }}>X</button
+                }}
               >
-              <span class="collapse-icon"
-                >{expandedGroups[name] ? "-" : "+"}</span
-              >
+                X
+              </button>
+              <span class="collapse-icon">
+                {expandedGroups[name] ? "-" : "+"}
+              </span>
             </div>
           </div>
 
           {#if expandedGroups[name]}
             <div class="group-body">
               <div class="field">
-                <label for={`group-name-${name}`}
-                  >{$t("lighting.groupName")}</label
-                >
+                <label for={`group-name-${name}`}>
+                  {$t("lighting.groupName")}
+                </label>
                 <input
                   id={`group-name-${name}`}
                   class="input"
@@ -610,9 +621,12 @@
               <div class="constraints-section">
                 <div class="subsection-header">
                   <span class="field-label">{$t("lighting.constraints")}</span>
-                  <button class="btn btn-sm" onclick={() => addConstraint(name)}
-                    >{$t("common.add")}</button
+                  <button
+                    class="btn btn-sm"
+                    onclick={() => addConstraint(name)}
                   >
+                    {$t("common.add")}
+                  </button>
                 </div>
 
                 {#each group.constraints ?? [] as constraint, ci (ci)}
@@ -688,8 +702,10 @@
 
                     <button
                       class="btn btn-danger btn-sm"
-                      onclick={() => removeConstraint(name, ci)}>X</button
+                      onclick={() => removeConstraint(name, ci)}
                     >
+                      X
+                    </button>
                   </div>
                 {/each}
               </div>

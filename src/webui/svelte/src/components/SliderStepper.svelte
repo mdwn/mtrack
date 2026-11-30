@@ -143,8 +143,10 @@
     onpointerup={stopRepeat}
     onpointerleave={stopRepeat}
     onpointercancel={stopRepeat}
-    oncontextmenu={(e) => e.preventDefault()}>−</button
+    oncontextmenu={(e) => e.preventDefault()}
   >
+    −
+  </button>
   <input
     type="range"
     class="ss-slider"
@@ -173,8 +175,10 @@
     onpointerup={stopRepeat}
     onpointerleave={stopRepeat}
     onpointercancel={stopRepeat}
-    oncontextmenu={(e) => e.preventDefault()}>+</button
+    oncontextmenu={(e) => e.preventDefault()}
   >
+    +
+  </button>
   <div class="ss-field">
     <input
       class="ss-value"

@@ -691,9 +691,9 @@
             />
             <span class="inspector__name">{name}</span>
             {#if !plotFixtures[name]?.position}
-              <span class="inspector__dim"
-                >{$t("venues.inspector.unplaced")}</span
-              >
+              <span class="inspector__dim">
+                {$t("venues.inspector.unplaced")}
+              </span>
             {/if}
           </label>
         </li>
@@ -754,19 +754,20 @@
               {#if !fields.mode}
                 <!-- A line read without its mode: the venue does not load
                      until one is chosen here. -->
-                <option value="" disabled
-                  >{$t("venues.inspector.modeChoose")}</option
-                >
+                <option value="" disabled>
+                  {$t("venues.inspector.modeChoose")}
+                </option>
               {/if}
               {#each archive.inspection.modes as m (m.name)}
                 <option
                   value={m.name}
                   disabled={isRefused(m)}
                   title={m.refused ?? undefined}
-                  >{$t("venues.inspector.modeOption", {
-                    values: { name: m.name, count: m.footprint },
-                  })}</option
                 >
+                  {$t("venues.inspector.modeOption", {
+                    values: { name: m.name, count: m.footprint },
+                  })}
+                </option>
               {/each}
               {#if fields.mode && !archive.inspection.modes.some((m) => m.name === fields?.mode)}
                 <option value={fields.mode}>{fields.mode}</option>
@@ -779,15 +780,15 @@
       {/if}
       {#if strip}
         <div class="field">
-          <span class="field__label"
-            >{$t("venues.inspector.patchStrip", {
+          <span class="field__label">
+            {$t("venues.inspector.patchStrip", {
               values: {
                 universe: strip.universe,
                 from: strip.from,
                 to: strip.to,
               },
-            })}</span
-          >
+            })}
+          </span>
           <div class="patch-scroll" bind:this={stripEl}>
             <ol class="patch-strip" data-testid="insp-patch-strip">
               {#each strip.cells as cell (cell.address)}
@@ -809,16 +810,16 @@
           </div>
           <div class="patch-legend">
             <span><i class="patch-key patch-key--me"></i>{single}</span>
-            <span
-              ><i class="patch-key patch-key--other"></i>{$t(
+            <span>
+              <i class="patch-key patch-key--other"></i>{$t(
                 "venues.inspector.patchOthers",
-              )}</span
-            >
-            <span
-              ><i class="patch-key patch-key--clash"></i>{$t(
+              )}
+            </span>
+            <span>
+              <i class="patch-key patch-key--clash"></i>{$t(
                 "venues.inspector.patchOverlap",
-              )}</span
-            >
+              )}
+            </span>
           </div>
         </div>
       {/if}
@@ -854,11 +855,11 @@
         </div>
       </div>
       <div class="field">
-        <span class="field__label"
-          >{$t("lighting.tags")}<Tooltip
+        <span class="field__label">
+          {$t("lighting.tags")}<Tooltip
             text={$t("tooltips.lighting.fixtureTags")}
-          /></span
-        >
+          />
+        </span>
         <TagInput
           tags={fields.tags}
           onchange={(tags) => fields && (fields.tags = tags)}
@@ -927,15 +928,15 @@
 
       {#if fixed.length > 0}
         <fieldset class="inspector__group">
-          <legend
-            >{$t("venues.inspector.face", {
+          <legend>
+            {$t("venues.inspector.face", {
               values: { count: fixed.length },
-            })}</legend
-          >
+            })}
+          </legend>
           <div class="field">
-            <label for="insp-direction"
-              >{$t("venues.inspector.direction")}</label
-            >
+            <label for="insp-direction">
+              {$t("venues.inspector.direction")}
+            </label>
             <select
               id="insp-direction"
               class="input"
@@ -944,21 +945,21 @@
                 if (direction !== "bearing") bearing = BEARINGS[direction];
               }}
             >
-              <option value="stageLeft"
-                >{$t("venues.inspector.dir.stageLeft")}</option
-              >
-              <option value="stageRight"
-                >{$t("venues.inspector.dir.stageRight")}</option
-              >
-              <option value="upstage"
-                >{$t("venues.inspector.dir.upstage")}</option
-              >
-              <option value="downstage"
-                >{$t("venues.inspector.dir.downstage")}</option
-              >
-              <option value="bearing"
-                >{$t("venues.inspector.dir.bearing")}</option
-              >
+              <option value="stageLeft">
+                {$t("venues.inspector.dir.stageLeft")}
+              </option>
+              <option value="stageRight">
+                {$t("venues.inspector.dir.stageRight")}
+              </option>
+              <option value="upstage">
+                {$t("venues.inspector.dir.upstage")}
+              </option>
+              <option value="downstage">
+                {$t("venues.inspector.dir.downstage")}
+              </option>
+              <option value="bearing">
+                {$t("venues.inspector.dir.bearing")}
+              </option>
             </select>
           </div>
           {#if direction === "bearing"}
@@ -1032,11 +1033,11 @@
 
       {#if movers.length > 0}
         <fieldset class="inspector__group">
-          <legend
-            >{$t("venues.inspector.mount", {
+          <legend>
+            {$t("venues.inspector.mount", {
               values: { count: movers.length },
-            })}</legend
-          >
+            })}
+          </legend>
           <p class="inspector__hint">{$t("venues.inspector.moverHint")}</p>
           <div class="buttons">
             <button
@@ -1106,9 +1107,9 @@
       <fieldset class="inspector__group">
         <legend>{$t("venues.inspector.beamAngle")}</legend>
         <div class="field">
-          <label for="insp-beam-angle"
-            >{$t("venues.inspector.beamAngleLabel")}</label
-          >
+          <label for="insp-beam-angle">
+            {$t("venues.inspector.beamAngleLabel")}
+          </label>
           <input
             id="insp-beam-angle"
             class="input"

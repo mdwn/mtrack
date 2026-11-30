@@ -100,17 +100,18 @@
 <div class="hub" data-testid="lighting-overview">
   <p class="hub__lede">{$t("lighting.hub.lede")}</p>
   <p class="hub__lede">
-    <a href="#/lighting/import" data-testid="hub-import-mvr"
-      >{$t("lighting.mvr.import.button")}</a
-    >
+    <a href="#/lighting/import" data-testid="hub-import-mvr">
+      {$t("lighting.mvr.import.button")}
+    </a>
     <span class="hub__hint">{$t("lighting.mvr.import.hubHint")}</span>
   </p>
 
   {#if error}
     <p class="hub__error" role="alert" data-testid="hub-error">
       {$t("lighting.hub.error", { values: { error } })}
-      <button class="btn btn--sm" onclick={refresh}>{$t("common.retry")}</button
-      >
+      <button class="btn btn--sm" onclick={refresh}>
+        {$t("common.retry")}
+      </button>
     </p>
   {/if}
 
@@ -181,17 +182,18 @@
                   <li class="finding finding--{finding.severity}">
                     <span class="finding__text">
                       {#if finding.severity === "note"}
-                        <span class="finding__tag"
-                          >{$t("lighting.hub.note")}</span
-                        >
+                        <span class="finding__tag">
+                          {$t("lighting.hub.note")}
+                        </span>
                       {/if}
                       {$t(msg.key, { values: msg.params })}
                     </span>
                     <a
                       class="finding__fix"
                       href={fixHref(finding.fix, profileName)}
-                      >{$t(`lighting.hub.fix.${finding.fix.kind}`)}</a
                     >
+                      {$t(`lighting.hub.fix.${finding.fix.kind}`)}
+                    </a>
                   </li>
                 {/each}
               </ul>

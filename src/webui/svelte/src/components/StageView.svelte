@@ -1498,18 +1498,18 @@
       <div class="overline">{$t("stage.title")}</div>
       <div class="stage-card__title">
         {#if editable && venue && viewingFile}
-          <span data-testid="stage-venue-label"
-            >{$t("stage.venueFileNotLive", {
+          <span data-testid="stage-venue-label">
+            {$t("stage.venueFileNotLive", {
               values: { name: venue.name },
-            })}</span
-          >
+            })}
+          </span>
           · {Object.keys(shownFixtures).length} fixtures
         {:else if editable && venue}
-          <span data-testid="stage-venue-label"
-            >{$t("stage.currentVenueLive", {
+          <span data-testid="stage-venue-label">
+            {$t("stage.currentVenueLive", {
               values: { name: venue.name },
-            })}</span
-          >
+            })}
+          </span>
           · {Object.keys(shownFixtures).length} fixtures
         {:else}
           {$t("stage.title")} · {Object.keys(shownFixtures).length} fixtures
@@ -1557,16 +1557,20 @@
             type="button"
             aria-pressed={!is3d}
             data-testid="stage-view-plot"
-            onclick={() => setView("plot")}>{$t("stage.viewPlot")}</button
+            onclick={() => setView("plot")}
           >
+            {$t("stage.viewPlot")}
+          </button>
           <button
             class="btn btn-sm"
             class:stage-card__view--active={is3d}
             type="button"
             aria-pressed={is3d}
             data-testid="stage-view-3d"
-            onclick={() => setView("3d")}>{$t("stage.view3d")}</button
+            onclick={() => setView("3d")}
           >
+            {$t("stage.view3d")}
+          </button>
         </div>
       {/if}
       {#if canMaximize}
@@ -1701,18 +1705,18 @@
             {#if info3d && hasStats3d}
               <p class="stage-card__three-stats" data-testid="stage3d-stats">
                 {#if info3d.stats && info3d.stats.generic > 0}
-                  <span
-                    >{$t("stage3d.generic", {
+                  <span>
+                    {$t("stage3d.generic", {
                       values: { count: info3d.stats.generic },
-                    })}</span
-                  >
+                    })}
+                  </span>
                 {/if}
                 {#if info3d.sceneryError}
                   <span>{$t("stage3d.sceneryError")}</span>
                 {/if}
                 {#if info3d.scenery}
-                  <span
-                    >{$t("stage3d.scenery", {
+                  <span>
+                    {$t("stage3d.scenery", {
                       values: { count: info3d.scenery.drawn },
                     })}
                     {#if info3d.scenery.skipped > 0}
@@ -1724,8 +1728,8 @@
                             .join(", "),
                         },
                       })}
-                    {/if}</span
-                  >
+                    {/if}
+                  </span>
                 {/if}
               </p>
             {/if}

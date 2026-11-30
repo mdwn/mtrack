@@ -89,9 +89,10 @@
                   <option value={f.name}>{f.name}</option>
                 {/each}
                 {#if track.file && !audioFiles.some((f) => f.name === track.file)}
-                  <option value={track.file}
-                    >{track.file} {$t("songs.tracks.missing")}</option
-                  >
+                  <option value={track.file}>
+                    {track.file}
+                    {$t("songs.tracks.missing")}
+                  </option>
                 {/if}
               </select>
             {:else}
@@ -106,8 +107,10 @@
             <button
               class="btn browse-btn"
               onclick={() => onbrowse(i)}
-              title={$t("songs.tracks.browseFilesystem")}>...</button
+              title={$t("songs.tracks.browseFilesystem")}
             >
+              ...
+            </button>
           </div>
         </div>
         <label class="field field-narrow">
@@ -126,8 +129,10 @@
         <button
           class="btn btn-danger remove-btn"
           onclick={() => removeTrack(i)}
-          title={$t("songs.tracks.removeTrack")}>&times;</button
+          title={$t("songs.tracks.removeTrack")}
         >
+          &times;
+        </button>
       </div>
       <div class="track-waveform">
         <Waveform peaks={peaksForTrack(track.name)} height={24} />
@@ -135,11 +140,12 @@
     </div>
   {/each}
   <div class="add-actions">
-    <button class="btn" onclick={addTrack}>{$t("songs.tracks.addTrack")}</button
-    >
-    <button class="btn" onclick={() => onbrowse(-1)}
-      >{$t("songs.tracks.browseFilesystemBtn")}</button
-    >
+    <button class="btn" onclick={addTrack}>
+      {$t("songs.tracks.addTrack")}
+    </button>
+    <button class="btn" onclick={() => onbrowse(-1)}>
+      {$t("songs.tracks.browseFilesystemBtn")}
+    </button>
   </div>
 </div>
 

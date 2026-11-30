@@ -156,9 +156,9 @@
     <div class="breadcrumbs">
       {#each crumbs as crumb, i (crumb.path)}
         {#if i > 0}<span class="sep">/</span>{/if}
-        <button class="crumb" onclick={() => navigate(crumb.path)}
-          >{crumb.name}</button
-        >
+        <button class="crumb" onclick={() => navigate(crumb.path)}>
+          {crumb.name}
+        </button>
       {/each}
     </div>
   </div>
@@ -202,15 +202,15 @@
   <div class="browser-footer">
     <div class="footer-info">
       {#if selected.size > 0}
-        <span
-          >{$t("fileBrowser.selected", {
+        <span>
+          {$t("fileBrowser.selected", {
             values: { count: selected.size },
-          })}</span
-        >
+          })}
+        </span>
       {:else if fileCount > 0}
-        <span
-          >{$t("fileBrowser.fileCount", { values: { count: fileCount } })}</span
-        >
+        <span>
+          {$t("fileBrowser.fileCount", { values: { count: fileCount } })}
+        </span>
       {/if}
       {#if multiple && fileCount > 0}
         <button class="btn btn-sm" onclick={selectAll}>

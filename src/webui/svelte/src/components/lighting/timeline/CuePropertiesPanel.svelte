@@ -158,9 +158,9 @@
     {#if activeTab === "effects"}
       <div class="tab-content">
         <div class="tab-toolbar">
-          <button class="btn btn-sm" onclick={addEffect}
-            >{$t("timeline.properties.addEffect")}</button
-          >
+          <button class="btn btn-sm" onclick={addEffect}>
+            {$t("timeline.properties.addEffect")}
+          </button>
         </div>
         <div class="items-grid">
           {#each cue.effects as eff, i (i)}
@@ -179,9 +179,9 @@
     {:else if activeTab === "commands"}
       <div class="tab-content">
         <div class="tab-toolbar">
-          <button class="btn btn-sm" onclick={addCommand}
-            >{$t("timeline.properties.addCommand")}</button
-          >
+          <button class="btn btn-sm" onclick={addCommand}>
+            {$t("timeline.properties.addCommand")}
+          </button>
         </div>
         <div class="items-grid">
           {#each cue.commands as cmd, i (i)}
@@ -199,9 +199,9 @@
     {:else if activeTab === "sequences"}
       <div class="tab-content">
         <div class="tab-toolbar">
-          <button class="btn btn-sm" onclick={addSequenceRef}
-            >{$t("timeline.properties.addSequence")}</button
-          >
+          <button class="btn btn-sm" onclick={addSequenceRef}>
+            {$t("timeline.properties.addSequence")}
+          </button>
         </div>
         <div class="items-grid">
           {#each cue.sequences as seqRef, i (i)}

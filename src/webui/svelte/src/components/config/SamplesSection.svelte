@@ -228,8 +228,10 @@
                   e.stopPropagation();
                   editingName = name;
                 }
-              }}>{name}</span
+              }}
             >
+              {name}
+            </span>
             <button
               class="rename-btn"
               title={$t("common.rename")}
@@ -257,8 +259,10 @@
             onclick={(e) => {
               e.stopPropagation();
               removeSample(name);
-            }}>{$t("common.remove")}</button
+            }}
           >
+            {$t("common.remove")}
+          </button>
           <span class="collapse-icon">{collapsed[name] ? "+" : "-"}</span>
         </div>
       </div>
@@ -285,8 +289,10 @@
                 class="btn"
                 onclick={() => {
                   onbrowse({ sampleName: name, field: "file" });
-                }}>{$t("samples.browseFilesystem")}</button
+                }}
               >
+                {$t("samples.browseFilesystem")}
+              </button>
             </div>
             <div class="upload-area">
               <FileUpload
@@ -301,11 +307,11 @@
           </div>
 
           <div class="field">
-            <label for="sample-track-{name}"
-              >{$t("samples.outputTrack")}<Tooltip
+            <label for="sample-track-{name}">
+              {$t("samples.outputTrack")}<Tooltip
                 text={$t("tooltips.samples.outputTrack")}
-              /></label
-            >
+              />
+            </label>
             <input
               id="sample-track-{name}"
               class="input"
@@ -327,9 +333,9 @@
             type="button"
             onclick={() => (advancedOpen[name] = !advancedOpen[name])}
           >
-            <span class="advanced-chevron" class:open={advancedOpen[name]}
-              >&#9662;</span
-            >
+            <span class="advanced-chevron" class:open={advancedOpen[name]}>
+              &#9662;
+            </span>
             {$t("samples.advanced")}
             {#if hasAdvancedSettings(def)}
               <span class="advanced-dot"></span>
@@ -340,11 +346,11 @@
             <div class="advanced-body">
               <div class="field-row-2">
                 <div class="field">
-                  <label for="sample-release-{name}"
-                    >{$t("samples.releaseBehavior")}<Tooltip
+                  <label for="sample-release-{name}">
+                    {$t("samples.releaseBehavior")}<Tooltip
                       text={$t("tooltips.samples.releaseBehavior")}
-                    /></label
-                  >
+                    />
+                  </label>
                   <select
                     id="sample-release-{name}"
                     class="input"
@@ -366,11 +372,11 @@
                 </div>
 
                 <div class="field">
-                  <label for="sample-retrigger-{name}"
-                    >{$t("samples.retrigger")}<Tooltip
+                  <label for="sample-retrigger-{name}">
+                    {$t("samples.retrigger")}<Tooltip
                       text={$t("tooltips.samples.retrigger")}
-                    /></label
-                  >
+                    />
+                  </label>
                   <select
                     id="sample-retrigger-{name}"
                     class="input"
@@ -394,11 +400,11 @@
 
               <div class="field-row-2">
                 <div class="field">
-                  <label for="sample-max-voices-{name}"
-                    >{$t("samples.maxVoices")}<Tooltip
+                  <label for="sample-max-voices-{name}">
+                    {$t("samples.maxVoices")}<Tooltip
                       text={$t("tooltips.samples.maxVoices")}
-                    /></label
-                  >
+                    />
+                  </label>
                   <input
                     id="sample-max-voices-{name}"
                     class="input"
@@ -417,11 +423,11 @@
                 </div>
 
                 <div class="field">
-                  <label for="sample-fade-ms-{name}"
-                    >{$t("samples.fadeTimeMs")}<Tooltip
+                  <label for="sample-fade-ms-{name}">
+                    {$t("samples.fadeTimeMs")}<Tooltip
                       text={$t("tooltips.samples.fadeTimeMs")}
-                    /></label
-                  >
+                    />
+                  </label>
                   <input
                     id="sample-fade-ms-{name}"
                     class="input"
@@ -448,11 +454,11 @@
 
                 <div class="field-row-2">
                   <div class="field">
-                    <label for="sample-vel-mode-{name}"
-                      >{$t("samples.velocityMode")}<Tooltip
+                    <label for="sample-vel-mode-{name}">
+                      {$t("samples.velocityMode")}<Tooltip
                         text={$t("tooltips.samples.velocityMode")}
-                      /></label
-                    >
+                      />
+                    </label>
                     <select
                       id="sample-vel-mode-{name}"
                       class="input"
@@ -469,20 +475,20 @@
                       }}
                     >
                       {#each choices.velocity_modes as m (m)}
-                        <option value={m}
-                          >{$t(`samples.velocityModes.${m}`)}</option
-                        >
+                        <option value={m}>
+                          {$t(`samples.velocityModes.${m}`)}
+                        </option>
                       {/each}
                     </select>
                   </div>
 
                   {#if (def.velocity?.mode ?? "ignore") === "ignore"}
                     <div class="field">
-                      <label for="sample-vel-default-{name}"
-                        >{$t("samples.defaultVelocity")}<Tooltip
+                      <label for="sample-vel-default-{name}">
+                        {$t("samples.defaultVelocity")}<Tooltip
                           text={$t("tooltips.samples.defaultVelocity")}
-                        /></label
-                      >
+                        />
+                      </label>
                       <input
                         id="sample-vel-default-{name}"
                         class="input"
@@ -510,9 +516,9 @@
                   <div class="layers-section">
                     <div class="field-header">
                       <span class="field-label">{$t("samples.layers")}</span>
-                      <button class="btn btn-sm" onclick={() => addLayer(name)}
-                        >{$t("samples.addLayer")}</button
-                      >
+                      <button class="btn btn-sm" onclick={() => addLayer(name)}>
+                        {$t("samples.addLayer")}
+                      </button>
                     </div>
 
                     <label class="toggle-inline">
@@ -540,10 +546,10 @@
                     {#each def.velocity?.layers ?? [] as layer, li (li)}
                       <div class="layer-card">
                         <div class="layer-row">
-                          <span class="layer-label"
-                            >Velocity {layer.range?.[0] ?? 0}-{layer
-                              .range?.[1] ?? VELOCITY_MAX}</span
-                          >
+                          <span class="layer-label">
+                            Velocity {layer.range?.[0] ?? 0}-{layer
+                              .range?.[1] ?? VELOCITY_MAX}
+                          </span>
                           <input
                             class="input layer-range"
                             type="number"
@@ -577,8 +583,10 @@
                           />
                           <button
                             class="btn btn-danger btn-sm"
-                            onclick={() => removeLayer(name, li)}>X</button
+                            onclick={() => removeLayer(name, li)}
                           >
+                            X
+                          </button>
                         </div>
                         <input
                           class="input"
@@ -601,8 +609,10 @@
                                 field: "layer",
                                 layerIndex: li,
                               });
-                            }}>{$t("samples.browseFilesystem")}</button
+                            }}
                           >
+                            {$t("samples.browseFilesystem")}
+                          </button>
                         </div>
                         <div class="upload-area">
                           <FileUpload
@@ -632,9 +642,9 @@
     </div>
   {/if}
 
-  <button class="btn btn-primary" onclick={addSample}
-    >{$t("samples.addSample")}</button
-  >
+  <button class="btn btn-primary" onclick={addSample}>
+    {$t("samples.addSample")}
+  </button>
 </div>
 
 <style>

@@ -50,8 +50,10 @@
       font-size="9"
       font-style="italic"
       font-weight="600"
-      fill="currentColor">{tuplet}</text
+      fill="currentColor"
     >
+      {tuplet}
+    </text>
   {/if}
 
   {#each layout.xs as x (x)}

@@ -177,8 +177,10 @@
                 sound.freq ?? DEFAULTS[role].freq,
                 sound.volume ?? DEFAULTS[role].volume,
               );
-            }}>🔊</button
+            }}
           >
+            🔊
+          </button>
         {/if}
       </label>
       {#if sound}
@@ -228,8 +230,9 @@
                 type="button"
                 class="btn btn-sm"
                 onclick={() => onbrowse(role)}
-                >{$t("samples.browseFilesystem")}</button
               >
+                {$t("samples.browseFilesystem")}
+              </button>
             </div>
             <FileUpload
               accept={audioAccept()}

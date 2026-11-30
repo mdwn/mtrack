@@ -54,9 +54,9 @@
   {#if lightFile.tempo}
     <div class="lighting-summary__row">
       <span class="overline">{$t("timeline.tempo")}</span>
-      <span class="mono"
-        >{lightFile.tempo.bpm} BPM · {lightFile.tempo.time_signature}</span
-      >
+      <span class="mono">
+        {lightFile.tempo.bpm} BPM · {lightFile.tempo.time_signature}
+      </span>
     </div>
   {/if}
 
@@ -67,11 +67,11 @@
         {#each lightFile.shows as show (show.name)}
           <li>
             <span class="lighting-summary__name">{show.name}</span>
-            <span class="mono"
-              >{$t("cue.cueCount", {
+            <span class="mono">
+              {$t("cue.cueCount", {
                 values: { count: show.cues.length },
-              })}</span
-            >
+              })}
+            </span>
           </li>
         {/each}
       </ul>
@@ -85,11 +85,11 @@
         {#each lightFile.sequences as seq (seq.name)}
           <li>
             <span class="lighting-summary__name">{seq.name}</span>
-            <span class="mono"
-              >{$t("cue.cueCount", {
+            <span class="mono">
+              {$t("cue.cueCount", {
                 values: { count: seq.cues.length },
-              })}</span
-            >
+              })}
+            </span>
           </li>
         {/each}
       </ul>

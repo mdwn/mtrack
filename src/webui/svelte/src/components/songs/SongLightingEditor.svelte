@@ -866,9 +866,9 @@
   {#if error}
     <div class="error-banner">
       {error}
-      <button class="error-dismiss" onclick={() => (error = "")}
-        >&#10005;</button
-      >
+      <button class="error-dismiss" onclick={() => (error = "")}>
+        &#10005;
+      </button>
     </div>
   {/if}
 
@@ -877,11 +877,17 @@
       <button
         class="tab-btn"
         class:active={tab === "timeline"}
-        onclick={switchToTimeline}>{$t("songLighting.timeline")}</button
+        onclick={switchToTimeline}
       >
-      <button class="tab-btn" class:active={tab === "raw"} onclick={switchToRaw}
-        >{$t("songLighting.rawDsl")}</button
+        {$t("songLighting.timeline")}
+      </button>
+      <button
+        class="tab-btn"
+        class:active={tab === "raw"}
+        onclick={switchToRaw}
       >
+        {$t("songLighting.rawDsl")}
+      </button>
     </div>
 
     <div class="file-info">
@@ -891,9 +897,9 @@
           values: { count: song.midi_dmx_files.length },
         })}
       {/if}
-      <button class="btn btn-sm" onclick={addLightFile}
-        >{$t("songLighting.addDsl")}</button
-      >
+      <button class="btn btn-sm" onclick={addLightFile}>
+        {$t("songLighting.addDsl")}
+      </button>
       <button class="btn btn-sm" onclick={() => (showMidiDmxModal = true)}>
         {$t("songLighting.midiDmxBtn")}
       </button>
@@ -904,19 +910,21 @@
     <div class="light-file-list">
       {#each lightFiles as lf, i (lf.path)}
         <div class="light-file-entry">
-          <span class="light-file-name" title={lf.path}
-            >{lf.path.replace(/^.*\//, "")}</span
-          >
+          <span class="light-file-name" title={lf.path}>
+            {lf.path.replace(/^.*\//, "")}
+          </span>
           {#if lf.parseError}
-            <span class="light-file-error" title={lf.parseError}
-              >{$t("songLighting.parseError")}</span
-            >
+            <span class="light-file-error" title={lf.parseError}>
+              {$t("songLighting.parseError")}
+            </span>
           {/if}
           <button
             class="light-file-remove"
             title={$t("songLighting.removeFile")}
-            onclick={() => removeLightFile(i)}>&#10005;</button
+            onclick={() => removeLightFile(i)}
           >
+            &#10005;
+          </button>
         </div>
       {/each}
     </div>
@@ -945,9 +953,9 @@
       <details class="palette-card" data-testid="palette-card">
         <summary>
           {$t("palette.title")}
-          <span class="palette-count" data-testid="palette-count"
-            >{paletteSlots.length}</span
-          >
+          <span class="palette-count" data-testid="palette-count">
+            {paletteSlots.length}
+          </span>
         </summary>
         <p class="palette-hint">{$t("palette.hint")}</p>
         {#each lightFiles as lf, i (lf.path)}
@@ -1007,12 +1015,11 @@
           class="raw-textarea"
           value={rawContent}
           oninput={onRawInput}
-          spellcheck="false"
-        ></textarea>
+          spellcheck="false"></textarea>
         <div class="raw-actions">
-          <button class="btn btn-sm" onclick={handleValidate}
-            >{$t("common.validate")}</button
-          >
+          <button class="btn btn-sm" onclick={handleValidate}>
+            {$t("common.validate")}
+          </button>
           {#if validationResult}
             {#if validationResult.valid}
               <span class="validation-ok">{$t("common.valid")}</span>
@@ -1049,21 +1056,21 @@
       <div class="modal-header">
         <h3>{$t("songLighting.midiDmxFiles")}</h3>
         <span class="modal-song">{song.name}</span>
-        <button class="btn btn-sm" onclick={() => (showMidiDmxModal = false)}
-          >{$t("common.close")}</button
-        >
+        <button class="btn btn-sm" onclick={() => (showMidiDmxModal = false)}>
+          {$t("common.close")}
+        </button>
       </div>
       <div class="modal-body">
         {#if song.midi_dmx_files.length > 0}
           <div class="modal-section">
-            <span class="modal-section-label"
-              >{$t("songLighting.currentFiles")}</span
-            >
+            <span class="modal-section-label">
+              {$t("songLighting.currentFiles")}
+            </span>
             <div class="midi-dmx-files">
               {#each song.midi_dmx_files as lf (lf)}
-                <span class="midi-dmx-file" title={lf}
-                  >{lf.replace(/^.*\//, "")}</span
-                >
+                <span class="midi-dmx-file" title={lf}>
+                  {lf.replace(/^.*\//, "")}
+                </span>
               {/each}
             </div>
           </div>
@@ -1081,9 +1088,9 @@
           />
         </div>
         <div class="modal-section">
-          <span class="modal-section-label"
-            >{$t("songLighting.importFromFs")}</span
-          >
+          <span class="modal-section-label">
+            {$t("songLighting.importFromFs")}
+          </span>
           <button class="btn" onclick={() => (showFileBrowser = true)}>
             {$t("songLighting.browseServer")}
           </button>

@@ -415,16 +415,17 @@
         <span class="badge badge--ctrl">LOOP</span>
       {/if}
       {#if ambientUnread}
-        <span class="badge" data-testid="ambient-badge"
-          >{$t("playback.ambientUnread")}</span
-        >
+        <span class="badge" data-testid="ambient-badge">
+          {$t("playback.ambientUnread")}
+        </span>
       {/if}
       {#if ambient && ambient.state !== "off"}
         <span
           class="badge"
           data-testid="ambient-badge"
           title={ambient.show ?? ""}
-          >{ambient.state === "playing"
+        >
+          {ambient.state === "playing"
             ? $t("playback.ambientPlaying")
             : ambient.state === "pending"
               ? $t("playback.ambientPending")
@@ -434,9 +435,9 @@
               class="playback-card__ambient-source"
               data-testid="ambient-source"
             >
-              {` · ${$t(`playback.ambientSource.${ambient.source}`)}`}</span
-            >{/if}</span
-        >
+              {` · ${$t(`playback.ambientSource.${ambient.source}`)}`}
+            </span>{/if}
+        </span>
       {/if}
       {#if ambient}
         <div
@@ -454,8 +455,9 @@
               aria-pressed={ambient.mode === mode}
               data-testid={`ambient-mode-${mode}`}
               onclick={() => setAmbientMode(mode)}
-              >{$t(`playback.ambientModes.${mode}`)}</button
             >
+              {$t(`playback.ambientModes.${mode}`)}
+            </button>
           {/each}
         </div>
       {/if}
@@ -479,9 +481,9 @@
             values: { song: $playbackStore.auto_play.song },
           })}
         {/if}
-        <span class="playback-card__auto-play-hint"
-          >{$t("playback.autoPlayCancelHint")}</span
-        >
+        <span class="playback-card__auto-play-hint">
+          {$t("playback.autoPlayCancelHint")}
+        </span>
       </div>
     {/if}
 
@@ -497,9 +499,9 @@
             seconds: endingSeconds,
           },
         })}
-        <span class="playback-card__auto-play-hint"
-          >{$t("playback.endingCutHint")}</span
-        >
+        <span class="playback-card__auto-play-hint">
+          {$t("playback.endingCutHint")}
+        </span>
       </div>
     {/if}
 
@@ -541,9 +543,9 @@
             : $t("playback.prevTooltip")}
           aria-label={$t("playback.prev")}
         >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"
-            ><path d="M6 5h2v14H6zM20 5L9 12l11 7V5z" /></svg
-          >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M6 5h2v14H6zM20 5L9 12l11 7V5z" />
+          </svg>
         </button>
         <button
           class="btn-icon-circle"
@@ -556,9 +558,9 @@
           title={$t("playback.stopTooltip")}
           aria-label={$t("playback.stop")}
         >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"
-            ><rect x="6" y="6" width="12" height="12" rx="1" /></svg
-          >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+            <rect x="6" y="6" width="12" height="12" rx="1" />
+          </svg>
         </button>
         <button
           class="btn-play"
@@ -575,19 +577,19 @@
             : $t("playback.play")}
         >
           {#if $playbackStore.is_playing}
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"
-              ><rect x="6" y="5" width="4" height="14" rx="1" /><rect
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+              <rect x="6" y="5" width="4" height="14" rx="1" /><rect
                 x="14"
                 y="5"
                 width="4"
                 height="14"
                 rx="1"
-              /></svg
-            >
+              />
+            </svg>
           {:else}
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"
-              ><path d="M8 5v14l11-7z" /></svg
-            >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M8 5v14l11-7z" />
+            </svg>
           {/if}
         </button>
         <button
@@ -599,17 +601,17 @@
           title={$t("playback.nextTooltip")}
           aria-label={$t("playback.next")}
         >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"
-            ><path d="M16 5h2v14h-2zM4 5l11 7L4 19V5z" /></svg
-          >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M16 5h2v14h-2zM4 5l11 7L4 19V5z" />
+          </svg>
         </button>
       </div>
     </div>
 
     <div class="playback-card__progress">
-      <span class="mono playback-card__time"
-        >{rules.clock($playbackStore.elapsed_ms / 1000, 0)}</span
-      >
+      <span class="mono playback-card__time">
+        {rules.clock($playbackStore.elapsed_ms / 1000, 0)}
+      </span>
       <div
         class="scrub scrub--seekable"
         class:scrub--playing={$playbackStore.is_playing}
@@ -655,9 +657,9 @@
           ></div>
         {/if}
       </div>
-      <span class="mono playback-card__time"
-        >{rules.clock($playbackStore.song_duration_ms / 1000, 0)}</span
-      >
+      <span class="mono playback-card__time">
+        {rules.clock($playbackStore.song_duration_ms / 1000, 0)}
+      </span>
     </div>
 
     <!-- The hint row stays mounted whenever the song has pilot hints, so
@@ -674,8 +676,9 @@
             <span
               class="playback-card__hint-label"
               class:playback-card__hint-label--live={hint.live}
-              >{hint.label}</span
             >
+              {hint.label}
+            </span>
           {/each}
         {/if}
       </div>
@@ -732,8 +735,10 @@
         <button
           class="error-dismiss-btn"
           onclick={dismissError}
-          aria-label={$t("common.dismiss")}>×</button
+          aria-label={$t("common.dismiss")}
         >
+          ×
+        </button>
       </div>
     {/if}
   </div>

@@ -85,9 +85,9 @@
   />
   <div class="file-actions">
     {#if onbrowse}
-      <button type="button" class="btn btn-sm" onclick={onbrowse}
-        >{$t("samples.browseFilesystem")}</button
-      >
+      <button type="button" class="btn btn-sm" onclick={onbrowse}>
+        {$t("samples.browseFilesystem")}
+      </button>
     {/if}
   </div>
   <FileUpload

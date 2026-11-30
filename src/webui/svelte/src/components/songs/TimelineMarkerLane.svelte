@@ -83,8 +83,9 @@
       >
         <span class="marker-pin"></span>
         <span class="marker-chip">
-          {#if marker.icon}<span class="marker-icon">{marker.icon}</span
-            >{/if}{marker.label}
+          {#if marker.icon}<span class="marker-icon">
+              {marker.icon}
+            </span>{/if}{marker.label}
         </span>
       </button>
     {/each}

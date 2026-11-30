@@ -662,9 +662,9 @@
     <span class="toolbar-title">{$t("songs.detail.tabs.sections")}</span>
     {#if isCurrentSong && playheadInfo}
       <span class="playhead-info mono">
-        <span class="playhead-info__pos"
-          >m{playheadInfo.measure}.{playheadInfo.beat}</span
-        >
+        <span class="playhead-info__pos">
+          m{playheadInfo.measure}.{playheadInfo.beat}
+        </span>
         · {rules.clock(playheadMs / 1000, 0)}
         {#if playheadInfo.bpm !== null}
           · {playheadInfo.bpm}
@@ -677,10 +677,10 @@
     {/if}
     <div class="toolbar-controls">
       {#if !song.beat_grid}
-        <span class="no-grid-warning"
-          >No beat grid — add a tempo map or click track for measure-based
-          sections</span
-        >
+        <span class="no-grid-warning">
+          No beat grid — add a tempo map or click track for measure-based
+          sections
+        </span>
       {/if}
       <button
         class="btn btn-sm preview-btn"
@@ -701,9 +701,9 @@
         ⏹
       </button>
       <button class="btn btn-sm" onclick={zoomOut} title="Zoom out">−</button>
-      <button class="btn btn-sm" onclick={fitView} title="Fit to view"
-        >Fit</button
-      >
+      <button class="btn btn-sm" onclick={fitView} title="Fit to view">
+        Fit
+      </button>
       <button class="btn btn-sm" onclick={zoomIn} title="Zoom in">+</button>
     </div>
   </div>
@@ -728,9 +728,9 @@
         onkeydown={handlePlayheadKeydown}
       >
         {#if playheadDragMs !== null}
-          <span class="playhead__time mono"
-            >{rules.clock(playheadMs / 1000, 0)}</span
-          >
+          <span class="playhead__time mono">
+            {rules.clock(playheadMs / 1000, 0)}
+          </span>
         {/if}
       </div>
     {/if}
@@ -822,9 +822,9 @@
           )} 60%, transparent)"
         >
           {section.name}
-          <span class="chip-range"
-            >m{section.start_measure}–{section.end_measure}</span
-          >
+          <span class="chip-range">
+            m{section.start_measure}–{section.end_measure}
+          </span>
         </span>
       {/each}
     </div>

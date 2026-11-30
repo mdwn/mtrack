@@ -61,9 +61,9 @@
         {@render actions()}
       {/if}
       <span class="footer-spacer"></span>
-      <button type="button" class="btn btn-primary done-btn" onclick={onclose}
-        >Done</button
-      >
+      <button type="button" class="btn btn-primary done-btn" onclick={onclose}>
+        Done
+      </button>
     </div>
   </div>
 </div>

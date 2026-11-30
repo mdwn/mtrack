@@ -227,9 +227,9 @@
       data-testid="mvr-export-file"
     />
     {#if !fileValid}
-      <span id="mvr-export-file-hint" class="hint hint--error"
-        >{$t("lighting.mvr.export.fileInvalid")}</span
-      >
+      <span id="mvr-export-file-hint" class="hint hint--error">
+        {$t("lighting.mvr.export.fileInvalid")}
+      </span>
     {/if}
   </div>
 

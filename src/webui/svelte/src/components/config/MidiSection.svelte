@@ -78,17 +78,17 @@
           <option value={name}></option>
         {/each}
       </datalist>
-      <button class="btn" onclick={handleRefresh} disabled={refreshing}
-        >{refreshing ? $t("common.refreshing") : $t("common.refresh")}</button
-      >
+      <button class="btn" onclick={handleRefresh} disabled={refreshing}>
+        {refreshing ? $t("common.refreshing") : $t("common.refresh")}
+      </button>
     </div>
   </div>
 
   <div class="field">
-    <label for="midi-delay"
-      >{$t("midi.playbackDelay")}
-      <Tooltip text={$t("tooltips.midi.playbackDelay")} /></label
-    >
+    <label for="midi-delay">
+      {$t("midi.playbackDelay")}
+      <Tooltip text={$t("tooltips.midi.playbackDelay")} />
+    </label>
     <input
       id="midi-delay"
       type="text"
@@ -137,10 +137,10 @@
   </div>
 
   <div class="field">
-    <label for="midi-beat-clock-seams"
-      >{$t("midi.beatClockSeams")}
-      <Tooltip text={$t("tooltips.midi.beatClockSeams")} /></label
-    >
+    <label for="midi-beat-clock-seams">
+      {$t("midi.beatClockSeams")}
+      <Tooltip text={$t("tooltips.midi.beatClockSeams")} />
+    </label>
     <select
       id="midi-beat-clock-seams"
       class="input"

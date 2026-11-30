@@ -77,8 +77,10 @@
               class="tile-warn"
               data-testid="strip-warn"
               aria-hidden="true"
-              title={$t("palette.unknownSlotHint")}>!</span
+              title={$t("palette.unknownSlotHint")}
             >
+              !
+            </span>
           {/if}
         </button>
       </li>

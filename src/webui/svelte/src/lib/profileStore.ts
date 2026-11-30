@@ -46,8 +46,7 @@ import type { Translate } from "./i18n";
 /** Where one profile is stored: a file by its full file name
  *  (`stage.yml`), or an inline profile by its index. */
 export type ProfileRef =
-  | { kind: "file"; filename: string }
-  | { kind: "inline"; index: number };
+  { kind: "file"; filename: string } | { kind: "inline"; index: number };
 
 /** One profile in the listing. */
 export interface ProfileEntry {

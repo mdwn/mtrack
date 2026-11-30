@@ -254,9 +254,9 @@
               {#if isAudio}
                 {@const history = audioHistory()}
                 {#if history}
-                  <span class="subsystem-history" title={history}
-                    >{history}</span
-                  >
+                  <span class="subsystem-history" title={history}>
+                    {history}
+                  </span>
                 {/if}
               {/if}
               {#if needsConfig}
@@ -307,11 +307,11 @@
                     : 'var(--red)'}"
                 ></div>
                 <span class="subsystem-label">{ctrl.kind.toUpperCase()}</span>
-                <span class="subsystem-status"
-                  >{ctrl.status === "running"
+                <span class="subsystem-status">
+                  {ctrl.status === "running"
                     ? $t("status.running")
-                    : $t("status.error")}</span
-                >
+                    : $t("status.error")}
+                </span>
                 {#if ctrl.detail}
                   <span class="subsystem-name">{ctrl.detail}</span>
                 {/if}

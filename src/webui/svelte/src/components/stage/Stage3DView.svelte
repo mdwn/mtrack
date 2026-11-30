@@ -421,9 +421,9 @@
           data-testid="stage3d-unplaced"
         >
           {$t("stage3d.unplaced", { values: { count: unplaced } })}
-          <a href={lightingHref("venues", shownName)}
-            >{$t("stage3d.placeThem", { values: { count: unplaced } })}</a
-          >
+          <a href={lightingHref("venues", shownName)}>
+            {$t("stage3d.placeThem", { values: { count: unplaced } })}
+          </a>
         </li>
       {/if}
       {#if wheels > 0}
@@ -463,9 +463,9 @@
     </div>
   {/if}
   <div class="stage3d__corner">
-    <span class="stage3d__tag" data-testid="stage3d-grid"
-      >{$t("stage3d.grid")}</span
-    >
+    <span class="stage3d__tag" data-testid="stage3d-grid">
+      {$t("stage3d.grid")}
+    </span>
     {#if hint}
       <span class="stage3d__tag" data-testid="stage3d-hint">{hint}</span>
     {/if}

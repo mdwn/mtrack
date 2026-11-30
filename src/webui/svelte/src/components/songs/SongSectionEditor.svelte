@@ -54,9 +54,9 @@
 <div class="sections-editor">
   <div class="section-header">
     <span class="section-title">{$t("songs.detail.sections")}</span>
-    <button class="btn btn-sm" onclick={addSection}
-      >{$t("songs.detail.addSection")}</button
-    >
+    <button class="btn btn-sm" onclick={addSection}>
+      {$t("songs.detail.addSection")}
+    </button>
   </div>
 
   {#if measureCount > 0}
@@ -107,9 +107,12 @@
               />
             </label>
           </div>
-          <button class="btn btn-sm btn-danger" onclick={() => removeSection(i)}
-            >{$t("common.remove")}</button
+          <button
+            class="btn btn-sm btn-danger"
+            onclick={() => removeSection(i)}
           >
+            {$t("common.remove")}
+          </button>
         </div>
       {/each}
     </div>

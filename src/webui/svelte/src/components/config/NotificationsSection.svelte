@@ -153,9 +153,10 @@
 
   {#each eventFields as [key, labelKey, tooltipKey] (key)}
     <div class="field">
-      <label for="notif-{key}"
-        >{$t(labelKey)} <Tooltip text={$t(tooltipKey)} /></label
-      >
+      <label for="notif-{key}">
+        {$t(labelKey)}
+        <Tooltip text={$t(tooltipKey)} />
+      </label>
       <div class="file-row">
         <input
           id="notif-{key}"
@@ -170,8 +171,10 @@
           <button
             class="btn browse-btn"
             onclick={() => onbrowse({ field: key })}
-            title={$t("notifications.browse")}>...</button
+            title={$t("notifications.browse")}
           >
+            ...
+          </button>
         {/if}
       </div>
     </div>
@@ -179,10 +182,10 @@
 
   <div class="sections-area">
     <div class="field-header">
-      <span class="field-label"
-        >{$t("notifications.sections")}
-        <Tooltip text={$t("tooltips.notifications.sections")} /></span
-      >
+      <span class="field-label">
+        {$t("notifications.sections")}
+        <Tooltip text={$t("tooltips.notifications.sections")} />
+      </span>
       <button class="btn" onclick={addSection}>{$t("common.add")}</button>
     </div>
     <p class="muted hint-text">{$t("notifications.sectionsHint")}</p>
@@ -210,13 +213,15 @@
             <button
               class="btn browse-btn"
               onclick={() => onbrowse({ field: `section:${name}` })}
-              title={$t("notifications.browse")}>...</button
+              title={$t("notifications.browse")}
             >
+              ...
+            </button>
           {/if}
         </div>
-        <button class="btn btn-danger" onclick={() => removeSection(name)}
-          >X</button
-        >
+        <button class="btn btn-danger" onclick={() => removeSection(name)}>
+          X
+        </button>
       </div>
     {/each}
   </div>

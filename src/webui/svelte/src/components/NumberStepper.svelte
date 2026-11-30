@@ -125,8 +125,10 @@
     onpointerup={stopRepeat}
     onpointerleave={stopRepeat}
     onpointercancel={stopRepeat}
-    oncontextmenu={(e) => e.preventDefault()}>−</button
+    oncontextmenu={(e) => e.preventDefault()}
   >
+    −
+  </button>
   <div class="stepper-field">
     <input
       class="stepper-value"
@@ -153,8 +155,10 @@
     onpointerup={stopRepeat}
     onpointerleave={stopRepeat}
     onpointercancel={stopRepeat}
-    oncontextmenu={(e) => e.preventDefault()}>+</button
+    oncontextmenu={(e) => e.preventDefault()}
   >
+    +
+  </button>
 </div>
 
 <style>

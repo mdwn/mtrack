@@ -103,8 +103,10 @@
           e.stopPropagation();
           removeTag(i);
         }}
-        aria-label={`Remove ${tag}`}>&times;</button
+        aria-label={`Remove ${tag}`}
       >
+        &times;
+      </button>
     </span>
   {/each}
   <input
@@ -122,9 +124,9 @@
   />
 </div>
 {#if invalid}
-  <span class="tag-invalid" data-testid="tag-invalid"
-    >{$t("lighting.tagInvalid")}</span
-  >
+  <span class="tag-invalid" data-testid="tag-invalid">
+    {$t("lighting.tagInvalid")}
+  </span>
 {/if}
 
 <style>

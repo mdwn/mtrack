@@ -239,22 +239,23 @@
       />
       <datalist id="audio-device-list">
         {#each devices as d (d.name)}
-          <option value={d.name}
-            >{d.name} ({channelsLabel(d)}, {d.host_name})</option
-          >
+          <option value={d.name}>
+            {d.name} ({channelsLabel(d)}, {d.host_name})
+          </option>
         {/each}
       </datalist>
-      <button class="btn" onclick={handleRefresh} disabled={refreshing}
-        >{refreshing ? $t("common.refreshing") : $t("common.refresh")}</button
-      >
+      <button class="btn" onclick={handleRefresh} disabled={refreshing}>
+        {refreshing ? $t("common.refreshing") : $t("common.refresh")}
+      </button>
       <button
         id="audio-test"
         class="btn"
         onclick={handleTest}
         disabled={testing || !audio.device}
         title={$t("audio.testHint")}
-        >{testing ? $t("audio.testing") : $t("audio.test")}</button
       >
+        {testing ? $t("audio.testing") : $t("audio.test")}
+      </button>
     </div>
     {#if probeError}
       <div id="audio-test-result" class="probe-result probe-bad">
@@ -317,8 +318,7 @@
           setOrDelete(
             "sample_format",
             ((e.target as HTMLSelectElement).value || undefined) as
-              | ResamplerType
-              | undefined,
+              ResamplerType | undefined,
             undefined,
           )}
       >
@@ -366,18 +366,18 @@
           {/each}
         {/if}
         {#if audio.bits_per_sample && !bitsPerSampleOptions.includes(audio.bits_per_sample) && bitsPerSampleOptions.length > 0}
-          <option value={String(audio.bits_per_sample)}
-            >{audio.bits_per_sample}</option
-          >
+          <option value={String(audio.bits_per_sample)}>
+            {audio.bits_per_sample}
+          </option>
         {/if}
       </select>
     </div>
 
     <div class="field">
-      <label for="audio-buffer-size"
-        >{$t("audio.bufferSize")}
-        <Tooltip text={$t("tooltips.audio.bufferSize")} /></label
-      >
+      <label for="audio-buffer-size">
+        {$t("audio.bufferSize")}
+        <Tooltip text={$t("tooltips.audio.bufferSize")} />
+      </label>
       <input
         id="audio-buffer-size"
         type="number"
@@ -394,10 +394,10 @@
 
   <div class="field-row-2">
     <div class="field">
-      <label for="audio-stream-buffer"
-        >{$t("audio.streamBufferSize")}
-        <Tooltip text={$t("tooltips.audio.streamBufferSize")} /></label
-      >
+      <label for="audio-stream-buffer">
+        {$t("audio.streamBufferSize")}
+        <Tooltip text={$t("tooltips.audio.streamBufferSize")} />
+      </label>
       <input
         id="audio-stream-buffer"
         type="text"
@@ -427,10 +427,10 @@
     </div>
 
     <div class="field">
-      <label for="audio-buffer-threads"
-        >{$t("audio.bufferThreads")}
-        <Tooltip text={$t("tooltips.audio.bufferThreads")} /></label
-      >
+      <label for="audio-buffer-threads">
+        {$t("audio.bufferThreads")}
+        <Tooltip text={$t("tooltips.audio.bufferThreads")} />
+      </label>
       <input
         id="audio-buffer-threads"
         type="number"
@@ -447,10 +447,10 @@
 
   <div class="field-row-2">
     <div class="field">
-      <label for="audio-resampler"
-        >{$t("audio.resampler")}
-        <Tooltip text={$t("tooltips.audio.resampler")} /></label
-      >
+      <label for="audio-resampler">
+        {$t("audio.resampler")}
+        <Tooltip text={$t("tooltips.audio.resampler")} />
+      </label>
       <select
         id="audio-resampler"
         class="input"
@@ -459,8 +459,7 @@
           setOrDelete(
             "resampler",
             ((e.target as HTMLSelectElement).value || undefined) as
-              | ResamplerType
-              | undefined,
+              ResamplerType | undefined,
             undefined,
           )}
       >
@@ -472,10 +471,10 @@
     </div>
 
     <div class="field">
-      <label for="audio-delay"
-        >{$t("audio.playbackDelay")}
-        <Tooltip text={$t("tooltips.audio.playbackDelay")} /></label
-      >
+      <label for="audio-delay">
+        {$t("audio.playbackDelay")}
+        <Tooltip text={$t("tooltips.audio.playbackDelay")} />
+      </label>
       <input
         id="audio-delay"
         type="text"
@@ -494,10 +493,10 @@
 
   <div class="field">
     <div class="field-header">
-      <span class="field-label"
-        >{$t("audio.trackMappings")}
-        <Tooltip text={$t("tooltips.audio.trackMappings")} /></span
-      >
+      <span class="field-label">
+        {$t("audio.trackMappings")}
+        <Tooltip text={$t("tooltips.audio.trackMappings")} />
+      </span>
       <button class="btn" onclick={addMapping}>{$t("common.add")}</button>
     </div>
     {#each mappingEntries as [name, channels], i (name)}
@@ -520,9 +519,9 @@
           onchange={(e) =>
             updateMappingChannels(name, (e.target as HTMLInputElement).value)}
         />
-        <button class="btn btn-danger" onclick={() => removeMapping(name)}
-          >X</button
-        >
+        <button class="btn btn-danger" onclick={() => removeMapping(name)}>
+          X
+        </button>
       </div>
       {#if channelErrors[name]}
         <div class="channel-error">{channelErrors[name]}</div>

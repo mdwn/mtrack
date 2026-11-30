@@ -146,9 +146,9 @@
           position={at ? `m${at.measure} · b${at.beat}` : undefined}
         >
           {#snippet actions()}
-            <button type="button" class="btn btn-sm" onclick={capturePlayhead}
-              >{$t("position.usePlayhead")}</button
-            >
+            <button type="button" class="btn btn-sm" onclick={capturePlayhead}>
+              {$t("position.usePlayhead")}
+            </button>
           {/snippet}
         </PlayheadCapture>
       {/if}
@@ -185,15 +185,17 @@
           class="seg-btn"
           class:active={(hint.align ?? "end") === "end"}
           onclick={() => onchange({ align: "end" })}
-          >{$t("pilot.aligns.end")}</button
         >
+          {$t("pilot.aligns.end")}
+        </button>
         <button
           type="button"
           class="seg-btn"
           class:active={hint.align === "start"}
           onclick={() => onchange({ align: "start" })}
-          >{$t("pilot.aligns.start")}</button
         >
+          {$t("pilot.aligns.start")}
+        </button>
       </div>
     {:else}
       <span class="hint-note">{$t("pilot.marker.labelOnly")}</span>
@@ -201,9 +203,9 @@
   </div>
 
   {#snippet actions()}
-    <button type="button" class="btn btn-danger" onclick={ondelete}
-      >{$t("pilot.marker.deleteHint")}</button
-    >
+    <button type="button" class="btn btn-danger" onclick={ondelete}>
+      {$t("pilot.marker.deleteHint")}
+    </button>
   {/snippet}
 </MarkerDialog>
 

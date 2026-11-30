@@ -564,11 +564,9 @@
           ariaLabel={$t("tempo.bpm")}
           onchange={(v) => patchBase({ bpm: v })}
         />
-        <button type="button" class="btn tap-btn" onclick={tapTempo}
-          >{$t("tempo.marker.tap")}{tappedBpm !== null
-            ? ` · ${tappedBpm}`
-            : ""}</button
-        >
+        <button type="button" class="btn tap-btn" onclick={tapTempo}>
+          {$t("tempo.marker.tap")}{tappedBpm !== null ? ` · ${tappedBpm}` : ""}
+        </button>
       </div>
     </div>
 
@@ -645,12 +643,13 @@
               class="btn detect-btn"
               onclick={detectTempo}
               disabled={guessing}
-              >{guessing
+            >
+              {guessing
                 ? $t("common.loading")
                 : hasMidi
                   ? $t("tempo.marker.detectMidi")
-                  : $t("tempo.marker.guessGrid")}</button
-            >
+                  : $t("tempo.marker.guessGrid")}
+            </button>
           {/if}
           {#each lightShowTempos as source (source.file)}
             <button
@@ -658,12 +657,13 @@
               class="btn detect-btn"
               title={source.file}
               onclick={() => importFromLightShow(source)}
-              >{$t("tempo.marker.importLighting", {
+            >
+              {$t("tempo.marker.importLighting", {
                 values: {
                   file: source.file.split("/").pop() ?? source.file,
                 },
-              })}</button
-            >
+              })}
+            </button>
           {/each}
         </div>
         {#if importNote}
@@ -698,8 +698,9 @@
               onclick={() =>
                 playheadTarget &&
                 moveTo(playheadTarget.measure, playheadTarget.beat)}
-              >{$t("position.usePlayhead")}</button
             >
+              {$t("position.usePlayhead")}
+            </button>
           {/snippet}
         </PlayheadCapture>
       {/if}
@@ -723,11 +724,11 @@
             ariaLabel={$t("tempo.bpm")}
             onchange={(v) => patchTempoChange({ bpm: v })}
           />
-          <button type="button" class="btn tap-btn" onclick={tapTempo}
-            >{$t("tempo.marker.tap")}{tappedBpm !== null
+          <button type="button" class="btn tap-btn" onclick={tapTempo}>
+            {$t("tempo.marker.tap")}{tappedBpm !== null
               ? ` · ${tappedBpm}`
-              : ""}</button
-          >
+              : ""}
+          </button>
         </div>
         <div class="transition-row">
           <span class="mini-label">{$t("tempo.transition")}</span>
@@ -737,22 +738,25 @@
               class="seg-btn"
               class:active={transitionKind === "snap"}
               onclick={() => setTransition("snap", 1)}
-              >{$t("tempo.marker.transitionSnap")}</button
             >
+              {$t("tempo.marker.transitionSnap")}
+            </button>
             <button
               type="button"
               class="seg-btn"
               class:active={transitionKind === "beats"}
               onclick={() => setTransition("beats", transitionAmount)}
-              >{$t("tempo.marker.transitionBeats")}</button
             >
+              {$t("tempo.marker.transitionBeats")}
+            </button>
             <button
               type="button"
               class="seg-btn"
               class:active={transitionKind === "measures"}
               onclick={() => setTransition("measures", transitionAmount)}
-              >{$t("tempo.marker.transitionMeasures")}</button
             >
+              {$t("tempo.marker.transitionMeasures")}
+            </button>
           </div>
           {#if transitionKind !== "snap"}
             <NumberStepper
@@ -832,13 +836,13 @@
 
   {#snippet actions()}
     {#if target === "start"}
-      <button type="button" class="btn btn-danger" onclick={removeTempoMap}
-        >{$t("tempo.marker.removeMap")}</button
-      >
+      <button type="button" class="btn btn-danger" onclick={removeTempoMap}>
+        {$t("tempo.marker.removeMap")}
+      </button>
     {:else}
-      <button type="button" class="btn btn-danger" onclick={deleteMarker}
-        >{$t("tempo.marker.deleteMarker")}</button
-      >
+      <button type="button" class="btn btn-danger" onclick={deleteMarker}>
+        {$t("tempo.marker.deleteMarker")}
+      </button>
     {/if}
   {/snippet}
 </MarkerDialog>

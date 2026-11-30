@@ -163,8 +163,9 @@
           disabled={busy || locked}
           title={locked ? $t("common.locked") : null}
           onclick={() => change(() => setBluetoothPairing(false))}
-          >{$t("bluetooth.stopPairing")}</button
         >
+          {$t("bluetooth.stopPairing")}
+        </button>
       {:else}
         <button
           class="btn btn-primary"
@@ -172,8 +173,9 @@
           title={locked ? $t("common.locked") : null}
           onclick={() =>
             change(() => setBluetoothPairing(true, PAIRING_SECONDS))}
-          >{$t("bluetooth.pairPhone")}</button
         >
+          {$t("bluetooth.pairPhone")}
+        </button>
       {/if}
     </div>
     {#if open}
@@ -189,17 +191,18 @@
             <li class="phone">
               <span class="phone-name">{phone.name || phone.address}</span>
               {#if phone.connected}
-                <span class="badge badge--active"
-                  >{$t("bluetooth.connected")}</span
-                >
+                <span class="badge badge--active">
+                  {$t("bluetooth.connected")}
+                </span>
               {/if}
               <button
                 class="btn btn-danger btn-sm phone-forget"
                 disabled={busy || locked}
                 title={locked ? $t("common.locked") : null}
                 onclick={() => forget(phone.address, phone.name)}
-                >{$t("bluetooth.forget")}</button
               >
+                {$t("bluetooth.forget")}
+              </button>
             </li>
           {/each}
         </ul>

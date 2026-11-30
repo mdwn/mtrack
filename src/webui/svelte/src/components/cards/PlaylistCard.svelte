@@ -49,9 +49,9 @@
       <div class="overline">{$t("playlist.title")}</div>
       <div class="playlist-card__title">
         {currentPlaylist || $t("common.default")}
-        <span class="mono playlist-card__count"
-          >· {$t("playlists.songs", { values: { count: songCount } })}</span
-        >
+        <span class="mono playlist-card__count">
+          · {$t("playlists.songs", { values: { count: songCount } })}
+        </span>
       </div>
     </div>
     {#if playlists.length > 0}
@@ -75,9 +75,9 @@
           class:playlist-card__row--active={i === currentRow}
           onclick={() => jumpToSong(song)}
         >
-          <span class="mono playlist-card__num"
-            >{String(i + 1).padStart(2, "0")}</span
-          >
+          <span class="mono playlist-card__num">
+            {String(i + 1).padStart(2, "0")}
+          </span>
           <span class="playlist-card__name">{song}</span>
           {#if i === currentRow && $playbackStore.is_playing}
             <span

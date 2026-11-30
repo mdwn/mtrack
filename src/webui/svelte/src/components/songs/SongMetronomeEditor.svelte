@@ -163,8 +163,9 @@
           class="seg-btn"
           class:active={metronomeState === option}
           onclick={() => setMetronomeState(option)}
-          >{$t(`metronome.state.${option}`)}</button
         >
+          {$t(`metronome.state.${option}`)}
+        </button>
       {/each}
     </div>
     {#if metronomeState === "on" && !hasBeatGrid}
@@ -258,8 +259,10 @@
                       sound.freq ?? DEFAULTS[role].freq,
                       sound.volume ?? DEFAULTS[role].volume,
                     );
-                  }}>🔊</button
+                  }}
                 >
+                  🔊
+                </button>
               {/if}
             </label>
             {#if sound}

@@ -147,12 +147,7 @@ export function pixelToMs(px: number, pixelsPerMs: number): number {
 
 /** Snap a time to the nearest grid line */
 export type SnapResolution =
-  | "measure"
-  | "beat"
-  | "1/2"
-  | "1/4"
-  | "1/8"
-  | "1/16";
+  "measure" | "beat" | "1/2" | "1/4" | "1/8" | "1/16";
 
 /** The step of a beat each resolution snaps to; `measure` snaps to
  *  barlines. */

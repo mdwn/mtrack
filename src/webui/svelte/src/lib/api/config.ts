@@ -577,8 +577,7 @@ export async function downloadMvrExport(
 /** The project path of a kept copy, or the name of the file a keep would
  *  have replaced (the server's 409). */
 export type KeepResult =
-  | { status: "kept"; path: string }
-  | { status: "exists"; existing: string };
+  { status: "kept"; path: string } | { status: "exists"; existing: string };
 
 /** Writes the export under `lighting/export/`. An existing file is left
  *  alone (`exists`) unless `overwrite` says to replace it. */

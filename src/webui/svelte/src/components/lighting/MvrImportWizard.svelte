@@ -352,17 +352,17 @@
     <div class="wizard__error" role="alert" data-testid="mvr-error">
       <span>{error}</span>
       {#if step === "file" && file}
-        <button class="btn btn-sm" onclick={runInspect}
-          >{$t("common.retry")}</button
-        >
+        <button class="btn btn-sm" onclick={runInspect}>
+          {$t("common.retry")}
+        </button>
       {:else if step === "origin"}
-        <button class="btn btn-sm" onclick={toReview}
-          >{$t("common.retry")}</button
-        >
+        <button class="btn btn-sm" onclick={toReview}>
+          {$t("common.retry")}
+        </button>
       {:else if step === "import"}
-        <button class="btn btn-sm" onclick={doImport}
-          >{$t("common.retry")}</button
-        >
+        <button class="btn btn-sm" onclick={doImport}>
+          {$t("common.retry")}
+        </button>
       {/if}
     </div>
   {/if}
@@ -397,8 +397,9 @@
           />
         </label>
         {#if file}
-          <span class="drop__file" data-testid="mvr-file-name">{file.name}</span
-          >
+          <span class="drop__file" data-testid="mvr-file-name">
+            {file.name}
+          </span>
         {/if}
       </div>
 
@@ -600,9 +601,9 @@
         <div class="suggest" data-testid="mvr-suggestion">
           <span>
             {$t(`lighting.mvr.origin.suggestion.${suggestion.basis}`)}:
-            <strong data-testid="mvr-suggestion-value"
-              >{suggestion.origin.join(", ")}</strong
-            >
+            <strong data-testid="mvr-suggestion-value">
+              {suggestion.origin.join(", ")}
+            </strong>
             mm
           </span>
           <button
@@ -653,9 +654,9 @@
       </fieldset>
 
       <div class="actions">
-        <button class="btn" onclick={() => (step = "file")}
-          >{$t("lighting.mvr.back")}</button
-        >
+        <button class="btn" onclick={() => (step = "file")}>
+          {$t("lighting.mvr.back")}
+        </button>
         <button
           class="btn btn-primary"
           onclick={toReview}
@@ -749,11 +750,11 @@
           {#each moded as f (f.name)}
             <li>
               <strong>{f.name}</strong>
-              <span class="muted"
-                >{$t("lighting.mvr.review.modedRow", {
+              <span class="muted">
+                {$t("lighting.mvr.review.modedRow", {
                   values: { type: f.fixture_type ?? "", mode: f.mode ?? "" },
-                })}</span
-              >
+                })}
+              </span>
             </li>
           {/each}
         </ul>
@@ -869,9 +870,9 @@
       {/if}
 
       <div class="actions">
-        <button class="btn" onclick={() => (step = "origin")}
-          >{$t("lighting.mvr.back")}</button
-        >
+        <button class="btn" onclick={() => (step = "origin")}>
+          {$t("lighting.mvr.back")}
+        </button>
         <button
           class="btn btn-primary"
           onclick={doImport}
@@ -948,14 +949,16 @@
           <a
             class="btn btn-primary"
             href="#/lighting/fit"
-            data-testid="mvr-go-fit">{$t("lighting.mvr.done.fit")}</a
+            data-testid="mvr-go-fit"
           >
-          <a class="btn" href="#/lighting/venues" data-testid="mvr-go-venues"
-            >{$t("lighting.mvr.done.venues")}</a
-          >
-          <button class="btn btn-ghost" onclick={restart}
-            >{$t("lighting.mvr.done.another")}</button
-          >
+            {$t("lighting.mvr.done.fit")}
+          </a>
+          <a class="btn" href="#/lighting/venues" data-testid="mvr-go-venues">
+            {$t("lighting.mvr.done.venues")}
+          </a>
+          <button class="btn btn-ghost" onclick={restart}>
+            {$t("lighting.mvr.done.another")}
+          </button>
         </div>
       {/if}
     </section>

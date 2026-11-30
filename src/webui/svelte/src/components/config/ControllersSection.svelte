@@ -240,16 +240,18 @@
         <span class="controller-kind">{ctrl.kind?.toUpperCase()}</span>
         <button
           class="btn btn-danger btn-sm"
-          onclick={() => removeController(i)}>{$t("common.remove")}</button
+          onclick={() => removeController(i)}
         >
+          {$t("common.remove")}
+        </button>
       </div>
 
       {#if ctrl.kind === "grpc"}
         <div class="field">
-          <label for="ctrl-grpc-port-{i}"
-            >{$t("controllers.port")}
-            <Tooltip text={$t("tooltips.controllers.grpcPort")} /></label
-          >
+          <label for="ctrl-grpc-port-{i}">
+            {$t("controllers.port")}
+            <Tooltip text={$t("tooltips.controllers.grpcPort")} />
+          </label>
           <input
             id="ctrl-grpc-port-{i}"
             type="number"
@@ -264,10 +266,10 @@
         </div>
       {:else if ctrl.kind === "ble"}
         <div class="field">
-          <label for="ctrl-ble-name-{i}"
-            >{$t("controllers.bleName")}
-            <Tooltip text={$t("tooltips.controllers.bleName")} /></label
-          >
+          <label for="ctrl-ble-name-{i}">
+            {$t("controllers.bleName")}
+            <Tooltip text={$t("tooltips.controllers.bleName")} />
+          </label>
           <input
             id="ctrl-ble-name-{i}"
             type="text"
@@ -281,10 +283,10 @@
         <BluetoothPairing />
       {:else if ctrl.kind === "osc"}
         <div class="field">
-          <label for="ctrl-osc-port-{i}"
-            >{$t("controllers.port")}
-            <Tooltip text={$t("tooltips.controllers.oscPort")} /></label
-          >
+          <label for="ctrl-osc-port-{i}">
+            {$t("controllers.port")}
+            <Tooltip text={$t("tooltips.controllers.oscPort")} />
+          </label>
           <input
             id="ctrl-osc-port-{i}"
             type="number"
@@ -300,15 +302,13 @@
 
         <div class="field">
           <div class="field-header">
-            <span class="field-label"
-              >{$t("controllers.broadcastAddresses")}
-              <Tooltip
-                text={$t("tooltips.controllers.broadcastAddresses")}
-              /></span
-            >
-            <button class="btn" onclick={() => addBroadcastAddr(i)}
-              >{$t("common.add")}</button
-            >
+            <span class="field-label">
+              {$t("controllers.broadcastAddresses")}
+              <Tooltip text={$t("tooltips.controllers.broadcastAddresses")} />
+            </span>
+            <button class="btn" onclick={() => addBroadcastAddr(i)}>
+              {$t("common.add")}
+            </button>
           </div>
           {#each ctrl.broadcast_addresses || [] as addr, ai (ai)}
             <div class="addr-row">
@@ -325,8 +325,10 @@
               />
               <button
                 class="btn btn-danger"
-                onclick={() => removeBroadcastAddr(i, ai)}>X</button
+                onclick={() => removeBroadcastAddr(i, ai)}
               >
+                X
+              </button>
             </div>
           {/each}
         </div>
@@ -410,12 +412,10 @@
           {#if ctrl.morningstar}
             <div class="morningstar-fields">
               <div class="field">
-                <label for="ms-model-{i}"
-                  >{$t("controllers.morningstarModel")}
-                  <Tooltip
-                    text={$t("tooltips.controllers.morningstarModel")}
-                  /></label
-                >
+                <label for="ms-model-{i}">
+                  {$t("controllers.morningstarModel")}
+                  <Tooltip text={$t("tooltips.controllers.morningstarModel")} />
+                </label>
                 <select
                   id="ms-model-{i}"
                   class="input"
@@ -434,12 +434,12 @@
 
               {#if getMorningstarModel(ctrl) === "custom"}
                 <div class="field">
-                  <label for="ms-custom-id-{i}"
-                    >{$t("controllers.morningstarCustomModelId")}
+                  <label for="ms-custom-id-{i}">
+                    {$t("controllers.morningstarCustomModelId")}
                     <Tooltip
                       text={$t("tooltips.controllers.morningstarCustomModelId")}
-                    /></label
-                  >
+                    />
+                  </label>
                   <input
                     id="ms-custom-id-{i}"
                     type="number"
@@ -481,24 +481,32 @@
     <button
       class="btn"
       title={$t("tooltips.controllers.addGrpc")}
-      onclick={() => addController("grpc")}>{$t("controllers.addGrpc")}</button
+      onclick={() => addController("grpc")}
     >
+      {$t("controllers.addGrpc")}
+    </button>
     <button
       class="btn"
       title={$t("tooltips.controllers.addOsc")}
-      onclick={() => addController("osc")}>{$t("controllers.addOsc")}</button
+      onclick={() => addController("osc")}
     >
+      {$t("controllers.addOsc")}
+    </button>
     <button
       class="btn"
       title={$t("tooltips.controllers.addMidi")}
-      onclick={addMidiController}>{$t("controllers.addMidi")}</button
+      onclick={addMidiController}
     >
+      {$t("controllers.addMidi")}
+    </button>
     <button
       class="btn"
       title={$t("tooltips.controllers.addBle")}
       disabled={controllers.some((c) => c.kind === "ble")}
-      onclick={() => addController("ble")}>{$t("controllers.addBle")}</button
+      onclick={() => addController("ble")}
     >
+      {$t("controllers.addBle")}
+    </button>
   </div>
 </div>
 

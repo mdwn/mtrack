@@ -159,16 +159,16 @@
     role="document"
   >
     <div class="seq-modal-header">
-      <span class="seq-modal-title"
-        >{$t("timeline.sequenceEditor.title", {
+      <span class="seq-modal-title">
+        {$t("timeline.sequenceEditor.title", {
           values: { name: sequence.name },
-        })}</span
-      >
-      <span class="seq-modal-info"
-        >{$t("timeline.sequenceEditor.cueCount", {
+        })}
+      </span>
+      <span class="seq-modal-info">
+        {$t("timeline.sequenceEditor.cueCount", {
           values: { count: sequence.cues.length },
-        })}</span
-      >
+        })}
+      </span>
       <span class="seq-modal-hint">{$t("timeline.sequenceEditor.hint")}</span>
       {#if laid?.error}
         <span class="seq-modal-hint" title={laid.error}>{laid.error}</span>
@@ -189,12 +189,12 @@
         </div>
       {/if}
       <div class="seq-modal-actions">
-        <button class="btn btn-sm btn-danger" onclick={ondelete}
-          >{$t("timeline.sequenceEditor.deleteSequence")}</button
-        >
-        <button class="btn btn-sm" onclick={onclose}
-          >{$t("common.close")}</button
-        >
+        <button class="btn btn-sm btn-danger" onclick={ondelete}>
+          {$t("timeline.sequenceEditor.deleteSequence")}
+        </button>
+        <button class="btn btn-sm" onclick={onclose}>
+          {$t("common.close")}
+        </button>
       </div>
     </div>
 

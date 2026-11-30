@@ -438,8 +438,7 @@
       delete updated.notification_audio;
     }
     const lightingEntries = parsedConfig.lighting as
-      | { file: string }[]
-      | undefined;
+      { file: string }[] | undefined;
     if (lightingEntries && lightingEntries.length > 0) {
       updated.lighting = lightingEntries;
     } else {
@@ -534,8 +533,7 @@
     if (!parsedConfig) return;
     // If midi_playback already exists, update its file; otherwise use legacy midi_file.
     const mp = parsedConfig.midi_playback as
-      | Record<string, unknown>
-      | undefined;
+      Record<string, unknown> | undefined;
     if (mp) {
       parsedConfig = {
         ...parsedConfig,
@@ -958,9 +956,9 @@
 </script>
 
 <div class="detail">
-  <a class="back-link" href="#/songs" aria-label={$t("songs.detail.allSongs")}
-    >{$t("songs.detail.allSongs")}</a
-  >
+  <a class="back-link" href="#/songs" aria-label={$t("songs.detail.allSongs")}>
+    {$t("songs.detail.allSongs")}
+  </a>
 
   {#if loading}
     <div class="status">{$t("common.loading")}</div>
@@ -998,11 +996,11 @@
     {#if song && !failureError}
       <div class="meta">
         <span>{song.duration_display}</span>
-        <span
-          >{$t("songs.trackCount", {
+        <span>
+          {$t("songs.trackCount", {
             values: { count: song.track_count },
-          })}</span
-        >
+          })}
+        </span>
         {#if song.sample_format}
           <span>{song.num_channels}ch {song.sample_format}</span>
         {/if}
@@ -1011,11 +1009,12 @@
       {#if song.beat_grid}
         <div class="beat-grid-summary">
           <span class="beat-grid-label">Beat Grid:</span>
-          <span class="beat-grid-stat">{song.beat_grid.beats.length} beats</span
-          >
-          <span class="beat-grid-stat"
-            >{song.beat_grid.measure_starts.length} measures</span
-          >
+          <span class="beat-grid-stat">
+            {song.beat_grid.beats.length} beats
+          </span>
+          <span class="beat-grid-stat">
+            {song.beat_grid.measure_starts.length} measures
+          </span>
         </div>
       {/if}
 
@@ -1068,9 +1067,9 @@
                   {track.name}
                 </label>
               {/each}
-              <span class="field-hint"
-                >{$t("songs.detail.loopCrossfadeCutHint")}</span
-              >
+              <span class="field-hint">
+                {$t("songs.detail.loopCrossfadeCutHint")}
+              </span>
             </fieldset>
           {/if}
         </div>
@@ -1155,9 +1154,9 @@
             class="collapsible-header"
             onclick={() => (midiSectionOpen = !midiSectionOpen)}
           >
-            <span class="collapsible-chevron" class:open={midiSectionOpen}
-              >&#9662;</span
-            >
+            <span class="collapsible-chevron" class:open={midiSectionOpen}>
+              &#9662;
+            </span>
             <span class="section-label">{$t("songs.detail.tabs.midi")}</span>
             {#if midiFile || midiEvent}
               <span class="tab-dot"></span>
@@ -1167,9 +1166,9 @@
             <div class="collapsible-body">
               {#if midiFile}
                 <div class="feature-row">
-                  <span class="feature-label"
-                    >{$t("songs.detail.currentMidiFile")}</span
-                  >
+                  <span class="feature-label">
+                    {$t("songs.detail.currentMidiFile")}
+                  </span>
                   <span class="feature-value">{midiFile}</span>
                 </div>
               {:else}
@@ -1202,9 +1201,9 @@
               {#if midiFile}
                 <div class="midi-event-section">
                   <div class="section-header">
-                    <span class="section-label"
-                      >{$t("songs.detail.excludeChannels")}</span
-                    >
+                    <span class="section-label">
+                      {$t("songs.detail.excludeChannels")}
+                    </span>
                   </div>
                   <p class="muted hint-text">
                     {$t("songs.detail.excludeChannelsHint")}
@@ -1215,22 +1214,25 @@
                       class="channel-preset"
                       onclick={excludeNoChannels}
                       disabled={excludeMidiChannels.length === 0}
-                      >{$t("songs.detail.excludeNone")}</button
                     >
+                      {$t("songs.detail.excludeNone")}
+                    </button>
                     <button
                       type="button"
                       class="channel-preset"
                       onclick={excludeAllChannels}
                       disabled={excludeMidiChannels.length === 16}
-                      >{$t("songs.detail.excludeAll")}</button
                     >
+                      {$t("songs.detail.excludeAll")}
+                    </button>
                     <button
                       type="button"
                       class="channel-preset"
                       onclick={excludeAllButDrums}
                       title={$t("songs.detail.excludeAllButDrumsHint")}
-                      >{$t("songs.detail.excludeAllButDrums")}</button
                     >
+                      {$t("songs.detail.excludeAllButDrums")}
+                    </button>
                   </div>
                   <div class="channel-grid">
                     {#each Array.from({ length: 16 }, (_, i) => i + 1) as ch (ch)}
@@ -1252,19 +1254,20 @@
 
               <div class="midi-event-section">
                 <div class="section-header">
-                  <span class="section-label"
-                    >{$t("songs.detail.midiEvent")}</span
-                  >
+                  <span class="section-label">
+                    {$t("songs.detail.midiEvent")}
+                  </span>
                   {#if !midiEvent}
-                    <button class="btn btn-sm" onclick={addMidiEvent}
-                      >{$t("songs.detail.addMidiEvent")}</button
-                    >
+                    <button class="btn btn-sm" onclick={addMidiEvent}>
+                      {$t("songs.detail.addMidiEvent")}
+                    </button>
                   {:else}
                     <button
                       class="btn btn-sm btn-danger"
                       onclick={removeMidiEvent}
-                      >{$t("songs.detail.removeMidiEvent")}</button
                     >
+                      {$t("songs.detail.removeMidiEvent")}
+                    </button>
                   {/if}
                 </div>
                 <p class="muted hint-text">
@@ -1351,8 +1354,7 @@
           <textarea
             class="config-editor"
             value={editedYaml}
-            oninput={(e) => onRawYamlInput(e.currentTarget.value)}
-          ></textarea>
+            oninput={(e) => onRawYamlInput(e.currentTarget.value)}></textarea>
         </div>
 
         <!-- Collapsible Notifications section -->
@@ -1361,12 +1363,12 @@
             class="collapsible-header"
             onclick={() => (notifSectionOpen = !notifSectionOpen)}
           >
-            <span class="collapsible-chevron" class:open={notifSectionOpen}
-              >&#9662;</span
-            >
-            <span class="section-label"
-              >{$t("songs.detail.tabs.notifications")}</span
-            >
+            <span class="collapsible-chevron" class:open={notifSectionOpen}>
+              &#9662;
+            </span>
+            <span class="section-label">
+              {$t("songs.detail.tabs.notifications")}
+            </span>
             {#if Object.keys(notificationAudio).length > 0}
               <span class="tab-dot"></span>
             {/if}

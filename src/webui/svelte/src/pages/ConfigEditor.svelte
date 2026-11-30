@@ -806,8 +806,10 @@
     class="save-msg"
     class:save-notice={notice.kind === "deferred"}
     class:save-error={notice.kind === "failed"}
-    role="status">{notice.text}</span
+    role="status"
   >
+    {notice.text}
+  </span>
 {/snippet}
 
 {#snippet metronomeDefaults()}
@@ -858,9 +860,9 @@
     <p>{error}</p>
     <div class="error-actions">
       <button class="btn" onclick={loadConfig}>{$t("common.retry")}</button>
-      <button class="btn" onclick={() => (error = "")}
-        >{$t("common.dismiss")}</button
-      >
+      <button class="btn" onclick={() => (error = "")}>
+        {$t("common.dismiss")}
+      </button>
     </div>
   </div>
 {:else if profilesDir}
@@ -879,8 +881,10 @@
               class="dirty-indicator"
               title={$t("config.unsavedChanges", {
                 default: "Unsaved changes",
-              })}>*</span
-            >{/if}
+              })}
+            >
+              *
+            </span>{/if}
         </span>
         <div class="toolbar-actions">
           {#if saveOk}
@@ -896,8 +900,9 @@
               onclick={removeFileProfile}
               disabled={saving || $playbackStore.locked}
               title={$playbackStore.locked ? $t("common.locked") : null}
-              >{$t("common.delete")}</button
             >
+              {$t("common.delete")}
+            </button>
           {/if}
           {#if dirty && !saving}
             <span class="dirty-flag">{$t("common.unsaved")}</span>
@@ -947,8 +952,9 @@
             onclick={addNewFileProfile}
             disabled={$playbackStore.locked}
             title={$playbackStore.locked ? $t("common.locked") : null}
-            >{$t("config.addProfile")}</button
           >
+            {$t("config.addProfile")}
+          </button>
         </div>
       </div>
 
@@ -969,9 +975,9 @@
               title={pf.addressable ? null : $t("config.profileNotAddressable")}
               onclick={() => selectFileProfile(pf.file)}
             >
-              <span class="pf-name"
-                >{fileProfileLabel(pf.file, profileFiles)}</span
-              >
+              <span class="pf-name">
+                {fileProfileLabel(pf.file, profileFiles)}
+              </span>
               {#if pf.error}
                 <span class="pf-error">{pf.error}</span>
               {/if}
@@ -979,16 +985,17 @@
                 <span class="pf-hostname">{pf.hostname}</span>
               {/if}
               <div class="pf-badges">
-                {#if pf.has_audio}<span class="pf-badge pf-audio">AUDIO</span
-                  >{/if}
+                {#if pf.has_audio}<span class="pf-badge pf-audio">
+                    AUDIO
+                  </span>{/if}
                 {#if pf.has_midi}<span class="pf-badge pf-midi">MIDI</span>{/if}
                 {#if pf.has_dmx}<span class="pf-badge pf-dmx">DMX</span>{/if}
-                {#if pf.has_trigger}<span class="pf-badge pf-trigger"
-                    >TRIGGER</span
-                  >{/if}
-                {#if pf.has_controllers}<span class="pf-badge pf-ctrl"
-                    >CTRL</span
-                  >{/if}
+                {#if pf.has_trigger}<span class="pf-badge pf-trigger">
+                    TRIGGER
+                  </span>{/if}
+                {#if pf.has_controllers}<span class="pf-badge pf-ctrl">
+                    CTRL
+                  </span>{/if}
               </div>
             </button>
           {/each}
@@ -1001,11 +1008,11 @@
           <h2>{$t("config.samples")}</h2>
           <div class="toolbar-actions">
             {#if samplesFile}
-              <span class="info-badge"
-                >{$t("config.samplesFromFile", {
+              <span class="info-badge">
+                {$t("config.samplesFromFile", {
                   values: { file: samplesFile },
-                })}</span
-              >
+                })}
+              </span>
             {:else}
               {#if samplesSaveOk}
                 <span class="save-msg">{$t("common.saved")}</span>
@@ -1039,10 +1046,10 @@
           </div>
         {/if}
         <div class="max-voices-field">
-          <label for="max-sample-voices"
-            >{$t("config.maxSampleVoices")}
-            <Tooltip text={$t("tooltips.config.maxSampleVoices")} /></label
-          >
+          <label for="max-sample-voices">
+            {$t("config.maxSampleVoices")}
+            <Tooltip text={$t("tooltips.config.maxSampleVoices")} />
+          </label>
           <input
             id="max-sample-voices"
             class="input"
@@ -1080,8 +1087,9 @@
             `Profile #${selectedIndex}`}{#if dirty}<span
             class="dirty-indicator"
             title={$t("config.unsavedChanges", { default: "Unsaved changes" })}
-            >*</span
-          >{/if}
+          >
+            *
+          </span>{/if}
       </span>
       <div class="toolbar-actions">
         {#if saveOk}
@@ -1097,8 +1105,9 @@
             onclick={removeProfile}
             disabled={saving || $playbackStore.locked}
             title={$playbackStore.locked ? $t("common.locked") : null}
-            >{$t("common.delete")}</button
           >
+            {$t("common.delete")}
+          </button>
         {/if}
         {#if dirty && !saving}
           <span class="dirty-flag">{$t("common.unsaved")}</span>
@@ -1153,8 +1162,9 @@
         onclick={addNewProfile}
         disabled={$playbackStore.locked}
         title={$playbackStore.locked ? $t("common.locked") : null}
-        >{$t("config.addProfile")}</button
       >
+        {$t("config.addProfile")}
+      </button>
     </div>
 
     {#if profiles.length === 0}
@@ -1176,11 +1186,11 @@
         <h2>{$t("config.samples")}</h2>
         <div class="toolbar-actions">
           {#if samplesFile}
-            <span class="info-badge"
-              >{$t("config.samplesFromFile", {
+            <span class="info-badge">
+              {$t("config.samplesFromFile", {
                 values: { file: samplesFile },
-              })}</span
-            >
+              })}
+            </span>
           {:else}
             {#if samplesSaveOk}
               <span class="save-msg">{$t("common.saved")}</span>
@@ -1207,10 +1217,10 @@
         </div>
       {/if}
       <div class="max-voices-field">
-        <label for="max-sample-voices-list"
-          >{$t("config.maxSampleVoices")}
-          <Tooltip text={$t("tooltips.config.maxSampleVoices")} /></label
-        >
+        <label for="max-sample-voices-list">
+          {$t("config.maxSampleVoices")}
+          <Tooltip text={$t("tooltips.config.maxSampleVoices")} />
+        </label>
         <input
           id="max-sample-voices-list"
           class="input"

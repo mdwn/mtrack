@@ -69,9 +69,9 @@
 
 <div class="cue-timeline">
   <div class="timeline-header">
-    <span class="cue-count"
-      >{$t("cue.cueCount", { values: { count: cues.length } })}</span
-    >
+    <span class="cue-count">
+      {$t("cue.cueCount", { values: { count: cues.length } })}
+    </span>
     <button class="btn btn-sm" onclick={addCue}>{$t("cue.addCue")}</button>
   </div>
 
@@ -83,14 +83,18 @@
             class="btn-icon small"
             disabled={i === 0}
             onclick={() => moveCue(i, i - 1)}
-            title={$t("cue.moveUp")}>&#9650;</button
+            title={$t("cue.moveUp")}
           >
+            &#9650;
+          </button>
           <button
             class="btn-icon small"
             disabled={i === cues.length - 1}
             onclick={() => moveCue(i, i + 1)}
-            title={$t("cue.moveDown")}>&#9660;</button
+            title={$t("cue.moveDown")}
           >
+            &#9660;
+          </button>
         </div>
         <div class="cue-content">
           <CueRow
