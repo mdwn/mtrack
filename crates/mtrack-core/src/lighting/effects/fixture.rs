@@ -638,10 +638,14 @@ impl FixtureInfo {
 
     /// The DMX channel (1-based, on the fixture's universe) a channel at
     /// `offset` (1-based from the fixture's address) is patched to; `None`
-    /// for one no channel number holds (past 65535), which would wrap.
+    /// for one past the end of the universe, which no output sends (a
+    /// fixture patched past 512 is allowed, and warned about, with its
+    /// last channels simply never sent).
     #[inline]
     pub fn dmx_channel(&self, offset: u16) -> Option<u16> {
-        u16::try_from((u32::from(self.address) + u32::from(offset)).checked_sub(1)?).ok()
+        let channel =
+            u16::try_from((u32::from(self.address) + u32::from(offset)).checked_sub(1)?).ok()?;
+        crate::lighting::channel_slot(channel).map(|_| channel)
     }
 
     /// Get cached capabilities
@@ -951,13 +955,15 @@ mod tests {
     }
 
     #[test]
-    fn a_channel_past_65535_has_no_dmx_channel() {
+    fn a_channel_past_the_universe_has_no_dmx_channel() {
         let mut par = rgb_fixture();
-        par.address = 65534;
-        assert_eq!(par.dmx_channel(1), Some(65534));
-        assert_eq!(par.dmx_channel(2), Some(65535));
-        // It wrapped onto channel 0 before.
+        par.address = 511;
+        assert_eq!(par.dmx_channel(1), Some(511));
+        assert_eq!(par.dmx_channel(2), Some(512));
+        // 513 went to the universe, which panicked indexing it.
         assert_eq!(par.dmx_channel(3), None);
+        par.address = 65535;
+        assert_eq!(par.dmx_channel(2), None, "nor wraps onto channel 0");
     }
 
     // ── FixtureCapabilities ──────────────────────────────────────────

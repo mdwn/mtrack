@@ -224,8 +224,8 @@ pub fn overlaps_with(spans: &[PatchSpan], candidate: &PatchSpan) -> Vec<PatchOve
     out
 }
 
-/// The last DMX address of a universe.
-pub const UNIVERSE_SIZE: u32 = 512;
+/// The last DMX address of a universe, in the patch's wider arithmetic.
+pub const UNIVERSE_SIZE: u32 = mtrack_core::lighting::UNIVERSE_SIZE as u32;
 
 /// A fixture whose footprint runs past the end of its universe: the
 /// addresses past 512 do not exist, so its last channels are never sent.
@@ -251,7 +251,7 @@ impl fmt::Display for PatchOverrun {
     }
 }
 
-/// Every span that runs past address 512, sorted by universe, address,
+/// Every span that runs past the end of its universe, sorted by universe, address,
 /// name.
 pub fn venue_overruns(spans: &[PatchSpan]) -> Vec<PatchOverrun> {
     let mut out: Vec<PatchOverrun> = spans

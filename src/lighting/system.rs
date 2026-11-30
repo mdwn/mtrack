@@ -962,8 +962,9 @@ impl LightingSystem {
         if let Some(first) = overruns.first() {
             let who: Vec<&str> = overruns.iter().map(|o| o.fixture.as_str()).collect();
             lines.push(format!(
-                "{} fixture(s) run past address 512: {}; first: {first}",
+                "{} fixture(s) run past address {}: {}; first: {first}",
                 overruns.len(),
+                patch::UNIVERSE_SIZE,
                 names(&who)
             ));
         }

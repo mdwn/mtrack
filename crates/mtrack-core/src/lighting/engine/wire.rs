@@ -29,14 +29,9 @@ use crate::lighting::effects::DmxCommand;
 /// bytes back from it -- so what the state says a channel holds is what
 /// the universe holds.
 /// The channels of a universe.
-const CHANNELS: usize = 512;
+const CHANNELS: usize = crate::lighting::UNIVERSE_SIZE as usize;
 
-/// Where channel `channel` (1-based) is held in its universe, if a universe
-/// has it.
-fn slot(channel: u16) -> Option<usize> {
-    let at = usize::from(channel).checked_sub(1)?;
-    (at < CHANNELS).then_some(at)
-}
+use crate::lighting::channel_slot as slot;
 
 /// One universe as the wire holds it.
 #[derive(Clone, Debug)]
