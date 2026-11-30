@@ -2160,7 +2160,6 @@ impl EffectEngine {
     }
 
     /// Get all active effects (for debugging/simulation)
-    #[allow(dead_code)]
     pub fn get_active_effects(&self) -> &HashMap<String, EffectInstance> {
         &self.active_effects
     }

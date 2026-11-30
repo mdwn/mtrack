@@ -26,8 +26,6 @@
 //!   mtrack-harness --repeat 25         repeat, to surface intermittent faults
 //!   mtrack-harness --json report.json  also write machine-readable results
 
-#![allow(dead_code)]
-
 mod capabilities;
 mod capture;
 mod checks;

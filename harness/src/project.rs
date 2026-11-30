@@ -384,11 +384,6 @@ impl Project {
         std::fs::read_to_string(self.root.join("profiles").join(format!("{name}.yaml")))
     }
 
-    /// Reads `mtrack.yaml` back from disk.
-    pub fn read_config(&self) -> std::io::Result<String> {
-        std::fs::read_to_string(self.config_path())
-    }
-
     /// Every YAML file in the project, for diagnosing a setting that persisted
     /// somewhere other than where it was expected. "It didn't reach this file"
     /// and "it reached no file at all" are different bugs.
@@ -465,18 +460,6 @@ impl ProjectBuilder {
     /// Overrides the playlist contents.
     /// Name of the second generated playlist, usable as a persistence target.
     pub const ALTERNATE_PLAYLIST: &'static str = "alternate";
-
-    /// Overrides the playlist contents.
-    pub fn playlist(mut self, names: Vec<String>) -> ProjectBuilder {
-        self.playlist = names;
-        self
-    }
-
-    /// Sets a top-level `mtrack.yaml` key.
-    pub fn config_key(mut self, key: &str, value: &str) -> ProjectBuilder {
-        self.extra_config.insert(key.to_string(), value.to_string());
-        self
-    }
 
     /// Recolours a palette slot on one song's entry in the main playlist.
     pub fn entry_palette(mut self, song: &str, slot: &str, colour: &str) -> ProjectBuilder {

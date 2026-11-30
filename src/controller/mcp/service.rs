@@ -114,7 +114,6 @@ pub(crate) fn set_lighting_notify_interval_ms(ms: u64) {
 ///
 /// The `tool_router` field is populated by the `#[tool_router]` macro and read
 /// indirectly through the generated `ServerHandler` impl.
-#[allow(dead_code)]
 #[derive(Clone)]
 pub struct McpServer {
     player: Arc<Player>,

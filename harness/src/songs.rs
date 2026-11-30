@@ -226,14 +226,6 @@ impl SongSpec {
         }
     }
 
-    /// The tone carried by a named track, if any.
-    pub fn tone_for(&self, track: &str) -> Option<f32> {
-        self.tracks
-            .iter()
-            .find(|t| t.name == track)
-            .and_then(|t| t.tone_hz)
-    }
-
     /// Adds a click track, which `Song::initialize` analyses into a beat grid.
     ///
     /// The track must be named `click`: that is how `analyze_click_track`
