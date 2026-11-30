@@ -17,8 +17,8 @@ controllers:
   # The UDP port the OSC server listens on.
   port: 43235
 
-  # Where status broadcasts are sent (ip:port). Empty by default: nothing is broadcast
-  # until you list at least one client.
+  # Where status broadcasts are sent (ip:port), besides the devices that have sent the
+  # player a message (see below). Empty by default.
   broadcast_addresses:
   - 127.0.0.1:43236
 
@@ -88,7 +88,10 @@ argument, is logged and ignored. The change applies immediately and is persisted
 ## Messages the player broadcasts
 
 The player sends these to every address in `broadcast_addresses` every 500 ms, and again
-right after it handles a control message.
+right after it handles a control message. It also sends them to each device that has sent it an
+OSC message, so a control surface sees the player's state without being listed: up to 16 of them,
+the one heard from longest ago dropped for a new one. A datagram that is not OSC does not make its
+sender one.
 
 | Key | Default address | Arguments |
 |---|---|---|

@@ -13,7 +13,6 @@
 //
 
 use std::{
-    collections::HashSet,
     error::Error,
     net::{AddrParseError, Ipv4Addr, SocketAddr, SocketAddrV4},
     sync::Arc,
@@ -212,8 +211,8 @@ impl super::Driver for Driver {
                 bound.set(socket.local_addr()?);
                 let (rx_sender, mut rx_receiver) = mpsc::channel::<OscPacket>(10);
                 let (tx_sender, tx_receiver) = mpsc::channel::<OscPacket>(10);
-                let connected_clients: Arc<Mutex<HashSet<SocketAddr>>> =
-                    Arc::new(Mutex::new(HashSet::new()));
+                let connected_clients: Arc<Mutex<Clients>> =
+                    Arc::new(Mutex::new(Clients::default()));
 
                 let _udp_task = AbortOnDrop(tokio::spawn(
                     Self::handle_udp_comms(
@@ -277,12 +276,52 @@ impl super::Driver for Driver {
     }
 }
 
+/// How many senders the player answers at once: a show's control surfaces,
+/// with room to spare. Past it, the one heard from longest ago is dropped.
+const MAX_CLIENTS: usize = 16;
+
+/// The senders the player answers: each one that sent it an OSC message it
+/// could read, and when it last did. Bounded, so a stream of datagrams from
+/// changing addresses on a shared stage network cannot grow it, or the
+/// status traffic sent to it, without end.
+#[derive(Default)]
+pub(super) struct Clients {
+    heard: std::collections::HashMap<SocketAddr, std::time::Instant>,
+}
+
+impl Clients {
+    /// Notes `addr` as heard from now, dropping the one heard from longest
+    /// ago if the set is full.
+    fn heard(&mut self, addr: SocketAddr, now: std::time::Instant) {
+        if !self.heard.contains_key(&addr)
+            && self.heard.len() >= MAX_CLIENTS
+            && let Some(oldest) = self
+                .heard
+                .iter()
+                .min_by_key(|(_, at)| **at)
+                .map(|(addr, _)| *addr)
+        {
+            self.heard.remove(&oldest);
+        }
+        self.heard.insert(addr, now);
+    }
+
+    fn iter(&self) -> impl Iterator<Item = &SocketAddr> {
+        self.heard.keys()
+    }
+
+    #[cfg(test)]
+    pub(super) fn contains(&self, addr: &SocketAddr) -> bool {
+        self.heard.contains_key(addr)
+    }
+}
+
 impl Driver {
     /// Handles UDP sending/receiving.
     pub(super) async fn handle_udp_comms(
         socket: UdpSocket,
         broadcast_addresses: Vec<SocketAddr>,
-        connected_clients: Arc<Mutex<HashSet<SocketAddr>>>,
+        connected_clients: Arc<Mutex<Clients>>,
         rx_sender: Sender<OscPacket>,
         mut tx_receiver: Receiver<OscPacket>,
     ) {
@@ -295,13 +334,15 @@ impl Driver {
                 result = socket.recv_from(&mut buf) => {
                     match result {
                         Ok((size, sender_addr)) => {
-                            // Add the sender to the list of connected clients
-                            {
-                                let mut clients = connected_clients.lock().await;
-                                clients.insert(sender_addr);
-                            }
                             match rosc::decoder::decode_udp(&buf[..size]) {
                                 Ok((_, packet)) => {
+                                    // A sender is answered once it has sent a
+                                    // message the player can read: a datagram
+                                    // that is not OSC earns it nothing.
+                                    connected_clients
+                                        .lock()
+                                        .await
+                                        .heard(sender_addr, std::time::Instant::now());
                                     // Keep sending while waiting for room in the
                                     // receive queue. The main loop drains that
                                     // queue, but it can itself be waiting for room
@@ -343,7 +384,7 @@ impl Driver {
     async fn send_packet(
         socket: &UdpSocket,
         broadcast_addresses: &[SocketAddr],
-        connected_clients: &Mutex<HashSet<SocketAddr>>,
+        connected_clients: &Mutex<Clients>,
         packet: &OscPacket,
     ) {
         match rosc::encoder::encode(packet) {
@@ -754,11 +795,51 @@ mod test {
     use crate::{
         config,
         controller::TransportAction,
-        controller::osc::{Driver, STATUS_PLAYING, STATUS_STOPPED},
+        controller::osc::{Clients, Driver, MAX_CLIENTS, STATUS_PLAYING, STATUS_STOPPED},
         testutil::{eventually, eventually_async},
     };
 
     use super::Player;
+
+    #[test]
+    fn the_clients_answered_are_bounded_and_the_oldest_goes() {
+        let mut clients = Clients::default();
+        let start = std::time::Instant::now();
+        let addr = |port: u16| SocketAddr::from(([10, 0, 0, 1], port));
+        for port in 0..(MAX_CLIENTS as u16 + 10) {
+            clients.heard(addr(port), start + Duration::from_millis(u64::from(port)));
+        }
+        assert_eq!(clients.iter().count(), MAX_CLIENTS);
+        assert!(!clients.contains(&addr(0)), "the oldest went");
+        assert!(clients.contains(&addr(MAX_CLIENTS as u16 + 9)));
+        // One heard again stays, however early it first came.
+        clients.heard(addr(10), start + Duration::from_secs(60));
+        clients.heard(addr(1000), start + Duration::from_secs(61));
+        assert!(clients.contains(&addr(10)));
+    }
+
+    #[tokio::test]
+    async fn a_datagram_that_is_not_osc_earns_no_answer() -> Result<(), Box<dyn Error>> {
+        let server = UdpSocket::bind("127.0.0.1:0").await?;
+        let server_addr = server.local_addr()?;
+        let stranger = UdpSocket::bind("127.0.0.1:0").await?;
+        let stranger_addr = stranger.local_addr()?;
+        let (rx_sender, _rx_receiver) = mpsc::channel::<OscPacket>(10);
+        let (_tx_sender, tx_receiver) = mpsc::channel::<OscPacket>(10);
+        let clients: Arc<tokio::sync::Mutex<Clients>> = Arc::default();
+        let task = tokio::spawn(Driver::handle_udp_comms(
+            server,
+            vec![],
+            clients.clone(),
+            rx_sender,
+            tx_receiver,
+        ));
+        stranger.send_to(b"not osc at all", server_addr).await?;
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        assert!(!clients.lock().await.contains(&stranger_addr));
+        task.abort();
+        Ok(())
+    }
 
     #[tokio::test(flavor = "multi_thread")]
     async fn test_osc() -> Result<(), Box<dyn Error>> {
@@ -975,8 +1056,8 @@ mod test {
         let (tx_sender, tx_receiver) = mpsc::channel::<OscPacket>(10);
 
         // Create connected clients tracker
-        let connected_clients: Arc<tokio::sync::Mutex<std::collections::HashSet<SocketAddr>>> =
-            Arc::new(tokio::sync::Mutex::new(std::collections::HashSet::new()));
+        let connected_clients: Arc<tokio::sync::Mutex<Clients>> =
+            Arc::new(tokio::sync::Mutex::new(Clients::default()));
 
         // Spawn the UDP handler
         let handler_clients = connected_clients.clone();
@@ -1083,8 +1164,8 @@ mod test {
         let (tx_sender, tx_receiver) = mpsc::channel::<OscPacket>(10);
 
         // Create connected clients tracker
-        let connected_clients: Arc<tokio::sync::Mutex<std::collections::HashSet<SocketAddr>>> =
-            Arc::new(tokio::sync::Mutex::new(std::collections::HashSet::new()));
+        let connected_clients: Arc<tokio::sync::Mutex<Clients>> =
+            Arc::new(tokio::sync::Mutex::new(Clients::default()));
 
         // Spawn the UDP handler
         let handler_clients = connected_clients.clone();
@@ -1122,7 +1203,7 @@ mod test {
             clients.contains(&client2_addr),
             "Client 2 should be in connected clients list"
         );
-        assert_eq!(clients.len(), 2, "Should have exactly 2 clients");
+        assert_eq!(clients.iter().count(), 2, "Should have exactly 2 clients");
         drop(clients);
 
         // Send a broadcast packet
@@ -1339,6 +1420,7 @@ mod test {
 
     mod track_gain_tests {
         use super::*;
+
         use crate::controller::osc::{extract_track_name, osc_addressable};
 
         #[test]
