@@ -409,17 +409,19 @@ pub(super) fn item_text(value: &impl Serialize) -> Result<String, String> {
 /// (`None`): what a part a file has at most one of (a song's `tempo:`, a
 /// playlist's `ambient:`) is set by. Taken out, it goes with the comments
 /// written just above it and the blank lines after it, which come back
-/// with it. Put where there was none, it goes before the part `before`
-/// names, its comments above it, or after the file's last part, before any
-/// comments the file ends with. Answers the part's text as it was (with
-/// those comments and lines, when it is taken out) and, when it is taken
-/// out, the part after it: what puts it back where it was.
+/// with it. Put where there was none, it goes `gap` lines above the part
+/// `before` names (just above its comments, without a `gap`), or, with no
+/// such part, `gap` lines below the file's last part (just after it).
+/// Answers the part's text as it was (with those comments and lines, when it
+/// is taken out) and, when it is taken out, the part after it and the gap:
+/// what puts it back where it was.
 pub(super) fn set_part(
     edited: &mut String,
     key: &str,
     block: Option<String>,
     before: Option<&str>,
-) -> (Option<String>, Option<String>) {
+    gap: Option<usize>,
+) -> (Option<String>, Option<String>, Option<usize>) {
     let found = blocks(edited);
     let at = found.iter().position(|b| b.key == key);
     match (block, at) {
@@ -427,11 +429,22 @@ pub(super) fn set_part(
             let start = comments_above(edited, found[i].span.start);
             let end = blanks_after(edited, found[i].span.end);
             let old = edited[start..end].to_string();
-            let next = found.get(i + 1).map(|b| b.key.clone());
+            // Where it was: so many lines above the part after it, or below
+            // the part before it when it was the last.
+            let (next, lines) = match found.get(i + 1) {
+                Some(next) => (
+                    Some(next.key.clone()),
+                    lines_between(edited, end, next.span.start),
+                ),
+                None => {
+                    let above = i.checked_sub(1).map_or(0, |p| found[p].span.end);
+                    (None, lines_between(edited, above, start))
+                }
+            };
             edited.replace_range(start..end, "");
-            (Some(old), next)
+            (Some(old), next, Some(lines))
         }
-        (None, None) => (None, None),
+        (None, None) => (None, None, None),
         (Some(mut block), Some(i)) => {
             let span = found[i].span.clone();
             let old = edited[span.clone()].to_string();
@@ -439,15 +452,145 @@ pub(super) fn set_part(
                 block.push('\n');
             }
             edited.replace_range(span, &block);
-            (Some(old), None)
+            (Some(old), None, None)
         }
         (Some(block), None) => {
             let place = match before.and_then(|name| found.iter().find(|b| b.key == name)) {
-                Some(b) => comments_above(edited, b.span.start),
-                None => found.last().map_or(edited.len(), |b| b.span.end),
+                Some(b) => match gap {
+                    Some(gap) => lines_back(edited, b.span.start, gap),
+                    None => comments_above(edited, b.span.start),
+                },
+                None => {
+                    let last = found.last().map_or(0, |b| b.span.end);
+                    lines_on(edited, last, gap.unwrap_or(0))
+                }
             };
             edited.insert_str(place, &block);
-            (None, None)
+            (None, None, None)
         }
     }
+}
+
+/// How many lines start from `from` up to `to`, both line starts.
+fn lines_between(text: &str, from: usize, to: usize) -> usize {
+    text[from..to].matches('\n').count()
+}
+
+/// The start of the line `n` lines above the line starting at `at`.
+fn lines_back(text: &str, at: usize, n: usize) -> usize {
+    let mut at = at;
+    for _ in 0..n {
+        if at == 0 {
+            break;
+        }
+        at = text[..at - 1].rfind('\n').map_or(0, |i| i + 1);
+    }
+    at
+}
+
+/// The start of the line `n` lines below the line starting at `at`.
+fn lines_on(text: &str, at: usize, n: usize) -> usize {
+    let mut at = at;
+    for _ in 0..n {
+        match text[at..].find('\n') {
+            Some(i) => at += i + 1,
+            None => return text.len(),
+        }
+    }
+    at
+}
+
+/// Why a part of a config file could not be set ([`set_whole`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum PartError {
+    /// The file does not read as its kind of config.
+    Unreadable(String),
+    /// It would not read with the part made that value.
+    NotASetting(String),
+    /// The part could not be written.
+    Unwritable(String),
+    /// What was written does not read back as the config meant.
+    NotAsMeant,
+}
+
+/// What [`set_whole`] did: the text it made, and what puts it back (the
+/// part's value as it was, when it was written; its text as written; the
+/// part after it, when it was taken out).
+pub(super) struct PartSet {
+    pub(super) text: String,
+    pub(super) old: Option<serde_json::Value>,
+    pub(super) old_text: Option<String>,
+    pub(super) next: Option<String>,
+    pub(super) gap: Option<usize>,
+}
+
+/// `text` read as a config of type `T`, as mtrack reads one, unchecked.
+pub(super) fn read_as<T: serde::de::DeserializeOwned>(text: &str) -> Result<T, String> {
+    ::config::Config::builder()
+        .add_source(::config::File::from_str(text, ::config::FileFormat::Yaml))
+        .build()
+        .and_then(|c| c.try_deserialize::<T>())
+        .map_err(|e| e.to_string())
+}
+
+/// The part `key` of `text`, a config of type `T`, made `value` (as its
+/// YAML reads, JSON here) and written whole, or taken out (`None`): `given`
+/// is its text as an inverse puts it back, and `before` the part an inverse
+/// puts it back before. Refused when the config would not read with it, or
+/// when what is written does not read back as the config it means, the rest
+/// of it as it was. A file whose last line has no line break is edited as
+/// though it had one, and given back without it.
+pub(super) fn set_whole<T: Serialize + serde::de::DeserializeOwned>(
+    text: &str,
+    key: &str,
+    value: Option<&serde_json::Value>,
+    given: Option<&String>,
+    before: Option<&str>,
+    gap: Option<usize>,
+) -> Result<PartSet, PartError> {
+    let unended = !text.is_empty() && !text.ends_with('\n');
+    let mut edited = if unended {
+        format!("{text}\n")
+    } else {
+        text.to_string()
+    };
+    let was: T = read_as(text).map_err(PartError::Unreadable)?;
+    let mut meant = serde_json::to_value(&was).map_err(|e| PartError::Unwritable(e.to_string()))?;
+    let old = meant.get(key).cloned();
+    if let Some(fields) = meant.as_object_mut() {
+        match value {
+            Some(value) => fields.insert(key.to_string(), value.clone()),
+            None => fields.remove(key),
+        };
+    }
+    let meant: T =
+        serde_json::from_value(meant).map_err(|e| PartError::NotASetting(e.to_string()))?;
+    let want = serde_json::to_value(&meant).map_err(|e| PartError::Unwritable(e.to_string()))?;
+    let block = match (value, given) {
+        (None, _) => None,
+        (Some(_), Some(given)) => Some(given.clone()),
+        (Some(value), None) => Some(
+            yaml(&std::collections::BTreeMap::from([(key, value)]))
+                .map_err(PartError::Unwritable)?,
+        ),
+    };
+    let (old_text, next, next_gap) = set_part(&mut edited, key, block, before, gap);
+    let got = read_as::<T>(&edited)
+        .ok()
+        .and_then(|after| serde_json::to_value(after).ok());
+    if got.as_ref() != Some(&want) {
+        return Err(PartError::NotAsMeant);
+    }
+    if unended && edited.ends_with('\n') {
+        edited.pop();
+    }
+    Ok(PartSet {
+        text: edited,
+        // As it was written, when it was: what is not there reads as its
+        // default, which taking it out gives back.
+        old: old_text.as_ref().and(old),
+        old_text,
+        next,
+        gap: next_gap,
+    })
 }

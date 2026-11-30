@@ -1,0 +1,332 @@
+// Copyright (C) 2026 Michael Wilson <mike@mdwn.dev>
+//
+// This program is free software: you can redistribute it and/or modify it under
+// the terms of the GNU General Public License as published by the Free Software
+// Foundation, version 3.
+//
+// This program is distributed in the hope that it will be useful, but WITHOUT
+// ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+// FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with
+// this program. If not, see <https://www.gnu.org/licenses/>.
+//
+//! A hardware profile's operations (`profiles/*.yaml`): a part of it set whole,
+//! or taken out: the host it is for, its audio, MIDI and DMX (lighting's
+//! universes and groups with it), its triggers, controllers, notifications
+//! and status events.
+//!
+//! Each works on the text of a hardware profile's file and changes only the part it is
+//! about: the rest of the file, its comments, its order and its spacing,
+//! is left as it was written. A part is set whole, as its YAML reads, or
+//! taken out; a value the config would not read with is refused, and each
+//! checks that the file reads back as the config it meant. Each answers its
+//! inverse, which, applied to the result, gives back the text it was applied
+//! to. [`checked`] says whether mtrack would take it.
+
+use serde::{Deserialize, Serialize};
+
+use crate::config::Profile;
+
+use super::yaml::{read_as, set_whole, PartError};
+use super::Operation;
+
+/// The a hardware profile's operations, by name.
+pub const OPERATIONS: &[Operation] = &[Operation {
+    name: "profile.set_part",
+    area: "profile",
+}];
+
+/// A part of a hardware profile that is set whole ([`ProfileOp::SetPart`]):
+/// every key a profile has.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum ProfilePart {
+    Hostname,
+    Audio,
+    Midi,
+    Dmx,
+    Trigger,
+    Controllers,
+    Notifications,
+    StatusEvents,
+}
+
+impl ProfilePart {
+    /// Every part, in the order the type declares them.
+    pub const ALL: &[ProfilePart] = &[
+        ProfilePart::Hostname,
+        ProfilePart::Audio,
+        ProfilePart::Midi,
+        ProfilePart::Dmx,
+        ProfilePart::Trigger,
+        ProfilePart::Controllers,
+        ProfilePart::Notifications,
+        ProfilePart::StatusEvents,
+    ];
+
+    /// Its key in the file.
+    pub fn key(self) -> &'static str {
+        match self {
+            ProfilePart::Hostname => "hostname",
+            ProfilePart::Audio => "audio",
+            ProfilePart::Midi => "midi",
+            ProfilePart::Dmx => "dmx",
+            ProfilePart::Trigger => "trigger",
+            ProfilePart::Controllers => "controllers",
+            ProfilePart::Notifications => "notifications",
+            ProfilePart::StatusEvents => "status_events",
+        }
+    }
+}
+
+/// One edit of a hardware profile's file.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(tag = "op", rename_all = "snake_case")]
+pub enum ProfileOp {
+    /// The part `part` made `value`, as its YAML reads (JSON here), or taken
+    /// out (`null`). `text` and `before`, an inverse's, put it back as
+    /// written and where it was, the comments above it with it.
+    SetPart {
+        part: ProfilePart,
+        value: Option<serde_json::Value>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        text: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        before: Option<String>,
+        /// How many lines `before`'s part was below it (or, with no
+        /// `before`, how many below the part above it): an inverse's, so that
+        /// what it puts back is where it was among the file's comments.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        gap: Option<usize>,
+    },
+}
+
+impl ProfileOp {
+    /// Its name, as [`OPERATIONS`] lists it.
+    pub fn name(&self) -> &'static str {
+        match self {
+            ProfileOp::SetPart { .. } => "profile.set_part",
+        }
+    }
+}
+
+/// What applying an operation did.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Applied {
+    /// The operation that takes it back, applied to the text as it now is.
+    pub inverse: ProfileOp,
+}
+
+/// Why an operation could not be applied.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum OpError {
+    #[error("the file does not read as a hardware profile: {0}")]
+    Unreadable(String),
+    #[error("it would not read with that {0}: {1}")]
+    NotASetting(&'static str, String),
+    #[error("its {0} could not be written: {1}")]
+    Unwritable(&'static str, String),
+    #[error("its {0} is written in a way this edit would not read back as it meant")]
+    NotAsMeant(&'static str),
+}
+
+/// Applies `op` to `text`, a hardware profile's file, and answers its inverse. `text` is
+/// left as it was when the operation is refused.
+pub fn apply(text: &mut String, op: &ProfileOp) -> Result<Applied, OpError> {
+    let ProfileOp::SetPart {
+        part,
+        value,
+        text: given,
+        before,
+        gap,
+    } = op;
+    let key = part.key();
+    let done = set_whole::<Profile>(
+        text,
+        key,
+        value.as_ref(),
+        given.as_ref(),
+        before.as_deref(),
+        *gap,
+    )
+    .map_err(|e| match e {
+        PartError::Unreadable(e) => OpError::Unreadable(e),
+        PartError::NotASetting(e) => OpError::NotASetting(key, e),
+        PartError::Unwritable(e) => OpError::Unwritable(key, e),
+        PartError::NotAsMeant => OpError::NotAsMeant(key),
+    })?;
+    *text = done.text;
+    Ok(Applied {
+        inverse: ProfileOp::SetPart {
+            part: *part,
+            value: done.old,
+            text: done.old_text,
+            before: done.next,
+            gap: done.gap,
+        },
+    })
+}
+
+/// `text` read as a hardware profile, as mtrack reads one, unchecked.
+pub fn read(text: &str) -> Result<Profile, OpError> {
+    read_as(text).map_err(OpError::Unreadable)
+}
+
+/// The profile `text` is, when mtrack would take it: read as mtrack reads one,
+/// and checked as it checks one. What is wrong with it, when it would not.
+pub fn checked(text: &str) -> Result<Profile, Vec<String>> {
+    let read = read(text).map_err(|e| vec![e.to_string()])?;
+    read.validate()?;
+    Ok(read)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const TEXT: &str = "kind: hardware_profile\n# kept\nhostname: stage\n";
+
+    fn round_trip(text: &str, op: ProfileOp) -> String {
+        let mut edited = text.to_string();
+        let applied = apply(&mut edited, &op).unwrap_or_else(|e| panic!("{op:?}: {e}"));
+        let mut back = edited.clone();
+        apply(&mut back, &applied.inverse).unwrap_or_else(|e| panic!("{:?}: {e}", applied.inverse));
+        assert_eq!(back, text, "{op:?}, taken back by {:?}", applied.inverse);
+        edited
+    }
+
+    #[test]
+    fn the_catalogue_names_its_operation() {
+        let op = ProfileOp::SetPart {
+            part: ProfilePart::Hostname,
+            value: None,
+            text: None,
+            before: None,
+            gap: None,
+        };
+        assert!(OPERATIONS.iter().any(|o| o.name == op.name()));
+    }
+
+    #[test]
+    fn each_part_is_set_read_back_and_taken_out_as_it_was() {
+        for (part, value) in [
+            (ProfilePart::Hostname, serde_json::json!("rehearsal")),
+            (ProfilePart::Controllers, serde_json::json!([])),
+        ] {
+            let edited = round_trip(
+                TEXT,
+                ProfileOp::SetPart {
+                    part,
+                    value: Some(value.clone()),
+                    text: None,
+                    before: None,
+                    gap: None,
+                },
+            );
+            // Read back as mtrack reads the value, its defaults filled in.
+            let mut meant = serde_json::to_value(read(TEXT).unwrap()).unwrap();
+            meant[part.key()] = value;
+            let meant: Profile = serde_json::from_value(meant).unwrap();
+            assert_eq!(
+                serde_json::to_value(read(&edited).unwrap()).unwrap()[part.key()],
+                serde_json::to_value(meant).unwrap()[part.key()],
+                "{part:?}"
+            );
+            assert!(edited.contains("# kept"), "{edited}");
+            round_trip(
+                &edited,
+                ProfileOp::SetPart {
+                    part,
+                    value: None,
+                    text: None,
+                    before: None,
+                    gap: None,
+                },
+            );
+        }
+    }
+
+    #[test]
+    fn a_value_it_would_not_read_with_is_refused_and_the_text_kept() {
+        let mut text = TEXT.to_string();
+        let refused = apply(
+            &mut text,
+            &ProfileOp::SetPart {
+                part: ProfilePart::Hostname,
+                value: Some(serde_json::json!(["not", "a", "name"])),
+                text: None,
+                before: None,
+                gap: None,
+            },
+        );
+        assert!(
+            matches!(refused, Err(OpError::NotASetting(..))),
+            "{refused:?}"
+        );
+        assert_eq!(text, TEXT);
+    }
+
+    fn profiles() -> Vec<String> {
+        let mut found: Vec<_> = std::fs::read_dir("../../examples/profiles")
+            .unwrap()
+            .flatten()
+            .map(|e| e.path().to_string_lossy().into_owned())
+            .filter(|p| p.ends_with(".yaml"))
+            .collect();
+        found.sort();
+        assert!(!found.is_empty(), "the examples have profiles");
+        found
+    }
+
+    #[test]
+    fn every_part_of_the_examples_is_taken_out_and_put_back_and_set_to_itself() {
+        let files: Vec<String> = profiles().iter().map(|p| p.to_string()).collect();
+        for path in files {
+            let text = std::fs::read_to_string(&path).unwrap();
+            let read = serde_json::to_value(read(&text).unwrap()).unwrap();
+            for part in ProfilePart::ALL {
+                let written = text
+                    .lines()
+                    .any(|l| l.starts_with(&format!("{}:", part.key())));
+                if !written {
+                    continue;
+                }
+                let out = ProfileOp::SetPart {
+                    part: *part,
+                    value: None,
+                    text: None,
+                    before: None,
+                    gap: None,
+                };
+                // A part the config cannot be without is refused, the text
+                // as it was; any other is taken out and put back.
+                let mut tried = text.clone();
+                match apply(&mut tried, &out) {
+                    Err(OpError::NotASetting(..)) => assert_eq!(tried, text),
+                    _ => {
+                        round_trip(&text, out);
+                    }
+                }
+                let value = read[part.key()].clone();
+                let mut edited = text.clone();
+                apply(
+                    &mut edited,
+                    &ProfileOp::SetPart {
+                        part: *part,
+                        value: Some(value),
+                        text: None,
+                        before: None,
+                        gap: None,
+                    },
+                )
+                .unwrap_or_else(|e| panic!("{path}: {part:?}: {e}"));
+                assert_eq!(
+                    serde_json::to_value(super::read(&edited).unwrap()).unwrap(),
+                    read,
+                    "{path}: {part:?} set to itself reads as it did"
+                );
+            }
+        }
+    }
+}

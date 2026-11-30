@@ -9,6 +9,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The player's config and a hardware profile as operations**: `edit::config` and
+  `edit::profile` each have `set_part`, which sets a part of `mtrack.yaml` or of a profile's file
+  whole (the player's samples, metronome defaults, active playlist, profiles and folders, and its
+  legacy hardware; a profile's host, audio, MIDI, DMX, triggers, controllers, notifications and
+  status events), or takes it out, refused when the config would not read with it, and answers its
+  inverse. `checked` reads and validates each as mtrack does. Each part enum lists its parts
+  (`ALL`).
+
+### Fixed
+
+- **A part of a config file taken out and put back lands where it was**: the inverse of taking out
+  a whole part (a song's tempo map or other part, a playlist's ambient light) carries how many lines
+  it was from the part after it (`gap`), so it comes back on its own side of a comment paragraph
+  set apart from it by blank lines, rather than just above the next part's comments.
+
 - **A song's tracks and the rest of its settings as operations**: `edit::song`'s `insert_track`,
   `remove_track` and `replace_track` add, take out and change a track among the song's, as a
   section is; `set_part` sets any other part of a `song.yaml` whole (its name, MIDI event, file and

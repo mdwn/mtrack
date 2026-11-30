@@ -180,6 +180,11 @@ pub enum SongOp {
         text: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         before: Option<String>,
+        /// How many lines `before`'s part was below it (or, with no
+        /// `before`, how many below the part above it): an inverse's, so that
+        /// what it puts back is where it was among the file's comments.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        gap: Option<usize>,
     },
     /// `track` put at place `at` among the song's tracks (after the last,
     /// when `at` is their number), as a section is put in.
@@ -218,6 +223,11 @@ pub enum SongOp {
         text: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         before: Option<String>,
+        /// How many lines `before`'s part was below it (or, with no
+        /// `before`, how many below the part above it): an inverse's, so that
+        /// what it puts back is where it was among the file's comments.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        gap: Option<usize>,
     },
     /// The palette slot `slot` played in `color` for this song, over the
     /// colour its shows give it, or as they give it (`None`).
@@ -461,6 +471,7 @@ fn edit(text: &str, song: &Song, op: &SongOp) -> Result<(String, SongOp), OpErro
             value,
             text: given,
             before,
+            gap,
         } => {
             // The song as it would be with it: refused when it would not
             // read so, and the whole of it what the file must read back as.
@@ -484,7 +495,8 @@ fn edit(text: &str, song: &Song, op: &SongOp) -> Result<(String, SongOp), OpErro
                 (Some(_), Some(given)) => Some(given.clone()),
                 (Some(value), None) => Some(block_text(key, value)?),
             };
-            let (old_text, next) = set_part(&mut edited, key, block, before.as_deref());
+            let (old_text, next, next_gap) =
+                set_part(&mut edited, key, block, before.as_deref(), *gap);
             (
                 Ok(serde_json::Value::Null),
                 SongOp::SetPart {
@@ -494,6 +506,7 @@ fn edit(text: &str, song: &Song, op: &SongOp) -> Result<(String, SongOp), OpErro
                     value: old_text.as_ref().and(old),
                     text: old_text,
                     before: next,
+                    gap: next_gap,
                 },
             )
         }
@@ -589,19 +602,22 @@ fn edit(text: &str, song: &Song, op: &SongOp) -> Result<(String, SongOp), OpErro
             tempo,
             text: given,
             before,
+            gap,
         } => {
             let block = match (tempo, given) {
                 (None, _) => None,
                 (Some(_), Some(given)) => Some(given.clone()),
                 (Some(tempo), None) => Some(block_text(key, tempo)?),
             };
-            let (old_text, next) = set_part(&mut edited, key, block, before.as_deref());
+            let (old_text, next, next_gap) =
+                set_part(&mut edited, key, block, before.as_deref(), *gap);
             (
                 serde_json::to_value(tempo),
                 SongOp::SetTempo {
                     tempo: song.tempo().cloned(),
                     text: old_text,
                     before: next,
+                    gap: next_gap,
                 },
             )
         }
@@ -1010,6 +1026,7 @@ palette:
                         tempo,
                         text: None,
                         before: None,
+                        gap: None,
                     },
                 );
             }
@@ -1117,6 +1134,7 @@ palette:
                         value: Some(value.clone()),
                         text: None,
                         before: None,
+                        gap: None,
                     },
                 );
                 // As read: what mtrack makes of the value, its defaults
@@ -1138,6 +1156,7 @@ palette:
                             value: None,
                             text: None,
                             before: None,
+                            gap: None,
                         },
                     );
                 }
@@ -1155,6 +1174,7 @@ palette:
                 value: Some(serde_json::json!("sometimes")),
                 text: None,
                 before: None,
+                gap: None,
             },
         );
         assert!(
@@ -1162,6 +1182,26 @@ palette:
             "{refused:?}"
         );
         assert_eq!(text, SONG);
+    }
+
+    #[test]
+    fn a_part_comes_back_on_its_side_of_comments_set_apart_from_it() {
+        for text in [
+            // A paragraph between it and the part after it.
+            "name: x\ntracks: []\n\n# Its own.\ntempo:\n  bpm: 120\n\n# A paragraph of its own.\n\n# The next's.\nmidi_file: a.mid\n",
+            // The last part, a paragraph between it and the part before.
+            "name: x\ntracks: []\n\n# A paragraph of its own.\n\ntempo:\n  bpm: 120\n",
+        ] {
+            round_trip(
+                text,
+                SongOp::SetTempo {
+                    tempo: None,
+                    text: None,
+                    before: None,
+                    gap: None,
+                },
+            );
+        }
     }
 
     #[test]
@@ -1174,6 +1214,7 @@ palette:
                 value: None,
                 text: None,
                 before: None,
+                gap: None,
             },
         );
         assert_eq!(gone, "name: x\ntracks: []\n");
@@ -1190,6 +1231,7 @@ palette:
                 tempo: None,
                 text: None,
                 before: None,
+                gap: None,
             },
         ];
         for op in ops {
@@ -1368,6 +1410,7 @@ palette:
                 tempo: Some(tempo()),
                 text: None,
                 before: None,
+                gap: None,
             },
         );
         assert_eq!(read(&edited).unwrap().tempo(), Some(&tempo()));
@@ -1381,6 +1424,7 @@ palette:
                 tempo: Some(slower.clone()),
                 text: None,
                 before: None,
+                gap: None,
             },
         );
         assert_eq!(read(&changed).unwrap().tempo(), Some(&slower));
@@ -1390,7 +1434,8 @@ palette:
                 SongOp::SetTempo {
                     tempo: None,
                     text: None,
-                    before: None
+                    before: None,
+                    gap: None
                 }
             ))
             .unwrap()
@@ -1415,6 +1460,7 @@ tracks: []
                 tempo: None,
                 text: None,
                 before: None,
+                gap: None,
             },
         );
         assert_eq!(edited, "name: x\ntracks: []\n");
@@ -1435,6 +1481,7 @@ tracks: []
                 tempo: None,
                 text: None,
                 before: None,
+                gap: None,
             },
         );
         assert_eq!(edited, "name: x\n\n# The tracks.\ntracks: []\n");
@@ -1445,6 +1492,7 @@ tracks: []
                 tempo: None,
                 text: None,
                 before: None,
+                gap: None,
             },
         );
         // And as the last part of the file.
@@ -1454,6 +1502,7 @@ tracks: []
                 tempo: None,
                 text: None,
                 before: None,
+                gap: None,
             },
         );
     }
