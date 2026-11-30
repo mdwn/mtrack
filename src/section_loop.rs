@@ -461,6 +461,43 @@ pub struct JumpPublisher {
     pub song: Option<std::sync::Arc<crate::songs::Song>>,
 }
 
+/// Where a song played without audio ends, and its whole-song loop if it
+/// has one: what [`publish_jumps`] reads, and reads again as the song's
+/// files change.
+pub(crate) fn read_end(
+    song: Option<&crate::songs::Song>,
+) -> (Option<Duration>, Option<WholeSongLoop>) {
+    let end = song.map(end_without_audio);
+    let whole_song = song.and_then(|song| WholeSongLoop::of(song, end.unwrap_or_default()));
+    (end, whole_song)
+}
+
+/// One look at the loop, `elapsed` into the song, as [`publish_jumps`]
+/// takes one every few milliseconds: commits the jump due within the
+/// lookahead, if any, and says whether the song is over (played to its
+/// `end` with nothing to take it back, or its loop broken).
+pub(crate) fn publish_step(
+    trigger: &mut SectionLoopTrigger,
+    loop_control: &crate::playsync::LoopControl,
+    whole_song: Option<WholeSongLoop>,
+    end: Option<Duration>,
+    elapsed: Duration,
+) -> bool {
+    use std::sync::atomic::Ordering;
+    let effective = effective_section(
+        loop_control.active_section.read().clone(),
+        loop_control.section_loop_break.load(Ordering::Relaxed),
+        whole_song,
+        loop_control.loop_break.load(Ordering::Relaxed),
+    );
+    if let Some(jump) = trigger.jump_effective(effective.as_ref(), elapsed, PUBLISH_LOOKAHEAD) {
+        loop_control.section_jumps.push(jump);
+    }
+    effective.is_none()
+        && (end.is_some_and(|end| elapsed.saturating_sub(trigger.consumed()) >= end)
+            || loop_control.loop_break.load(Ordering::Relaxed))
+}
+
 /// Where a song played without audio ends, for [`publish_jumps`] to close
 /// the log there: its lights' end, or, with none, its MIDI's last event.
 fn end_without_audio(song: &crate::songs::Song) -> Duration {
@@ -520,11 +557,6 @@ pub fn publish_jumps(publisher: JumpPublisher) {
     // read may parse the song's show (or MIDI) file, which is not to hold up
     // a jump.
     const REREAD: Duration = Duration::from_millis(250);
-    let read_end = |song: Option<&crate::songs::Song>| {
-        let end = song.map(end_without_audio);
-        let whole_song = song.and_then(|song| WholeSongLoop::of(song, end.unwrap_or_default()));
-        (end, whole_song)
-    };
     let (mut end, mut whole_song) = read_end(song.as_deref());
     let (reads_tx, reads) = std::sync::mpsc::channel();
     {
@@ -560,20 +592,8 @@ pub fn publish_jumps(publisher: JumpPublisher) {
             seen = read;
         }
         let elapsed = start_time + clock.elapsed();
-        let effective = effective_section(
-            loop_control.active_section.read().clone(),
-            loop_control.section_loop_break.load(Ordering::Relaxed),
-            whole_song,
-            loop_control.loop_break.load(Ordering::Relaxed),
-        );
-        if let Some(jump) = trigger.jump_effective(effective.as_ref(), elapsed, PUBLISH_LOOKAHEAD) {
-            log.push(jump);
-        }
-        // Played to its end with nothing to take it back: the song is over.
-        if effective.is_none()
-            && (end.is_some_and(|end| settled && elapsed.saturating_sub(trigger.consumed()) >= end)
-                || loop_control.loop_break.load(Ordering::Relaxed))
-        {
+        let end = end.filter(|_| settled);
+        if publish_step(&mut trigger, &loop_control, whole_song, end, elapsed) {
             break;
         }
         std::thread::sleep(Duration::from_millis(5));
