@@ -17,12 +17,15 @@
 //! names an operation and its arguments; the operation reads, changes and
 //! checks the file as mtrack does.
 //!
-//! Each area of a project (a light show's file, a song's `song.yaml`) has its operations in a module of its own, and
+//! Each area of a project (a light show's file, a song's `song.yaml`, a
+//! playlist's file) has its operations in a module of its own, and
 //! [`OPERATIONS`] lists every one by name, so that something offering them
 //! can see which it offers.
 
 pub mod light_show;
+pub mod playlist;
 pub mod song;
+mod yaml;
 
 use serde::Serialize;
 
@@ -39,7 +42,8 @@ pub struct Operation {
 pub const OPERATIONS: &[Operation] = &{
     const SHOW: &[Operation] = light_show::OPERATIONS;
     const SONG: &[Operation] = song::OPERATIONS;
-    let mut all = [Operation { name: "", area: "" }; SHOW.len() + SONG.len()];
+    const SET: &[Operation] = playlist::OPERATIONS;
+    let mut all = [Operation { name: "", area: "" }; SHOW.len() + SONG.len() + SET.len()];
     let mut i = 0;
     while i < SHOW.len() {
         all[i] = SHOW[i];
@@ -49,6 +53,11 @@ pub const OPERATIONS: &[Operation] = &{
     while j < SONG.len() {
         all[SHOW.len() + j] = SONG[j];
         j += 1;
+    }
+    let mut k = 0;
+    while k < SET.len() {
+        all[SHOW.len() + SONG.len() + k] = SET[k];
+        k += 1;
     }
     all
 };

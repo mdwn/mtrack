@@ -31,13 +31,15 @@
 //! and is refused when it would not.
 
 use std::collections::BTreeMap;
-use std::ops::Range;
 
 use serde::{Deserialize, Serialize};
-use yaml_rust2::{Yaml, YamlEmitter};
 
 use crate::config::{Section, Song, TempoConfig};
 
+use super::yaml::{
+    blanks_after, blocks, comments_above, entries, indented, insert_entry, item_text, put_block,
+    remove_entry, replace_entry, top_key, yaml, Kind,
+};
 use super::Operation;
 
 /// The song's operations, by name.
@@ -501,280 +503,6 @@ fn edit(text: &str, song: &Song, op: &SongOp) -> Result<(String, SongOp), OpErro
     Ok((edited, inverse))
 }
 
-/// A part of a song's file: a key written at the start of a line, and what
-/// is written under it.
-struct Block {
-    key: String,
-    /// From the start of its key's line to the end of the last line that
-    /// is its, as bytes of the text. Comments and blank lines after it, at
-    /// the start of the line, are the next part's.
-    span: Range<usize>,
-    /// Its first line's end: where what is under it starts.
-    body: usize,
-}
-
-/// The text's lines, each with where it starts and its line ending.
-fn lines(text: &str) -> Vec<(usize, &str)> {
-    let mut at = 0;
-    text.split_inclusive('\n')
-        .map(|line| {
-            let start = at;
-            at += line.len();
-            (start, line)
-        })
-        .collect()
-}
-
-fn is_blank_or_comment(line: &str) -> bool {
-    let t = line.trim_start();
-    t.is_empty() || t.starts_with('#')
-}
-
-fn indent(line: &str) -> usize {
-    line.len() - line.trim_start_matches(' ').len()
-}
-
-/// The key a line starts a part of the file with, when it does.
-fn top_key(line: &str) -> Option<String> {
-    if line.starts_with([' ', '\t', '#', '-', '\n', '\r']) || line.starts_with("...") {
-        return None;
-    }
-    let colon = line.find(':')?;
-    let key = line[..colon].trim();
-    let key = key
-        .strip_prefix('"')
-        .and_then(|k| k.strip_suffix('"'))
-        .or_else(|| key.strip_prefix('\'').and_then(|k| k.strip_suffix('\'')))
-        .unwrap_or(key);
-    Some(key.to_string())
-}
-
-/// Where the comment lines written just above the line at `at` start.
-fn comments_above(text: &str, at: usize) -> usize {
-    let mut start = at;
-    for (line_start, line) in lines(&text[..at]).into_iter().rev() {
-        if !line.trim_start().starts_with('#') {
-            break;
-        }
-        start = line_start;
-    }
-    start
-}
-
-/// Where the blank lines after `at` end.
-fn blanks_after(text: &str, at: usize) -> usize {
-    let mut end = at;
-    for (_, line) in lines(&text[at..]) {
-        if !line.trim().is_empty() {
-            break;
-        }
-        end += line.len();
-    }
-    end
-}
-
-/// The file's parts, in order.
-fn blocks(text: &str) -> Vec<Block> {
-    let lines = lines(text);
-    let mut found: Vec<Block> = Vec::new();
-    // The end of the last line that belongs to the part being read.
-    let mut end = 0;
-    for (start, line) in &lines {
-        if let Some(key) = top_key(line) {
-            if let Some(last) = found.last_mut() {
-                last.span.end = end;
-            }
-            end = start + line.len();
-            found.push(Block {
-                key,
-                span: *start..end,
-                body: end,
-            });
-        } else if !found.is_empty() && (indent(line) > 0 || !is_blank_or_comment(line)) {
-            // A comment or a blank line at the start of a line is the
-            // part's only when more of it comes after.
-            end = start + line.len();
-        }
-    }
-    if let Some(last) = found.last_mut() {
-        last.span.end = end;
-    }
-    found
-}
-
-/// What a part holds, written a line an entry: a list (`- …`) or a map
-/// (`key: …`).
-#[derive(Clone, Copy, PartialEq)]
-enum Kind {
-    Sequence,
-    Mapping,
-}
-
-/// An entry of a part: from the comments written above it to the end of its
-/// last line, and where its own first line is.
-struct Entry {
-    span: Range<usize>,
-    head: usize,
-}
-
-/// The entries of the part `key` of the file, each written on lines of its
-/// own under it; `None` when the part is not there or is written otherwise
-/// (inline, `key: [...]`), which an edit then writes anew.
-fn entries(text: &str, key: &str, kind: Kind) -> Option<Vec<Entry>> {
-    let block = blocks(text).into_iter().find(|b| b.key == key)?;
-    let head = &text[block.span.start..block.body];
-    let after = head[head.find(':')? + 1..].trim();
-    if !(after.is_empty() || after.starts_with('#')) {
-        return None;
-    }
-    let body = lines(&text[block.body..block.span.end]);
-    let mut item = None;
-    let mut found: Vec<Entry> = Vec::new();
-    // Where the comments above the next entry start, after the last one's.
-    let mut gap = None;
-    for (start, line) in body {
-        let start = start + block.body;
-        if is_blank_or_comment(line) {
-            gap.get_or_insert(start);
-            continue;
-        }
-        let at = indent(line);
-        let item = *item.get_or_insert(at);
-        let rest = &line[at..];
-        let starts = at == item
-            && match kind {
-                Kind::Sequence => rest.starts_with("- ") || rest.trim_end() == "-",
-                Kind::Mapping => !rest.starts_with('-'),
-            };
-        if starts {
-            found.push(Entry {
-                span: gap.take().unwrap_or(start)..start + line.len(),
-                head: start,
-            });
-        } else if at < item || (at == item && kind == Kind::Sequence) || found.is_empty() {
-            // Not a list, or a map, of lines as this reads them.
-            return None;
-        } else {
-            gap = None;
-            found.last_mut()?.span.end = start + line.len();
-        }
-    }
-    Some(found)
-}
-
-/// The indent the part's entries are written at, or two spaces.
-fn item_indent(text: &str, entries: &[Entry]) -> usize {
-    entries.first().map_or(2, |e| indent(&text[e.head..]))
-}
-
-/// `entry`, written at column 0, put at the part's indent.
-fn indented(entry: &str, by: usize) -> String {
-    let pad = " ".repeat(by);
-    let mut out = String::new();
-    for line in entry.split_inclusive('\n') {
-        if line.trim().is_empty() {
-            out.push_str(line);
-        } else {
-            out.push_str(&pad);
-            out.push_str(line);
-        }
-    }
-    if !out.ends_with('\n') {
-        out.push('\n');
-    }
-    out
-}
-
-/// `entry` put at place `at` among the part's entries, or `None` when the
-/// part is not written a line an entry. An entry given as written (an
-/// inverse's `text`) goes as it is; one written anew, at the part's indent.
-fn insert_entry(text: &str, key: &str, kind: Kind, at: usize, entry: &str) -> Option<String> {
-    let found = entries(text, key, kind)?;
-    if found.is_empty() {
-        return None;
-    }
-    let entry = fit(text, &found, entry);
-    let place = match found.get(at) {
-        Some(e) => e.span.start,
-        None => found.last()?.span.end,
-    };
-    Some(format!("{}{}{}", &text[..place], entry, &text[place..]))
-}
-
-/// The part's entry at place `at` taken out, and its text as written, or
-/// `None` when the part is not written a line an entry. The last entry
-/// taken out leaves the part written empty, inline.
-fn remove_entry(text: &str, key: &str, kind: Kind, at: usize) -> Option<(String, String)> {
-    let found = entries(text, key, kind)?;
-    let e = found.get(at)?;
-    let taken = text[e.span.clone()].to_string();
-    if found.len() == 1 {
-        let block = blocks(text).into_iter().find(|b| b.key == key)?;
-        let empty = match kind {
-            Kind::Sequence => "[]",
-            Kind::Mapping => "{}",
-        };
-        let head = &text[block.span.start..block.body];
-        let name = &head[..head.find(':')?];
-        let rest = format!(
-            "{}{}: {}\n{}",
-            &text[..block.span.start],
-            name,
-            empty,
-            &text[block.span.end..]
-        );
-        return Some((rest, taken));
-    }
-    Some((
-        format!("{}{}", &text[..e.span.start], &text[e.span.end..]),
-        taken,
-    ))
-}
-
-/// The part's entry at place `at` made `entry`, and its text as it was.
-fn replace_entry(
-    text: &str,
-    key: &str,
-    kind: Kind,
-    at: usize,
-    entry: &str,
-) -> Option<(String, String)> {
-    let found = entries(text, key, kind)?;
-    let e = found.get(at)?;
-    let taken = text[e.span.clone()].to_string();
-    // The comments written above it stay with it, unless the entry given
-    // is the whole of it, as written.
-    let keep = if is_written(entry) {
-        e.span.start
-    } else {
-        e.head
-    };
-    let entry = fit(text, &found, entry);
-    Some((
-        format!("{}{}{}", &text[..keep], entry, &text[e.span.end..]),
-        taken,
-    ))
-}
-
-/// Whether `entry` is an entry as the file had it (an inverse's `text`),
-/// already at the part's indent, and not one written anew at column 0.
-fn is_written(entry: &str) -> bool {
-    entry
-        .lines()
-        .find(|l| !l.trim().is_empty())
-        .is_some_and(|l| l.starts_with([' ', '#']) || l.trim_start().starts_with('#'))
-}
-
-/// `entry` as it goes among `found`: as written, or written anew at their
-/// indent.
-fn fit(text: &str, found: &[Entry], entry: &str) -> String {
-    if is_written(entry) {
-        entry.to_string()
-    } else {
-        indented(entry, item_indent(text, found))
-    }
-}
-
 /// Where among the palette's overrides `slot` is: `Some(None)` when it is
 /// not one of them, and `None` when the palette is not written a line an
 /// override.
@@ -787,102 +515,20 @@ fn palette_place(text: &str, slot: &str) -> Option<Option<usize>> {
     Some(at)
 }
 
-/// The part `key` of the file made `block` (taken out, when empty): in its
-/// place, or, when the file has no such part, last.
-fn put_block(text: &str, key: &str, block: &str) -> String {
-    let found = blocks(text);
-    let mut block = block.to_string();
-    if !block.is_empty() && !block.ends_with('\n') {
-        block.push('\n');
-    }
-    if let Some(b) = found.iter().find(|b| b.key == key) {
-        return format!("{}{}{}", &text[..b.span.start], block, &text[b.span.end..]);
-    }
-    if block.is_empty() {
-        return text.to_string();
-    }
-    let gap = if text.is_empty() || text.ends_with('\n') {
-        ""
-    } else {
-        "\n"
-    };
-    format!("{text}{gap}{block}")
-}
-
-/// The order a section's, a tempo map's and a tempo change's fields are
-/// written in: as their types declare them, and as people write them, name
-/// and bounds first. A field not here goes after these.
-const ORDER: &[&str] = &[
-    "name",
-    "start_measure",
-    "end_measure",
-    "start_beat",
-    "end_beat",
-    "color",
-    "measure",
-    "beat",
-    "bpm",
-    "time_signature",
-    "start",
-    "changes",
-    "transition",
-];
-
-/// `value` as YAML, its maps' keys in [`ORDER`].
-fn ordered(value: &serde_json::Value) -> Yaml {
-    match value {
-        serde_json::Value::Null => Yaml::Null,
-        serde_json::Value::Bool(b) => Yaml::Boolean(*b),
-        serde_json::Value::Number(n) => match n.as_i64() {
-            Some(i) => Yaml::Integer(i),
-            None => Yaml::Real(n.to_string()),
-        },
-        serde_json::Value::String(s) => Yaml::String(s.clone()),
-        serde_json::Value::Array(items) => Yaml::Array(items.iter().map(ordered).collect()),
-        serde_json::Value::Object(fields) => {
-            let mut fields: Vec<_> = fields.iter().collect();
-            fields.sort_by_key(|(k, _)| ORDER.iter().position(|o| o == k).unwrap_or(ORDER.len()));
-            Yaml::Hash(
-                fields
-                    .into_iter()
-                    .map(|(k, v)| (Yaml::String(k.clone()), ordered(v)))
-                    .collect(),
-            )
-        }
-    }
-}
-
-/// `value` written as mtrack writes YAML, at column 0.
-fn yaml(value: &impl Serialize, key: &'static str) -> Result<String, OpError> {
-    let unwritable = |e: String| OpError::Unwritable(key, e);
-    let value = serde_json::to_value(value).map_err(|e| unwritable(e.to_string()))?;
-    let mut text = String::new();
-    YamlEmitter::new(&mut text)
-        .dump(&ordered(&value))
-        .map_err(|e| unwritable(e.to_string()))?;
-    let text = text.strip_prefix("---\n").unwrap_or(&text);
-    Ok(format!("{}\n", text.trim_end_matches('\n')))
-}
-
 /// An entry of the part `key` written anew, at column 0: a section as
 /// `- name: …`, an override as `slot: colour`.
 fn entry_text(value: &impl Serialize, key: &'static str) -> Result<String, OpError> {
-    let written = yaml(value, key)?;
-    if key != "sections" {
-        return Ok(written);
-    }
-    let mut out = String::new();
-    for (i, line) in written.lines().enumerate() {
-        out.push_str(if i == 0 { "- " } else { "  " });
-        out.push_str(line);
-        out.push('\n');
-    }
-    Ok(out)
+    let written = if key == "sections" {
+        item_text(value)
+    } else {
+        yaml(value)
+    };
+    written.map_err(|e| OpError::Unwritable(key, e))
 }
 
 /// The part `key` written anew as `value`, its key and all.
 fn block_text(key: &'static str, value: &impl Serialize) -> Result<String, OpError> {
-    yaml(&BTreeMap::from([(key, value)]), key)
+    yaml(&BTreeMap::from([(key, value)])).map_err(|e| OpError::Unwritable(key, e))
 }
 
 fn rewrite_sections(text: &str, sections: &[Section]) -> Result<String, OpError> {
