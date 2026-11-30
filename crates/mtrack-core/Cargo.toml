@@ -18,35 +18,35 @@ tsify = ["dep:tsify", "dep:wasm-bindgen"]
 test-util = ["dep:hound"]
 
 [dependencies]
-config = "0.15.27"
+config.workspace = true
 hostname = "0.4"
 # Writes the WAV files tests are made of (the `test-util` feature).
-hound = { version = "3.5.1", optional = true }
-indexmap = { version = "2", features = ["serde"] }
-midly = "0.5.3"
-parking_lot = "0.13"
-pest = "2.9"
-pest_derive = "2.9"
-rand = "0.10"
-rayon = "1.12.0"
+hound = { workspace = true, optional = true }
+indexmap = { workspace = true, features = ["serde"] }
+midly.workspace = true
+parking_lot.workspace = true
+pest.workspace = true
+pest_derive.workspace = true
+rand.workspace = true
+rayon.workspace = true
 rtrb = "0.4"
 rubato = "5"
-serde = { version = "1.0", features = ["derive"] }
-serde_json = "1.0"
-sha2 = "0.11"
-strum = { version = "0.28", features = ["derive"] }
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+sha2.workspace = true
+strum = { workspace = true, features = ["derive"] }
 # Decodes audio files: a song's length and channels are read from them.
 symphonia = { version = "0.6", features = ["all"] }
-thiserror = "2.0.21"
+thiserror.workspace = true
 # The blocking pool, for the file writes a server makes from async code.
-tokio = { version = "1.54.1", features = ["rt"] }
-tracing = "0.1.44"
-yaml-rust2 = "0.13"
+tokio = { workspace = true, features = ["rt"] }
+tracing.workspace = true
+yaml-rust2.workspace = true
 # Only with the `tsify` feature (see [features]).
-tsify = { version = "0.5.8", default-features = false, features = ["js"], optional = true }
+tsify = { workspace = true, features = ["js"], optional = true }
 wasm-bindgen = { version = "0.2", optional = true }
 
 [dev-dependencies]
-hound = "3.5.1"
-serial_test = "4.0.1"
-tempfile = "3.27.0"
+hound.workspace = true
+serial_test.workspace = true
+tempfile.workspace = true
