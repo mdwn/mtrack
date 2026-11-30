@@ -60,7 +60,8 @@ impl Device {
     }
 
     #[cfg(test)]
-    /// Unplugs the device: it can no longer be reopened.
+    /// Unplugs the device: it can no longer be reopened, and a song it is
+    /// asked to play fails, as a port gone at a song's start does.
     pub fn unplug(&self) {
         self.unplugged.store(true, Ordering::Relaxed);
     }
@@ -184,6 +185,9 @@ impl super::Device for Device {
             "Playing song."
         );
 
+        if self.unplugged.load(Ordering::Relaxed) {
+            return Err(format!("{} is unplugged", self.name).into());
+        }
         Ok(crate::playsync::mock_play(sync, remaining_duration, || {})?)
     }
 
