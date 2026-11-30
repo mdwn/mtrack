@@ -33,8 +33,8 @@ use crate::config::ambient::PlaylistAmbient;
 use crate::config::{Playlist, PlaylistEntry};
 
 use super::yaml::{
-    blocks, insert_entry, item_text, list_steps, put_block, remove_entry, replace_entry, set_part,
-    yaml, Kind, Step,
+    blocks, insert_entry, item_text, list_steps, put_block, read_as, remove_entry, replace_entry,
+    set_part, whole_file, yaml, Kind, PartError, Step,
 };
 use super::Operation;
 
@@ -267,22 +267,11 @@ pub fn bring(text: &str, to: &Playlist) -> Result<String, OpError> {
 /// service that makes one where there was none writes. Refused when it does
 /// not read back as `value`.
 pub fn new_file(value: &Playlist) -> Result<String, OpError> {
-    let text =
-        crate::util::to_yaml_string(value).map_err(|e| OpError::Unwritable(e.to_string()))?;
-    let text = text.strip_prefix("---\n").unwrap_or(&text).to_string();
-    let text = if text.ends_with('\n') {
-        text
-    } else {
-        format!("{text}\n")
-    };
-    let back = read(&text)?;
-    let unwritable = |e: serde_json::Error| OpError::Unwritable(e.to_string());
-    if serde_json::to_value(back).map_err(unwritable)?
-        != serde_json::to_value(value).map_err(unwritable)?
-    {
-        return Err(OpError::NotAsMeant);
-    }
-    Ok(text)
+    whole_file(value).map_err(|e| match e {
+        PartError::Unreadable(e) => OpError::Unreadable(e),
+        PartError::NotASetting(e) | PartError::Unwritable(e) => OpError::Unwritable(e),
+        PartError::NotAsMeant => OpError::NotAsMeant,
+    })
 }
 
 /// `text` put as a playlist's whole file, as a text editor saves it: the
@@ -294,11 +283,7 @@ pub fn put(text: &str) -> Result<String, Vec<String>> {
 
 /// `text` read as a playlist, as mtrack reads one, unchecked.
 pub fn read(text: &str) -> Result<Playlist, OpError> {
-    ::config::Config::builder()
-        .add_source(::config::File::from_str(text, ::config::FileFormat::Yaml))
-        .build()
-        .and_then(|c| c.try_deserialize::<Playlist>())
-        .map_err(|e| OpError::Unreadable(e.to_string()))
+    read_as(text).map_err(OpError::Unreadable)
 }
 
 /// The playlist `text` is, when the player would take it: read as mtrack

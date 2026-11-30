@@ -370,9 +370,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `mtrack.yaml` or hardware profile by the gRPC services, the web UI, MCP and `mtrack migrate` goes
   through mtrack-core's operations, so a save changes only what it changes and a file's comments
   and keys mtrack does not know are kept; they were rewritten whole. A song and a playlist are
-  read and checked by mtrack-core's rules, not a copy of them. A test fails when the player
-  serialises YAML anywhere else. A file the operations cannot edit is written anew, and the log
-  says so.
+  read and checked by mtrack-core's rules, not a copy of them. The player's own YAML editors (the
+  gRPC song settings' tree of the file, MCP's line editor for a song's light shows) are gone. A
+  test fails when the player serialises YAML anywhere else. A file the operations cannot edit is
+  written anew, and the log says so.
 
 - **An effect made a `move` in the timeline editor is aimed straight ahead**: changing an
   effect's type to `move` gives it `pan: 0deg, tilt: 0deg` when it keeps no target, so the show

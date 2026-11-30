@@ -39,8 +39,9 @@ use serde::{Deserialize, Serialize};
 use crate::config::{Section, Song, TempoConfig, Track};
 
 use super::yaml::{
-    blocks, entries, indented, insert_entry, item_text, list_steps, part_brought, put_block,
-    remove_entry, replace_entry, set_part, top_key, yaml, Kind, Step,
+    blocks, default_of, entries, indented, insert_entry, item_text, list_steps, part_brought,
+    put_block, read_as, remove_entry, replace_entry, set_part, top_key, whole_file, yaml, Kind,
+    PartError, Step,
 };
 use super::Operation;
 
@@ -471,29 +472,36 @@ pub fn set(
                 other.to_string(),
             ))
             .map_err(|_| OpError::NotASetting("song", format!("{other:?} is no part of a song")))?;
-            // A list written an entry a line, changed entry by entry: those
-            // it keeps stay as written, comments and all.
-            let written = written.map(str::to_string).or_else(|| {
-                let old = serde_json::to_value(&from)
-                    .ok()?
-                    .get(other)?
-                    .as_array()?
-                    .clone();
-                let new = value.as_ref()?.as_array()?.clone();
-                list_written(&text, other, &old, &new)
-            });
-            // A map written a key a line, changed key by key.
-            let written = written.or_else(|| {
+            // A list written an entry a line, changed entry by entry, and a
+            // map written a key a line, key by key: what they keep stays as
+            // written, comments and all.
+            let kept = || {
                 let old = serde_json::to_value(&from).ok()?.get(other)?.clone();
-                part_brought(&text, other, &old, value.as_ref()?)
-            });
-            ops.push(SongOp::SetPart {
+                let new = value.as_ref()?;
+                match (old.as_array(), new.as_array()) {
+                    (Some(old), Some(new)) => list_written(&text, other, old, new),
+                    _ => part_brought(&text, other, &old, new),
+                }
+            };
+            let set = |written: Option<String>| SongOp::SetPart {
                 part,
                 text: value.as_ref().and(written),
-                value,
+                value: value.clone(),
                 before: None,
                 gap: None,
-            });
+            };
+            if written.is_none() {
+                if let Some(kept) = kept() {
+                    // Written so when it reads back as meant; anew when not
+                    // (a key the file spells another way, `note_off:` for
+                    // `release_behavior:`, is then written as mtrack does).
+                    let mut tried = text.clone();
+                    if apply(&mut tried, &set(Some(kept))).is_ok() {
+                        return Ok(tried);
+                    }
+                }
+            }
+            ops.push(set(written.map(str::to_string)));
         }
     }
     for op in ops {
@@ -552,7 +560,7 @@ pub fn bring(text: &str, to: &Song) -> Result<String, OpError> {
         }
         let value = wanted.get(key).filter(|v| !v.is_null()).cloned();
         let value = match value {
-            Some(value) if value == default_of::<Song>(&want, key)? => None,
+            Some(value) if value == default_of::<Song>(&want, key) => None,
             value => value,
         };
         text = set(&text, key, value, None)?;
@@ -563,43 +571,16 @@ pub fn bring(text: &str, to: &Song) -> Result<String, OpError> {
     Ok(text)
 }
 
-/// What `whole` (a config of type `T`, as JSON) has for `key` when its file
-/// does not write it: its default, or nothing.
-fn default_of<T: Serialize + serde::de::DeserializeOwned>(
-    whole: &serde_json::Value,
-    key: &str,
-) -> Result<serde_json::Value, OpError> {
-    let mut without = whole.clone();
-    if let Some(fields) = without.as_object_mut() {
-        fields.remove(key);
-    }
-    Ok(serde_json::from_value::<T>(without)
-        .ok()
-        .and_then(|read| serde_json::to_value(read).ok())
-        .and_then(|read| read.get(key).cloned())
-        .unwrap_or(serde_json::Value::Null))
-}
-
 /// A new file of a song that says `value`, as mtrack writes one: what a
 /// service that makes one where there was none writes. Refused when it does
 /// not read back as `value`.
 pub fn new_file(value: &Song) -> Result<String, OpError> {
-    let text = crate::util::to_yaml_string(value)
-        .map_err(|e| OpError::Unwritable("song", e.to_string()))?;
-    let text = text.strip_prefix("---\n").unwrap_or(&text).to_string();
-    let text = if text.ends_with('\n') {
-        text
-    } else {
-        format!("{text}\n")
-    };
-    let back = read(&text)?;
-    let unwritable = |e: serde_json::Error| OpError::Unwritable("song", e.to_string());
-    if serde_json::to_value(back).map_err(unwritable)?
-        != serde_json::to_value(value).map_err(unwritable)?
-    {
-        return Err(OpError::NotAsMeant("song"));
-    }
-    Ok(text)
+    whole_file(value).map_err(|e| match e {
+        PartError::Unreadable(e) => OpError::Unreadable(e),
+        PartError::NotASetting(e) => OpError::NotASetting("song", e),
+        PartError::Unwritable(e) => OpError::Unwritable("song", e),
+        PartError::NotAsMeant => OpError::NotAsMeant("song"),
+    })
 }
 
 /// `text` put as a song's whole file, as a text editor saves it: the text,
@@ -612,11 +593,7 @@ pub fn put(text: &str) -> Result<String, Vec<String>> {
 /// shows of a song, and what its operations' places are places in, even
 /// when [`checked`] would say something is wrong with it.
 pub fn read(text: &str) -> Result<Song, OpError> {
-    ::config::Config::builder()
-        .add_source(::config::File::from_str(text, ::config::FileFormat::Yaml))
-        .build()
-        .and_then(|c| c.try_deserialize::<Song>())
-        .map_err(|e| OpError::Unreadable(e.to_string()))
+    read_as(text).map_err(OpError::Unreadable)
 }
 
 /// The text `op` makes of `text` (which reads as `song`), and its inverse.

@@ -725,6 +725,96 @@ pub(super) fn set_whole<T: Serialize + serde::de::DeserializeOwned>(
     })
 }
 
+/// A new file that says `value`, as mtrack writes one: what a service that
+/// makes one where there was none writes. Refused when it does not read back
+/// as `value`.
+pub(super) fn whole_file<T: Serialize + serde::de::DeserializeOwned>(
+    value: &T,
+) -> Result<String, PartError> {
+    let text =
+        crate::util::to_yaml_string(value).map_err(|e| PartError::Unwritable(e.to_string()))?;
+    let text = text.strip_prefix("---\n").unwrap_or(&text);
+    let text = if text.ends_with('\n') {
+        text.to_string()
+    } else {
+        format!("{text}\n")
+    };
+    let back: T = read_as(&text).map_err(PartError::Unreadable)?;
+    let json = |v: &T| serde_json::to_value(v).map_err(|e| PartError::Unwritable(e.to_string()));
+    if json(&back)? != json(value)? {
+        return Err(PartError::NotAsMeant);
+    }
+    Ok(text)
+}
+
+/// What `whole` (a config of type `T`, as JSON) has for `key` when its file
+/// does not write it.
+pub(super) fn default_of<T: Serialize + serde::de::DeserializeOwned>(
+    whole: &serde_json::Value,
+    key: &str,
+) -> serde_json::Value {
+    let mut without = whole.clone();
+    if let Some(fields) = without.as_object_mut() {
+        fields.remove(key);
+    }
+    serde_json::from_value::<T>(without)
+        .ok()
+        .and_then(|read| serde_json::to_value(read).ok())
+        .and_then(|read| read.get(key).cloned())
+        .unwrap_or(serde_json::Value::Null)
+}
+
+/// `text`, a config of type `T`, brought to say `to` part by part: each
+/// part that differs set by `set` (the text, the part's key, its value, none
+/// to take it out, and, for a map written a key a line, the part as it is
+/// with only its changed keys changed). A part made what it reads as when it
+/// is not written is taken out. Each part is set key by key when that reads
+/// back as meant, and written anew when not (a key the file spells another
+/// way). Refused when the result does not read as `to`.
+pub(super) fn bring_parts<T: Serialize + serde::de::DeserializeOwned, E>(
+    text: &str,
+    to: &T,
+    set: impl Fn(&mut String, &str, Option<serde_json::Value>, Option<String>) -> Result<(), E>,
+    error: impl Fn(PartError) -> E,
+) -> Result<String, E> {
+    let json =
+        |v: &T| serde_json::to_value(v).map_err(|e| error(PartError::Unwritable(e.to_string())));
+    let read = |text: &str| read_as::<T>(text).map_err(|e| error(PartError::Unreadable(e)));
+    let mut text = text.to_string();
+    let was = json(&read(&text)?)?;
+    let want = json(to)?;
+    let none = serde_json::Map::new();
+    let (was, wanted) = (
+        was.as_object().unwrap_or(&none),
+        want.as_object().unwrap_or(&none),
+    );
+    let mut keys: Vec<&String> = was.keys().chain(wanted.keys()).collect();
+    keys.sort();
+    keys.dedup();
+    for key in keys {
+        if key == "kind" || was.get(key) == wanted.get(key) {
+            continue;
+        }
+        let value = match wanted.get(key).filter(|v| !v.is_null()).cloned() {
+            // What it reads as unwritten is taken out, not written.
+            Some(value) if value == default_of::<T>(&want, key) => None,
+            value => value,
+        };
+        let given = value
+            .as_ref()
+            .and_then(|value| part_brought(&text, key, was.get(key)?, value));
+        let mut tried = text.clone();
+        match given.map(|given| set(&mut tried, key, value.clone(), Some(given))) {
+            Some(Ok(())) => text = tried,
+            _ => set(&mut text, key, value, None)?,
+        }
+    }
+    if json(&read(&text)?)? != want {
+        return Err(error(PartError::NotAsMeant));
+    }
+    Ok(text)
+}
+
 /// A step that brings a list towards another ([`list_steps`]): at a place
 /// in the list as it is when the step is taken.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -28,7 +28,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::config::Profile;
 
-use super::yaml::{part_brought, read_as, set_whole, without, PartError};
+use super::yaml::{bring_parts, read_as, set_whole, whole_file, without, PartError};
 use super::Operation;
 
 /// The a hardware profile's operations, by name.
@@ -174,48 +174,24 @@ pub fn apply(text: &mut String, op: &ProfileOp) -> Result<Applied, OpError> {
 /// config from an old one writes, so that nothing but these operations
 /// edits it. Refused when what it makes does not read back as `to`.
 pub fn bring(text: &str, to: &Profile) -> Result<String, OpError> {
-    let mut text = text.to_string();
-    let unwritable = |e: serde_json::Error| OpError::Unwritable("profile", e.to_string());
-    let was = serde_json::to_value(read(&text)?).map_err(unwritable)?;
-    let want = serde_json::to_value(to).map_err(unwritable)?;
-    let none = serde_json::Map::new();
-    let (was, wanted) = (
-        was.as_object().unwrap_or(&none),
-        want.as_object().unwrap_or(&none),
-    );
-    let mut keys: Vec<&String> = was.keys().chain(wanted.keys()).collect();
-    keys.sort();
-    keys.dedup();
-    for key in keys {
-        if key == "kind" || was.get(key) == wanted.get(key) {
-            continue;
-        }
-        let value = match wanted.get(key).filter(|v| !v.is_null()).cloned() {
-            // What it reads as unwritten is taken out, not written.
-            Some(value) if value == default_of(&want, key) => None,
-            value => value,
-        };
-        // A map written a key a line keeps the keys it keeps as written.
-        let given = value
-            .as_ref()
-            .and_then(|value| part_brought(&text, key, was.get(key)?, value));
-        let part: ProfilePart = serde_json::from_value(serde_json::Value::String(key.clone()))
-            .map_err(|_| OpError::NotAsMeant("profile"))?;
-        apply(
-            &mut text,
-            &ProfileOp::SetPart {
+    bring_parts(
+        text,
+        to,
+        |text, key, value, given| {
+            let part: ProfilePart =
+                serde_json::from_value(serde_json::Value::String(key.to_string()))
+                    .map_err(|_| OpError::NotAsMeant("profile"))?;
+            let op = ProfileOp::SetPart {
                 part,
-                text: given,
                 value,
+                text: given,
                 before: None,
                 gap: None,
-            },
-        )?;
-    }
-    if serde_json::to_value(read(&text)?).map_err(unwritable)? != want {
-        return Err(OpError::NotAsMeant("profile"));
-    }
-    Ok(text)
+            };
+            apply(text, &op).map(|_| ())
+        },
+        |e| file_error("profile", e),
+    )
 }
 
 /// `text`, a profile's file, without the retired inline fixture map
@@ -246,39 +222,21 @@ pub fn without_inline_fixtures(text: &str) -> Result<Option<String>, OpError> {
     Ok(Some(edited))
 }
 
-/// What `whole` (as JSON) has for `key` when its file does not write it.
-fn default_of(whole: &serde_json::Value, key: &str) -> serde_json::Value {
-    let mut without = whole.clone();
-    if let Some(fields) = without.as_object_mut() {
-        fields.remove(key);
-    }
-    serde_json::from_value::<Profile>(without)
-        .ok()
-        .and_then(|read| serde_json::to_value(read).ok())
-        .and_then(|read| read.get(key).cloned())
-        .unwrap_or(serde_json::Value::Null)
-}
-
 /// A new file of a hardware profile that says `value`, as mtrack writes one: what a
 /// service that makes one where there was none writes. Refused when it does
 /// not read back as `value`.
 pub fn new_file(value: &Profile) -> Result<String, OpError> {
-    let text = crate::util::to_yaml_string(value)
-        .map_err(|e| OpError::Unwritable("profile", e.to_string()))?;
-    let text = text.strip_prefix("---\n").unwrap_or(&text).to_string();
-    let text = if text.ends_with('\n') {
-        text
-    } else {
-        format!("{text}\n")
-    };
-    let back = read(&text)?;
-    let unwritable = |e: serde_json::Error| OpError::Unwritable("profile", e.to_string());
-    if serde_json::to_value(back).map_err(unwritable)?
-        != serde_json::to_value(value).map_err(unwritable)?
-    {
-        return Err(OpError::NotAsMeant("profile"));
+    whole_file(value).map_err(|e| file_error("profile", e))
+}
+
+/// What a whole file's refusal is, as this kind's.
+fn file_error(kind: &'static str, e: PartError) -> OpError {
+    match e {
+        PartError::Unreadable(e) => OpError::Unreadable(e),
+        PartError::NotASetting(e) => OpError::NotASetting(kind, e),
+        PartError::Unwritable(e) => OpError::Unwritable(kind, e),
+        PartError::NotAsMeant => OpError::NotAsMeant(kind),
     }
-    Ok(text)
 }
 
 /// `text` put as a hardware profile's whole file, as a text editor saves it: the text,

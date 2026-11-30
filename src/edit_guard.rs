@@ -44,12 +44,6 @@ const ALLOWED: &[(&str, &str, usize, &str)] = &[
         1,
         "the config as an update's response",
     ),
-    (
-        "src/controller/grpc/songs.rs",
-        "YamlEmitter::new(",
-        1,
-        "a song's part as the file writes it, handed to mtrack-core's song::set to put",
-    ),
 ];
 
 /// What a source does outside its tests: without the bodies of the test
