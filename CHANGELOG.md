@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The player's config and a hardware profile as operations**: `edit::config` and
+  `edit::profile` each have `set_part`, which sets a part of `mtrack.yaml` or of a profile's file
+  whole (the player's samples, metronome defaults, active playlist, profiles and folders, and its
+  legacy hardware; a profile's host, audio, MIDI, DMX, triggers, controllers, notifications and
+  status events), or takes it out, refused when the config would not read with it, and answers its
+  inverse. `checked` reads and validates each as mtrack does. Each part enum lists its parts
+  (`ALL`).
+
 - **A song's tempo guess in mtrack-core**: `audio::midi_tempo` and `audio::guessed_tempo` move from
   the player into mtrack-core, and `midi_tempo::guess_for_song` is the rule the web UI's tempo
   guess follows (the song's MIDI tempo events, aligned to its click, else its beat grid), for any
@@ -647,6 +655,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   another song's, and a beat grid with too few beats to guess from are `FAILED_PRECONDITION` (409
   and 422). The routes had no version to check and the RPCs add none: the last save wins, as it
   did. See [gRPC](docs/src/interfaces/grpc.md).
+
+### Fixed
+
+- **A part of a config file taken out and put back lands where it was**: the inverse of taking out
+  a whole part (a song's tempo map or other part, a playlist's ambient light) carries how many lines
+  it was from the part after it (`gap`), so it comes back on its own side of a comment paragraph
+  set apart from it by blank lines, rather than just above the next part's comments.
 
 ## [0.18.5] - 2026-11-25
 

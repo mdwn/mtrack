@@ -122,6 +122,11 @@ pub enum PlaylistOp {
         text: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         before: Option<String>,
+        /// How many lines `before`'s part was below it (or, with no
+        /// `before`, how many below the part above it): an inverse's, so that
+        /// what it puts back is where it was among the file's comments.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        gap: Option<usize>,
     },
 }
 
@@ -340,6 +345,7 @@ fn edit(text: &str, playlist: &Playlist, op: &PlaylistOp) -> Result<(String, Pla
             ambient,
             text: given,
             before,
+            gap,
         } => {
             let block = match (ambient, given) {
                 (None, _) => None,
@@ -349,11 +355,13 @@ fn edit(text: &str, playlist: &Playlist, op: &PlaylistOp) -> Result<(String, Pla
                         .map_err(OpError::Unwritable)?,
                 ),
             };
-            let (old, next) = set_part(&mut edited, AMBIENT, block, before.as_deref());
+            let (old, next, next_gap) =
+                set_part(&mut edited, AMBIENT, block, before.as_deref(), *gap);
             PlaylistOp::SetAmbient {
                 ambient: playlist.ambient().cloned(),
                 text: old,
                 before: next,
+                gap: next_gap,
             }
         }
         PlaylistOp::MoveEntry { from, to, was } => {
@@ -683,6 +691,7 @@ songs:
                 ambient: Some(PlaylistAmbient::On(on.clone())),
                 text: None,
                 before: None,
+                gap: None,
             },
         );
         assert_eq!(
@@ -696,6 +705,7 @@ songs:
                 ambient: Some(PlaylistAmbient::Off),
                 text: None,
                 before: None,
+                gap: None,
             },
         );
         assert!(off.contains("ambient: false"), "{off}");
@@ -705,6 +715,7 @@ songs:
                 ambient: None,
                 text: None,
                 before: None,
+                gap: None,
             },
         );
         assert_eq!(none, SET);
@@ -717,6 +728,7 @@ songs:
                 ambient: None,
                 text: None,
                 before: None,
+                gap: None,
             },
         );
         assert_eq!(gone, "kind: playlist\nsongs:\n  - A\n");
