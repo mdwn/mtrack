@@ -236,8 +236,8 @@ a new lens turns up nothing new, not when you are tired of looking.
     underrun. The question is whether the outputs can still be kept
     consistent, not whether anything went wrong.
   - After a stop, the operator sees what failed, and the next song still plays.
-  - What the lights do on a stop (blackout, or a fixed look) is not decided. It
-    changes what the audience sees, so don't pick it in a change; ask.
+  - On a stop the lights fall back to the ambient look if one is configured,
+    and go dark if not (decided in `design/audit.md`, #840).
 - **Contracts.** Does the change touch anything in the contracts list? If so,
   is there a way through, and does the CHANGELOG say so?
 - **Tests.** Does the new test run (not skip, not get filtered out by a
