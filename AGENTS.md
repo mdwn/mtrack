@@ -219,10 +219,25 @@ a new lens turns up nothing new, not when you are tired of looking.
   library): the `pest` `line_col` ban in `clippy.toml` is what one quadratic
   call did (#788). `benches/` covers
   the mixer and lighting evaluation; run them when you touch either.
-- **On stage.** mtrack runs unattended in front of an audience. What happens
-  when a device disappears mid-song, a file is malformed, the network drops, or
-  the disk is full? The show keeps going: a fault in one part (lighting, the web
-  UI, a controller) must not stop the audio, and the player must not panic.
+- **On stage.** In front of an audience a partial failure is worse than a full
+  one: lights out of time with the music, a missing stem, or a click drifting
+  from the tracks is more visible than a stop. Ask what happens when a device
+  disappears mid-song, a file is malformed, the network drops or the disk fills.
+  - The outputs (audio, click, lights, MIDI out) stay consistent with each
+    other, or they stop together, deliberately, into a known state. A crash is
+    not a full stop: the audio interface may repeat its last buffer and the
+    lights may hold their last frame, so the end state is left to chance.
+  - Operator surfaces (web UI, TUI, phone app, controllers, hub, logging) are
+    the reverse: their failures never reach the outputs. They report the
+    problem instead.
+  - Check what can be checked before a song starts (as `mtrack verify` does)
+    rather than failing partway through it.
+  - Don't stop on a glitch the outputs recover from in sync, such as a single
+    underrun. The question is whether the outputs can still be kept
+    consistent, not whether anything went wrong.
+  - After a stop, the operator sees what failed, and the next song still plays.
+  - What the lights do on a stop (blackout, or a fixed look) is not decided. It
+    changes what the audience sees, so don't pick it in a change; ask.
 - **Contracts.** Does the change touch anything in the contracts list? If so,
   is there a way through, and does the CHANGELOG say so?
 - **Tests.** Does the new test run (not skip, not get filtered out by a
