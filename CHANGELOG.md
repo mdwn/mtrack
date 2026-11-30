@@ -675,6 +675,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **An MVR's fixture specs and modes keep their escaped characters**: a GDTF file name or mode
+  written with `&amp;`, `&lt;` or a character reference (as an MVR writer escapes `&`) lost the
+  character on import, so "8 &amp; RGB" read as "8  RGB" and matched no mode of the GDTF. They read
+  back whole now, and a reference to an entity the scene never declares is refused.
+
+- **A light show reloads after the file watcher loses events**: when the watcher's backend reports
+  that it missed events, the shows' files are checked for changes and reloaded if they changed,
+  rather than waiting for the next event.
+
 - **Fixtures added quickly to a venue are placed after one another**: in the web UI's venue form,
   Add Fixture places a fixture from a GDTF by its mode's addresses, which are read from the archive
   only once the first row of it is in the form. Rows added before that read finished (a quick second
