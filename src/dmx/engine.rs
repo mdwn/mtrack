@@ -43,6 +43,7 @@ use super::universe::Universe;
 mod ambient;
 mod ambient_mode;
 mod midi_playback;
+mod ola_link;
 mod pass;
 mod playback;
 mod test_output;
@@ -946,46 +947,12 @@ impl Engine {
     /// Sends messages to OLA using the injected client.
     /// Handles connection failures by attempting to reconnect with backoff.
     fn ola_thread(client: Arc<Mutex<Box<dyn OlaClient>>>, receiver: Receiver<DmxMessage>) {
-        let mut disconnected = false;
-        let mut last_reconnect_attempt = std::time::Instant::now();
-        let reconnect_interval = Duration::from_secs(5);
-
+        let mut link = ola_link::OlaLink::new(client);
         loop {
-            match receiver.recv() {
-                Ok(message) => {
-                    if disconnected {
-                        // While disconnected, attempt to reconnect periodically.
-                        // Messages are dropped until the connection is restored.
-                        let now = std::time::Instant::now();
-                        if now.duration_since(last_reconnect_attempt) >= reconnect_interval {
-                            last_reconnect_attempt = now;
-                            let mut client = client.lock();
-                            match client.reconnect() {
-                                Ok(()) => {
-                                    info!("Reconnected to OLA");
-                                    disconnected = false;
-                                    if let Err(err) =
-                                        client.send_dmx(message.universe, &message.buffer)
-                                    {
-                                        error!("Lost connection to OLA: {}", err);
-                                        disconnected = true;
-                                    }
-                                }
-                                Err(err) => {
-                                    warn!("Failed to reconnect to OLA: {}", err);
-                                }
-                            }
-                        }
-                    } else {
-                        let mut client = client.lock();
-                        if let Err(err) = client.send_dmx(message.universe, &message.buffer) {
-                            error!("Lost connection to OLA: {}", err);
-                            disconnected = true;
-                            last_reconnect_attempt = std::time::Instant::now();
-                        }
-                    }
-                }
-                Err(_) => return,
+            match receiver.recv_timeout(ola_link::RETRY) {
+                Ok(message) => link.frame(message, std::time::Instant::now()),
+                Err(mpsc::RecvTimeoutError::Timeout) => link.idle(std::time::Instant::now()),
+                Err(mpsc::RecvTimeoutError::Disconnected) => return,
             }
         }
     }
