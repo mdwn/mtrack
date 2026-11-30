@@ -920,11 +920,7 @@ mod tests {
             fs.to_dmx_commands_with_cells(
                 &fixture,
                 |name| {
-                    if name == "b" {
-                        Some(&cell_b)
-                    } else {
-                        None
-                    }
+                    if name == "b" { Some(&cell_b) } else { None }
                 },
             );
         assert_eq!(byte_at(&cmds, 10), 128, "cell a stays at the fixture value");
@@ -948,11 +944,7 @@ mod tests {
             fs.to_dmx_commands_with_cells(
                 &fixture,
                 |name| {
-                    if name == "b" {
-                        Some(&cell_b)
-                    } else {
-                        None
-                    }
+                    if name == "b" { Some(&cell_b) } else { None }
                 },
             );
         assert_eq!(byte_at(&cmds, 10), 128, "cell a untouched");

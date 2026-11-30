@@ -15,12 +15,12 @@ use std::{
     collections::HashMap,
     fmt,
     sync::{
-        atomic::{AtomicBool, Ordering},
         Arc,
+        atomic::{AtomicBool, Ordering},
     },
 };
 
-use tracing::{info, span, Level};
+use tracing::{Level, info, span};
 
 use crate::songs::Song;
 

@@ -19,8 +19,8 @@
 //! (MIDI, audio triggers, etc.) via generic release groups.
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Instant;
 
 use tracing::{debug, warn};
@@ -486,12 +486,16 @@ mod tests {
         // Add 2 voices — both allowed
         let voice1 = make_voice("snare", None, 1);
         let voice2 = make_voice("snare", None, 2);
-        assert!(manager
-            .add_voice(voice1, RetriggerBehavior::Polyphonic)
-            .is_empty());
-        assert!(manager
-            .add_voice(voice2, RetriggerBehavior::Polyphonic)
-            .is_empty());
+        assert!(
+            manager
+                .add_voice(voice1, RetriggerBehavior::Polyphonic)
+                .is_empty()
+        );
+        assert!(
+            manager
+                .add_voice(voice2, RetriggerBehavior::Polyphonic)
+                .is_empty()
+        );
 
         // 3rd voice should steal oldest
         let voice3 = make_voice("snare", None, 3);
@@ -507,12 +511,16 @@ mod tests {
 
         let voice1 = make_voice("a", None, 1);
         let voice2 = make_voice("b", None, 2);
-        assert!(manager
-            .add_voice(voice1, RetriggerBehavior::Polyphonic)
-            .is_empty());
-        assert!(manager
-            .add_voice(voice2, RetriggerBehavior::Polyphonic)
-            .is_empty());
+        assert!(
+            manager
+                .add_voice(voice1, RetriggerBehavior::Polyphonic)
+                .is_empty()
+        );
+        assert!(
+            manager
+                .add_voice(voice2, RetriggerBehavior::Polyphonic)
+                .is_empty()
+        );
 
         // 3rd voice hits global limit
         let voice3 = make_voice("c", None, 3);

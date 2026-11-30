@@ -17,8 +17,9 @@ use std::{
     error::Error,
     fmt,
     sync::{
+        Arc,
         atomic::{AtomicBool, AtomicU64, Ordering},
-        mpsc, Arc,
+        mpsc,
     },
     thread,
     time::Duration,
@@ -27,11 +28,11 @@ use std::{
 use std::ops::ControlFlow;
 
 use cpal::traits::{DeviceTrait, HostTrait};
-use tracing::{debug, error, info, span, warn, Level};
+use tracing::{Level, debug, error, info, span, warn};
 
+use crate::audio::Device as AudioDevice;
 use crate::audio::format::{SampleFormat, TargetFormat};
 use crate::audio::mixer::ActiveSource as MixerActiveSource;
-use crate::audio::Device as AudioDevice;
 use crate::config;
 use crate::config::StreamBufferSize;
 use crate::playsync::CancelHandle;
@@ -2920,7 +2921,7 @@ mod test {
         use std::cell::Cell;
         use std::ffi::{c_char, c_int};
 
-        use super::super::alsa_quiet::{set_local_log, AlsaErrorsSilenced, LogHandler};
+        use super::super::alsa_quiet::{AlsaErrorsSilenced, LogHandler, set_local_log};
 
         thread_local! {
             static RAISED: Cell<usize> = const { Cell::new(0) };

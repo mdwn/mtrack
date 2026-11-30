@@ -13,7 +13,7 @@
 //
 
 use crate::lighting::effects::Color;
-use notify_debouncer_mini::{new_debouncer, DebouncedEventKind};
+use notify_debouncer_mini::{DebouncedEventKind, new_debouncer};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Weak};
@@ -841,14 +841,16 @@ show "test" {
         let old = engine.retire_watcher();
         // The next song starts, with a watcher of its own.
         let new = engine.retire_watcher();
-        assert!(reload_timeline(
-            &engine,
-            std::slice::from_ref(&next),
-            None,
-            &HashMap::new(),
-            new
-        )
-        .unwrap());
+        assert!(
+            reload_timeline(
+                &engine,
+                std::slice::from_ref(&next),
+                None,
+                &HashMap::new(),
+                new
+            )
+            .unwrap()
+        );
         let cues = engine.get_timeline_cues();
         // The last song's watcher's edit lands after.
         assert!(!reload_timeline(&engine, &[last], None, &HashMap::new(), old).unwrap());

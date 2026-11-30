@@ -99,8 +99,7 @@ fn replay_restart_same_time_as_stopped_invocation_cue() {
     assert_eq!(seek, live, "seek vs live at 7.5 s");
 }
 
-const STOP_SAME_TIME: &str =
-    "sequence \"y\" {\n    @00:00.000\n    spots: static red: 100%, duration: 10s\n    \
+const STOP_SAME_TIME: &str = "sequence \"y\" {\n    @00:00.000\n    spots: static red: 100%, duration: 10s\n    \
     @00:03.000\n    wash: static blue: 100%, duration: 10s\n}\n\n\
     show \"s\" {\n    @00:00.000\n    sequence \"y\"\n    @00:03.000\n    stop sequence \"y\"\n    \
     @00:04.000\n    freeze(layer: foreground)\n}\n";
@@ -126,8 +125,7 @@ fn replay_stop_at_same_time_as_sequence_cue_show_end() {
     );
 }
 
-const STOP_THEN_RESTART: &str =
-    "sequence \"x\" {\n    @00:00.000\n    spots: static red: 100%, duration: 10s\n}\n\n\
+const STOP_THEN_RESTART: &str = "sequence \"x\" {\n    @00:00.000\n    spots: static red: 100%, duration: 10s\n}\n\n\
     show \"s\" {\n    @00:00.000\n    sequence \"x\"\n    @00:04.000\n    stop sequence \"x\"\n    \
     @00:04.000\n    sequence \"x\"\n}\n";
 

@@ -224,7 +224,9 @@ fn test_static_effect_timing() {
         .update(Duration::from_secs(3), None)
         .unwrap()
         .to_vec();
-    println!("\nTimed static at 4s (should be no commands - timed static ended, indefinite static was stopped):");
+    println!(
+        "\nTimed static at 4s (should be no commands - timed static ended, indefinite static was stopped):"
+    );
     println!("Active effects count: {}", engine.active_effects_count());
     for cmd in &commands_4s {
         let channel_name = match cmd.channel {

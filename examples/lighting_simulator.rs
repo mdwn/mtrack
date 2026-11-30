@@ -18,7 +18,7 @@ extern crate mtrack;
 use mtrack::lighting::{
     effects::{EffectInstance, FixtureInfo},
     engine::{EffectEngine, StopScope},
-    parser::{parse_light_shows, LightShow, LightShows},
+    parser::{LightShow, LightShows, parse_light_shows},
     timeline::LightingTimeline,
 };
 use std::collections::HashMap;

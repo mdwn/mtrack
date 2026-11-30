@@ -56,10 +56,10 @@ pub(crate) enum TimeValue {
     Measures(f64),
 }
 
-pub(crate) use crate::config::length::split_unit;
 /// The unit a time is written in: the one table, which the config's
 /// lengths read too.
 pub use crate::config::length::DurationUnit;
+pub(crate) use crate::config::length::split_unit;
 
 /// The units a time is written in -- `500ms` or `1.5ms`, `0.5s`, `2beats`,
 /// `1measure`, or a bare number, which is seconds -- read as the number

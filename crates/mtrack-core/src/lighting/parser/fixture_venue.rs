@@ -16,16 +16,17 @@ use crate::lighting::names::NameMap;
 use std::collections::{BTreeMap, HashMap};
 use std::error::Error;
 
-use super::super::fixture_data::{beam_angle_valid, MAX_BEAM_ANGLE};
+use super::super::fixture_data::{MAX_BEAM_ANGLE, beam_angle_valid};
 use super::super::types::{
-    ganged_from_cells, Cell, ChannelDef, ChannelFunction, Fixture, FixtureType, FixtureTypeV1,
-    GdtfSource, MovementLimits, PhysicalRange, PhysicalUnit, StrobeCurve, Vec3, Venue, VenueSource,
+    Cell, ChannelDef, ChannelFunction, Fixture, FixtureType, FixtureTypeV1, GdtfSource,
+    MovementLimits, PhysicalRange, PhysicalUnit, StrobeCurve, Vec3, Venue, VenueSource,
+    ganged_from_cells,
 };
 use super::error::describe_pest_error_in;
 use super::grammar::{LightingParser, Rule};
 use super::utils::{items, split_unit};
-use pest::iterators::Pair;
 use pest::Parser;
+use pest::iterators::Pair;
 
 /// The kind of one top-level item of a lighting file.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

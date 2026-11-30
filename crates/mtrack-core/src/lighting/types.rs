@@ -907,12 +907,13 @@ mod tests {
         }
         .into();
         assert_eq!(ft.max_strobe_frequency(), Some(20.0));
-        assert!(ft
-            .channel_defs()
-            .get("strobe")
-            .unwrap()
-            .functions
-            .is_empty());
+        assert!(
+            ft.channel_defs()
+                .get("strobe")
+                .unwrap()
+                .functions
+                .is_empty()
+        );
     }
 
     #[test]

@@ -476,15 +476,21 @@ sounds:
         assert!(deserialize("accents: [4]").validate().is_err());
         assert!(deserialize("subdivision: 0").validate().is_err());
         assert!(deserialize("subdivision: 13").validate().is_err());
-        assert!(deserialize("sounds:\n  accent: { freq: 5 }")
-            .validate()
-            .is_err());
-        assert!(deserialize("sounds:\n  normal: { volume: 3.0 }")
-            .validate()
-            .is_err());
-        assert!(deserialize("sounds:\n  half: { volume: 3.0 }")
-            .validate()
-            .is_err());
+        assert!(
+            deserialize("sounds:\n  accent: { freq: 5 }")
+                .validate()
+                .is_err()
+        );
+        assert!(
+            deserialize("sounds:\n  normal: { volume: 3.0 }")
+                .validate()
+                .is_err()
+        );
+        assert!(
+            deserialize("sounds:\n  half: { volume: 3.0 }")
+                .validate()
+                .is_err()
+        );
         assert!(deserialize("volume: 3.0").validate().is_err());
         assert!(deserialize("volume: -0.5").validate().is_err());
     }
@@ -515,9 +521,11 @@ sounds:
         assert_eq!(deserialize("{}").volume, None);
         let explicit = deserialize("volume: 1.0");
         assert_eq!(explicit.volume, Some(1.0));
-        assert!(crate::util::to_yaml_string(&explicit)
-            .unwrap()
-            .contains("volume"));
+        assert!(
+            crate::util::to_yaml_string(&explicit)
+                .unwrap()
+                .contains("volume")
+        );
     }
 
     #[test]
@@ -568,12 +576,16 @@ changes:
         assert_eq!(deserialize(&serialized), config);
 
         // Invalid nested values are rejected.
-        assert!(deserialize("changes:\n  - measure: 2\n    accents: [5]")
-            .validate()
-            .is_err());
-        assert!(deserialize("changes:\n  - measure: 2\n    subdivision: 0")
-            .validate()
-            .is_err());
+        assert!(
+            deserialize("changes:\n  - measure: 2\n    accents: [5]")
+                .validate()
+                .is_err()
+        );
+        assert!(
+            deserialize("changes:\n  - measure: 2\n    subdivision: 0")
+                .validate()
+                .is_err()
+        );
     }
 
     #[test]

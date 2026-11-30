@@ -517,9 +517,11 @@ mod tests {
         // Spelled out as the default, they are the default and written
         // the same way.
         let spelled = lighting_yaml("layers: [background, midground, foreground]\n");
-        assert!(!crate::util::to_yaml_string(&spelled)
-            .unwrap()
-            .contains("layers"));
+        assert!(
+            !crate::util::to_yaml_string(&spelled)
+                .unwrap()
+                .contains("layers")
+        );
     }
 
     #[test]
@@ -548,14 +550,18 @@ mod tests {
         }
         // Sixteen is the most there can be.
         let sixteen: Vec<String> = (0..16).map(|i| format!("l{i}")).collect();
-        assert!(Lighting::new(None, None, None)
-            .with_layers(sixteen)
-            .layer_set()
-            .is_ok());
+        assert!(
+            Lighting::new(None, None, None)
+                .with_layers(sixteen)
+                .layer_set()
+                .is_ok()
+        );
         // Dashes and underscores are identifier characters.
-        assert!(Lighting::new(None, None, None)
-            .with_layers(vec!["_a".into(), "b-c".into(), "D9".into()])
-            .layer_set()
-            .is_ok());
+        assert!(
+            Lighting::new(None, None, None)
+                .with_layers(vec!["_a".into(), "b-c".into(), "D9".into()])
+                .layer_set()
+                .is_ok()
+        );
     }
 }

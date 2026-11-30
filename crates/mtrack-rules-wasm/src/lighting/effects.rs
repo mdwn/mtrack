@@ -32,6 +32,6 @@ pub use error::EffectError;
 pub use pointing::rest_beam;
 pub use tempo_aware::{TempoAwareFrequency, TempoAwareSpeed, TempoAwareValue};
 pub use types::{
-    BlendMode, ChaseDirection, ChasePattern, CycleDirection, CycleTransition, DimmerCurve, Easing,
-    EffectLayer, EffectType, LayerSet, MoveTarget, DEFAULT_BLEND, DEFAULT_LAYER, MAX_LAYERS,
+    BlendMode, ChaseDirection, ChasePattern, CycleDirection, CycleTransition, DEFAULT_BLEND,
+    DEFAULT_LAYER, DimmerCurve, Easing, EffectLayer, EffectType, LayerSet, MAX_LAYERS, MoveTarget,
 };

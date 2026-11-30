@@ -12,8 +12,8 @@
 // this program. If not, see <https://www.gnu.org/licenses/>.
 //
 use crate::lighting::effects::*;
-use crate::lighting::engine::tests::common::{create_test_fixture, on_channel};
 use crate::lighting::engine::EffectEngine;
+use crate::lighting::engine::tests::common::{create_test_fixture, on_channel};
 use std::collections::HashMap;
 use std::time::Duration;
 

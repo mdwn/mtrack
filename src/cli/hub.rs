@@ -18,7 +18,7 @@ use std::error::Error;
 
 use clap::Subcommand;
 
-use crate::hub::sync::{pair, Pulled, Rig, Uploaded};
+use crate::hub::sync::{Pulled, Rig, Uploaded, pair};
 
 #[derive(Subcommand)]
 pub enum HubCommand {

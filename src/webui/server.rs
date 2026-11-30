@@ -13,11 +13,11 @@
 //
 
 use axum::{
+    Router,
     extract::State,
-    http::{header, StatusCode, Uri},
+    http::{StatusCode, Uri, header},
     response::{Html, IntoResponse, Response},
     routing::{any, get},
-    Router,
 };
 use rust_embed::Embed;
 use std::path::PathBuf;
@@ -645,7 +645,7 @@ mod test {
     #[tokio::test]
     async fn config_service_is_a_grpc_web_service_behind_the_lock() {
         use prost::Message;
-        use tonic_health::pb::{health_check_response::ServingStatus, HealthCheckRequest};
+        use tonic_health::pb::{HealthCheckRequest, health_check_response::ServingStatus};
         let (_handle, base_url, _dir) = start_test_server().await;
         let client = reqwest::Client::new();
         let frame = |message: Vec<u8>| {
@@ -728,7 +728,7 @@ mod test {
     #[tokio::test]
     async fn lighting_service_is_a_grpc_web_service_behind_the_lock() {
         use prost::Message;
-        use tonic_health::pb::{health_check_response::ServingStatus, HealthCheckRequest};
+        use tonic_health::pb::{HealthCheckRequest, health_check_response::ServingStatus};
         let (_handle, base_url, _dir) = start_test_server().await;
         let client = reqwest::Client::new();
         let frame = |message: Vec<u8>| {
@@ -1210,7 +1210,7 @@ mod test {
     #[tokio::test]
     async fn the_health_service_answers_over_grpc_web_while_locked() {
         use prost::Message;
-        use tonic_health::pb::{health_check_response::ServingStatus, HealthCheckRequest};
+        use tonic_health::pb::{HealthCheckRequest, health_check_response::ServingStatus};
         let (_handle, base_url, _dir) = start_test_server().await;
 
         for (service, expected) in [
@@ -1253,9 +1253,11 @@ mod test {
         let (state, _dir) = test_webui_state();
         let player = state.player.clone();
         assert!(player.is_locked());
-        assert!(start_or_unlock(state, "not-an-ip".to_string(), 0)
-            .await
-            .is_none());
+        assert!(
+            start_or_unlock(state, "not-an-ip".to_string(), 0)
+                .await
+                .is_none()
+        );
         assert!(!player.is_locked());
 
         let (state, _dir) = test_webui_state();
@@ -1329,7 +1331,7 @@ mod test {
     /// controller anywhere.
     #[tokio::test]
     async fn watch_streams_over_grpc_web_while_locked() {
-        use crate::proto::player::v1::{watch_event::Event, WatchEvent, WatchRequest, WatchTopic};
+        use crate::proto::player::v1::{WatchEvent, WatchRequest, WatchTopic, watch_event::Event};
         use prost::Message;
 
         let (state, _dir) = test_webui_state();

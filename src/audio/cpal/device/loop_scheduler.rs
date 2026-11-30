@@ -19,8 +19,9 @@
 use std::{
     collections::HashMap,
     sync::{
+        Arc,
         atomic::{AtomicBool, Ordering},
-        mpsc, Arc,
+        mpsc,
     },
     thread,
     time::Duration,
@@ -29,8 +30,8 @@ use std::{
 use tracing::{debug, error, info, warn};
 
 use super::{
-    build_active_source, build_pass_sources, Device, GroupedSources, SongLoopCrossfade,
-    PASS_PREBUILD_AHEAD,
+    Device, GroupedSources, PASS_PREBUILD_AHEAD, SongLoopCrossfade, build_active_source,
+    build_pass_sources,
 };
 use crate::audio::song_loop::{PassCrossover, PassGroup};
 use crate::playsync::{CancelHandle, SectionJumpLog};

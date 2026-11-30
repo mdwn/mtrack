@@ -18,7 +18,7 @@
 //! types); a refusal is a [`SongError`].
 
 use super::super::safe_path::{SafePath, VerifiedRoot};
-use super::songs_api::{blocking_io, reload_songs, songs_dir, SongError};
+use super::songs_api::{SongError, blocking_io, reload_songs, songs_dir};
 use crate::player::Player;
 use crate::songs;
 use crate::webui::wire::songs::{Browse, BrowseEntry, BulkImport, FileKind, ImportFailure};

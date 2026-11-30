@@ -30,7 +30,7 @@ use serde::Serialize;
 
 use super::grammar::Rule;
 use super::include::IncludeReader;
-use super::show::{parse_file_with, ParsedCue, ParsedShow};
+use super::show::{ParsedCue, ParsedShow, parse_file_with};
 use super::types::EffectKind;
 use super::utils::unquote;
 use crate::lighting::effects::DEFAULT_LAYER;
@@ -274,7 +274,7 @@ pub fn layout_in_parts(
             return Layout {
                 error: Some(error.to_string()),
                 ..Layout::default()
-            }
+            };
         }
     };
 
@@ -657,10 +657,12 @@ mod tests {
         assert_eq!(passes_by(&pass.pass_ends, 10000.0), 4);
         assert_eq!(passes_by(&pass.pass_ends, 6000.0), 2);
         assert_eq!(passes_by(&pass.pass_ends, 2500.0), 1);
-        assert!(show.cues[1]
-            .effects
-            .iter()
-            .all(|e| e.sequence.as_deref() == Some("s")));
+        assert!(
+            show.cues[1]
+                .effects
+                .iter()
+                .all(|e| e.sequence.as_deref() == Some("s"))
+        );
         // The offset after bar 2 moves bar 4 by a bar.
         close(show.cues[1].next_offset_ms, 2000.0, "offset");
         close(show.cues[2].ms, 8000.0, "bar 4 under the offset");
@@ -764,7 +766,9 @@ mod tests {
         let tempo = "tempo {\n    bpm: 120\n    time_signature: 6/8\n    changes: [\n        @2/1 { bpm: 180, transition: 4 },\n        @4/1 { time_signature: 7/16 }\n    ]\n}\n";
         let laid = layout_in_parts(
             LayerSet::standard(),
-            &format!("{tempo}show \"S\" {{\n    @1/1\n    all: static, color: \"red\", duration: 1s\n}}\n"),
+            &format!(
+                "{tempo}show \"S\" {{\n    @1/1\n    all: static, color: \"red\", duration: 1s\n}}\n"
+            ),
             None,
             None,
             &Sources::none(),
@@ -846,10 +850,11 @@ mod tests {
     #[test]
     fn a_file_that_does_not_load_says_why() {
         let laid = lay("show \"S\" {\n    @2/1\n    all: static, color: \"red\"\n}\n");
-        assert!(laid
-            .error
-            .unwrap()
-            .contains("Measure-based timing requires a tempo section"));
+        assert!(
+            laid.error
+                .unwrap()
+                .contains("Measure-based timing requires a tempo section")
+        );
         let laid = lay(&format!(
             "{TEMPO}show \"S\" {{\n    @1/1\n    sequence \"missing\"\n}}\n"
         ));

@@ -17,11 +17,11 @@
 //! MVR (imported through the plain import), and the venue save and
 //! read of such a venue: each held by a test that was the REST route's.
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tonic::{Code, Request, Status};
 
 use super::venues::{form, save_form};
-use super::{json as read, Project};
+use super::{Project, json as read};
 use crate::proto::player::v1::{self as proto, lighting_service_server::LightingService};
 
 impl Project {

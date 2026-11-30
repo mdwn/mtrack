@@ -207,8 +207,8 @@ pub mod state {
 
 pub mod songs {
     pub use crate::file_kind::{
-        extension_of, has_exact_extension, has_extension, is_yaml_config, FileKind,
-        AUDIO_EXTENSIONS, LIGHTING_EXTENSIONS, MIDI_EXTENSIONS, YAML_EXTENSIONS,
+        AUDIO_EXTENSIONS, FileKind, LIGHTING_EXTENSIONS, MIDI_EXTENSIONS, YAML_EXTENSIONS,
+        extension_of, has_exact_extension, has_extension, is_yaml_config,
     };
 }
 
@@ -242,13 +242,13 @@ use wasm_bindgen::prelude::wasm_bindgen;
 use wasm_bindgen::{JsError, JsValue};
 
 pub use beat_grid::BeatGrid;
+use lighting::parser::Sources;
 pub use lighting::parser::document::{
     CueEffect, Document, DocumentResult, EffectParams, SequenceRef, TempoSection,
 };
 pub use lighting::parser::edit::{EffectEdit, EffectView};
 pub use lighting::parser::layout::Layout;
 pub use lighting::parser::palette_edit::{PaletteEdit, PaletteEditResult};
-use lighting::parser::Sources;
 pub use metronome_config::{MetronomeConfig, Subdivision};
 pub use patch::{PatchOverlap, PatchOverrun, PatchSpan};
 use tempo::TempoMap;
@@ -790,7 +790,7 @@ impl LayoutRequest {
                 return Layout {
                     error: Some(format!("the song's tempo makes no tempo map: {error}")),
                     ..Layout::default()
-                }
+                };
             }
             None => None,
         };
@@ -801,7 +801,7 @@ impl LayoutRequest {
                 return Layout {
                     error: Some(format!("the player's layers are not a set: {error}")),
                     ..Layout::default()
-                }
+                };
             }
             None => lighting::effects::LayerSet::default(),
         };

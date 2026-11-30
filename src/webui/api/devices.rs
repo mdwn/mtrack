@@ -235,8 +235,8 @@ pub(crate) const DEFAULT_NOISE_DURATION: f32 = 3.0;
 /// Replaces any session already open.
 pub(crate) async fn calibrate_start(body: CalibrateStart) -> Result<NoiseFloor, DeviceError> {
     use cpal::traits::StreamTrait;
-    use std::sync::atomic::Ordering;
     use std::sync::Arc;
+    use std::sync::atomic::Ordering;
 
     if body.channel < 1 {
         return Err(DeviceError::Invalid("channel must be >= 1".to_string()));

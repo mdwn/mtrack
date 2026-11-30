@@ -22,8 +22,8 @@
 
 use std::collections::{HashMap, HashSet};
 
-use quick_xml::events::Event;
 use quick_xml::Reader;
+use quick_xml::events::Event;
 
 /// One element of the document.
 #[derive(Debug, Default)]
@@ -562,8 +562,10 @@ mod tests {
         let i = base.find("    <Geometries>").unwrap();
         let j = base.find("    </Geometries>\n").unwrap() + "    </Geometries>\n".len();
         let without = format!("{}{}", &base[..i], &base[j..]);
-        assert!(check(&without)
-            .iter()
-            .any(|p| p.contains("no <Geometries>")));
+        assert!(
+            check(&without)
+                .iter()
+                .any(|p| p.contains("no <Geometries>"))
+        );
     }
 }

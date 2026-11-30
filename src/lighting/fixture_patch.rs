@@ -496,9 +496,11 @@ mod tests {
             |s: FixtureSettings| patch_fixture_type(FILE, "Astera-PixelBrick", &s).unwrap_err();
         assert!(bad(settings("a\"b", None, None)).contains("name"));
         assert!(bad(settings("B", Some(-1.0), None)).contains("pan"));
-        assert!(patch_fixture_type(FILE, "Nope", &settings("B", None, None))
-            .unwrap_err()
-            .contains("Nope"));
+        assert!(
+            patch_fixture_type(FILE, "Nope", &settings("B", None, None))
+                .unwrap_err()
+                .contains("Nope")
+        );
         let native = "fixture_type \"Par\" {\n  channels: 1\n  channel_map: { \"dimmer\": 1 }\n}\n";
         assert!(
             patch_fixture_type(native, "Par", &settings("Par", None, None))

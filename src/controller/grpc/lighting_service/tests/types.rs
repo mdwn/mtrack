@@ -20,10 +20,10 @@
 
 use std::path::Path;
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tonic::{Code, Request, Status};
 
-use super::{json as read, Project};
+use super::{Project, json as read};
 use crate::proto::player::v1::{self as proto, lighting_service_server::LightingService};
 
 /// A hand-written type, in the form a `.light` holds.
@@ -925,11 +925,12 @@ async fn a_referential_type_whose_archive_is_there_is_saved() {
     let mut request = save("Brick", "ft_present_archive", brick("Brick"));
     request.file_form = proto::FixtureTypeFile::Fixture as i32;
     p.put_type(request).await.unwrap();
-    assert!(p
-        .dir
-        .path()
-        .join("ft_present_archive/brick.fixture")
-        .exists());
+    assert!(
+        p.dir
+            .path()
+            .join("ft_present_archive/brick.fixture")
+            .exists()
+    );
 }
 
 #[tokio::test]

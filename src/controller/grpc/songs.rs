@@ -28,7 +28,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use prost::Message;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use tonic::Status;
 
@@ -905,7 +905,7 @@ pub(super) async fn update(
             Err(_) if located.config_path.is_none() => {
                 return Err(Status::failed_precondition(
                     "The song has no file of its own to change",
-                ))
+                ));
             }
             // What is wrong with it stays out of the message, as a
             // playlist's does: GetSong says it.
@@ -913,7 +913,7 @@ pub(super) async fn update(
                 return Err(Status::failed_precondition(
                     "The song's file does not read, so changing it would lose what is in it; \
                      fix it in the web UI first",
-                ))
+                ));
             }
         };
         let updated = apply(&read.text, config, &req, &read.files)?;
@@ -1446,10 +1446,10 @@ notification_audio:
         use super::super::super::PlayerServer;
         use super::FULL;
         use crate::proto::player::v1::{
-            player_service_server::PlayerService, GetSongRequest, GetSongResponse,
-            ListSongsRequest, SongLooping, SongTrack, SongTracks, UpdateSongSettingsRequest,
+            GetSongRequest, GetSongResponse, ListSongsRequest, SongLooping, SongTrack, SongTracks,
+            UpdateSongSettingsRequest, player_service_server::PlayerService,
         };
-        use crate::testutil::player::{playlist_project, PlaylistProject};
+        use crate::testutil::player::{PlaylistProject, playlist_project};
 
         fn server(project: &PlaylistProject) -> PlayerServer {
             PlayerServer::with_config_store(project.player.clone(), project.store.clone())

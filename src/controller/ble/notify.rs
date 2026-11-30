@@ -24,11 +24,11 @@
 //! waits on them goes before the next chunk of a stream (see
 //! [`super::stream`]). [`Control`] is how the stream pump knows.
 
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use futures_util::future::BoxFuture;
-use tokio::sync::{mpsc, Notify};
+use tokio::sync::{Notify, mpsc};
 
 /// One phone's notification session on a characteristic.
 pub(crate) trait Notifier: Send + 'static {

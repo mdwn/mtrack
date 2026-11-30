@@ -24,8 +24,8 @@
 //! quick-xml performs no DTD processing or custom entity expansion, and the
 //! walk enforces a nesting-depth cap — the input is a stranger's file.
 
-use quick_xml::events::{BytesStart, Event};
 use quick_xml::Reader;
+use quick_xml::events::{BytesStart, Event};
 
 use super::GdtfError;
 

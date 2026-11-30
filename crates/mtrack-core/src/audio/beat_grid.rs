@@ -779,18 +779,22 @@ mod to_tempo_map_tests {
 
     #[test]
     fn a_grid_too_small_to_describe_a_tempo_yields_none() {
-        assert!(BeatGrid {
-            beats: vec![],
-            measure_starts: vec![]
-        }
-        .to_tempo_map()
-        .is_none());
-        assert!(BeatGrid {
-            beats: vec![0.0, 0.5],
-            measure_starts: vec![0]
-        }
-        .to_tempo_map()
-        .is_none());
+        assert!(
+            BeatGrid {
+                beats: vec![],
+                measure_starts: vec![]
+            }
+            .to_tempo_map()
+            .is_none()
+        );
+        assert!(
+            BeatGrid {
+                beats: vec![0.0, 0.5],
+                measure_starts: vec![0]
+            }
+            .to_tempo_map()
+            .is_none()
+        );
     }
 }
 

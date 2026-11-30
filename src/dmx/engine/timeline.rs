@@ -20,8 +20,8 @@ use crate::lighting::effects::Color;
 use crate::lighting::engine::StopScope;
 use crate::songs::Song;
 
-use super::pass::{OutgoingPass, PassClock};
 use super::Engine;
+use super::pass::{OutgoingPass, PassClock};
 
 /// What a timeline fired in a tick, by the arming of the timeline it came
 /// from (its epoch): the one key every engine's cues go back to it by.

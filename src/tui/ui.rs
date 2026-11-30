@@ -13,11 +13,11 @@
 //
 use std::time::Duration;
 
+use ratatui::Frame;
 use ratatui::layout::{Constraint, Direction, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Gauge, List, ListItem, ListState, Paragraph, Wrap};
-use ratatui::Frame;
 
 use super::app::App;
 use crate::util::duration_minutes_seconds;
@@ -370,8 +370,8 @@ mod tests {
     mod draw_tests {
         use super::*;
         use crate::tui::app::FixtureColor;
-        use ratatui::backend::TestBackend;
         use ratatui::Terminal;
+        use ratatui::backend::TestBackend;
 
         fn make_app() -> App {
             use tokio::sync::watch;

@@ -28,8 +28,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::config::Profile;
 
-use super::yaml::{bring_parts, read_as, set_whole, whole_file, without, PartError};
 use super::Operation;
+use super::yaml::{PartError, bring_parts, read_as, set_whole, whole_file, without};
 
 /// The a hardware profile's operations, by name.
 pub const OPERATIONS: &[Operation] = &[Operation {

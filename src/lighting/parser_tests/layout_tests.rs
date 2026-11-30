@@ -20,7 +20,7 @@ use std::time::Duration;
 
 use crate::lighting::effects::LayerSet;
 use crate::lighting::parser::layout::layout;
-use crate::lighting::parser::{parse_light_shows, Sources};
+use crate::lighting::parser::{Sources, parse_light_shows};
 use crate::lighting::timeline::LightingTimeline;
 
 /// Every cue of every show lands where the player's timeline fires it,

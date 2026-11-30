@@ -16,15 +16,15 @@
 use std::path::Path;
 use std::time::Duration;
 
-use mtrack_core::project::{hex, FileEntry, Manifest};
-use serde::{de::DeserializeOwned, Serialize};
+use mtrack_core::project::{FileEntry, Manifest, hex};
+use serde::{Serialize, de::DeserializeOwned};
 use sha2::{Digest, Sha256};
 use tokio::io::AsyncWriteExt;
 
 use super::protocol::{
-    ApiError, MissingRequest, MissingResponse, NewRevision, Paired, PairingRequest, PairingStarted,
-    ProjectState, Revision, RigReport, TokenRequest, Upload, API, AUTHORIZATION_PENDING,
-    INVALID_PROJECT, NOT_CURRENT, SLOW_DOWN,
+    API, AUTHORIZATION_PENDING, ApiError, INVALID_PROJECT, MissingRequest, MissingResponse,
+    NOT_CURRENT, NewRevision, Paired, PairingRequest, PairingStarted, ProjectState, Revision,
+    RigReport, SLOW_DOWN, TokenRequest, Upload,
 };
 
 /// What went wrong talking to the hub.

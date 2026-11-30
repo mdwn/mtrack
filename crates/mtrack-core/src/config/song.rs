@@ -974,9 +974,11 @@ mod tests {
             color: None,
         }];
         let errors = song.validate().unwrap_err();
-        assert!(errors
-            .iter()
-            .any(|e| e.contains("must come after the start")));
+        assert!(
+            errors
+                .iter()
+                .any(|e| e.contains("must come after the start"))
+        );
     }
 
     #[test]
@@ -991,9 +993,11 @@ mod tests {
             color: None,
         }];
         let errors = song.validate().unwrap_err();
-        assert!(errors
-            .iter()
-            .any(|e| e.contains("must come after the start")));
+        assert!(
+            errors
+                .iter()
+                .any(|e| e.contains("must come after the start"))
+        );
     }
 
     #[test]
@@ -1022,9 +1026,11 @@ mod tests {
             color: None,
         }];
         let errors = song.validate().unwrap_err();
-        assert!(errors
-            .iter()
-            .any(|e| e.contains("must come after the start")));
+        assert!(
+            errors
+                .iter()
+                .any(|e| e.contains("must come after the start"))
+        );
     }
 
     #[test]
@@ -1039,9 +1045,11 @@ mod tests {
             color: None,
         }];
         let errors = song.validate().unwrap_err();
-        assert!(errors
-            .iter()
-            .any(|e| e.contains("start_beat must be 1 or greater")));
+        assert!(
+            errors
+                .iter()
+                .any(|e| e.contains("start_beat must be 1 or greater"))
+        );
     }
 
     fn song_in(time_signature: &str) -> Song {
@@ -1134,9 +1142,11 @@ mod tests {
         song.sections[0].start_measure = 5;
         song.sections[0].end_measure = 8;
         let errors = song.validate().unwrap_err();
-        assert!(errors
-            .iter()
-            .any(|e| e.contains("past the end of measure 5, which has 4 beats")));
+        assert!(
+            errors
+                .iter()
+                .any(|e| e.contains("past the end of measure 5, which has 4 beats"))
+        );
     }
 
     #[test]

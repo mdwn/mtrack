@@ -17,11 +17,11 @@
 use std::collections::HashMap;
 use std::error::Error;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
-use midly::live::LiveEvent;
 use midly::MidiMessage;
+use midly::live::LiveEvent;
 use parking_lot::RwLock;
 use tracing::{debug, error, info, warn};
 
@@ -30,8 +30,8 @@ use super::trigger::TriggerEvent;
 use super::voice::{Voice, VoiceManager};
 use crate::audio;
 use crate::audio::sample_source::ChannelMappedSource;
-use crate::config::samples::{ReleaseBehavior, SampleDefinition, SampleTrigger, SamplesConfig};
 use crate::config::ToMidiEvent;
+use crate::config::samples::{ReleaseBehavior, SampleDefinition, SampleTrigger, SamplesConfig};
 use crate::playsync::CancelHandle;
 
 /// Precomputed data for a loaded sample file, avoiding allocations during trigger.
@@ -200,53 +200,54 @@ impl SampleEngine {
         let loaded_files: HashMap<PathBuf, PrecomputedSampleData> = raw_loaded_files
             .into_iter()
             .map(|(path, loaded)| {
-                let (channel_labels, track_mappings) =
-                    if let Some(track_name) = definition.output_track() {
-                        // Resolve output_track through the profile's track_mappings
-                        match self.profile_track_mappings.get(track_name) {
-                            Some(channels) => {
-                                let labels = (0..loaded.channel_count())
-                                    .map(|_| vec![track_name.to_string()])
-                                    .collect();
-                                let mut map = HashMap::new();
-                                map.insert(track_name.to_string(), channels.clone());
-                                (labels, map)
-                            }
-                            None => {
-                                warn!(
+                let (channel_labels, track_mappings) = if let Some(track_name) =
+                    definition.output_track()
+                {
+                    // Resolve output_track through the profile's track_mappings
+                    match self.profile_track_mappings.get(track_name) {
+                        Some(channels) => {
+                            let labels = (0..loaded.channel_count())
+                                .map(|_| vec![track_name.to_string()])
+                                .collect();
+                            let mut map = HashMap::new();
+                            map.insert(track_name.to_string(), channels.clone());
+                            (labels, map)
+                        }
+                        None => {
+                            warn!(
                                 sample = name,
                                 track = track_name,
                                 "output_track not found in track_mappings, sample will be silent"
                             );
-                                (
-                                    (0..loaded.channel_count()).map(|_| Vec::new()).collect(),
-                                    HashMap::new(),
-                                )
-                            }
+                            (
+                                (0..loaded.channel_count()).map(|_| Vec::new()).collect(),
+                                HashMap::new(),
+                            )
                         }
-                    } else if !definition.output_channels().is_empty() {
-                        // Existing synthetic __sample_out_{ch} approach
-                        let output_channels = definition.output_channels();
-                        let labels = (0..loaded.channel_count())
-                            .map(|_| {
-                                output_channels
-                                    .iter()
-                                    .map(|ch| format!("__sample_out_{}", ch))
-                                    .collect()
-                            })
-                            .collect();
-                        let map = output_channels
-                            .iter()
-                            .map(|ch| (format!("__sample_out_{}", ch), vec![*ch]))
-                            .collect();
-                        (labels, map)
-                    } else {
-                        warn!(sample = name, "No output routing configured for sample");
-                        (
-                            (0..loaded.channel_count()).map(|_| Vec::new()).collect(),
-                            HashMap::new(),
-                        )
-                    };
+                    }
+                } else if !definition.output_channels().is_empty() {
+                    // Existing synthetic __sample_out_{ch} approach
+                    let output_channels = definition.output_channels();
+                    let labels = (0..loaded.channel_count())
+                        .map(|_| {
+                            output_channels
+                                .iter()
+                                .map(|ch| format!("__sample_out_{}", ch))
+                                .collect()
+                        })
+                        .collect();
+                    let map = output_channels
+                        .iter()
+                        .map(|ch| (format!("__sample_out_{}", ch), vec![*ch]))
+                        .collect();
+                    (labels, map)
+                } else {
+                    warn!(sample = name, "No output routing configured for sample");
+                    (
+                        (0..loaded.channel_count()).map(|_| Vec::new()).collect(),
+                        HashMap::new(),
+                    )
+                };
 
                 (
                     path,

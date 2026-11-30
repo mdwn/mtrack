@@ -38,12 +38,12 @@ use serde::{Deserialize, Serialize};
 
 use crate::config::{Section, Song, TempoConfig, Track};
 
-use super::yaml::{
-    blocks, default_of, entries, indented, insert_entry, item_text, list_steps, part_brought,
-    put_block, read_as, remove_entry, replace_entry, set_part, top_key, whole_file, yaml, Kind,
-    PartError, Step,
-};
 use super::Operation;
+use super::yaml::{
+    Kind, PartError, Step, blocks, default_of, entries, indented, insert_entry, item_text,
+    list_steps, part_brought, put_block, read_as, remove_entry, replace_entry, set_part, top_key,
+    whole_file, yaml,
+};
 
 /// The song's operations, by name.
 pub const OPERATIONS: &[Operation] = &[

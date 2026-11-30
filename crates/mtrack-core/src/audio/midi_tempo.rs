@@ -28,7 +28,7 @@ use super::click_analysis::BeatGrid;
 pub use super::guessed_tempo::{GuessedTempo, GuessedTempoChange};
 use crate::config::{TempoChangeConfig, TempoConfig, TransitionConfig};
 use crate::midi::playback::{
-    MidiTiming, SignatureEntry, TempoEntry, TempoWalk, DEFAULT_MICROS_PER_BEAT,
+    DEFAULT_MICROS_PER_BEAT, MidiTiming, SignatureEntry, TempoEntry, TempoWalk,
 };
 use crate::tempo::{TempoChangePosition, TempoMap, TimeSignature};
 

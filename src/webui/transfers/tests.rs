@@ -209,9 +209,10 @@ fn a_claim_of_several_takes_all_or_none_and_each_once() {
     let other = sent(&t, Purpose::Sample, b"s");
 
     // One that is not for the call: nothing is taken.
-    assert!(t
-        .claim(&[a.clone(), other.clone(), b.clone()], is_track)
-        .is_err());
+    assert!(
+        t.claim(&[a.clone(), other.clone(), b.clone()], is_track)
+            .is_err()
+    );
     assert_eq!(t.pending(), 3);
     // One twice in a list is refused too.
     assert!(matches!(

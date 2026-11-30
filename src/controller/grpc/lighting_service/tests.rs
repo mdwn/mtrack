@@ -827,7 +827,7 @@ async fn a_light_show_that_is_not_there_cannot_be_deleted() {
 
 #[test]
 fn a_refusal_keeps_its_message_and_a_test_its_reason() {
-    use super::{answer_status, REFUSAL_REASON_KEY};
+    use super::{REFUSAL_REASON_KEY, answer_status};
     use crate::webui::api::lighting_writes::Answer;
     use axum::http::StatusCode;
 

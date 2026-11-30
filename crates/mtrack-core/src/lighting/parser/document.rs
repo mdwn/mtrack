@@ -26,8 +26,8 @@ use std::error::Error;
 use std::path::Path;
 use std::time::Duration;
 
-use pest::iterators::Pair;
 use pest::Parser;
+use pest::iterators::Pair;
 use serde::{Deserialize, Serialize};
 
 use super::grammar::{LightingParser, Rule};
@@ -36,7 +36,7 @@ use super::tempo_parse::{bpm_of, signature_of};
 pub use super::types::{EffectKind, LayerCommandParam, LayerCommandType};
 pub use super::utils::DurationUnit;
 use super::utils::{
-    parse_measure_time, parse_time_string, parse_time_unit, parse_time_value, unquote, TimeValue,
+    TimeValue, parse_measure_time, parse_time_string, parse_time_unit, parse_time_value, unquote,
 };
 
 /// A `.light` file as written.
@@ -1744,7 +1744,7 @@ fn cues(
                      timeline; edit the text",
                     item.line_col().0
                 )
-                .into())
+                .into());
             }
             Rule::cue | Rule::sequence_cue => {
                 let (mut cue, trailing) = cue(item, source)?;
@@ -2638,8 +2638,10 @@ show "Song" {
             assert!(player(&source).contains(&refused), "{refused}");
         }
         // An include with no file to resolve against, or not a `.light`.
-        assert!(error(&format!("include \"a.light\"\n{show}"), None)
-            .contains("resolves against the file's folder"));
+        assert!(
+            error(&format!("include \"a.light\"\n{show}"), None)
+                .contains("resolves against the file's folder")
+        );
         assert!(
             error(&format!("include \"a.txt\"\n{show}"), Some("s.light"))
                 .contains("only .light files can be included")
@@ -2649,23 +2651,31 @@ show "Song" {
     #[test]
     fn refuses_what_the_editor_does_not_edit() {
         let venue = "venue \"v\" {\n}\nshow \"S\" {\n    @0.0\n}\n";
-        assert!(document(venue, None)
-            .error
-            .unwrap()
-            .contains("defines a venue"));
+        assert!(
+            document(venue, None)
+                .error
+                .unwrap()
+                .contains("defines a venue")
+        );
         let two = "tempo {\n    bpm: 100\n}\ntempo {\n    bpm: 120\n}\nshow \"S\" {\n    @1/1\n}\n";
-        assert!(document(two, None)
-            .error
-            .unwrap()
-            .contains("second tempo block"));
+        assert!(
+            document(two, None)
+                .error
+                .unwrap()
+                .contains("second tempo block")
+        );
         let own_tempo = "show \"S\" {\n    tempo {\n        bpm: 100\n    }\n    @1/1\n}\n";
-        assert!(document(own_tempo, None)
-            .error
-            .unwrap()
-            .contains("tempo block of its own"));
-        assert!(document("show \"S\" {\n    @zzz\n}\n", None)
-            .error
-            .unwrap()
-            .contains("parsing error"));
+        assert!(
+            document(own_tempo, None)
+                .error
+                .unwrap()
+                .contains("tempo block of its own")
+        );
+        assert!(
+            document("show \"S\" {\n    @zzz\n}\n", None)
+                .error
+                .unwrap()
+                .contains("parsing error")
+        );
     }
 }

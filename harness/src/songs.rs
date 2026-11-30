@@ -347,7 +347,7 @@ const TICKS_PER_BEAT: u16 = 480;
 
 /// Writes a single-track MIDI file with a tempo and the spec's notes.
 pub fn write_midi(path: &Path, spec: &MidiSpec) -> Result<(), Box<dyn std::error::Error>> {
-    use midly::num::{u15, u24, u28, u4, u7};
+    use midly::num::{u4, u7, u15, u24, u28};
     use midly::{
         Format, Header, MetaMessage, MidiMessage, Smf, Timing, Track, TrackEvent, TrackEventKind,
     };

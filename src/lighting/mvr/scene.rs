@@ -26,8 +26,8 @@
 //! degrade to "absent" with a warning on the scene rather than failing the
 //! whole file — one console's quirk must not hide the rest of the patch.
 
-use quick_xml::events::{BytesStart, Event};
 use quick_xml::Reader;
+use quick_xml::events::{BytesStart, Event};
 
 use super::MvrError;
 

@@ -111,7 +111,9 @@ fn a_sequence_defined_in_two_files_is_an_error() {
         ("common.light", seq),
         (
             "show.light",
-            &format!("include \"common.light\"\n{seq}show \"Song\" {{\n    @0.000\n    sequence \"wash\"\n}}\n"),
+            &format!(
+                "include \"common.light\"\n{seq}show \"Song\" {{\n    @0.000\n    sequence \"wash\"\n}}\n"
+            ),
         ),
     ]);
     let err = parse_at(dir.path(), "show.light").expect_err("duplicate");
@@ -128,7 +130,10 @@ fn an_included_file_defines_only_sequences() {
             "common.light",
             "sequence \"wash\" {\n    @0.000\n    front_wash: static, color: \"red\", duration: 1s\n}\n\nshow \"Other\" {\n    @0.000\n    sequence \"wash\"\n}\n",
         ),
-        ("show.light", "include \"common.light\"\nshow \"Song\" {\n    @0.000\n    sequence \"wash\"\n}\n"),
+        (
+            "show.light",
+            "include \"common.light\"\nshow \"Song\" {\n    @0.000\n    sequence \"wash\"\n}\n",
+        ),
     ]);
     let err = parse_at(dir.path(), "show.light").expect_err("a show in an included file");
     assert!(

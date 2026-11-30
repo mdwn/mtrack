@@ -17,7 +17,7 @@
 //! name as the upload is announced.
 
 use super::super::safe_path::SafePath;
-use super::songs_api::{blocking_io, SongError};
+use super::songs_api::{SongError, blocking_io};
 use crate::songs as songs_crate;
 
 /// Validates that a filename has a supported audio extension (for sample uploads).

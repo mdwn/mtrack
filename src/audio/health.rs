@@ -562,11 +562,7 @@ mod test {
         // Ten underruns at a song load, then none: one bad window, not two.
         let mut watch = UnderrunWatch::new();
         let warnings = watch_for(&mut watch, Instant::now(), 300, |at| {
-            if at >= Duration::from_secs(12) {
-                10
-            } else {
-                0
-            }
+            if at >= Duration::from_secs(12) { 10 } else { 0 }
         });
         assert!(warnings.is_empty(), "{warnings:?}");
     }

@@ -14,7 +14,7 @@
 use std::{
     collections::HashMap,
     error::Error,
-    sync::{atomic::Ordering, Arc},
+    sync::{Arc, atomic::Ordering},
     time::Duration,
 };
 use tracing::{error, info, warn};

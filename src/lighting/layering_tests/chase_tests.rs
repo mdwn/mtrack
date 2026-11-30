@@ -829,9 +829,12 @@ fn test_random_chase_pattern_visibility() {
     );
 
     // Verify that multiple fixtures were activated (pattern should advance)
-    assert!(active_fixtures.len() > 1,
-                "Expected multiple fixtures to be active (pattern advancing), but only {} fixture(s) were active: {:?}", 
-                active_fixtures.len(), active_fixtures);
+    assert!(
+        active_fixtures.len() > 1,
+        "Expected multiple fixtures to be active (pattern advancing), but only {} fixture(s) were active: {:?}",
+        active_fixtures.len(),
+        active_fixtures
+    );
 
     // Verify that the pattern order is not sequential (should be random)
     // The shuffle for 8 fixtures produces [6, 7, 0, 1, 2, 3, 4, 5]

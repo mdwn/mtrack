@@ -14,7 +14,7 @@
 mod ambient_source;
 
 pub use ambient_source::AmbientSource;
-use tracing::{info, span, Level, Span};
+use tracing::{Level, Span, info, span};
 
 use crate::config;
 use crate::songs::{Song, Songs};

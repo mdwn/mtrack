@@ -33,7 +33,7 @@ use std::time::Duration;
 
 use futures_util::StreamExt;
 use reqwest::Client;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
 use crate::{config, controller::Controller, player::Player, songs, testutil::PATIENCE};
@@ -669,10 +669,12 @@ async fn mcp_gdtf_import_flow() -> Result<(), Box<dyn Error>> {
         "lighting/fixture_types/brick.fixture"
     );
     assert!(fixture.root.join("lighting/library/synth.gdtf").exists());
-    assert!(fixture
-        .root
-        .join("lighting/fixture_types/brick.fixture")
-        .exists());
+    assert!(
+        fixture
+            .root
+            .join("lighting/fixture_types/brick.fixture")
+            .exists()
+    );
     assert!(fixture.root.join("lighting/.cache").is_dir());
     assert_eq!(report["modes"], 2, "{report}");
     assert!(report.get("default_mode").is_none(), "{report}");
@@ -1685,10 +1687,12 @@ async fn mcp_evaluate_show_runs_offline() -> Result<(), Box<dyn Error>> {
         "the gap between cues should be dark: {}",
         evaluations[1]
     );
-    assert!(evaluations[1]["active_effects"]
-        .as_array()
-        .expect("effects")
-        .is_empty());
+    assert!(
+        evaluations[1]["active_effects"]
+            .as_array()
+            .expect("effects")
+            .is_empty()
+    );
 
     // 0:11.000 — inside the red cue, and proof mm:ss.mmm times parse.
     let at_11s = &evaluations[2];
@@ -3757,13 +3761,32 @@ async fn mcp_write_playlist_checks_transitions() -> Result<(), Box<dyn Error>> {
         response.get("error").is_some() || response["result"]["isError"].as_bool() == Some(true)
     };
     for (id, bad) in [
-        (1600, "songs:\n- song: DSL Light Show Song\n  fade_out: {length: 2s, curve: wobbly}\n"),
-        (1601, "songs:\n- song: DSL Light Show Song\n  fade_out: {length: 2s, exclude: [no such track]}\n"),
-        (1602, "songs:\n- song: DSL Light Show Song\n  fade_in: {length: 2s, lights: 1s}\n"),
+        (
+            1600,
+            "songs:\n- song: DSL Light Show Song\n  fade_out: {length: 2s, curve: wobbly}\n",
+        ),
+        (
+            1601,
+            "songs:\n- song: DSL Light Show Song\n  fade_out: {length: 2s, exclude: [no such track]}\n",
+        ),
+        (
+            1602,
+            "songs:\n- song: DSL Light Show Song\n  fade_in: {length: 2s, lights: 1s}\n",
+        ),
     ] {
-        let response =
-            call_tool(&client, &url, &session, id, "write_playlist", json!({"yaml": bad})).await;
-        assert!(refused(&response), "{bad} should be refused; got {response}");
+        let response = call_tool(
+            &client,
+            &url,
+            &session,
+            id,
+            "write_playlist",
+            json!({"yaml": bad}),
+        )
+        .await;
+        assert!(
+            refused(&response),
+            "{bad} should be refused; got {response}"
+        );
         assert_eq!(std::fs::read_to_string(&path)?, before, "nothing written");
     }
 
@@ -3842,8 +3865,8 @@ async fn mcp_playlist_writes_take_turns_with_the_web_ui() -> Result<(), Box<dyn 
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn mcp_write_playlist_checks_its_songs_in_turn_with_a_song_delete(
-) -> Result<(), Box<dyn Error>> {
+async fn mcp_write_playlist_checks_its_songs_in_turn_with_a_song_delete()
+-> Result<(), Box<dyn Error>> {
     // A web song delete holds SONG_WRITES + PLAYLIST_WRITES while it takes the
     // song off every playlist file and reloads. An MCP write_playlist that
     // validated before waiting for PLAYLIST_WRITES then writes the deleted
@@ -4286,8 +4309,8 @@ async fn mcp_list_groups_surfaces_logical_groups() -> Result<(), Box<dyn Error>>
 // ---------------------------------------------------------------------------
 
 #[tokio::test(flavor = "multi_thread")]
-async fn mcp_lists_a_gdtf_type_and_says_when_a_write_darkens_the_venue(
-) -> Result<(), Box<dyn Error>> {
+async fn mcp_lists_a_gdtf_type_and_says_when_a_write_darkens_the_venue()
+-> Result<(), Box<dyn Error>> {
     let fixture = setup_standalone_fixture()?;
     std::fs::create_dir_all(fixture.root.join("lighting/venues"))?;
     std::fs::create_dir_all(fixture.root.join("lighting/fixture_types"))?;

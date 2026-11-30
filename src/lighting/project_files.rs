@@ -270,11 +270,12 @@ mod tests {
             read.record.owner("Wash").unwrap().editable,
             Editable::Editable
         );
-        assert!(read
-            .record
-            .files()
-            .iter()
-            .any(|f| f.file == dir.path().join("rig/broken.light") && f.declared.is_err()));
+        assert!(
+            read.record
+                .files()
+                .iter()
+                .any(|f| f.file == dir.path().join("rig/broken.light") && f.declared.is_err())
+        );
     }
 
     #[test]

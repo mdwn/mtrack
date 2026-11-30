@@ -21,7 +21,7 @@ use mtrack::proto::player::v1::{NextRequest, PlayRequest, PreviousRequest, StopR
 
 use crate::capabilities::Capabilities;
 use crate::capture::{self, Capture};
-use crate::client::{elapsed_of, Client};
+use crate::client::{Client, elapsed_of};
 use crate::outcome::CheckOutcome;
 use crate::project::{ProfileSpec, ProjectBuilder};
 use crate::server::Server;

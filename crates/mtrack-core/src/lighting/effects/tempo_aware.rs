@@ -14,7 +14,7 @@
 
 use std::time::Duration;
 
-use crate::tempo::{steady_secs, DEFAULT_BPM, DEFAULT_TIME_SIGNATURE};
+use crate::tempo::{DEFAULT_BPM, DEFAULT_TIME_SIGNATURE, steady_secs};
 
 /// Helper to convert duration to frequency/cycles per second
 #[inline]

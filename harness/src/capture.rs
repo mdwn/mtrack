@@ -18,8 +18,8 @@
 //! at known frequencies, so a measurement can distinguish *which* track landed
 //! on a channel rather than merely detecting that the channel was not silent.
 
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use cpal::traits::{DeviceTrait, StreamTrait};

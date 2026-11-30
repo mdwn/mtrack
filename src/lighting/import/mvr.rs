@@ -60,14 +60,14 @@ use std::error::Error;
 use std::path::{Path, PathBuf};
 
 use super::{
-    create_dir, place_in_library, record_to_write, LibraryCopies, LibraryEntry, RecordWrite,
+    LibraryCopies, LibraryEntry, RecordWrite, create_dir, place_in_library, record_to_write,
 };
 use crate::lighting::gdtf;
 use crate::lighting::library::library_file;
 use crate::lighting::mvr::{self, MvrFixture, Scene};
 use crate::lighting::parser::parse_venues;
-use crate::lighting::types::{fmt_vec3, Fixture, Vec3, Venue, VenueSource};
-use crate::lighting::venue_patch::{patch_venue_with, PatchNotes};
+use crate::lighting::types::{Fixture, Vec3, Venue, VenueSource, fmt_vec3};
+use crate::lighting::venue_patch::{PatchNotes, patch_venue_with};
 
 impl MvrKeep {
     fn keeps(&self, fixture: &str, field: &str) -> bool {
@@ -1504,7 +1504,7 @@ fn render_venue(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::lighting::gdtf::{build_zip, SYNTHETIC_DESCRIPTION};
+    use crate::lighting::gdtf::{SYNTHETIC_DESCRIPTION, build_zip};
     use crate::lighting::mvr::SYNTHETIC_SCENE;
 
     fn gdtf_bytes() -> Vec<u8> {
@@ -1633,9 +1633,11 @@ mod tests {
             .expect("venue loaded");
         assert_eq!(venue.fixtures().len(), 2);
         assert_eq!(venue.focus_points().len(), 1);
-        assert!(system
-            .gdtf_types_iter()
-            .any(|(name, _)| name == "Synth Brick"));
+        assert!(
+            system
+                .gdtf_types_iter()
+                .any(|(name, _)| name == "Synth Brick")
+        );
         system
             .get_current_venue_fixtures()
             .expect("every fixture resolves in its own mode");
@@ -1751,10 +1753,12 @@ mod tests {
         let plan = &report.plan;
         assert!(plan.merge);
         assert!(plan.fixture_types[0].existing, "the .fixture is reused");
-        assert!(report
-            .written
-            .iter()
-            .any(|i| i == "lighting/library/kellys.mvr"));
+        assert!(
+            report
+                .written
+                .iter()
+                .any(|i| i == "lighting/library/kellys.mvr")
+        );
         assert!(!report.written.iter().any(|w| w.ends_with(".fixture")));
 
         let brick1 = plan.fixtures.iter().find(|f| f.name == "Brick 1").unwrap();
@@ -1935,10 +1939,11 @@ mod tests {
             "the record goes with the venue"
         );
         assert!(dir.path().join("lighting/library/k.mvr").is_file());
-        assert!(dir
-            .path()
-            .join("lighting/library/Astera_PB15.gdtf")
-            .is_file());
+        assert!(
+            dir.path()
+                .join("lighting/library/Astera_PB15.gdtf")
+                .is_file()
+        );
         assert_eq!(all_files(&venues), Vec::<String>::new());
     }
 
@@ -2350,9 +2355,11 @@ mod tests {
         assert_eq!(focus.overwrites.len(), 1, "{focus:?}");
         assert_eq!(focus.overwrites[0].mine, "(0.4, 9.8, 1.4)");
         // Planning wrote nothing.
-        assert!(std::fs::read_to_string(&path)
-            .unwrap()
-            .contains("position (-1.5, 7, 4.2)"));
+        assert!(
+            std::fs::read_to_string(&path)
+                .unwrap()
+                .contains("position (-1.5, 7, 4.2)")
+        );
 
         // Without a keep list the MVR's values win.
         import_mvr_bytes(&unchanged_mvr(), "kellys.mvr", &options(), dir.path()).unwrap();
@@ -2436,11 +2443,13 @@ mod tests {
             "{:?}",
             plan.fixtures[0]
         );
-        assert!(plan.fixtures[0]
-            .change
-            .as_deref()
-            .unwrap()
-            .contains("patch"));
+        assert!(
+            plan.fixtures[0]
+                .change
+                .as_deref()
+                .unwrap()
+                .contains("patch")
+        );
     }
 
     /// A brick patched in `mode` rather than "8: RGBS".
@@ -2625,11 +2634,13 @@ mod tests {
         assert_eq!(plan.venue_name, "synthetic");
         assert_eq!(plan.fixtures.len(), 2);
         assert!(plan.fixtures[0].todo.is_none());
-        assert!(plan.fixtures[1]
-            .todo
-            .as_deref()
-            .unwrap()
-            .contains("not embedded"));
+        assert!(
+            plan.fixtures[1]
+                .todo
+                .as_deref()
+                .unwrap()
+                .contains("not embedded")
+        );
         assert!(
             plan.warnings.iter().any(|w| w.contains("2 DMX breaks")),
             "{:?}",
@@ -2677,10 +2688,12 @@ mod tests {
         assert_eq!(plan.venue_file, "lighting/venues/tour/2024.venue");
         let report = import_mvr_bytes(&revised(), "kellys.mvr", &options(), dir.path()).unwrap();
 
-        assert!(report
-            .written
-            .iter()
-            .any(|i| i == "lighting/venues/tour/2024.venue"));
+        assert!(
+            report
+                .written
+                .iter()
+                .any(|i| i == "lighting/venues/tour/2024.venue")
+        );
         assert_eq!(venue_files(dir.path()), ["tour/2024.venue"]);
         let text = std::fs::read_to_string(venues.join("tour/2024.venue")).unwrap();
         assert!(text.contains("@ 1:2"), "{text}");

@@ -29,9 +29,9 @@ use super::click_analysis::BeatGrid;
 use super::sample_source::error::SampleSourceError;
 use super::sample_source::traits::SampleSource;
 use crate::config::metronome::{
-    synthesize_click, ClickSound, MetronomeConfig, Subdivision, DEFAULT_ACCENT_FREQ,
-    DEFAULT_ACCENT_VOLUME, DEFAULT_HALF_FREQ, DEFAULT_HALF_VOLUME, DEFAULT_NORMAL_FREQ,
-    DEFAULT_NORMAL_VOLUME, DEFAULT_SUB_FREQ, DEFAULT_SUB_VOLUME,
+    ClickSound, DEFAULT_ACCENT_FREQ, DEFAULT_ACCENT_VOLUME, DEFAULT_HALF_FREQ, DEFAULT_HALF_VOLUME,
+    DEFAULT_NORMAL_FREQ, DEFAULT_NORMAL_VOLUME, DEFAULT_SUB_FREQ, DEFAULT_SUB_VOLUME,
+    MetronomeConfig, Subdivision, synthesize_click,
 };
 
 /// The kind of click at a beat.
@@ -897,8 +897,8 @@ mod tests {
 
     #[test]
     fn player_defaults_apply_when_song_has_no_sounds() {
-        use crate::config::metronome::{ClickSound, MetronomeSounds};
         use crate::config::MetronomeDefaults;
+        use crate::config::metronome::{ClickSound, MetronomeSounds};
 
         let grid = simple_grid(4, 0.5, 1);
         let config = MetronomeConfig::default();

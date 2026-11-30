@@ -28,8 +28,8 @@
 
 use std::collections::HashSet;
 
-use super::description::{Description, GeometryKind, GeometryNode};
 use super::GdtfError;
+use super::description::{Description, GeometryKind, GeometryNode};
 pub use crate::lighting::stage_model::{RigBeam, RigModel, RigNode, RigRole, RigShape};
 
 /// Bumped whenever the rig distilled from the same source can change; part
@@ -462,7 +462,7 @@ impl RigWalk<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::lighting::gdtf::{parse_description, SYNTHETIC_DESCRIPTION};
+    use crate::lighting::gdtf::{SYNTHETIC_DESCRIPTION, parse_description};
 
     fn synthetic() -> Description {
         parse_description(SYNTHETIC_DESCRIPTION).unwrap()
@@ -609,10 +609,11 @@ mod tests {
         )
         .unwrap();
         let pixel = rig.nodes.iter().position(|n| n.name == "Pixel 2").unwrap();
-        assert!(rig
-            .beams
-            .iter()
-            .any(|b| b.node == pixel && b.angle_deg == 12.0));
+        assert!(
+            rig.beams
+                .iter()
+                .any(|b| b.node == pixel && b.angle_deg == 12.0)
+        );
         assert!(rig.warnings.is_empty(), "{:?}", rig.warnings);
     }
 

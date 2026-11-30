@@ -14,7 +14,7 @@
 
 use std::time::{Duration, Instant};
 
-use super::types::{BlendMode, EffectLayer, EffectType, DEFAULT_BLEND, DEFAULT_LAYER};
+use super::types::{BlendMode, DEFAULT_BLEND, DEFAULT_LAYER, EffectLayer, EffectType};
 
 /// How far through a fade of `duration` it is `elapsed` in: from 0 at its
 /// start to 1 at its end, held there after (and from the start of one with

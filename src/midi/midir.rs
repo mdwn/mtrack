@@ -22,7 +22,7 @@ mod tests;
 
 use std::error::Error;
 
-pub use device::{list, list_device_info, MidiDeviceInfo, Reopenable};
+pub use device::{MidiDeviceInfo, Reopenable, list, list_device_info};
 #[cfg(test)]
 use {beat_clock::*, device::*, notes::*};
 

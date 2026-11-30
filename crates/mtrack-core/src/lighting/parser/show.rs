@@ -24,23 +24,23 @@ use super::effect_parse::parse_effect_definition;
 use super::error::{analyze_parsing_failure, describe_pest_error};
 use super::grammar::{LightingParser, Rule};
 use super::include::{
-    add_included, Include, IncludeReader, IncludingFile, Sources, SECOND_PALETTE,
+    Include, IncludeReader, IncludingFile, SECOND_PALETTE, Sources, add_included,
 };
 use super::palette::{self, Palette};
-use super::sequences::{line_at, param_refs, SequenceLibrary};
+use super::sequences::{SequenceLibrary, line_at, param_refs};
 use super::tempo_parse::parse_tempo_definition;
 use super::types::{
     Cue, LayerCommand, LayerCommandParam, LayerCommandType, LightShow, LightShows, ParseContext,
-    Sequence, SequenceCall, SequenceLoop, SEQUENCE_LOOPS,
+    SEQUENCE_LOOPS, Sequence, SequenceCall, SequenceLoop,
 };
 use super::utils::{
     items, parse_duration_string, parse_layer_in, parse_measure_time, parse_percentage_to_f64,
     parse_time_string, unknown_layer, unquote,
 };
 use crate::lighting::effects::LayerSet;
-use crate::tempo::{snap_beats, DEFAULT_BPM};
-use pest::iterators::Pair;
+use crate::tempo::{DEFAULT_BPM, snap_beats};
 use pest::Parser;
+use pest::iterators::Pair;
 
 /// What `parse_cue` makes of one cue: what it puts on the timeline of
 /// itself, and the sequences it references, placed by [`CueBlock::place`]

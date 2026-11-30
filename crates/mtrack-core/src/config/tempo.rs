@@ -16,9 +16,9 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 
 use crate::tempo::{
-    check_bpm, check_change_bpm, check_transition, measure_beat_order, parse_signature_in,
     SignatureRange, TempoChange, TempoChangePosition, TempoMap, TempoTransition, TimeSignature,
-    TransitionCurve,
+    TransitionCurve, check_bpm, check_change_bpm, check_transition, measure_beat_order,
+    parse_signature_in,
 };
 
 /// A YAML representation of a song's tempo map. This is the canonical
@@ -300,25 +300,33 @@ changes:
         assert!(deserialize("bpm: 0\n").to_tempo_map().is_err());
         assert!(deserialize("bpm: -10\n").to_tempo_map().is_err());
         assert!(deserialize("bpm: 120\nstart: -1\n").to_tempo_map().is_err());
-        assert!(deserialize("bpm: 120\ntime_signature: 5/3\n")
-            .to_tempo_map()
-            .is_err());
+        assert!(
+            deserialize("bpm: 120\ntime_signature: 5/3\n")
+                .to_tempo_map()
+                .is_err()
+        );
         // Changes out of order.
-        assert!(deserialize(
-            "bpm: 120\nchanges:\n  - measure: 10\n    bpm: 100\n  - measure: 5\n    bpm: 90\n"
-        )
-        .to_tempo_map()
-        .is_err());
-        // Duplicate position.
-        assert!(deserialize(
-            "bpm: 120\nchanges:\n  - measure: 5\n    bpm: 100\n  - measure: 5\n    bpm: 90\n"
-        )
-        .to_tempo_map()
-        .is_err());
-        // No-op change.
-        assert!(deserialize("bpm: 120\nchanges:\n  - measure: 5\n")
+        assert!(
+            deserialize(
+                "bpm: 120\nchanges:\n  - measure: 10\n    bpm: 100\n  - measure: 5\n    bpm: 90\n"
+            )
             .to_tempo_map()
-            .is_err());
+            .is_err()
+        );
+        // Duplicate position.
+        assert!(
+            deserialize(
+                "bpm: 120\nchanges:\n  - measure: 5\n    bpm: 100\n  - measure: 5\n    bpm: 90\n"
+            )
+            .to_tempo_map()
+            .is_err()
+        );
+        // No-op change.
+        assert!(
+            deserialize("bpm: 120\nchanges:\n  - measure: 5\n")
+                .to_tempo_map()
+                .is_err()
+        );
         // Zero-length transition.
         assert!(deserialize(
             "bpm: 120\nchanges:\n  - measure: 5\n    bpm: 100\n    transition: { measures: 0 }\n"

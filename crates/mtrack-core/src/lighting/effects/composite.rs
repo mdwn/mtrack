@@ -31,8 +31,8 @@
 #[cfg(test)]
 use std::collections::HashMap;
 
-use super::fixture::{has_cmy, has_dimmer_channel, FixtureInfo};
-use super::state::{blend_value, ChannelState, FixtureState};
+use super::fixture::{FixtureInfo, has_cmy, has_dimmer_channel};
+use super::state::{ChannelState, FixtureState, blend_value};
 use super::types::{BlendMode, EffectLayer};
 use crate::lighting::channels::lerp;
 use crate::lighting::names::{self, ChannelSet, Name};

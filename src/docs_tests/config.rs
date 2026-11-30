@@ -22,15 +22,15 @@ use serde_json::json;
 
 use super::stated;
 use crate::config::metronome::{
-    validate_volume, DEFAULT_ACCENT_FREQ, DEFAULT_HALF_FREQ, DEFAULT_MASTER_VOLUME,
-    DEFAULT_NORMAL_FREQ, DEFAULT_SUB_FREQ,
+    DEFAULT_ACCENT_FREQ, DEFAULT_HALF_FREQ, DEFAULT_MASTER_VOLUME, DEFAULT_NORMAL_FREQ,
+    DEFAULT_SUB_FREQ, validate_volume,
 };
-use crate::config::samples::{SampleDefinition, DEFAULT_VELOCITY};
+use crate::config::samples::{DEFAULT_VELOCITY, SampleDefinition};
 use crate::config::trigger::AudioTriggerInput;
 use crate::config::{
     Audio, Dmx, MetronomeConfig, MetronomeDefaults, Midi, OscController, Player, Profile,
 };
-use crate::testutil::markdown::{plain, table, tables_headed, Table};
+use crate::testutil::markdown::{Table, plain, table, tables_headed};
 
 const PLAYER_CONFIG_MD: &str = include_str!("../../docs/src/configuration/player-config.md");
 const OSC_MD: &str = include_str!("../../docs/src/interfaces/osc.md");

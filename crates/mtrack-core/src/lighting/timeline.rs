@@ -15,8 +15,8 @@
 use crate::lighting::effects::Color;
 use crate::lighting::engine::Replay;
 use crate::lighting::{
-    parser::{Cue, Effect, LayerCommand, LightShow},
     EffectEngine, EffectInstance,
+    parser::{Cue, Effect, LayerCommand, LightShow},
 };
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};

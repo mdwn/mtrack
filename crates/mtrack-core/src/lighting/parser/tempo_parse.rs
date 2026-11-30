@@ -16,13 +16,13 @@ use std::error::Error;
 use std::time::Duration;
 
 use super::super::tempo::{
-    check_bpm, check_change_bpm, check_transition, parse_signature_in, SignatureRange, TempoChange,
-    TempoChangePosition, TempoMap, TempoTransition, TimeSignature, TransitionCurve,
-    DEFAULT_TIME_SIGNATURE,
+    DEFAULT_TIME_SIGNATURE, SignatureRange, TempoChange, TempoChangePosition, TempoMap,
+    TempoTransition, TimeSignature, TransitionCurve, check_bpm, check_change_bpm, check_transition,
+    parse_signature_in,
 };
 
 use super::grammar::Rule;
-use super::utils::{parse_measure_time, parse_time_string, parse_time_value, TimeValue};
+use super::utils::{TimeValue, parse_measure_time, parse_time_string, parse_time_value};
 use pest::iterators::Pair;
 
 pub(crate) fn parse_tempo_definition(pair: Pair<Rule>) -> Result<TempoMap, Box<dyn Error>> {

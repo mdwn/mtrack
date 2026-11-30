@@ -17,8 +17,8 @@ use std::fmt;
 use std::sync::{Arc, OnceLock};
 use tracing::field::{Field, Visit};
 use tracing::{Event, Subscriber};
-use tracing_subscriber::layer::Context;
 use tracing_subscriber::Layer;
+use tracing_subscriber::layer::Context;
 
 /// Global log buffer shared between the TUI layer and the TUI renderer.
 static LOG_BUFFER: OnceLock<Arc<Mutex<VecDeque<String>>>> = OnceLock::new();
@@ -189,8 +189,8 @@ mod tests {
 
     mod tui_log_layer_tests {
         use super::*;
-        use tracing_subscriber::layer::SubscriberExt;
         use tracing_subscriber::Registry;
+        use tracing_subscriber::layer::SubscriberExt;
 
         #[test]
         fn layer_captures_info_event() {

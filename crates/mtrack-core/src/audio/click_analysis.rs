@@ -378,11 +378,7 @@ pub fn refine_beat_grid(grid: &mut BeatGrid) {
         .windows(2)
         .map(|w| {
             let interval = w[1] - w[0];
-            if interval > 0.0 {
-                60.0 / interval
-            } else {
-                0.0
-            }
+            if interval > 0.0 { 60.0 / interval } else { 0.0 }
         })
         .collect();
     if let Some(&last) = bpms.last() {

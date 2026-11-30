@@ -17,10 +17,10 @@
 //! routes sent ([`super::json`]), so what those routes said is asserted as
 //! it was.
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tonic::{Code, Request, Status};
 
-use super::{json as read, serve, Project};
+use super::{Project, json as read, serve};
 use crate::proto::player::v1::{self as proto, lighting_service_server::LightingService};
 use crate::webui::api::test_helpers::{test_state_with_dmx, test_state_with_registry};
 
@@ -251,7 +251,9 @@ async fn readiness_reports_an_untagged_venue_as_groups_with_no_fixtures() {
         &[("par.light", TYPE_PAR)],
         // A is tagged, B is not; a show that targets `washes` finds A and a
         // show that targets `movers` (declared nowhere) finds nothing.
-        Some("venue \"v\" {\n  fixture \"A\" Par @ 1:1 tags [\"wash\"]\n  fixture \"B\" Par @ 1:3\n}\n"),
+        Some(
+            "venue \"v\" {\n  fixture \"A\" Par @ 1:1 tags [\"wash\"]\n  fixture \"B\" Par @ 1:3\n}\n",
+        ),
         &[(
             "Esaweg",
             "show \"S\" {\n    @00:00.000\n    washes: static color: \"red\", duration: 2s\n    \
@@ -389,10 +391,12 @@ async fn readiness_says_why_a_fixture_type_did_not_load() {
         "the loader's own reason: {report}"
     );
     assert_eq!(unresolved[1]["fixture"], json!("N"));
-    assert!(unresolved[1]["reason"]
-        .as_str()
-        .unwrap()
-        .contains("no fixture type named 'Nope'"));
+    assert!(
+        unresolved[1]["reason"]
+            .as_str()
+            .unwrap()
+            .contains("no fixture type named 'Nope'")
+    );
 }
 
 #[tokio::test]
@@ -456,7 +460,9 @@ async fn readiness_without_a_current_venue_has_none() {
 async fn the_readiness_answer_carries_every_fact() {
     let rig = rig(
         &[("par.light", TYPE_PAR)],
-        Some("venue \"v\" {\n  fixture \"A\" Par @ 1:1 tags [\"wash\"]\n  fixture \"B\" Par @ 4:1\n}\n"),
+        Some(
+            "venue \"v\" {\n  fixture \"A\" Par @ 1:1 tags [\"wash\"]\n  fixture \"B\" Par @ 4:1\n}\n",
+        ),
         &[(
             "Song",
             "show \"S\" {\n    @00:00.000\n    washes: static color: \"red\", duration: 2s\n    \

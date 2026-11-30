@@ -16,14 +16,14 @@ use std::{
     collections::{HashMap, HashSet},
     error::Error,
     sync::{
-        atomic::{AtomicBool, AtomicU64, Ordering},
         Arc,
+        atomic::{AtomicBool, AtomicU64, Ordering},
     },
     thread::{self, JoinHandle},
     time::Duration,
 };
 
-use tracing::{error, info, span, warn, Level};
+use tracing::{Level, error, info, span, warn};
 
 use crate::{lighting::effects::Color, playsync::CancelHandle, songs::Song};
 

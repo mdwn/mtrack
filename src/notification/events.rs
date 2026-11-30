@@ -14,7 +14,7 @@
 
 //! Notification event types for the audio notification subsystem.
 
-use crate::config::{section_key, NotificationKind};
+use crate::config::{NotificationKind, section_key};
 
 /// Events that trigger audio notifications during playback.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -25,9 +25,9 @@ use tracing::error;
 use super::timeline::Fired;
 use crate::clock::wall_now;
 use crate::lighting::{
+    EffectEngine,
     effects::{DmxCommand, EffectError},
     timeline::LightingTimeline,
-    EffectEngine,
 };
 
 /// The pass of a crossfading song loop that the lights are fading out of: the

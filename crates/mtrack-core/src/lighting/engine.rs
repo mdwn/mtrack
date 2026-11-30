@@ -35,7 +35,7 @@ use layers::{LayerState, Now};
 use tracing::debug;
 
 use crate::dmx::midi_dmx_store::MidiDmxStore;
-use crate::lighting::channels::{dmx_byte, dmx_word, CrossKind};
+use crate::lighting::channels::{CrossKind, dmx_byte, dmx_word};
 pub use crate::lighting::channels::{fades_to_dark, is_position_channel};
 
 /// The next [`EffectInstance::start_order`]: process-wide, as a seek's

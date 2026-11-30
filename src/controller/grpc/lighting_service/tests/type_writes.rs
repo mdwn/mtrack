@@ -21,8 +21,8 @@ use std::path::{Path, PathBuf};
 use serde_json::json;
 use tonic::Code;
 
-use super::types::{brick, par, rich, save, save_form, synthetic_gdtf_bytes};
 use super::Project;
+use super::types::{brick, par, rich, save, save_form, synthetic_gdtf_bytes};
 use crate::proto::player::v1 as proto;
 
 const V: &str = "v_writes";
@@ -385,9 +385,11 @@ async fn an_editor_rename_of_a_type_retypes_every_venue_using_it() {
         std::fs::read_to_string(venues.join("club.venue")).unwrap(),
         retyped
     );
-    assert!(std::fs::read_to_string(venues.join("tour/2024.venue"))
-        .unwrap()
-        .contains("\"A\" Wash @ 1:1"));
+    assert!(
+        std::fs::read_to_string(venues.join("tour/2024.venue"))
+            .unwrap()
+            .contains("\"A\" Wash @ 1:1")
+    );
     assert_eq!(body["rename"]["lines"], 2, "{body}");
     assert_eq!(body["rename"]["from"], "Par");
     assert_eq!(body["rename"]["to"], "Wash");

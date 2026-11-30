@@ -21,11 +21,11 @@ use std::fmt::Write as _;
 use std::hint::black_box;
 use std::time::Duration;
 
-use criterion::{criterion_group, criterion_main, Criterion, Throughput};
+use criterion::{Criterion, Throughput, criterion_group, criterion_main};
 
 use mtrack::lighting::effects::FixtureInfo;
 use mtrack::lighting::evaluate::{evaluate_show_each, evaluate_show_parallel, snapshot};
-use mtrack::lighting::parser::{parse_light_shows, LightShow};
+use mtrack::lighting::parser::{LightShow, parse_light_shows};
 
 const FIXTURES: usize = 40;
 const SECONDS: u64 = 120;

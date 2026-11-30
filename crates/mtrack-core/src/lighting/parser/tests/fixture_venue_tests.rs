@@ -299,9 +299,11 @@ fn a_fixture_may_state_its_beam_angle() {
     assert_eq!(venue.fixtures()["A"].tags(), ["x"]);
     assert_eq!(venue.fixtures()["B"].beam_angle(), Some(22.5));
     assert_eq!(venue.fixtures()["C"].beam_angle(), None);
-    assert!(venue
-        .to_string()
-        .contains("rotation (1, 2, 3) beam_angle 22.5"));
+    assert!(
+        venue
+            .to_string()
+            .contains("rotation (1, 2, 3) beam_angle 22.5")
+    );
     assert!(venue.to_string().contains("tags [\"x\"] beam_angle 60\n"));
 
     let edge = "venue \"v\" {\n  fixture \"A\" T @ 1:1 beam_angle 180\n}\n";

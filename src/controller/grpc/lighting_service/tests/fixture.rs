@@ -20,10 +20,10 @@ use std::net::TcpListener;
 use std::path::Path;
 use std::sync::Arc;
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tonic::{Code, Request, Status};
 
-use super::{json as read, serve, Project};
+use super::{Project, json as read, serve};
 use crate::controller::grpc::lighting_service::REFUSAL_REASON_KEY;
 use crate::proto::player::v1::{self as proto, lighting_service_server::LightingService};
 use crate::testutil::net::ClosedPort;
@@ -299,11 +299,13 @@ async fn a_gdtf_fixture_in_a_mode_and_what_the_mode_cannot_do() {
         .map(|w| w["control"].as_str().unwrap())
         .collect();
     assert_eq!(unsupported, vec!["pan"]);
-    assert!(body["frame"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .any(|c| c["name"] == "red" && c["value"] == 255));
+    assert!(
+        body["frame"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|c| c["name"] == "red" && c["value"] == 255)
+    );
 }
 
 #[tokio::test]
@@ -500,11 +502,13 @@ async fn the_options_describe_each_mode() {
         mover["controls"]["pan"]["max"].as_f64().unwrap() > 0.0,
         "{mover}"
     );
-    assert!(mover["channels"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .any(|c| c["name"] == "pan fine"));
+    assert!(
+        mover["channels"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|c| c["name"] == "pan fine")
+    );
     assert_eq!(options["universes"][0]["universe"], 1);
     assert_eq!(options["universes"][0]["name"], "main");
     assert!(

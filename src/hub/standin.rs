@@ -24,14 +24,14 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post, put};
 use axum::{Json, Router};
-use mtrack_core::project::{hex, Manifest};
+use mtrack_core::project::{Manifest, hex};
 use parking_lot::Mutex;
 use sha2::{Digest, Sha256};
 
 use super::protocol::{
-    ApiError, MissingRequest, MissingResponse, Named, NewRevision, Paired, PairingRequest,
-    PairingStarted, ProjectState, Revision, RigReport, TokenRequest, Upload, API,
-    AUTHORIZATION_PENDING, INVALID_PROJECT, NOT_CURRENT,
+    API, AUTHORIZATION_PENDING, ApiError, INVALID_PROJECT, MissingRequest, MissingResponse,
+    NOT_CURRENT, Named, NewRevision, Paired, PairingRequest, PairingStarted, ProjectState,
+    Revision, RigReport, TokenRequest, Upload,
 };
 
 #[derive(Default)]

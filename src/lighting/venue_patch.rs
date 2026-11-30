@@ -28,7 +28,7 @@
 //! parsed back and must equal the venue asked for, or nothing is returned.
 
 use super::parser::parse_venues;
-use super::types::{fmt_vec3, Venue};
+use super::types::{Venue, fmt_vec3};
 
 /// One entry of a venue block.
 struct Entry {
@@ -188,7 +188,7 @@ pub fn patch_venue_with(
                     return Err(format!(
                         "line {} of the venue is not one the patch understands",
                         i + 1
-                    ))
+                    ));
                 }
             },
         }

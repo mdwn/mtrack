@@ -148,7 +148,7 @@ pub async fn call<Req: Message, Resp: Message + Default>(
         (None, _) => {
             return Err(CallError::Transport(format!(
                 "{method}: the answer carries no gRPC status"
-            )))
+            )));
         }
     }
     let message = first_message(&body)

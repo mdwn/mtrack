@@ -165,8 +165,8 @@ mod tests {
     use super::*;
     use crate::config;
     use crate::dmx::ola_client::MockOlaClient;
-    use crate::lighting::effects::{EffectType, FixtureInfo};
     use crate::lighting::EffectInstance;
+    use crate::lighting::effects::{EffectType, FixtureInfo};
 
     type Sent = Arc<parking_lot::Mutex<Vec<crate::dmx::ola_client::DmxMessage>>>;
 

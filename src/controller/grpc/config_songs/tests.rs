@@ -489,13 +489,14 @@ async fn save_writes_the_file_and_reloads() {
         std::fs::read_to_string(dir.join("song.yaml")).unwrap(),
         edited
     );
-    assert!(p
-        .state
-        .player
-        .songs()
-        .get("EditSong")
-        .unwrap()
-        .loop_playback());
+    assert!(
+        p.state
+            .player
+            .songs()
+            .get("EditSong")
+            .unwrap()
+            .loop_playback()
+    );
 }
 
 #[tokio::test]
@@ -845,10 +846,11 @@ async fn a_sixteen_track_waveform_is_a_small_message() {
 
     let wave = p.waveform("Big").await.unwrap();
     assert_eq!(wave.tracks.len(), 16);
-    assert!(wave
-        .tracks
-        .iter()
-        .all(|t| (400..=500).contains(&t.peaks.len())));
+    assert!(
+        wave.tracks
+            .iter()
+            .all(|t| (400..=500).contains(&t.peaks.len()))
+    );
     // Packed floats: 4 bytes a peak, and a few bytes of framing a track.
     let size = wave.encoded_len();
     assert!(size > 16 * 400 * 4, "{size}");
@@ -1178,10 +1180,12 @@ async fn browse_defaults_to_the_project_root() {
             p.root().canonicalize().unwrap().as_path()
         );
         assert!(listing.entries.iter().any(|e| e.name == "mtrack.yaml"));
-        assert!(listing
-            .entries
-            .iter()
-            .any(|e| e.name == "songs" && e.is_dir));
+        assert!(
+            listing
+                .entries
+                .iter()
+                .any(|e| e.name == "songs" && e.is_dir)
+        );
     }
 }
 

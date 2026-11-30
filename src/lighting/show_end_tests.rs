@@ -340,8 +340,7 @@ fn red(engine: &EffectEngine, f: &str) -> f64 {
         .unwrap_or(0.0)
 }
 
-const FREEZE_AT_END: &str =
-    "show \"s\" {\n    @0.000\n    a: static red: 100%, duration: 2s, layer: midground\n    \
+const FREEZE_AT_END: &str = "show \"s\" {\n    @0.000\n    a: static red: 100%, duration: 2s, layer: midground\n    \
     @2.000\n    freeze(layer: midground)\n}\n";
 
 #[test]
@@ -396,15 +395,33 @@ fn show_end_edge_ends() {
     // engine too where that lights anything.
     let cases = [
         // No effects at all.
-        ("show \"s\" {\n    @0.000\n    freeze(layer: foreground)\n    @3.000\n    unfreeze(layer: foreground)\n}\n", 0.0),
+        (
+            "show \"s\" {\n    @0.000\n    freeze(layer: foreground)\n    @3.000\n    unfreeze(layer: foreground)\n}\n",
+            0.0,
+        ),
         // A clear in the effect's own cue (or a same-time cue) runs first.
-        ("show \"s\" {\n    @0.000\n    a: static red: 100%, duration: 2s\n    clear()\n    @1.000\n    freeze(layer: foreground)\n}\n", 2.0),
-        ("show \"s\" {\n    @0.000\n    a: static red: 100%, duration: 2s\n    @0.000\n    clear()\n    @1.000\n    freeze(layer: foreground)\n}\n", 2.0),
+        (
+            "show \"s\" {\n    @0.000\n    a: static red: 100%, duration: 2s\n    clear()\n    @1.000\n    freeze(layer: foreground)\n}\n",
+            2.0,
+        ),
+        (
+            "show \"s\" {\n    @0.000\n    a: static red: 100%, duration: 2s\n    @0.000\n    clear()\n    @1.000\n    freeze(layer: foreground)\n}\n",
+            2.0,
+        ),
         // A look with no length is over at its cue, frozen layer or not.
-        ("show \"s\" {\n    @0.000\n    a: static red: 100%, hold_time: 0s\n    @1.000\n    freeze(layer: foreground)\n    @2.000\n    unfreeze(layer: foreground)\n}\n", 0.0),
-        ("show \"s\" {\n    @2.000\n    a: static red: 100%, hold_time: 0s, layer: midground\n    freeze(layer: midground)\n    @3.000\n    unfreeze(layer: midground)\n}\n", 2.0),
+        (
+            "show \"s\" {\n    @0.000\n    a: static red: 100%, hold_time: 0s\n    @1.000\n    freeze(layer: foreground)\n    @2.000\n    unfreeze(layer: foreground)\n}\n",
+            0.0,
+        ),
+        (
+            "show \"s\" {\n    @2.000\n    a: static red: 100%, hold_time: 0s, layer: midground\n    freeze(layer: midground)\n    @3.000\n    unfreeze(layer: midground)\n}\n",
+            2.0,
+        ),
         // A full clear cuts a running look, and the freeze after holds nothing.
-        ("show \"s\" {\n    @0.000\n    a: static red: 100%, duration: 2s\n    @1.000\n    clear()\n    freeze(layer: background)\n    @3.000\n    unfreeze(layer: background)\n}\n", 1.0),
+        (
+            "show \"s\" {\n    @0.000\n    a: static red: 100%, duration: 2s\n    @1.000\n    clear()\n    freeze(layer: background)\n    @3.000\n    unfreeze(layer: background)\n}\n",
+            1.0,
+        ),
     ];
     for (c, expected) in cases {
         let head = end(c);

@@ -35,7 +35,7 @@ use super::super::tempo::TempoMap;
 use super::error::describe_pest_error;
 use super::grammar::{LightingParser, Rule};
 use super::palette::Palette;
-use super::show::{parse_sequence_structure, ParsedCue, SequenceDefinition};
+use super::show::{ParsedCue, SequenceDefinition, parse_sequence_structure};
 use super::types::{Sequence, SequenceCall};
 use super::utils::unquote;
 

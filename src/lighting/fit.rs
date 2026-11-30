@@ -28,7 +28,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::config::lighting::{GroupConstraint, LogicalGroup};
 use crate::lighting::effects::{FixtureCapabilities, FixtureInfo};
-use crate::lighting::lint::{focus_targets, GroupCapabilities};
+use crate::lighting::lint::{GroupCapabilities, focus_targets};
 use crate::lighting::parser::LightShow;
 
 pub use crate::lighting::lint::Want;

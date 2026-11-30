@@ -218,7 +218,7 @@ pub fn export_mvr_bytes(
                      GDTF fixture states its mode — add `mode \"...\"` to its venue line",
                     fixture.name()
                 )
-                .into())
+                .into());
             }
             (None, Some(mode)) => {
                 return Err(format!(
@@ -226,7 +226,7 @@ pub fn export_mvr_bytes(
                      not GDTF-sourced and has no modes; remove the mode",
                     fixture.name()
                 )
-                .into())
+                .into());
             }
             (None, None) => gdtf::MODE_NAME.to_string(),
         };
@@ -813,7 +813,7 @@ fn build_archive(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::lighting::import::{import_mvr_bytes, inspect_mvr_bytes, MvrImportOptions};
+    use crate::lighting::import::{MvrImportOptions, import_mvr_bytes, inspect_mvr_bytes};
     use crate::lighting::mvr;
     use crate::lighting::parser::parse_venues;
     use std::path::PathBuf;
@@ -952,10 +952,12 @@ mod tests {
                 a.change
             );
         }
-        assert!(after
-            .focus_points
-            .iter()
-            .all(|f| f.change.as_deref().is_none_or(|c| c == "unchanged")));
+        assert!(
+            after
+                .focus_points
+                .iter()
+                .all(|f| f.change.as_deref().is_none_or(|c| c == "unchanged"))
+        );
         let mover = after.fixtures.iter().find(|f| f.name == "Mover 1").unwrap();
         assert_eq!(mover.mode.as_deref(), Some("Mover 16bit"));
     }

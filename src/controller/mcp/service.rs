@@ -46,6 +46,7 @@ use std::sync::Arc;
 
 use parking_lot::Mutex;
 use rmcp::{
+    ErrorData as McpError, Peer, RoleServer, ServerHandler,
     handler::server::{router::tool::ToolRouter, wrapper::Parameters},
     model::{
         CallToolResult, ContentBlock, GetMeta, Implementation, ListResourcesResult,
@@ -55,20 +56,20 @@ use rmcp::{
         SubscribeRequestParams, UnsubscribeRequestParams,
     },
     service::RequestContext,
-    tool, tool_handler, tool_router, ErrorData as McpError, Peer, RoleServer, ServerHandler,
+    tool, tool_handler, tool_router,
 };
 use schemars::JsonSchema;
 
 use crate::lighting::files::Kind;
 use crate::webui::api::{lighting_api, lighting_writes, playlists, songs_api};
 use serde::Deserialize;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tokio::task::AbortHandle;
 
 use crate::config::store::ConfigSection;
-use crate::lighting::readiness::{group_names, VenueFacts};
-use crate::player::lock_policy::Surface;
+use crate::lighting::readiness::{VenueFacts, group_names};
 use crate::player::Player;
+use crate::player::lock_policy::Surface;
 use crate::util::FaultKind;
 
 /// Resource URI exposing the live player status as JSON. Clients can read it
@@ -4496,8 +4497,8 @@ mod parse_duration_tests {
 
 #[cfg(test)]
 mod read_text_tests {
-    use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
     use std::time::{Duration, Instant};
 
     #[tokio::test(flavor = "multi_thread")]
@@ -4715,8 +4716,7 @@ mod register_lighting_tests {
 
     #[test]
     fn appends_to_an_existing_block_after_the_last_item() {
-        let yaml =
-            "name: Test Song\ntracks: []\nlighting:\n  - file: lighting/a.light\n  - file: lighting/b.light\n";
+        let yaml = "name: Test Song\ntracks: []\nlighting:\n  - file: lighting/a.light\n  - file: lighting/b.light\n";
         let updated = register_lighting_file(yaml, "lighting/c.light")
             .unwrap()
             .expect("registers");
@@ -5107,7 +5107,7 @@ mod directory_layout_tests {
 mod lighting_tool_tests {
     use super::*;
     use crate::controller::mcp::integration_test::{
-        build_standalone_player, setup_standalone_fixture, StandaloneFixture,
+        StandaloneFixture, build_standalone_player, setup_standalone_fixture,
     };
     use std::path::Path;
 
@@ -5308,8 +5308,7 @@ profiles:
     }
 
     const FOO: &str = "name: Foo\ntracks: []\n";
-    const SHOW: &str =
-        "show \"Written\" {\n    @00:00.000\n    all_lights: static color: \"blue\", duration: 4s\n}\n";
+    const SHOW: &str = "show \"Written\" {\n    @00:00.000\n    all_lights: static color: \"blue\", duration: 4s\n}\n";
     const IN_VENUES: &str = "foo/lighting/show.light is in the venues directory (rig/venues): a venue is saved \
                              by name, on the Lighting page or with MCP's venue tools; this endpoint \
                              is for song light shows";
@@ -5541,9 +5540,11 @@ profiles:
             read(&root, "songs/bar/lighting/show.light").as_deref(),
             Some(SHOW)
         );
-        assert!(read(&root, "songs/bar/song.yaml")
-            .unwrap()
-            .contains("lighting/show.light"));
+        assert!(
+            read(&root, "songs/bar/song.yaml")
+                .unwrap()
+                .contains("lighting/show.light")
+        );
     }
 
     /// #675: `patch_song_lighting` saves as `write_song_lighting` does.
@@ -5607,9 +5608,11 @@ profiles:
         );
         let _ = answer(delete("Bar").await);
         assert!(!root.join("songs/bar/lighting/show.light").exists());
-        assert!(!read(&root, "songs/bar/song.yaml")
-            .unwrap()
-            .contains("show.light"));
+        assert!(
+            !read(&root, "songs/bar/song.yaml")
+                .unwrap()
+                .contains("show.light")
+        );
     }
 
     /// The light show tools hold a song's show to the songs root, as the
@@ -5867,10 +5870,12 @@ profiles:
                 )))
                 .await,
         );
-        assert!(wrote["path"]
-            .as_str()
-            .unwrap()
-            .ends_with("rig/venues/club_main.venue"));
+        assert!(
+            wrote["path"]
+                .as_str()
+                .unwrap()
+                .ends_with("rig/venues/club_main.venue")
+        );
         assert_eq!(
             read(&root, "rig/venues/club_main.venue"),
             Some(venue("Club (Main)", ""))
@@ -5900,9 +5905,11 @@ profiles:
                 )))
                 .await,
         );
-        assert!(read(&root, "rig/venues/club_main.venue")
-            .unwrap()
-            .contains("wash"));
+        assert!(
+            read(&root, "rig/venues/club_main.venue")
+                .unwrap()
+                .contains("wash")
+        );
 
         // Patch: in place.
         let patched = answer(
@@ -5915,9 +5922,11 @@ profiles:
                 .await,
         );
         assert!(patched["contents"].as_str().unwrap().contains("spot"));
-        assert!(read(&root, "rig/venues/club_main.venue")
-            .unwrap()
-            .contains("spot"));
+        assert!(
+            read(&root, "rig/venues/club_main.venue")
+                .unwrap()
+                .contains("spot")
+        );
 
         // Rename: a canonical file moves to the new name's.
         let _ = answer(
@@ -5982,9 +5991,11 @@ profiles:
                 .await,
         );
         assert_eq!(read(&root, "rig/venues/older.light"), None);
-        assert!(read(&root, "rig/venues/older.venue")
-            .unwrap()
-            .contains("mode \"8ch\""));
+        assert!(
+            read(&root, "rig/venues/older.venue")
+                .unwrap()
+                .contains("mode \"8ch\"")
+        );
 
         // Delete: the venue's own file; a name no file declares is not found.
         let deleted = answer(server.delete_venue(Parameters(name_args("Hall"))).await);
@@ -6159,10 +6170,12 @@ profiles:
                 .delete_fixture_type(Parameters(name_args("Wash")))
                 .await,
         );
-        assert!(deleted["deleted"]
-            .as_str()
-            .unwrap()
-            .ends_with("wash.fixture"));
+        assert!(
+            deleted["deleted"]
+                .as_str()
+                .unwrap()
+                .ends_with("wash.fixture")
+        );
         assert_eq!(read(&root, "rig/types/wash.fixture"), None);
         assert!(!root.join("other").exists());
     }

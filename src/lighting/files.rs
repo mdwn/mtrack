@@ -29,7 +29,7 @@ use unicode_normalization::UnicodeNormalization;
 
 use super::library::LibraryType;
 use super::parser::{FileItem, ItemKind};
-use super::project_files::{display_in, FIXTURE_TYPE_EXTENSIONS, VENUE_EXTENSIONS};
+use super::project_files::{FIXTURE_TYPE_EXTENSIONS, VENUE_EXTENSIONS, display_in};
 
 /// The two kinds of lighting file this rule is for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -206,7 +206,7 @@ fn file_free(
             return Err(Refusal::Unreadable {
                 dir: folder.to_path_buf(),
                 error,
-            })
+            });
         }
     };
     let taken = entries

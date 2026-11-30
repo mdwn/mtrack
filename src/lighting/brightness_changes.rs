@@ -45,7 +45,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::time::Duration;
 
 use crate::lighting::effects::{
-    BlendMode, EffectLayer, EffectType, FixtureInfo, DEFAULT_BLEND, DEFAULT_LAYER,
+    BlendMode, DEFAULT_BLEND, DEFAULT_LAYER, EffectLayer, EffectType, FixtureInfo,
 };
 use crate::lighting::findings::{Severity, Warning};
 use crate::lighting::lint::MIN_REPORTED_SPAN;

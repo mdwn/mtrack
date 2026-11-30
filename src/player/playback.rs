@@ -13,7 +13,7 @@
 //
 use std::{
     error::Error,
-    sync::{atomic::Ordering, Arc},
+    sync::{Arc, atomic::Ordering},
     thread,
     time::{Duration, SystemTime},
 };
@@ -23,8 +23,8 @@ use tracing::{error, info};
 use crate::{dmx, playsync::CancelHandle, songs::Song};
 
 use super::{
-    decide_cleanup_action, resolve_playback_outcome, CleanupAction, LoopExit, PlayDeclined,
-    PlayHandles, PlayPosition, PlaybackContext, PlaybackResult, Player, ReactiveLoopState,
+    CleanupAction, LoopExit, PlayDeclined, PlayHandles, PlayPosition, PlaybackContext,
+    PlaybackResult, Player, ReactiveLoopState, decide_cleanup_action, resolve_playback_outcome,
 };
 
 /// The entry whose gap the player is in on `playlist`: the one it is on,
@@ -546,67 +546,68 @@ impl Player {
         let audio_outcome: Arc<parking_lot::Mutex<Option<Result<(), String>>>> =
             Arc::new(parking_lot::Mutex::new(None));
 
-        let audio_join_handle = match (device, mappings) { (Some(device), Some(mappings)) => {
-            let song = song.clone();
-            let cancel_handle = cancel_handle.clone();
-            let audio_outcome = audio_outcome.clone();
-            let ready_tx = crate::playsync::ReadyGuard::new(ready_tx.clone());
-            let clock = clock.clone();
-            let loop_control = loop_control.clone();
-            let jumps = loop_control.section_jumps.clone();
-            expected_ready += 1;
+        let audio_join_handle = match (device, mappings) {
+            (Some(device), Some(mappings)) => {
+                let song = song.clone();
+                let cancel_handle = cancel_handle.clone();
+                let audio_outcome = audio_outcome.clone();
+                let ready_tx = crate::playsync::ReadyGuard::new(ready_tx.clone());
+                let clock = clock.clone();
+                let loop_control = loop_control.clone();
+                let jumps = loop_control.section_jumps.clone();
+                expected_ready += 1;
 
-            Some(thread::spawn(move || {
-                // Done playing, the audio makes no more jumps: the notes and
-                // lights, following on past their own ends while it played,
-                // end too. (If it never took the jumps on, its stand-in
-                // closes the log when it is done.) On its way out however it
-                // goes, a panic included, so nothing waits on it.
-                struct AudioDone {
-                    jumps: Arc<crate::playsync::SectionJumpLog>,
-                    gone: Option<Arc<std::sync::atomic::AtomicBool>>,
-                }
-                impl Drop for AudioDone {
-                    fn drop(&mut self) {
-                        if self.jumps.claimed_by_audio() {
-                            self.jumps.close();
-                        }
-                        if let Some(gone) = &self.gone {
-                            gone.store(true, Ordering::Release);
+                Some(thread::spawn(move || {
+                    // Done playing, the audio makes no more jumps: the notes and
+                    // lights, following on past their own ends while it played,
+                    // end too. (If it never took the jumps on, its stand-in
+                    // closes the log when it is done.) On its way out however it
+                    // goes, a panic included, so nothing waits on it.
+                    struct AudioDone {
+                        jumps: Arc<crate::playsync::SectionJumpLog>,
+                        gone: Option<Arc<std::sync::atomic::AtomicBool>>,
+                    }
+                    impl Drop for AudioDone {
+                        fn drop(&mut self) {
+                            if self.jumps.claimed_by_audio() {
+                                self.jumps.close();
+                            }
+                            if let Some(gone) = &self.gone {
+                                gone.store(true, Ordering::Release);
+                            }
                         }
                     }
-                }
-                let done = AudioDone {
-                    jumps,
-                    gone: audio_gone,
-                };
-                let song_name = song.name().to_string();
-                let result = device.play_from(
-                    song,
-                    &mappings,
-                    crate::playsync::PlaybackSync {
-                        cancel_handle,
-                        ready_tx,
-                        clock,
-                        start_time,
-                        loop_control,
-                    },
-                );
-                if let Err(ref e) = result {
-                    error!(
-                        err = %e,
-                        song = song_name,
-                        "Error while playing song"
+                    let done = AudioDone {
+                        jumps,
+                        gone: audio_gone,
+                    };
+                    let song_name = song.name().to_string();
+                    let result = device.play_from(
+                        song,
+                        &mappings,
+                        crate::playsync::PlaybackSync {
+                            cancel_handle,
+                            ready_tx,
+                            clock,
+                            start_time,
+                            loop_control,
+                        },
                     );
-                }
-                drop(done);
-                let outcome = result.map_err(|e| e.to_string());
-                let mut guard = audio_outcome.lock();
-                *guard = Some(outcome);
-            }))
-        } _ => {
-            None
-        }};
+                    if let Err(ref e) = result {
+                        error!(
+                            err = %e,
+                            song = song_name,
+                            "Error while playing song"
+                        );
+                    }
+                    drop(done);
+                    let outcome = result.map_err(|e| e.to_string());
+                    let mut guard = audio_outcome.lock();
+                    *guard = Some(outcome);
+                }))
+            }
+            _ => None,
+        };
 
         let dmx_join_handle = dmx_engine.map(|dmx_engine| {
             let dmx_engine = dmx_engine.clone();

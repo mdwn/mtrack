@@ -25,7 +25,7 @@ use tonic::{Code, Request, Status};
 use crate::config;
 use crate::controller::grpc::config_service::ConfigServer;
 use crate::proto::player::v1::{
-    self as proto, config_service_server::ConfigService, UploadPurpose,
+    self as proto, UploadPurpose, config_service_server::ConfigService,
 };
 use crate::webui::api::test_helpers::{create_test_wav, test_state};
 use crate::webui::server::WebUiState;

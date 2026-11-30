@@ -25,7 +25,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use futures_util::{stream::BoxStream, StreamExt};
+use futures_util::{StreamExt, stream::BoxStream};
 use prost_types::Duration as ProtoDuration;
 use tokio::sync::broadcast::error::RecvError;
 use tokio::sync::mpsc;
@@ -37,7 +37,7 @@ use crate::player::{
     HardwareStatusSnapshot, Player,
 };
 use crate::proto::player::v1 as proto;
-use crate::proto::player::v1::{watch_event::Event, WatchEvent, WatchRequest, WatchTopic};
+use crate::proto::player::v1::{WatchEvent, WatchRequest, WatchTopic, watch_event::Event};
 use crate::webui::wire::messages as wire;
 
 pub(super) type WatchStream = BoxStream<'static, Result<WatchEvent, Status>>;

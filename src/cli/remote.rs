@@ -22,8 +22,8 @@ use crate::proto::player::v1::{
 use crate::util;
 use std::error::Error;
 use std::time::Duration;
-use tonic::transport::Channel;
 use tonic::Request;
+use tonic::transport::Channel;
 
 async fn connect(
     host_port: Option<String>,

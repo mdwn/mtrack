@@ -40,16 +40,16 @@ use std::time::Instant;
 
 use futures_util::future::BoxFuture;
 use prost::Message;
-use tokio::sync::{mpsc, Notify};
+use tokio::sync::{Notify, mpsc};
 
 use crate::proto::ble::v1::Request;
 use crate::proto::player::v1::RemoteStatus;
 
-use super::codec::{chunks, Reassembler};
-use super::dispatch::{failure, stream_method, Dispatcher};
+use super::codec::{Reassembler, chunks};
+use super::dispatch::{Dispatcher, failure, stream_method};
 use super::notify::Control;
 use super::status::StatusFeed;
-use super::stream::{self, ending, Messages, Outbox, Refused, Replaceable};
+use super::stream::{self, Messages, Outbox, Refused, Replaceable, ending};
 
 /// A central's Bluetooth address, which is all the stack tells us of it.
 pub(crate) type PeerId = [u8; 6];

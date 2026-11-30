@@ -19,10 +19,10 @@ use std::collections::HashMap;
 pub use mtrack_core::testutil::lighting::{create_test_fixture, on_channel, rgb, shows};
 
 use crate::lighting::{
+    EffectEngine,
     effects::FixtureInfo,
     parser::LightShow,
     types::{ChannelDef, PhysicalRange, PhysicalUnit},
-    EffectEngine,
 };
 
 /// The shows in `source`, by name: for a test whose result depends on

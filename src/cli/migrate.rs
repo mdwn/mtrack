@@ -559,7 +559,7 @@ fn migrate_fixtures(
             n => format!("inline_migrated_{n}"),
         })
         .find_map(|name| {
-            use crate::lighting::files::{claim_new, Kind, Refusal};
+            use crate::lighting::files::{Kind, Refusal, claim_new};
             match claim_new(Kind::Venue, &venues_dir, &name, &[]) {
                 Ok(claim) => Some(Ok((name, claim.path().to_path_buf()))),
                 Err(Refusal::Declared { .. } | Refusal::Taken { .. }) => None,
@@ -1269,10 +1269,11 @@ profiles:
 
         migrate(dir.path().to_str().unwrap(), true).unwrap();
 
-        assert!(dir
-            .path()
-            .join("custom/venues/inline_migrated.venue")
-            .exists());
+        assert!(
+            dir.path()
+                .join("custom/venues/inline_migrated.venue")
+                .exists()
+        );
         assert!(!dir.path().join("lighting/venues").exists());
 
         // The profile file should preserve the existing custom venues dir
@@ -1363,10 +1364,11 @@ dmx:
         assert!(!dir.path().join("setlist.yaml").exists());
 
         // Venue file created.
-        assert!(dir
-            .path()
-            .join("lighting/venues/inline_migrated.venue")
-            .exists());
+        assert!(
+            dir.path()
+                .join("lighting/venues/inline_migrated.venue")
+                .exists()
+        );
 
         // Config rewritten with directory pointers.
         let rewritten = std::fs::read_to_string(dir.path().join("mtrack.yaml")).unwrap();
@@ -1614,10 +1616,11 @@ profiles:
         migrate(dir.path().to_str().unwrap(), true).unwrap();
 
         // Venue file created.
-        assert!(dir
-            .path()
-            .join("lighting/venues/inline_migrated.venue")
-            .exists());
+        assert!(
+            dir.path()
+                .join("lighting/venues/inline_migrated.venue")
+                .exists()
+        );
     }
 
     #[test]

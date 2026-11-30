@@ -24,7 +24,7 @@
 
 use std::time::Duration;
 
-use mtrack::lighting::effects::{aim, Pose};
+use mtrack::lighting::effects::{Pose, aim};
 use mtrack::lighting::types::{ChannelDef, PhysicalRange, PhysicalUnit};
 use mtrack::proto::player::v1::{PlayRequest, StopRequest};
 
@@ -32,7 +32,7 @@ use crate::capabilities::Capabilities;
 use crate::client::Client;
 use crate::dmx_sink::{DmxSink, Frame};
 use crate::outcome::CheckOutcome;
-use crate::project::{ProfileSpec, ProjectBuilder, LIGHTING_GROUP};
+use crate::project::{LIGHTING_GROUP, ProfileSpec, ProjectBuilder};
 use crate::server::Server;
 use crate::songs::{LightingSpec, SongSpec};
 use crate::{check, check_eq};
@@ -128,9 +128,11 @@ fn dmx_project(
     };
     let song = SongSpec::tones("DMX Song", "dmx-song", 2, 12.0).with_lighting(show);
     ProjectBuilder::new()
-        .profiles(vec![ProfileSpec::detected("01-e2e")
-            .with_lighting()
-            .with_venue(VENUE)])
+        .profiles(vec![
+            ProfileSpec::detected("01-e2e")
+                .with_lighting()
+                .with_venue(VENUE),
+        ])
         .songs(vec![song])
         .lighting_file(
             &format!("lighting/fixture_types/{}", fixture_file.0),
@@ -855,9 +857,11 @@ pub async fn a_colour_is_the_same_colour_on_an_rgb_par_and_a_cmy_head() -> Check
     // with RGB channels, so a check that compared nothing would still pass.
     let head = crate::sabotage::pick(CMY_HEAD, CMY_HEAD_AS_RGB);
     let project = ProjectBuilder::new()
-        .profiles(vec![ProfileSpec::detected("01-e2e")
-            .with_lighting()
-            .with_venue(VENUE)])
+        .profiles(vec![
+            ProfileSpec::detected("01-e2e")
+                .with_lighting()
+                .with_venue(VENUE),
+        ])
         .songs(vec![song])
         .lighting_file("lighting/fixture_types/e2e_rgb_par.light", RGB_PAR)
         .lighting_file("lighting/fixture_types/e2e_cmy_head.fixture", head)

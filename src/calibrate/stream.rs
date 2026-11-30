@@ -15,8 +15,8 @@
 //! Stream construction for audio capture during calibration.
 
 use std::error::Error;
-use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 
 use cpal::traits::DeviceTrait;
 

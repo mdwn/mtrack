@@ -825,7 +825,7 @@ mod test {
     /// over the wire, and beside it the stage it describes, which is what
     /// the reader must make of it.
     fn recorded_stream() -> serde_json::Value {
-        use crate::proto::player::v1::{stage_update::Update, StageUpdate};
+        use crate::proto::player::v1::{StageUpdate, stage_update::Update};
         use serde_json::json;
 
         let metadata = metadata();

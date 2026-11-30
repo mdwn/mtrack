@@ -19,15 +19,15 @@ use cpal::traits::{DeviceTrait, StreamTrait};
 use tracing::{error, info};
 
 use crate::audio::format::{SampleFormat, TargetFormat};
-use crate::audio::health::{has_output_signal, OutputHealth};
+use crate::audio::health::{OutputHealth, has_output_signal};
 use crate::audio::mixer::{AudioMixer, PreparedSource};
 use crate::thread_priority::{
     callback_thread_priority, env_flag, promote_to_realtime, rt_audio_enabled,
 };
 
+use super::CondvarNotify;
 use super::device::resolve_output_device;
 use super::profiler::CallbackProfiler;
-use super::CondvarNotify;
 
 // ── Output stream abstraction ────────────────────────────────────────
 
@@ -555,8 +555,8 @@ pub(super) mod test {
     use crate::audio::mixer::AudioMixer;
 
     use std::collections::HashMap;
-    use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
 
     use crate::testutil::mixer::{
         active_source as make_active_source, memory_source as make_test_source,
@@ -596,17 +596,21 @@ pub(super) mod test {
     /// to raise it is advice to change nothing.
     #[test]
     fn underrun_advice_names_the_setting_in_force() {
-        assert!(PeriodSetting::BufferSize
-            .advice()
-            .starts_with("raise audio.buffer_size"));
+        assert!(
+            PeriodSetting::BufferSize
+                .advice()
+                .starts_with("raise audio.buffer_size")
+        );
         for setting in [PeriodSetting::Fixed, PeriodSetting::BackendDefault] {
             let advice = setting.advice();
             assert!(advice.contains("audio.stream_buffer_size"), "{advice}");
             assert!(!advice.starts_with("raise audio.buffer_size"), "{advice}");
         }
-        assert!(PeriodSetting::MinFallback
-            .advice()
-            .contains("fell back to audio.buffer_size"));
+        assert!(
+            PeriodSetting::MinFallback
+                .advice()
+                .contains("fell back to audio.buffer_size")
+        );
     }
 
     /// What every mock factory describes itself as.

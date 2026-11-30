@@ -734,11 +734,14 @@ pub(crate) fn apply_parameters_to_effect_type(
                         // float — `gobo: 50%` was dropped silently, and the
                         // warning then blamed the name when the fault was the
                         // `%`.
-                        match parse_percentage_to_f64(value) { Ok(val) => {
-                            static_params.insert(key.clone(), val);
-                        } _ => {
-                            ignored.push(other.to_string());
-                        }}
+                        match parse_percentage_to_f64(value) {
+                            Ok(val) => {
+                                static_params.insert(key.clone(), val);
+                            }
+                            _ => {
+                                ignored.push(other.to_string());
+                            }
+                        }
                     }
                 }
             }

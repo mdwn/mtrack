@@ -21,8 +21,8 @@ use std::time::Duration;
 
 use mtrack_rules_wasm::lighting::parser::document::document;
 use mtrack_rules_wasm::{
-    length_name, snapped_length, IncludeSource, Layout, LayoutRequest, TempoDistance, TempoQuery,
-    TempoSource,
+    IncludeSource, Layout, LayoutRequest, TempoDistance, TempoQuery, TempoSource, length_name,
+    snapped_length,
 };
 
 /// A light show `tempo { }` block, as the player's writer writes one.
@@ -537,10 +537,11 @@ fn a_file_is_read_as_written_and_laid_out_with_its_includes() {
         None,
         0.0,
     );
-    assert!(laid
-        .error
-        .unwrap()
-        .contains("Measure-based timing requires a tempo section"));
+    assert!(
+        laid.error
+            .unwrap()
+            .contains("Measure-based timing requires a tempo section")
+    );
 }
 
 #[test]

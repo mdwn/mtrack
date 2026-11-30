@@ -1627,7 +1627,7 @@ pub(crate) async fn evaluate_song(
             return Err(error(
                 StatusCode::BAD_REQUEST,
                 crate::lighting::evaluate::EvaluateError::TimeOutOfRange.to_string(),
-            ))
+            ));
         }
     };
     let lighting_system = player
@@ -1652,7 +1652,7 @@ pub(crate) async fn evaluate_song(
             return Err(error(
                 StatusCode::INTERNAL_SERVER_ERROR,
                 format!("Failed to evaluate: {e}"),
-            ))
+            ));
         }
     };
 
@@ -1695,7 +1695,7 @@ pub(crate) async fn evaluate_song(
 
 /// The readiness facts for the player's running profile.
 fn readiness_report(player: &crate::player::Player) -> crate::webui::wire::readiness::Readiness {
-    use crate::lighting::readiness::{group_names, VenueFacts};
+    use crate::lighting::readiness::{VenueFacts, group_names};
     use crate::webui::wire::readiness::*;
     use std::collections::BTreeSet;
 
@@ -2903,9 +2903,11 @@ mod test {
     #[test]
     fn venue_form_to_dsl_refuses_a_fixture_with_no_name() {
         let form = form_of(vec![form_fixture("", "Par", 1)]);
-        assert!(venue_form_to_dsl("Bad", &form)
-            .unwrap_err()
-            .contains("no name"));
+        assert!(
+            venue_form_to_dsl("Bad", &form)
+                .unwrap_err()
+                .contains("no name")
+        );
     }
 
     #[test]
@@ -2918,25 +2920,33 @@ mod test {
             }])
         };
         let nan = [f64::NAN, 0.0, 0.0];
-        assert!(venue_form_to_dsl("V", &at(Some(nan), None))
-            .unwrap_err()
-            .contains("position"));
-        assert!(venue_form_to_dsl("V", &at(None, Some(nan)))
-            .unwrap_err()
-            .contains("rotation"));
+        assert!(
+            venue_form_to_dsl("V", &at(Some(nan), None))
+                .unwrap_err()
+                .contains("position")
+        );
+        assert!(
+            venue_form_to_dsl("V", &at(None, Some(nan)))
+                .unwrap_err()
+                .contains("rotation")
+        );
         let mut form = at(None, None);
         form.focus_points.insert("drummer".to_string(), nan);
-        assert!(venue_form_to_dsl("V", &form)
-            .unwrap_err()
-            .contains("focus point"));
+        assert!(
+            venue_form_to_dsl("V", &form)
+                .unwrap_err()
+                .contains("focus point")
+        );
         let mut form = at(None, None);
         form.source = Some(lighting::types::VenueSource {
             mvr: "a.mvr".to_string(),
             origin: [f64::INFINITY, 0.0, 0.0],
         });
-        assert!(venue_form_to_dsl("V", &form)
-            .unwrap_err()
-            .contains("source origin"));
+        assert!(
+            venue_form_to_dsl("V", &form)
+                .unwrap_err()
+                .contains("source origin")
+        );
     }
 
     #[test]
@@ -2946,9 +2956,11 @@ mod test {
                 mode: Some(mode.to_string()),
                 ..form_fixture("A", "Brick", 1)
             }]);
-            assert!(venue_form_to_dsl("V", &form)
-                .unwrap_err()
-                .contains("'mode'"));
+            assert!(
+                venue_form_to_dsl("V", &form)
+                    .unwrap_err()
+                    .contains("'mode'")
+            );
         }
     }
 
@@ -2980,10 +2992,12 @@ mod test {
         assert_eq!(rgbs["strobe_range"]["max_hz"], json!(25.0), "{rgbs}");
         assert_eq!(rgbs["cells"], json!(0));
         assert!(rgbs.get("refused").is_none());
-        assert!(rgbs["channels"]
-            .as_array()
-            .unwrap()
-            .contains(&json!([1, "red"])));
+        assert!(
+            rgbs["channels"]
+                .as_array()
+                .unwrap()
+                .contains(&json!([1, "red"]))
+        );
         assert!(rgbs.get("warnings").is_none(), "nothing reads them");
 
         let mover = modes.iter().find(|m| m["name"] == "Mover 16bit").unwrap();

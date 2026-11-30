@@ -30,7 +30,7 @@ use crate::tui::logging::get_log_buffer;
 use crate::webui::wire::messages as wire;
 
 /// A song's waveform peaks, worked out by `mtrack-core` (`audio::peaks`).
-pub use crate::audio::peaks::{compute_waveform_peaks, TrackInfo, TrackPeaks};
+pub use crate::audio::peaks::{TrackInfo, TrackPeaks, compute_waveform_peaks};
 
 /// Renders waveform peaks for a song's virtual tracks (metronome, pilot)
 /// by running their sources offline at a low sample rate. These are

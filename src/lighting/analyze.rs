@@ -33,13 +33,13 @@
 use std::collections::{BTreeMap, HashSet};
 use std::time::Duration;
 
+use crate::lighting::EffectEngine;
 use crate::lighting::effects::{EffectInstance, EffectLayer, FixtureInfo};
 use crate::lighting::evaluate::apply_timeline_update;
 use crate::lighting::parser::LightShow;
 use crate::lighting::readiness::group_names;
 use crate::lighting::tempo::TempoMap;
 use crate::lighting::timeline::LightingTimeline;
-use crate::lighting::EffectEngine;
 
 /// A span during which nothing is running.
 #[derive(Clone, Debug, PartialEq)]
@@ -435,9 +435,11 @@ show "T" {
         // Two background effects overlap; the layer still earns 10s, not 14.
         assert_eq!(analysis.per_layer_seconds[&EffectLayer::BACKGROUND], 10.0);
         assert_eq!(analysis.per_layer_seconds[&EffectLayer::FOREGROUND], 6.0);
-        assert!(!analysis
-            .per_layer_seconds
-            .contains_key(&EffectLayer::MIDGROUND));
+        assert!(
+            !analysis
+                .per_layer_seconds
+                .contains_key(&EffectLayer::MIDGROUND)
+        );
     }
 
     #[test]

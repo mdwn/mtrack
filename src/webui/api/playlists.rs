@@ -13,7 +13,7 @@
 //
 
 use crate::config;
-use axum::{http::StatusCode, response::IntoResponse, Json};
+use axum::{Json, http::StatusCode, response::IntoResponse};
 use serde_json::json;
 
 use super::super::config_io;
@@ -56,7 +56,7 @@ fn playlist_path(
                 StatusCode::BAD_REQUEST,
                 Json(json!({"error": e.to_string()})),
             )
-                .into_response())
+                .into_response());
         }
     };
     super::helpers::resolve_named_file(dir, file)

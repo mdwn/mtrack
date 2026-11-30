@@ -58,7 +58,7 @@ impl Client {
                 Err(e) if Instant::now() >= deadline => {
                     return Err(
                         format!("could not reach gRPC at {}: {e}", server.grpc_url()).into(),
-                    )
+                    );
                 }
                 Err(_) => tokio::time::sleep(Duration::from_millis(200)).await,
             }

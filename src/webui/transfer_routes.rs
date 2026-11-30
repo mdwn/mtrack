@@ -24,19 +24,19 @@
 //! server only; the gRPC port serves neither.
 
 use axum::{
+    Json, Router,
     body::Body,
     extract::{DefaultBodyLimit, Path, Request, State},
-    http::{header, HeaderValue, StatusCode},
+    http::{HeaderValue, StatusCode, header},
     response::{IntoResponse, Response},
     routing::{get, put},
-    Json, Router,
 };
 use futures_util::StreamExt;
 use serde_json::json;
 use tokio::io::AsyncWriteExt;
 
 use super::server::WebUiState;
-use super::transfers::{content_disposition, TransferError};
+use super::transfers::{TransferError, content_disposition};
 
 /// How long a body may go without a byte before the upload is dropped: an
 /// upload being received is not dropped mid-transfer, but one that has stopped
@@ -115,7 +115,7 @@ async fn put_upload(
             return refusal(
                 StatusCode::INTERNAL_SERVER_ERROR,
                 format!("Failed to stage the upload: {e}"),
-            )
+            );
         }
     };
     let mut received: u64 = 0;
@@ -127,7 +127,7 @@ async fn put_upload(
                 return refusal(
                     StatusCode::REQUEST_TIMEOUT,
                     "No bytes came for a minute, so the upload was dropped",
-                )
+                );
             }
         };
         let Some(chunk) = next else {
@@ -139,7 +139,7 @@ async fn put_upload(
                 return refusal(
                     StatusCode::BAD_REQUEST,
                     format!("Failed to read the body: {e}"),
-                )
+                );
             }
         };
         received += chunk.len() as u64;
@@ -179,13 +179,13 @@ async fn get_download(
         Ok(bytes) => bytes,
         // Expired between the lookup and the read.
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            return transfer_refusal(TransferError::NotFound)
+            return transfer_refusal(TransferError::NotFound);
         }
         Err(e) => {
             return refusal(
                 StatusCode::INTERNAL_SERVER_ERROR,
                 format!("Failed to read the download: {e}"),
-            )
+            );
         }
     };
     let mut response = (StatusCode::OK, Body::from(bytes)).into_response();

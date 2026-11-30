@@ -15,8 +15,8 @@
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::time::Duration;
 
-use super::{classify_midi_dmx_action, Engine, MidiDmxAction};
-use crate::dmx::universe::{dim_ticks, dimmed_at, FRAMES_PER_SECOND};
+use super::{Engine, MidiDmxAction, classify_midi_dmx_action};
+use crate::dmx::universe::{FRAMES_PER_SECOND, dim_ticks, dimmed_at};
 use crate::midi::playback::TimedMidiEvent;
 
 /// Where a channel MIDI DMX drove stands at a point in the song: at
@@ -320,8 +320,8 @@ impl Engine {
 mod tests {
     use super::*;
     use crate::dmx::universe::TARGET_HZ;
-    use midly::num::u7;
     use midly::MidiMessage;
+    use midly::num::u7;
 
     fn at(ms: u64, channel: u8, message: MidiMessage) -> TimedMidiEvent {
         TimedMidiEvent {

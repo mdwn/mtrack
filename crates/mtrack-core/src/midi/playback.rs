@@ -376,7 +376,7 @@ mod tests {
     fn precomputed(tracks: &[Vec<TrackEvent<'_>>], tpb: u16, format: Format) -> PrecomputedMidi {
         PrecomputedMidi::from_tracks(tracks, &MidiTiming::of(tracks, tpb, format), format)
     }
-    use midly::{num::u7, MetaMessage, MidiMessage, TrackEvent, TrackEventKind};
+    use midly::{MetaMessage, MidiMessage, TrackEvent, TrackEventKind, num::u7};
 
     /// Helper: build a TrackEvent with a delta and MIDI note-on.
     fn note_on(delta: u32, channel: u8, key: u8, vel: u8) -> TrackEvent<'static> {

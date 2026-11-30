@@ -39,7 +39,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use tracing::warn;
 
-use super::gdtf::{self, Description, RigModel, RIG_VERSION};
+use super::gdtf::{self, Description, RIG_VERSION, RigModel};
 use super::mvr::{self, Matrix, Scene};
 pub use super::stage_model::{SceneryMesh, SceneryModel, SceneryObject};
 use super::types::{Cell, ChannelDef, FixtureType, GdtfSource, MovementLimits};

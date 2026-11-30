@@ -24,7 +24,7 @@ use std::time::Duration;
 
 use tracing::{debug, info, warn};
 
-use crate::audio::sample_source::{create_sample_source_from_file, MemorySampleSource};
+use crate::audio::sample_source::{MemorySampleSource, create_sample_source_from_file};
 use crate::config::samples::SampleDefinition;
 
 /// Default buffer size for reading samples (in samples, not bytes).
@@ -418,11 +418,13 @@ mod tests {
 
         let result = loader.load(&path);
         assert!(result.is_err());
-        assert!(result
-            .err()
-            .unwrap()
-            .to_string()
-            .contains("Failed to load sample"));
+        assert!(
+            result
+                .err()
+                .unwrap()
+                .to_string()
+                .contains("Failed to load sample")
+        );
     }
 
     #[test]

@@ -24,10 +24,10 @@ use tokio::sync::watch;
 use tokio::task::JoinHandle;
 use tokio::time;
 
+use crate::lighting::EffectEngine;
 use crate::lighting::channels::{fine_name, mirror_name};
 use crate::lighting::effects::FixtureState;
 use crate::lighting::names::{self, Name};
-use crate::lighting::EffectEngine;
 
 /// Pre-computed fixture display state: all channels at 0-255.
 ///
@@ -138,7 +138,7 @@ fn poses_from_bytes<'a>(
     registry: &crate::lighting::names::NameTable<crate::lighting::effects::FixtureInfo>,
     read: impl Fn(u16, u16) -> Option<u8>,
 ) {
-    use crate::lighting::effects::{degrees_from_bytes, PhysicalParameter, Pose};
+    use crate::lighting::effects::{PhysicalParameter, Pose, degrees_from_bytes};
     for name in names {
         let Some(info) = registry.get(name) else {
             continue;

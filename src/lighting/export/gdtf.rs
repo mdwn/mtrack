@@ -27,7 +27,7 @@ use std::error::Error;
 use std::io::Write;
 
 use super::escape;
-use crate::lighting::effects::{degree_span, PhysicalParameter};
+use crate::lighting::effects::{PhysicalParameter, degree_span};
 use crate::lighting::types::{Cell, ChannelDef, FixtureType, PhysicalUnit};
 
 /// The generated mode's name.

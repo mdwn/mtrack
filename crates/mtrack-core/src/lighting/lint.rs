@@ -29,9 +29,9 @@ use std::time::Duration;
 
 use crate::audio::click_analysis::BeatGrid;
 use crate::lighting::effects::{
-    BlendMode, EffectLayer, EffectType, MoveTarget, DEFAULT_BLEND, DEFAULT_LAYER,
+    BlendMode, DEFAULT_BLEND, DEFAULT_LAYER, EffectLayer, EffectType, MoveTarget,
 };
-use crate::lighting::parser::{effect_keyword, Cue, Effect, LightShow};
+use crate::lighting::parser::{Cue, Effect, LightShow, effect_keyword};
 use crate::lighting::timeline::EffectEnd;
 
 impl Warning {
@@ -974,9 +974,11 @@ show "s" {
             "{}",
             warnings[0].message
         );
-        assert!(warnings[0]
-            .message
-            .contains("none of the group's 4 fixtures"));
+        assert!(
+            warnings[0]
+                .message
+                .contains("none of the group's 4 fixtures")
+        );
     }
 
     #[test]
@@ -1363,7 +1365,9 @@ show "T" {
             ..Default::default()
         };
         let source = |length: &str| {
-            format!("show \"T\" {{\n    @00:00.000\n    wash: static color: \"blue\", duration: {length}\n}}")
+            format!(
+                "show \"T\" {{\n    @00:00.000\n    wash: static color: \"blue\", duration: {length}\n}}"
+            )
         };
         assert!(lint_shows(&shows(&source("10.014s")), &ctx).is_empty());
         assert_eq!(

@@ -19,7 +19,7 @@ use serde::{Deserialize, Serialize};
 
 use super::error::ConfigError;
 pub use super::fade::{FadeCurve, FadeStatus};
-use super::length::{parse_length, LoopCrossfade};
+use super::length::{LoopCrossfade, parse_length};
 pub use super::playlist_settings::{AutoPlayConfig, EntryFades, FadeConfig};
 
 /// The configuration for a playlist.
@@ -168,7 +168,7 @@ impl FadeConfig {
             Some(other) => {
                 return Err(format!(
                     "{field}: unknown curve {other:?} (expected equal_power or linear)"
-                ))
+                ));
             }
         };
         let light = match light {
@@ -176,7 +176,7 @@ impl FadeConfig {
                 return Err(format!(
                     "{field}: lights applies only to fade_out, which crosses one song's \
                      show into the next"
-                ))
+                ));
             }
             None => None,
             Some(value) => Some(parse_length(&format!("{field}.lights"), value)?),
@@ -524,10 +524,12 @@ songs: []
         // Cleared, an entry with nothing else is its name alone again.
         let cleared = playlist.with_entry_ambient(&[None, None, None]);
         assert_eq!(cleared.songs(), ["A", "B", "C"]);
-        assert!(cleared
-            .entries()
-            .iter()
-            .all(|e| matches!(e, PlaylistEntry::Song(_))));
+        assert!(
+            cleared
+                .entries()
+                .iter()
+                .all(|e| matches!(e, PlaylistEntry::Song(_)))
+        );
         assert!(parse("songs:\n- song: A\n  ambient:\n    shw: a.light\n").is_err());
     }
 

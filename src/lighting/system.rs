@@ -24,8 +24,8 @@ use super::gdtf;
 
 use super::patch;
 use super::types::{Fixture, FixtureType, Venue};
-use crate::config::lighting::{GroupConstraint, LogicalGroup};
 use crate::config::Lighting;
+use crate::config::lighting::{GroupConstraint, LogicalGroup};
 
 /// Why the current venue's fixtures do not load
 /// ([`LightingSystem::load_current_venue_fixtures`]): the first fixture that
@@ -1780,9 +1780,11 @@ mod tests {
         assert_eq!(spot.movement.max_pan_speed, Some(240.0));
         // One mode, one expansion, whoever names it.
         assert_eq!(info(&infos, "Same").channels, wash.channels);
-        assert!(system
-            .fixture_problem("house", &system.venues["house"].fixtures()["Spot"])
-            .is_none());
+        assert!(
+            system
+                .fixture_problem("house", &system.venues["house"].fixtures()["Spot"])
+                .is_none()
+        );
         // With no fixture in hand, the type is a declaration: no channels.
         assert!(!system.fixture_types.contains_key("Brick"));
         assert!(system.gdtf_types_iter().any(|(name, _)| name == "Brick"));
@@ -2292,9 +2294,11 @@ mod tests {
             "venue \"house\" {\n  fixture \"Wash\" Brick mode \"8: RGBS\" @ 1:1\n}\n\nvenue \"club\" {\n  fixture \"Spot\" Brick mode \"Mover 16bit\" @ 1:1\n}\n",
             "house",
         );
-        assert!(system
-            .mode_expansions
-            .contains_key(&("Brick".to_string(), "Mover 16bit".to_string())));
+        assert!(
+            system
+                .mode_expansions
+                .contains_key(&("Brick".to_string(), "Mover 16bit".to_string()))
+        );
         // With the archive gone, the other venue still resolves: its mode
         // was expanded at load, not on the switch.
         std::fs::remove_file(dir.path().join("lighting/library/synth.gdtf")).unwrap();
@@ -2658,10 +2662,12 @@ mod tests {
         // Test that resolution fails
         let result = system.resolve_logical_group("front_wash");
         assert!(result.is_err());
-        assert!(result
-            .unwrap_err()
-            .to_string()
-            .contains("Not enough fixtures found"));
+        assert!(
+            result
+                .unwrap_err()
+                .to_string()
+                .contains("Not enough fixtures found")
+        );
     }
 
     #[test]
@@ -2945,10 +2951,12 @@ mod tests {
         // Test that resolution fails without current venue
         let result = system.resolve_logical_group("test_group");
         assert!(result.is_err());
-        assert!(result
-            .unwrap_err()
-            .to_string()
-            .contains("No current venue selected"));
+        assert!(
+            result
+                .unwrap_err()
+                .to_string()
+                .contains("No current venue selected")
+        );
     }
 
     #[test]
@@ -2974,10 +2982,12 @@ mod tests {
         // Try to resolve a group that doesn't exist
         let result = system.resolve_logical_group("nonexistent_group");
         assert!(result.is_err());
-        assert!(result
-            .unwrap_err()
-            .to_string()
-            .contains("Logical group 'nonexistent_group' not found"));
+        assert!(
+            result
+                .unwrap_err()
+                .to_string()
+                .contains("Logical group 'nonexistent_group' not found")
+        );
     }
 
     #[test]
@@ -2995,10 +3005,12 @@ mod tests {
         // Test that resolution fails with nonexistent venue
         let result = system.resolve_logical_group("test_group");
         assert!(result.is_err());
-        assert!(result
-            .unwrap_err()
-            .to_string()
-            .contains("Venue 'Nonexistent Venue' not found"));
+        assert!(
+            result
+                .unwrap_err()
+                .to_string()
+                .contains("Venue 'Nonexistent Venue' not found")
+        );
     }
 
     #[test]
@@ -3041,11 +3053,13 @@ mod tests {
 
         // Verify cache was populated
         assert!(system.group_cache.contains_key("Test Venue"));
-        assert!(system
-            .group_cache
-            .get("Test Venue")
-            .unwrap()
-            .contains_key("cached_group"));
+        assert!(
+            system
+                .group_cache
+                .get("Test Venue")
+                .unwrap()
+                .contains_key("cached_group")
+        );
     }
 
     #[test]
@@ -3330,10 +3344,12 @@ mod tests {
 
         let result = system.get_current_venue_fixtures();
         assert!(result.is_err());
-        assert!(result
-            .unwrap_err()
-            .to_string()
-            .contains("Fixture type 'UnknownType' not found"));
+        assert!(
+            result
+                .unwrap_err()
+                .to_string()
+                .contains("Fixture type 'UnknownType' not found")
+        );
     }
 
     #[test]

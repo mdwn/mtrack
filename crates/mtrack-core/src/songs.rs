@@ -19,22 +19,22 @@ use std::sync::Arc;
 use std::time::Duration;
 use std::{cmp, fmt};
 
-use crate::audio::sample_source::create_sample_source_from_file;
 use crate::audio::SampleFormat;
-use midly::live::LiveEvent;
+use crate::audio::sample_source::create_sample_source_from_file;
 use midly::Smf;
+use midly::live::LiveEvent;
 
 use tracing::{debug, info, warn};
 
 use crate::audio::TargetFormat;
 use crate::config;
 use crate::lighting::effects::LayerSet;
-use crate::util::{filename_display, FileStamp};
+use crate::util::{FileStamp, filename_display};
 
 mod file_kind;
 pub use file_kind::{
-    extension_of, has_exact_extension, has_extension, is_yaml_config, FileKind, AUDIO_EXTENSIONS,
-    LIGHTING_EXTENSIONS, MIDI_EXTENSIONS, YAML_EXTENSIONS,
+    AUDIO_EXTENSIONS, FileKind, LIGHTING_EXTENSIONS, MIDI_EXTENSIONS, YAML_EXTENSIONS,
+    extension_of, has_exact_extension, has_extension, is_yaml_config,
 };
 
 /// A resolved DSL lighting show with absolute file path and cached parsed shows.
@@ -663,11 +663,15 @@ impl Song {
             }
             let file_type = entry.file_type()?;
             if file_type.is_dir() {
-                warn!("Song directory {song_directory:?} has a subdirectory called '{entry:?}'. It will be ignored for initialization.");
+                warn!(
+                    "Song directory {song_directory:?} has a subdirectory called '{entry:?}'. It will be ignored for initialization."
+                );
                 continue;
             }
             if !file_type.is_file() {
-                warn!("Song directory {song_directory:?} has an entry '{entry:?}' that is not a regular file. It will be ignored during initialization.");
+                warn!(
+                    "Song directory {song_directory:?} has an entry '{entry:?}' that is not a regular file. It will be ignored during initialization."
+                );
                 continue;
             }
 
@@ -1365,9 +1369,9 @@ impl Song {
         track_mappings: &HashMap<String, Vec<u16>>,
     ) -> Result<Vec<Box<dyn crate::audio::sample_source::ChannelMappedSampleSource>>, Box<dyn Error>>
     {
+        use crate::audio::sample_source::BufferedSampleSource;
         use crate::audio::sample_source::create_channel_mapped_sample_source;
         use crate::audio::sample_source::create_sample_source_from_file;
-        use crate::audio::sample_source::BufferedSampleSource;
 
         let mut sources = Vec::new();
 
@@ -1579,7 +1583,9 @@ impl fmt::Display for Song {
             self.num_channels,
             self.sample_rate,
             self.midi_event,
-            self.midi_playback.as_ref().map(|midi_playback|&midi_playback.file),
+            self.midi_playback
+                .as_ref()
+                .map(|midi_playback| &midi_playback.file),
             self.tracks
                 .iter()
                 .map(|track| track.name.clone())
@@ -2993,8 +2999,10 @@ mod test {
         assert!(err("loop_crossfade: 3measures\n").is_some_and(|e| e.contains("at most half")));
         assert!(looping_song("loop_crossfade: 2measures\n").is_ok());
         assert!(err("loop_crossfade: soon\n").is_some_and(|e| e.contains("invalid length")));
-        assert!(err("loop_crossfade: 1s\nloop_crossfade_cut: [clik]\n")
-            .is_some_and(|e| e.contains("\"clik\"")));
+        assert!(
+            err("loop_crossfade: 1s\nloop_crossfade_cut: [clik]\n")
+                .is_some_and(|e| e.contains("\"clik\""))
+        );
     }
 
     fn count_songs(path: &Path) -> Result<usize, TestError> {
@@ -4330,10 +4338,12 @@ tempo:
         let song_config = crate::config::Song::deserialize(song_dir.join("song.yaml").as_path())?;
         let result = super::Song::new(&song_dir, &song_config);
         assert!(result.is_err());
-        assert!(result
-            .err()
-            .map(|e| e.to_string().contains("invalid tempo config"))
-            .unwrap_or(false));
+        assert!(
+            result
+                .err()
+                .map(|e| e.to_string().contains("invalid tempo config"))
+                .unwrap_or(false)
+        );
         Ok(())
     }
 
@@ -4796,8 +4806,8 @@ sections:
     /// configured under the songs root; an unreadable root leaves the
     /// player's alone, with a warning, rather than failing.
     #[test]
-    fn taken_song_names_adds_configured_names_and_passes_over_a_missing_root(
-    ) -> Result<(), Box<dyn Error>> {
+    fn taken_song_names_adds_configured_names_and_passes_over_a_missing_root()
+    -> Result<(), Box<dyn Error>> {
         let tempdir = tempfile::tempdir()?;
         let root = tempdir.path();
         fs::create_dir_all(root.join("Old"))?;
@@ -5292,10 +5302,12 @@ pilot:
         let song_config = crate::config::Song::deserialize(song_dir.join("song.yaml").as_path())?;
         let result = super::Song::new(&song_dir, &song_config);
         assert!(result.is_err());
-        assert!(result
-            .err()
-            .map(|e| e.to_string().contains("beat grid"))
-            .unwrap_or(false));
+        assert!(
+            result
+                .err()
+                .map(|e| e.to_string().contains("beat grid"))
+                .unwrap_or(false)
+        );
         Ok(())
     }
 

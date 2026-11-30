@@ -23,7 +23,7 @@
 
 use super::filter::BiquadHighPass;
 use crate::config::trigger::{
-    AudioTriggerInput, TriggerInputAction, VelocityCurve, TRIGGER_VELOCITY,
+    AudioTriggerInput, TRIGGER_VELOCITY, TriggerInputAction, VelocityCurve,
 };
 use crate::samples::{TriggerAction, TriggerEvent};
 

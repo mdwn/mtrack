@@ -25,8 +25,8 @@ use std::error::Error;
 use std::io;
 use std::path::{Component, Path, PathBuf};
 
-use pest::iterators::Pair;
 use pest::Parser;
+use pest::iterators::Pair;
 
 use super::error::describe_pest_error;
 use super::grammar::{LightingParser, Rule};

@@ -19,21 +19,21 @@ use std::{
     collections::{HashMap, HashSet},
     error::Error,
     fmt, mem,
-    sync::{atomic::AtomicBool, Arc, Mutex},
+    sync::{Arc, Mutex, atomic::AtomicBool},
     thread,
     time::Duration,
 };
 
 use midir::{MidiInput, MidiInputConnection, MidiInputPort, MidiOutput, MidiOutputPort};
 use midly::live::LiveEvent;
-use tokio::sync::mpsc::{error::TrySendError, Sender};
-use tracing::{debug, error, info, span, warn, Level};
+use tokio::sync::mpsc::{Sender, error::TrySendError};
+use tracing::{Level, debug, error, info, span, warn};
 
 use crate::{clock::PlaybackClock, config, playsync::CancelHandle, songs::Song};
 
 use super::{
     beat_clock::{BeatClockEngine, BeatClockPlay, BeatClockSections},
-    notes::{run_playback, PlaybackContext},
+    notes::{PlaybackContext, run_playback},
 };
 
 pub struct Device {

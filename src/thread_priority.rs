@@ -12,7 +12,7 @@
 // this program. If not, see <https://www.gnu.org/licenses/>.
 //
 
-use thread_priority::{set_current_thread_priority, ThreadPriority, ThreadPriorityValue};
+use thread_priority::{ThreadPriority, ThreadPriorityValue, set_current_thread_priority};
 use tracing::info;
 
 /// Default crossplatform thread priority (0-99) when MTRACK_THREAD_PRIORITY is unset.
@@ -76,8 +76,8 @@ pub fn promote_to_realtime(
     #[cfg(unix)]
     if rt_enabled {
         use thread_priority::unix::{
-            set_thread_priority_and_policy, thread_native_id, RealtimeThreadSchedulePolicy,
-            ThreadSchedulePolicy,
+            RealtimeThreadSchedulePolicy, ThreadSchedulePolicy, set_thread_priority_and_policy,
+            thread_native_id,
         };
 
         // On macOS, SCHED_FIFO priorities must be in 15..=47. Clamp the crossplatform

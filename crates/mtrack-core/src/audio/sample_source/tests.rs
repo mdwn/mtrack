@@ -15,6 +15,7 @@
 mod sample_source_tests {
     use std::sync::Arc;
 
+    use crate::audio::TargetFormat;
     use crate::audio::sample_source::audio::AudioSampleSource;
     use crate::audio::sample_source::create_sample_source_from_file;
     use crate::audio::sample_source::memory::MemorySampleSource;
@@ -23,7 +24,6 @@ mod sample_source_tests {
     };
     use crate::audio::sample_source::transcoder::AudioTranscoder;
     use crate::audio::sample_source::{BufferFillPool, BufferedSampleSource, ChannelMappedSource};
-    use crate::audio::TargetFormat;
     use crate::config::ResamplerType;
 
     // ---------------------------------------------------------------------
@@ -3379,7 +3379,7 @@ mod sample_source_tests {
     // decode_buffer_to_f32: direct tests for all AudioBufferRef variants
     // -----------------------------------------------------------------
 
-    use symphonia::core::audio::sample::{u24, Sample};
+    use symphonia::core::audio::sample::{Sample, u24};
     use symphonia::core::audio::{
         AsGenericAudioBufferRef, AudioBuffer as SymphAudioBuffer, AudioMut, AudioSpec, Channels,
     };

@@ -366,7 +366,7 @@ pub(crate) async fn song_waveform(
 pub(crate) fn song_tempo_guess(player: &Player, name: &str) -> Result<TempoGuess, SongError> {
     let song = player.songs().get(name).map_err(SongError::of_lookup)?;
 
-    use crate::audio::midi_tempo::{guess_for_song, GuessError, GuessSource};
+    use crate::audio::midi_tempo::{GuessError, GuessSource, guess_for_song};
     match guess_for_song(&song) {
         Ok((source, guessed)) => Ok(TempoGuess {
             source: match source {

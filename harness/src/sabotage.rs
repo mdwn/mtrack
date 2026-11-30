@@ -63,11 +63,7 @@ pub fn disable() {
 /// let duration = sabotage::pick(120.0, 0.3);   // too short to observe
 /// ```
 pub fn pick<T>(real: T, broken: T) -> T {
-    if active() {
-        broken
-    } else {
-        real
-    }
+    if active() { broken } else { real }
 }
 
 /// Whether a step should be performed at all.

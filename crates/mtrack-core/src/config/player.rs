@@ -17,7 +17,7 @@ use super::dmx::Dmx;
 use super::lighting::Lighting;
 use super::midi::Midi;
 use super::profile::{AudioConfig, Profile};
-use super::samples::{SampleDefinition, SampleTrigger, SamplesConfig, DEFAULT_MAX_SAMPLE_VOICES};
+use super::samples::{DEFAULT_MAX_SAMPLE_VOICES, SampleDefinition, SampleTrigger, SamplesConfig};
 use super::statusevents::StatusEvents;
 use super::trackmappings::TrackMappings;
 use super::trigger::{MidiTriggerInput, TriggerConfig, TriggerInput};
@@ -1685,8 +1685,7 @@ profiles:
                 Err(e) => e.to_string(),
             }
         };
-        let lighting =
-            "    dmx:\n      universes:\n        - universe: 1\n          name: main\n      \
+        let lighting = "    dmx:\n      universes:\n        - universe: 1\n          name: main\n      \
                         lighting:\n        fixtures:\n          par1: \"Par @ 1:1\"\n";
         // An inline profile.
         let err = refused(

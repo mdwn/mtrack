@@ -80,7 +80,7 @@ pub(super) fn begin(
     let file_name = req.file_name;
     let (purpose, file_name) = match purpose {
         proto::UploadPurpose::Unspecified => {
-            return Err(Status::invalid_argument("purpose is required"))
+            return Err(Status::invalid_argument("purpose is required"));
         }
         proto::UploadPurpose::Track => {
             let song = req

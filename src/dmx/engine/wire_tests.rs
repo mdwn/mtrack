@@ -19,7 +19,7 @@ use std::collections::HashMap;
 use std::error::Error;
 use std::time::Duration;
 
-use super::{config, Engine};
+use super::{Engine, config};
 use crate::dmx::ola_client::OlaClientFactory;
 use crate::lighting::timeline::LightingTimeline;
 

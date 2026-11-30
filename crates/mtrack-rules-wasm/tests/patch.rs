@@ -17,8 +17,8 @@
 //! every overlap the loader reports for a whole venue (`venue_overlaps`)
 //! is one the editor would have refused for that fixture.
 
-use mtrack_rules_wasm::patch::{overlaps_with, venue_overlaps};
 use mtrack_rules_wasm::PatchSpan;
+use mtrack_rules_wasm::patch::{overlaps_with, venue_overlaps};
 
 fn span(fixture: &str, address: u16, footprint: u16, universe: u16) -> PatchSpan {
     PatchSpan {

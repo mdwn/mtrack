@@ -17,7 +17,7 @@
 //! the plain functions in `webui::api::{songs_api, browse}` (which MCP calls
 //! too) and a [`SongError`] to a status.
 
-use tonic::{metadata::MetadataValue, Status};
+use tonic::{Status, metadata::MetadataValue};
 
 use crate::player::Player;
 use crate::proto::player::v1 as proto;

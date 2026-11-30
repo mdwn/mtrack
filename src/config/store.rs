@@ -20,7 +20,7 @@
 
 use std::path::PathBuf;
 
-use tokio::sync::{broadcast, RwLock};
+use tokio::sync::{RwLock, broadcast};
 use tracing::warn;
 
 use super::audio::Audio;
@@ -1356,10 +1356,12 @@ profiles:
         let (_, before) = store.read_yaml().await.unwrap();
         let active = store.read_config().await.active_playlist().to_string();
 
-        assert!(store
-            .set_active_playlist("alternate".to_string())
-            .await
-            .is_err());
+        assert!(
+            store
+                .set_active_playlist("alternate".to_string())
+                .await
+                .is_err()
+        );
         assert_eq!(store.read_config().await.active_playlist(), active);
         assert_eq!(
             store.read_yaml().await.unwrap().1,

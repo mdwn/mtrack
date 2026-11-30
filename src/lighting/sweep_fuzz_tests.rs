@@ -21,7 +21,7 @@
 //! by whether the move rendered a frame before it.
 
 use super::*;
-use crate::lighting::parser::{parse_light_shows, LayerCommandType};
+use crate::lighting::parser::{LayerCommandType, parse_light_shows};
 use crate::testutil::lighting::{engine_with, rgb, shows};
 
 const MOVER_ADDR: u16 = 41;

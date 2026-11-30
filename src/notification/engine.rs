@@ -20,8 +20,8 @@
 
 use std::collections::HashMap;
 use std::path::Path;
-use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 
 use parking_lot::RwLock;
 use tracing::{debug, info};
@@ -30,8 +30,8 @@ use super::audio::{generate_default_tones, load_overrides};
 use super::events::NotificationEvent;
 use crate::audio;
 use crate::audio::mixer::{ActiveSource, AudioMixer};
-use crate::audio::sample_source::channel_mapped::ChannelMappedSource;
 use crate::audio::sample_source::MemorySampleSource;
+use crate::audio::sample_source::channel_mapped::ChannelMappedSource;
 use crate::config::section_key;
 use crate::playsync::CancelHandle;
 use crate::samples::loader::SampleLoader;
@@ -257,20 +257,28 @@ mod tests {
     fn resolve_audio_defaults() {
         let engine = NotificationEngine::with_defaults(44100);
 
-        assert!(engine
-            .resolve_audio(&NotificationEvent::LoopArmed)
-            .is_some());
-        assert!(engine
-            .resolve_audio(&NotificationEvent::BreakRequested)
-            .is_some());
-        assert!(engine
-            .resolve_audio(&NotificationEvent::LoopExited)
-            .is_some());
-        assert!(engine
-            .resolve_audio(&NotificationEvent::SectionEntering {
-                section_name: "verse".to_string(),
-            })
-            .is_some());
+        assert!(
+            engine
+                .resolve_audio(&NotificationEvent::LoopArmed)
+                .is_some()
+        );
+        assert!(
+            engine
+                .resolve_audio(&NotificationEvent::BreakRequested)
+                .is_some()
+        );
+        assert!(
+            engine
+                .resolve_audio(&NotificationEvent::LoopExited)
+                .is_some()
+        );
+        assert!(
+            engine
+                .resolve_audio(&NotificationEvent::SectionEntering {
+                    section_name: "verse".to_string(),
+                })
+                .is_some()
+        );
     }
 
     #[test]

@@ -23,19 +23,18 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use axum::http::StatusCode;
-use tonic::{metadata::MetadataValue, Request, Response, Status};
+use tonic::{Request, Response, Status, metadata::MetadataValue};
 
 use super::config_service::CURRENT_VERSION_KEY;
 use super::config_uploads::{claim_one, transfer_status};
 use super::lighting_convert as convert;
 use crate::player::Player;
 use crate::proto::player::v1::{
-    self as proto, lighting_service_server::LightingService, AddVenueAimPointsRequest,
-    AddVenueAimPointsResponse, DeleteFixtureTypeRequest, DeleteFixtureTypeResponse,
-    DeleteLightShowRequest, DeleteLightShowResponse, DeleteVenueRequest, DeleteVenueResponse,
-    EvaluateSongLightingRequest, ExportMvrRequest, ExportMvrResponse, FixtureTestAnswer,
-    FixtureTestOptions, FixtureTypeGdtfDetails, FixtureTypeInfo, FixtureTypeSettings,
-    FixtureTypeSettingsSaved, GdtfImport, GetFixtureTestOptionsRequest,
+    self as proto, AddVenueAimPointsRequest, AddVenueAimPointsResponse, DeleteFixtureTypeRequest,
+    DeleteFixtureTypeResponse, DeleteLightShowRequest, DeleteLightShowResponse, DeleteVenueRequest,
+    DeleteVenueResponse, EvaluateSongLightingRequest, ExportMvrRequest, ExportMvrResponse,
+    FixtureTestAnswer, FixtureTestOptions, FixtureTypeGdtfDetails, FixtureTypeInfo,
+    FixtureTypeSettings, FixtureTypeSettingsSaved, GdtfImport, GetFixtureTestOptionsRequest,
     GetFixtureTypeGdtfDetailsRequest, GetFixtureTypeRequest, GetFixtureTypeSettingsRequest,
     GetLightShowRequest, GetLightShowResponse, GetLightingFitRequest, GetLightingReadinessRequest,
     GetMvrExportSummaryRequest, GetVenuePatchRequest, GetVenueRequest, GetVenueSceneRequest,
@@ -47,6 +46,7 @@ use crate::proto::player::v1::{
     SaveLightShowRequest, SaveLightShowResponse, SaveVenueRequest, SaveVenueResponse,
     StartFixtureTestRequest, StopFixtureTestRequest, StopFixtureTestResponse,
     ValidateLightShowRequest, ValidateLightShowResponse, VenueDetail, VenuePatch, VenueScene,
+    lighting_service_server::LightingService,
 };
 use crate::webui::api::fixture_settings;
 use crate::webui::api::fixture_test::{self, ControlInput, TestDirs, TestInput};

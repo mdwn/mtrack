@@ -26,7 +26,7 @@ use std::time::Duration;
 use mtrack_rules_wasm::metronome_config::{MetronomeChange, MetronomeConfig, Subdivision};
 use mtrack_rules_wasm::tempo_config::{TempoChangeConfig, TempoConfig, TransitionConfig};
 use mtrack_rules_wasm::{
-    bounds, parse_signature, BeatGrid, GridQuery, NormalizedTempo, Snap, TempoQuery, TempoSource,
+    BeatGrid, GridQuery, NormalizedTempo, Snap, TempoQuery, TempoSource, bounds, parse_signature,
 };
 use serde::Serialize;
 use serde_json::json;
@@ -803,9 +803,11 @@ fn absurd_magnitudes_are_refused_not_walked() {
     ] {
         assert_eq!(query.answer(Some(&source)), None, "{query:?}");
     }
-    assert!(TempoQuery::Time { ms: 1e12 }
-        .answer(Some(&source))
-        .is_some());
+    assert!(
+        TempoQuery::Time { ms: 1e12 }
+            .answer(Some(&source))
+            .is_some()
+    );
     let beyond = [
         TempoConfig {
             start: Some(1e300),

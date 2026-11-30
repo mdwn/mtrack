@@ -15,14 +15,14 @@ use std::{
     error::Error,
     fmt,
     sync::{
-        atomic::{AtomicBool, AtomicUsize, Ordering},
         Arc, Condvar, Mutex,
+        atomic::{AtomicBool, AtomicUsize, Ordering},
     },
 };
 
 use midly::live::LiveEvent;
 use tokio::sync::mpsc::Sender;
-use tracing::{info, span, Level};
+use tracing::{Level, info, span};
 
 use crate::songs::Song;
 
