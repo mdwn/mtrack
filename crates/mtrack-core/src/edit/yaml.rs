@@ -404,3 +404,50 @@ pub(super) fn item_text(value: &impl Serialize) -> Result<String, String> {
     }
     Ok(out)
 }
+
+/// The part `key` of `text` made `block`, written whole, or taken out
+/// (`None`): what a part a file has at most one of (a song's `tempo:`, a
+/// playlist's `ambient:`) is set by. Taken out, it goes with the comments
+/// written just above it and the blank lines after it, which come back
+/// with it. Put where there was none, it goes before the part `before`
+/// names, its comments above it, or after the file's last part, before any
+/// comments the file ends with. Answers the part's text as it was (with
+/// those comments and lines, when it is taken out) and, when it is taken
+/// out, the part after it: what puts it back where it was.
+pub(super) fn set_part(
+    edited: &mut String,
+    key: &str,
+    block: Option<String>,
+    before: Option<&str>,
+) -> (Option<String>, Option<String>) {
+    let found = blocks(edited);
+    let at = found.iter().position(|b| b.key == key);
+    match (block, at) {
+        (None, Some(i)) => {
+            let start = comments_above(edited, found[i].span.start);
+            let end = blanks_after(edited, found[i].span.end);
+            let old = edited[start..end].to_string();
+            let next = found.get(i + 1).map(|b| b.key.clone());
+            edited.replace_range(start..end, "");
+            (Some(old), next)
+        }
+        (None, None) => (None, None),
+        (Some(mut block), Some(i)) => {
+            let span = found[i].span.clone();
+            let old = edited[span.clone()].to_string();
+            if !block.ends_with('\n') {
+                block.push('\n');
+            }
+            edited.replace_range(span, &block);
+            (Some(old), None)
+        }
+        (Some(block), None) => {
+            let place = match before.and_then(|name| found.iter().find(|b| b.key == name)) {
+                Some(b) => comments_above(edited, b.span.start),
+                None => found.last().map_or(edited.len(), |b| b.span.end),
+            };
+            edited.insert_str(place, &block);
+            (None, None)
+        }
+    }
+}
