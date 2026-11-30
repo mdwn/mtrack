@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A playlist's entries as operations**: `edit::playlist` edits a playlist's file as text:
+  `insert_entry`, `remove_entry` and `replace_entry` put a song in, take one out, or change an
+  entry (another song, or its fades, auto play, ambient light and palette in the playlist), and
+  `move_entry` moves one, as written, comments and all. Each changes only its entry and leaves the
+  rest of the file as written, and answers its inverse, which gives back the file it was applied to.
+  An entry with no settings is written as its song's name alone. `edit::playlist::checked` reads
+  each entry's settings as the player does, and `edit::playlist::NEW` is a new playlist's file.
+  The YAML editing the song's operations did is now shared by both (`edit::yaml`).
+
 - **A song's sections, tempo map and palette overrides as operations**: `edit::song` edits a
   song's `song.yaml` as text: `insert_section`, `remove_section` and `replace_section` add, take
   out and change a section among the song's others; `set_tempo` sets the song's `tempo:` map or
