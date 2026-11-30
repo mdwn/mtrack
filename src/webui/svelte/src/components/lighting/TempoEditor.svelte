@@ -49,7 +49,7 @@
   let guessAlignmentRms = $state<number | null>(null);
   let guessing = $state(false);
 
-  const ALIGNMENT_WARN_THRESHOLD_MS = 15;
+  const ALIGNMENT_WARN_THRESHOLD_MS = rules.midi_alignment_warn_ms();
 
   async function guessTempoMap() {
     if (!songName) return;

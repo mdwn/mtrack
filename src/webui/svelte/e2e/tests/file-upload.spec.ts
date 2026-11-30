@@ -13,6 +13,8 @@
 //
 
 import { test, expect } from "@playwright/test";
+import { ConfigService } from "../../src/gen/player/v1/player_pb";
+import { mockRpc } from "../support/rpc";
 
 test.describe("File Upload - Track Upload", () => {
   test.beforeEach(async ({ page }) => {
@@ -23,8 +25,9 @@ test.describe("File Upload - Track Upload", () => {
     await expect(page.locator(".drop-zone")).toBeVisible({ timeout: 10000 });
   });
 
-  test("track upload via file input triggers upload", async ({ page }) => {
-    // The hidden file input triggers uploadTrack which PUTs to the mock server
+  test("track upload via file input adds the track", async ({ page }) => {
+    // Records the calls, which go on to the mock server.
+    const rpc = await mockRpc(page);
     const fileInput = page.locator('.drop-zone input[type="file"]');
     await fileInput.setInputFiles({
       name: "test-track.wav",
@@ -32,13 +35,9 @@ test.describe("File Upload - Track Upload", () => {
       buffer: Buffer.from("fake-audio-data"),
     });
 
-    // After upload, should show success or the song reloads
-    // Wait briefly for the async upload to complete
-    await page.waitForTimeout(500);
-
-    // The upload should not show an error message
-    const errorMsg = page.locator(".msg.error");
-    await expect(errorMsg).not.toBeVisible();
+    await expect(page.getByText("Uploaded 1 file")).toBeVisible();
+    expect(rpc.calls(ConfigService.method.addTrackFiles)).toHaveLength(1);
+    await expect(page.locator(".msg.error")).toHaveCount(0);
   });
 
   test("drop zone has correct accept attribute for audio", async ({ page }) => {

@@ -276,13 +276,9 @@
     }
   }
 
+  // Live only on the dashboard: the card, and with it this listener, is
+  // mounted only there (App.svelte's routes).
   function handleKeydown(e: KeyboardEvent) {
-    if (
-      window.location.hash !== "#/" &&
-      window.location.hash !== "" &&
-      window.location.hash !== "#"
-    )
-      return;
     const tag = (e.target as HTMLElement)?.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
 

@@ -19,6 +19,11 @@ use crate::position::duration_from_secs_saturating;
 /// Default BPM used when no tempo map is available.
 pub const DEFAULT_BPM: f64 = 120.0;
 
+/// How far a MIDI file's beats may miss its song's click (RMS, in ms) and
+/// still be taken for its tempo: above it the tempo editor warns that the
+/// MIDI's tempo map does not line up with the audio.
+pub const MIDI_ALIGNMENT_WARN_MS: f64 = 15.0;
+
 /// The meter assumed when none is given: common time.
 pub const DEFAULT_TIME_SIGNATURE: TimeSignature = TimeSignature {
     numerator: 4,

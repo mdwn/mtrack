@@ -1333,16 +1333,18 @@ mod run_playback_tests {
         // machine could hold the thread past any bound on lateness.
         let time = VirtualTime::new(&[], 1);
         let loop_break = AtomicBool::new(false);
-        let wall = WallOnly {
+        let wall = SetsAt {
             time: &time,
-            break_at: 1.65,
-            loop_break: &loop_break,
+            audio: false,
+            at: 1.65,
+            flag: &loop_break,
         };
         let sent = play_streams_on(
             &wall,
             &make_events(&[0, 300, 900]),
             &loop_break,
             passes(&[600, 1_200], 600, 400),
+            None,
         );
 
         // Pass 0 at 0, pass 1 at 0.6, pass 2 at 1.2: the first pass's
@@ -1379,16 +1381,18 @@ mod run_playback_tests {
         // tells a late pass from a wrong one.
         let time = VirtualTime::new(&[], 1);
         let loop_break = AtomicBool::new(false);
-        let wall = WallOnly {
+        let wall = SetsAt {
             time: &time,
-            break_at: 1.25,
-            loop_break: &loop_break,
+            audio: false,
+            at: 1.25,
+            flag: &loop_break,
         };
         let sent = play_streams_on(
             &wall,
             &make_events(&[0, 100]),
             &loop_break,
             passes(&[500, 1_000], 500, 0),
+            None,
         );
 
         let expected = [
@@ -1408,38 +1412,47 @@ mod run_playback_tests {
         }
     }
 
-    /// [`VirtualTime`] on a rig with no audio device (its wall clock
-    /// alone), breaking the loop once it reads `break_at`.
-    struct WallOnly<'a> {
+    /// [`VirtualTime`], which sets `flag` once its wall clock reads `at`:
+    /// a loop broken, or the beat clock's Start sent, at a chosen moment.
+    /// With `audio` the device's counter is read as on a rig; without, the
+    /// notes keep to the wall clock alone.
+    struct SetsAt<'a> {
         time: &'a VirtualTime,
-        break_at: f64,
-        loop_break: &'a AtomicBool,
+        audio: bool,
+        at: f64,
+        flag: &'a AtomicBool,
     }
 
-    impl NoteTime for WallOnly<'_> {
+    impl NoteTime for SetsAt<'_> {
         fn wall(&self) -> f64 {
             self.time.wall()
         }
 
         fn reading(&self) -> Option<f64> {
-            None
+            if self.audio {
+                self.time.reading()
+            } else {
+                None
+            }
         }
 
         fn sleep(&self, length: Duration, precise: bool) {
             self.time.sleep(length, precise);
-            if self.wall() >= self.break_at {
-                self.loop_break.store(true, Ordering::Relaxed);
+            if self.wall() >= self.at {
+                self.flag.store(true, Ordering::Release);
             }
         }
     }
 
-    /// Plays `midi` on `time`, following `jumps` until `loop_break`; each
-    /// note on with when it went out (seconds) and its key.
+    /// Plays `midi` on `time`, following `jumps` until `loop_break`, the
+    /// first note waiting for `transport` if given; each note on with when
+    /// it went out (seconds) and its key.
     fn play_streams_on(
         time: &(dyn NoteTime + Sync),
         midi: &crate::midi::playback::PrecomputedMidi,
         loop_break: &AtomicBool,
         jumps: Arc<crate::playsync::SectionJumpLog>,
+        transport: Option<&AtomicBool>,
     ) -> Vec<(f64, u8)> {
         struct Sender<'a>(&'a (dyn NoteTime + Sync), Vec<(f64, u8)>);
         impl MidiSender for Sender<'_> {
@@ -1461,12 +1474,152 @@ mod run_playback_tests {
                 exclude_channels: &HashSet::new(),
                 time,
                 delay: Duration::ZERO,
-                transport: None,
+                transport,
             },
             &mut crate::playsync::JumpCursor::new(jumps),
             &mut sender,
         );
         sender.1
+    }
+
+    /// What a [`Stage`] does at a moment it is given.
+    type Cue = Box<dyn FnOnce(&crate::playsync::LoopControl) + Send>;
+
+    /// Virtual time on a rig with no audio, standing in for the audio's side
+    /// of a song's loops: at each of the notes' sleeps it runs the cues due
+    /// (a section armed or broken, a jump committed by hand), then the jump
+    /// publisher's own step ([`crate::section_loop::publish_step`]), which
+    /// commits the jumps as it does for a song with no audio. The log closes
+    /// where the publisher's step ends the song, or 50ms after a section is
+    /// let go with no song to end, as the audio stops committing; with
+    /// neither, a cue closes it.
+    struct Stage {
+        time: Arc<VirtualTime>,
+        loop_control: crate::playsync::LoopControl,
+        whole_song: Option<crate::section_loop::WholeSongLoop>,
+        end: Option<Duration>,
+        trigger: parking_lot::Mutex<crate::section_loop::SectionLoopTrigger>,
+        cues: parking_lot::Mutex<Vec<(f64, Cue)>>,
+        let_go: parking_lot::Mutex<Option<Option<f64>>>,
+    }
+
+    impl Stage {
+        /// A stage with `section` armed, no song (its loop and end) unless
+        /// `song` is given, and `cues` at their times (seconds).
+        fn new(
+            section: Option<(u64, u64)>,
+            song: Option<&crate::songs::Song>,
+            cues: Vec<(f64, Cue)>,
+        ) -> Self {
+            let loop_control = crate::playsync::LoopControl::new();
+            *loop_control.active_section.write() =
+                section.map(|(start, end)| crate::player::SectionBounds {
+                    name: "a".to_string(),
+                    start_time: Duration::from_millis(start),
+                    end_time: Duration::from_millis(end),
+                });
+            let (end, whole_song) = crate::section_loop::read_end(song);
+            Stage {
+                time: VirtualTime::new(&[], 1),
+                loop_control,
+                whole_song,
+                end: song.and(end),
+                trigger: parking_lot::Mutex::new(crate::section_loop::SectionLoopTrigger::new()),
+                cues: parking_lot::Mutex::new(cues),
+                let_go: parking_lot::Mutex::new(None),
+            }
+        }
+
+        /// Plays `midi` on the stage; each note on with when it went out
+        /// (seconds) and its key.
+        fn play(&self, midi: &[u64]) -> Vec<(f64, u8)> {
+            self.step();
+            play_streams_on(
+                self,
+                &make_events(midi),
+                &self.loop_control.loop_break,
+                self.loop_control.section_jumps.clone(),
+                None,
+            )
+        }
+
+        /// The cues due, then one look at the loop.
+        fn step(&self) {
+            let now = self.time.wall();
+            let due: Vec<Cue> = {
+                let mut cues = self.cues.lock();
+                let (due, later) = std::mem::take(&mut *cues)
+                    .into_iter()
+                    .partition::<Vec<_>, _>(|(at, _)| *at <= now);
+                *cues = later;
+                due.into_iter().map(|(_, cue)| cue).collect()
+            };
+            for cue in due {
+                cue(&self.loop_control);
+            }
+            let log = &self.loop_control.section_jumps;
+            if log.is_closed() {
+                return;
+            }
+            let over = crate::section_loop::publish_step(
+                &mut self.trigger.lock(),
+                &self.loop_control,
+                self.whole_song,
+                self.end,
+                Duration::from_secs_f64(now),
+            );
+            // `let_go` holds when the section went: `Some(None)` while one
+            // is armed.
+            let armed = !self.loop_control.section_loop_break.load(Ordering::Relaxed)
+                && self.loop_control.active_section.read().is_some();
+            let mut let_go = self.let_go.lock();
+            match (armed, *let_go) {
+                (true, _) => *let_go = Some(None),
+                (false, Some(None)) if self.whole_song.is_none() && self.end.is_none() => {
+                    *let_go = Some(Some(now))
+                }
+                _ => {}
+            }
+            let let_go = let_go.flatten();
+            if over || let_go.is_some_and(|at| now - at >= 0.05) {
+                log.close();
+            }
+        }
+    }
+
+    impl NoteTime for Stage {
+        fn wall(&self) -> f64 {
+            self.time.wall()
+        }
+
+        fn reading(&self) -> Option<f64> {
+            None
+        }
+
+        fn sleep(&self, length: Duration, precise: bool) {
+            self.time.sleep(length, precise);
+            self.step();
+        }
+    }
+
+    /// A cue: `then` on the stage's loop at `at` seconds.
+    fn cue(
+        at: f64,
+        then: impl FnOnce(&crate::playsync::LoopControl) + Send + 'static,
+    ) -> (f64, Cue) {
+        (at, Box::new(then))
+    }
+
+    /// Lets the section go, as `stop_section_loop` does: the break set, the
+    /// section cleared.
+    fn let_go(control: &crate::playsync::LoopControl) {
+        control.section_loop_break.store(true, Ordering::Relaxed);
+        *control.active_section.write() = None;
+    }
+
+    /// The keys of `sent`, in order.
+    fn keys(sent: &[(f64, u8)]) -> Vec<u8> {
+        sent.iter().map(|(_, key)| *key).collect()
     }
 
     /// A looping song's pass plays all of its own notes: one on the
@@ -1677,71 +1830,26 @@ mod run_playback_tests {
     #[test]
     fn an_armed_section_loops_its_midi_in_a_looping_song() {
         // A 1 s looping song with the section 0-0.3 s armed: its notes at
-        // 0 and 0.1 s repeat every 0.3 s. The first play stops at the
-        // note past the section (0.5 s), long before the clock reaches
-        // the section end; MIDI used to take that as the end of the song.
-        let midi = make_events(&[0, 100, 500]);
-        let cancel = CancelHandle::new();
-        let (ready_tx, _ready_rx) = std::sync::mpsc::channel::<()>();
-        let exclude = HashSet::new();
-        let clock = PlaybackClock::wall();
-        clock.start();
-        let mut sender = TimedSender::new(&clock);
-        let loop_break = Arc::new(AtomicBool::new(false));
-        let breaker = {
-            let loop_break = loop_break.clone();
-            let clock = clock.clone();
-            std::thread::spawn(move || {
-                while clock.elapsed() < Duration::from_millis(750) {
-                    std::thread::sleep(Duration::from_millis(5));
-                }
-                loop_break.store(true, Ordering::Relaxed);
-            })
-        };
-
-        let active_section = Arc::new(parking_lot::RwLock::new(Some(
-            crate::player::SectionBounds {
-                name: "intro".to_string(),
-                start_time: Duration::ZERO,
-                end_time: Duration::from_millis(300),
-            },
-        )));
-        let section_loop_break = Arc::new(AtomicBool::new(false));
-        let (log, done) =
-            publish_jumps_for_test(&clock, Duration::ZERO, &active_section, &section_loop_break);
-        run_playback(
-            &mut sender,
-            PlaybackContext {
-                precomputed: &midi,
-                start_time: Duration::ZERO,
-                playback_delay: Duration::ZERO,
-                cancel_handle: &cancel,
-                ready_tx: crate::playsync::ReadyGuard::new(ready_tx),
-                finished: Arc::new(AtomicBool::new(false)),
-                exclude_channels: &exclude,
-                clock: &clock,
-                loop_break: loop_break.clone(),
-                active_section,
-                section_jumps: log,
-                transport: None,
-            },
+        // 0 and 0.1 s repeat every 0.3 s, and the song's loop is broken at
+        // 0.75 s. The first play stops at the note past the section (0.5
+        // s), long before the clock reaches the section end; MIDI used to
+        // take that as the end of the song.
+        let stage = Stage::new(
+            Some((0, 300)),
+            None,
+            vec![cue(0.75, |control| {
+                control.loop_break.store(true, Ordering::Relaxed)
+            })],
         );
-        breaker.join().unwrap();
-        done.store(true, Ordering::Relaxed);
-
-        let notes: Vec<u8> = sender.sent.iter().map(|(_, note)| *note).collect();
-        assert_eq!(notes, vec![60, 61, 60, 61, 60, 61], "{:?}", sender.sent);
+        let sent = stage.play(&[0, 100, 500]);
+        assert_eq!(keys(&sent), vec![60, 61, 60, 61, 60, 61], "{sent:?}");
         // The repeats come on the section's grid, from the clock's start:
         // 0.3 s and 0.6 s, where looping on the first play's end would put
-        // them at 0.5 s and 1.0 s. A loaded runner (CI runs under
-        // coverage) can send any note late, the first included, so the
-        // bounds only rule that out; timing them from the first note
-        // failed when it alone was late.
-        let at = |i: usize| sender.sent[i].0;
-        assert!(at(2) >= 0.28 && at(2) < 0.48, "{:?}", sender.sent);
-        assert!(at(4) >= 0.58 && at(4) < 0.95, "{:?}", sender.sent);
+        // them at 0.5 s and 1.0 s.
+        for (i, at) in [(2, 0.3), (3, 0.4), (4, 0.6), (5, 0.7)] {
+            assert!((sent[i].0 - at).abs() < 0.001, "{sent:?}");
+        }
     }
-
     /// Once a section loop is broken (as `stop_section_loop` breaks it:
     /// the break set, the section cleared), the notes play on from the
     /// section's end, as the audio and beat clock do; they used to stop
@@ -1751,172 +1859,43 @@ mod run_playback_tests {
         // Notes at 0, 100 and 400ms; the section 0-300ms loops once
         // (300ms), is broken at 350ms, and the song goes on: the note at
         // 400ms comes at 700ms.
-        let midi = make_events(&[0, 100, 400]);
-        let cancel = CancelHandle::new();
-        let (ready_tx, _ready_rx) = std::sync::mpsc::channel::<()>();
-        let exclude = HashSet::new();
-        let clock = PlaybackClock::wall();
-        clock.start();
-        let mut sender = TimedSender::new(&clock);
-        let active_section = Arc::new(parking_lot::RwLock::new(Some(
-            crate::player::SectionBounds {
-                name: "intro".to_string(),
-                start_time: Duration::ZERO,
-                end_time: Duration::from_millis(300),
-            },
-        )));
-        let section_loop_break = Arc::new(AtomicBool::new(false));
-        let breaker = {
-            let active_section = active_section.clone();
-            let section_loop_break = section_loop_break.clone();
-            let clock = clock.clone();
-            std::thread::spawn(move || {
-                while clock.elapsed() < Duration::from_millis(350) {
-                    std::thread::sleep(Duration::from_millis(5));
-                }
-                section_loop_break.store(true, Ordering::Relaxed);
-                *active_section.write() = None;
-            })
-        };
-        let (log, done) =
-            publish_jumps_for_test(&clock, Duration::ZERO, &active_section, &section_loop_break);
-        run_playback(
-            &mut sender,
-            PlaybackContext {
-                precomputed: &midi,
-                start_time: Duration::ZERO,
-                playback_delay: Duration::ZERO,
-                cancel_handle: &cancel,
-                ready_tx: crate::playsync::ReadyGuard::new(ready_tx),
-                finished: Arc::new(AtomicBool::new(false)),
-                exclude_channels: &exclude,
-                clock: &clock,
-                loop_break: Arc::new(AtomicBool::new(false)),
-                active_section,
-                section_jumps: log,
-                transport: None,
-            },
-        );
-        breaker.join().unwrap();
-        done.store(true, Ordering::Relaxed);
-        let notes: Vec<u8> = sender.sent.iter().map(|(_, note)| *note).collect();
-        assert_eq!(notes, vec![60, 61, 60, 61, 62], "{:?}", sender.sent);
+        let stage = Stage::new(Some((0, 300)), None, vec![cue(0.35, let_go)]);
+        let sent = stage.play(&[0, 100, 400]);
+        assert_eq!(keys(&sent), vec![60, 61, 60, 61, 62], "{sent:?}");
+        assert!((sent[4].0 - 0.7).abs() < 0.001, "{sent:?}");
     }
-
     /// Runs `run_playback` over notes at `at_ms` (60, 61, ...) with
     /// `section` armed from the top, while `driver` changes the section
     /// loop state on the clock; returns the notes sent.
-    fn play_with_sections(
-        at_ms: &[u64],
-        section: (u64, u64),
-        driver: impl FnOnce(
-            PlaybackClock,
-            Arc<parking_lot::RwLock<Option<crate::player::SectionBounds>>>,
-            Arc<AtomicBool>,
-        ) + Send
-        + 'static,
-    ) -> Vec<(f64, u8)> {
-        let midi = make_events(at_ms);
-        let cancel = CancelHandle::new();
-        let (ready_tx, _ready_rx) = std::sync::mpsc::channel::<()>();
-        let exclude = HashSet::new();
-        let clock = PlaybackClock::wall();
-        clock.start();
-        let mut sender = TimedSender::new(&clock);
-        let active_section = Arc::new(parking_lot::RwLock::new(Some(
-            crate::player::SectionBounds {
-                name: "a".to_string(),
-                start_time: Duration::from_millis(section.0),
-                end_time: Duration::from_millis(section.1),
-            },
-        )));
-        let section_loop_break = Arc::new(AtomicBool::new(false));
-        let driver = {
-            let clock = clock.clone();
-            let active_section = active_section.clone();
-            let section_loop_break = section_loop_break.clone();
-            std::thread::spawn(move || driver(clock, active_section, section_loop_break))
-        };
-        let (log, done) =
-            publish_jumps_for_test(&clock, Duration::ZERO, &active_section, &section_loop_break);
-        run_playback(
-            &mut sender,
-            PlaybackContext {
-                precomputed: &midi,
-                start_time: Duration::ZERO,
-                playback_delay: Duration::ZERO,
-                cancel_handle: &cancel,
-                ready_tx: crate::playsync::ReadyGuard::new(ready_tx),
-                finished: Arc::new(AtomicBool::new(false)),
-                exclude_channels: &exclude,
-                clock: &clock,
-                loop_break: Arc::new(AtomicBool::new(false)),
-                active_section,
-                section_jumps: log,
-                transport: None,
-            },
-        );
-        driver.join().unwrap();
-        done.store(true, Ordering::Relaxed);
-        sender.sent
-    }
-
-    /// While the log is open the notes follow it past their last note: a
-    /// section armed after it, its jump committed then, plays them again
-    /// (#606); they end once the log closes. They used to end with their
-    /// last note.
     #[test]
     fn notes_replay_after_their_last_note_while_the_log_is_open() {
-        let midi = make_events(&[0, 50]);
-        let cancel = CancelHandle::new();
-        let (ready_tx, _ready_rx) = std::sync::mpsc::channel::<()>();
-        let exclude = HashSet::new();
-        let clock = PlaybackClock::wall();
-        clock.start();
-        let mut sender = TimedSender::new(&clock);
-        let log = Arc::new(crate::playsync::SectionJumpLog::default());
-        let audio = {
-            let log = log.clone();
-            let clock = clock.clone();
-            std::thread::spawn(move || {
-                // The section 0-300ms armed at 200ms, past the last note:
-                // its jump at its end.
-                wait_until(&clock, 200);
-                log.push(crate::section_loop::SectionJump {
-                    at: Duration::from_millis(300),
-                    from: Duration::from_millis(300),
-                    to: Duration::ZERO,
-                    overlap: Duration::ZERO,
-                    pass: false,
-                });
-                // Broken, and the song over: the log closes.
-                wait_until(&clock, 450);
-                log.close();
-            })
-        };
-        run_playback(
-            &mut sender,
-            PlaybackContext {
-                precomputed: &midi,
-                start_time: Duration::ZERO,
-                playback_delay: Duration::ZERO,
-                cancel_handle: &cancel,
-                ready_tx: crate::playsync::ReadyGuard::new(ready_tx),
-                finished: Arc::new(AtomicBool::new(false)),
-                exclude_channels: &exclude,
-                clock: &clock,
-                loop_break: Arc::new(AtomicBool::new(false)),
-                active_section: Arc::new(parking_lot::RwLock::new(None)),
-                section_jumps: log.clone(),
-                transport: None,
-            },
+        // Notes at 0 and 50ms; a jump back from 300ms committed at 200ms,
+        // after the last note, and the log closed at 450ms.
+        let stage = Stage::new(
+            None,
+            None,
+            vec![
+                cue(0.2, |control| {
+                    control
+                        .section_jumps
+                        .push(crate::section_loop::SectionJump {
+                            at: Duration::from_millis(300),
+                            from: Duration::from_millis(300),
+                            to: Duration::ZERO,
+                            overlap: Duration::ZERO,
+                            pass: false,
+                        })
+                }),
+                cue(0.45, |control| control.section_jumps.close()),
+            ],
         );
-        audio.join().unwrap();
-        assert!(log.is_closed(), "the notes ended before the log closed");
-        let notes: Vec<u8> = sender.sent.iter().map(|(_, note)| *note).collect();
-        assert_eq!(notes, vec![60, 61, 60, 61], "{:?}", sender.sent);
+        let sent = stage.play(&[0, 50]);
+        assert!(
+            stage.loop_control.section_jumps.is_closed(),
+            "the notes ended before the log closed"
+        );
+        assert_eq!(keys(&sent), vec![60, 61, 60, 61], "{sent:?}");
     }
-
     /// A section armed in a song looping with a crossfade loops on its
     /// own seam, the notes with it, whether it reaches into the
     /// crossfade's tail or ends on the song's end: the whole-song pass
@@ -1925,69 +1904,22 @@ mod run_playback_tests {
     /// does.
     #[test]
     fn a_section_in_a_crossfading_song_loops_without_a_pass_under_it() {
-        // A 1s song crossfading over its last 0.4s (passes would start
-        // at 0.6s); notes at 0, 0.45, 0.55 and 0.65s.
         for (start, end) in [(400, 700), (500, 1_000)] {
-            let midi = make_events(&[0, 450, 550, 650]);
-            let cancel = CancelHandle::new();
-            let (ready_tx, _ready_rx) = std::sync::mpsc::channel::<()>();
-            let exclude = HashSet::new();
-            let clock = PlaybackClock::wall();
-            clock.start();
-            let mut sender = TimedSender::new(&clock);
-            let loop_control = crate::playsync::LoopControl::new();
-            *loop_control.active_section.write() = Some(crate::player::SectionBounds {
-                name: "a".to_string(),
-                start_time: Duration::from_millis(start),
-                end_time: Duration::from_millis(end),
-            });
-            let log = loop_control.section_jumps.clone();
-            let loop_break = loop_control.loop_break.clone();
-            let done = Arc::new(AtomicBool::new(false));
-            let song = Arc::new(crate::songs::Song::new_for_test_crossfading(
+            let song = crate::songs::Song::new_for_test_crossfading(
                 "Crossfading",
                 Duration::from_secs(1),
                 Duration::from_millis(400),
-            ));
-            let publisher = crate::section_loop::JumpPublisher {
-                clock: clock.clone(),
-                start_time: Duration::ZERO,
-                cancel: cancel.clone(),
-                done: done.clone(),
-                audio_gone: None,
-                loop_control: loop_control.clone(),
-                song: Some(song),
-            };
-            let publisher = thread::spawn(move || crate::section_loop::publish_jumps(publisher));
-            let breaker = {
-                let loop_break = loop_break.clone();
-                let clock = clock.clone();
-                thread::spawn(move || {
-                    wait_until(&clock, 2_300);
-                    loop_break.store(true, Ordering::Relaxed);
-                })
-            };
-            run_playback(
-                &mut sender,
-                PlaybackContext {
-                    precomputed: &midi,
-                    start_time: Duration::ZERO,
-                    playback_delay: Duration::ZERO,
-                    cancel_handle: &cancel,
-                    ready_tx: crate::playsync::ReadyGuard::new(ready_tx),
-                    finished: Arc::new(AtomicBool::new(false)),
-                    exclude_channels: &exclude,
-                    clock: &clock,
-                    loop_break,
-                    active_section: loop_control.active_section.clone(),
-                    section_jumps: log.clone(),
-                    transport: None,
-                },
             );
-            breaker.join().unwrap();
-            done.store(true, Ordering::Relaxed);
-            publisher.join().unwrap();
-            let mut cursor = crate::playsync::JumpCursor::new(log);
+            let stage = Stage::new(
+                Some((start, end)),
+                Some(&song),
+                vec![cue(2.3, |control| {
+                    control.loop_break.store(true, Ordering::Relaxed)
+                })],
+            );
+            let sent = stage.play(&[0, 450, 550, 650]);
+            let mut cursor =
+                crate::playsync::JumpCursor::new(stage.loop_control.section_jumps.clone());
             let mut jumps = 0;
             while let Some(jump) = cursor.due(Duration::MAX) {
                 jumps += 1;
@@ -1998,9 +1930,7 @@ mod run_playback_tests {
                 );
             }
             assert!(jumps >= 2, "section {start}-{end}ms: {jumps} jumps");
-            let notes: Vec<u8> = sender.sent.iter().map(|(_, note)| *note).collect();
-            // The top's note once, never again (no pass); the section's
-            // notes round and round.
+            let notes = keys(&sent);
             assert_eq!(
                 notes.iter().filter(|note| **note == 60).count(),
                 1,
@@ -2012,13 +1942,6 @@ mod run_playback_tests {
             );
         }
     }
-
-    fn wait_until(clock: &PlaybackClock, ms: u64) {
-        while clock.elapsed() < Duration::from_millis(ms) {
-            std::thread::sleep(Duration::from_millis(2));
-        }
-    }
-
     /// Broken before it ever went round (as `stop_section_loop` breaks
     /// it), the section's end is played through, as the audio plays it:
     /// the notes past it still come.
@@ -2026,39 +1949,35 @@ mod run_playback_tests {
     fn notes_play_on_after_a_section_broken_before_it_loops() {
         // Notes at 0, 100 and 400ms; section 0-300ms armed, broken at
         // 200ms: the note at 400ms is still due.
-        let sent = play_with_sections(&[0, 100, 400], (0, 300), |clock, active, brk| {
-            wait_until(&clock, 200);
-            brk.store(true, Ordering::Relaxed);
-            *active.write() = None;
-        });
-        let notes: Vec<u8> = sent.iter().map(|(_, note)| *note).collect();
-        assert_eq!(notes, vec![60, 61, 62], "{sent:?}");
+        let stage = Stage::new(Some((0, 300)), None, vec![cue(0.2, let_go)]);
+        let sent = stage.play(&[0, 100, 400]);
+        assert_eq!(keys(&sent), vec![60, 61, 62], "{sent:?}");
     }
-
     /// Another section armed while one loops (no break): the audio plays
     /// the rest of the song up to the new section's end; so do the notes.
     #[test]
     fn notes_play_on_into_another_section_armed_while_one_loops() {
-        // A = 0-300ms, B = 400-600ms. A loops at 300ms; at 350ms B is
-        // armed. The song plays on from A's end (clock 600ms) through
-        // B, whose notes (400, 500) come at 700 and 800ms, and B goes
-        // round at 900ms (notes again at 900, 1000). Broken at 950ms;
-        // the note at 700ms in the song comes at 1200ms.
-        let sent = play_with_sections(&[0, 100, 400, 500, 700], (0, 300), |clock, active, brk| {
-            wait_until(&clock, 350);
-            *active.write() = Some(crate::player::SectionBounds {
-                name: "b".to_string(),
-                start_time: Duration::from_millis(400),
-                end_time: Duration::from_millis(600),
-            });
-            wait_until(&clock, 950);
-            brk.store(true, Ordering::Relaxed);
-            *active.write() = None;
-        });
-        let notes: Vec<u8> = sent.iter().map(|(_, note)| *note).collect();
-        assert_eq!(notes, vec![60, 61, 60, 61, 62, 63, 62, 63, 64], "{sent:?}");
+        let stage = Stage::new(
+            Some((0, 300)),
+            None,
+            vec![
+                cue(0.35, |control| {
+                    *control.active_section.write() = Some(crate::player::SectionBounds {
+                        name: "b".to_string(),
+                        start_time: Duration::from_millis(400),
+                        end_time: Duration::from_millis(600),
+                    })
+                }),
+                cue(0.95, let_go),
+            ],
+        );
+        let sent = stage.play(&[0, 100, 400, 500, 700]);
+        assert_eq!(
+            keys(&sent),
+            vec![60, 61, 60, 61, 62, 63, 62, 63, 64],
+            "{sent:?}"
+        );
     }
-
     #[test]
     fn normal_playback_sets_finished() {
         let midi = make_events(&[0, 0]);
@@ -3130,45 +3049,73 @@ mod run_playback_tests {
             // Generous for a loaded machine, whose threads can wake tens of
             // milliseconds late: the note's time itself (it was 26ms late)
             // is tested in virtual time, in
-            // notes_follow_a_jittery_audio_clock_running_slow_or_fast. The
-            // order cannot flake: the note waits for Start to have gone.
-            assert!(note >= start, "{rate}x: the note went before Start");
-            assert!(
-                note - start < Duration::from_millis(100),
-                "{rate}x: the note went {:?} after Start",
+            // notes_follow_a_jittery_audio_clock_running_slow_or_fast. Nor is
+            // the order asserted here: the note waits for Start only
+            // TRANSPORT_WAIT, so a beat clock thread woken later than that
+            // lets it go first. The order is tested in virtual time, in
+            // notes_wait_for_the_beat_clocks_start.
+            let apart = if note >= start {
                 note - start
+            } else {
+                start - note
+            };
+            assert!(
+                apart < Duration::from_millis(100),
+                "{rate}x: the note went {apart:?} from Start"
             );
         }
     }
 
-    /// A note due with the beat clock's Start goes out after it: the
-    /// notes wait for the beat clock to send it (here 8ms late).
+    /// Notes due before the beat clock's Start wait for it: sent 8ms after
+    /// they are due, every one goes out after it, the first at once. In
+    /// virtual time, where Start comes exactly when chosen: a thread
+    /// standing in for the beat clock could wake later than the wait lasts.
     #[test]
     fn notes_wait_for_the_beat_clocks_start() {
-        let transport = Arc::new(AtomicBool::new(false));
-        let set_at = Arc::new(parking_lot::Mutex::new(None));
-        let setter = thread::spawn({
-            let transport = transport.clone();
-            let set_at = set_at.clone();
-            move || {
-                // The notes are due 20ms in: Start comes 8ms after.
-                std::thread::sleep(Duration::from_millis(28));
-                *set_at.lock() = Some(std::time::Instant::now());
-                transport.store(true, Ordering::Release);
-            }
-        });
-        let callbacks = callbacks(1.0, 1024, 0.0, false, 0.0, 1.0);
-        let (_, sent) = play_on_audio(
-            callbacks,
-            1024,
-            &[0, 0, 5],
-            Some(transport),
+        let time = VirtualTime::new(&callbacks(1.0, 1024, 0.0, false, 0.0, 1.0), 1024);
+        let transport = AtomicBool::new(false);
+        let start = SetsAt {
+            time: &time,
+            audio: true,
+            at: 0.008,
+            flag: &transport,
+        };
+        let sent = play_streams_on(
+            &start,
+            &make_events(&[0, 0, 5]),
+            &AtomicBool::new(false),
             passes(&[], 0, 0),
+            Some(&transport),
         );
-        assert_eq!(sent.len(), 3);
-        setter.join().unwrap();
-        let set_at = set_at.lock().expect("never set");
-        assert!(sent.iter().all(|sent| *sent >= set_at));
+        assert_eq!(sent.len(), 3, "{sent:?}");
+        assert!(sent.iter().all(|(at, _)| *at >= 0.008), "{sent:?}");
+        assert!(sent[0].0 < 0.009, "{sent:?}");
+    }
+
+    /// A Start that never comes holds the notes back for the wait only:
+    /// they go out TRANSPORT_WAIT after they are due, not never.
+    #[test]
+    fn notes_go_without_a_start_that_never_comes() {
+        let time = VirtualTime::new(&callbacks(1.0, 1024, 0.0, false, 0.0, 1.0), 1024);
+        let transport = AtomicBool::new(false);
+        let never = SetsAt {
+            time: &time,
+            audio: true,
+            at: f64::INFINITY,
+            flag: &transport,
+        };
+        let sent = play_streams_on(
+            &never,
+            &make_events(&[0, 100]),
+            &AtomicBool::new(false),
+            passes(&[], 0, 0),
+            Some(&transport),
+        );
+        let wait = super::notes::TRANSPORT_WAIT.as_secs_f64();
+        assert_eq!(sent.len(), 2, "{sent:?}");
+        assert!((sent[0].0 - wait).abs() < 0.001, "{sent:?}");
+        // Only the first note waits: the next keeps its own time.
+        assert!((sent[1].0 - 0.1).abs() < 0.001, "{sent:?}");
     }
 
     /// The beat clock's sender says so once it has sent Start or

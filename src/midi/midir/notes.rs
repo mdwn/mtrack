@@ -630,6 +630,11 @@ impl NoteStream {
 /// `from + overlap`, its notes in time with the new stream's. Events of two
 /// streams due at the same moment go older stream first. Returns on cancel
 /// or loop break, or when the notes have run out and no more jumps can come.
+/// How long the first note due waits for the beat clock's Start before it
+/// goes anyway: a beat clock that never sends Start (or a thread that wakes
+/// later than this) does not hold the song's notes back.
+pub(super) const TRANSPORT_WAIT: Duration = Duration::from_millis(20);
+
 pub(super) fn play_streams(
     params: &NoteStreams<'_>,
     jumps: &mut crate::playsync::JumpCursor,
@@ -741,10 +746,9 @@ pub(super) fn play_streams(
             (Some((due, stream)), _) => {
                 if now >= due {
                     if let Some(started) = transport.take() {
-                        const TRANSPORT_WAIT: f64 = 0.02;
                         let waiting = params.time.wall();
                         while !started.load(Ordering::Acquire)
-                            && params.time.wall() - waiting < TRANSPORT_WAIT
+                            && params.time.wall() - waiting < TRANSPORT_WAIT.as_secs_f64()
                             && !params.cancel_handle.is_cancelled()
                         {
                             params.time.sleep(Duration::from_micros(500), false);

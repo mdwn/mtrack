@@ -47,11 +47,11 @@ Severity is the verifier's. `C` marks a finding whose fix changes a user contrac
 
 | Finding                                                                                                                                                                                                                    | Severity | Lens   | Status |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------ | ------ |
-| `build-env-tests-pass-without-running`: Nine mtrack-core midi_tempo tests read files from the developer's $HOME and report ok having run nothing anywhere else, and the eval ones assert nothing even when the files exist | medium   | tests  | open   |
-| `playback-beat-clock-start-test-claim`: A test comment says the note-before-Start ordering 'cannot flake', but the wait it relies on gives up after 20 ms                                                                  | low      | claims | open   |
-| `playback-section-loop-tests-wall-clock`: The section-loop MIDI tests still assert exact note sequences on the wall clock, with 120-220 ms of margin                                                                       | low      | tests  | open   |
-| `webui-smoke-suite-never-runs`: e2e/smoke holds nine specs no Playwright config runs, written against selectors the app no longer has                                                                                      | low      | tests  | open   |
-| `webui-vacuous-negative-assertions`: Several e2e tests check that nothing happened before the async work they guard could have happened, so they cannot fail                                                               | low      | tests  | open   |
+| `build-env-tests-pass-without-running`: Nine mtrack-core midi_tempo tests read files from the developer's $HOME and report ok having run nothing anywhere else, and the eval ones assert nothing even when the files exist | medium   | tests  | fixed  |
+| `playback-beat-clock-start-test-claim`: A test comment says the note-before-Start ordering 'cannot flake', but the wait it relies on gives up after 20 ms                                                                  | low      | claims | fixed  |
+| `playback-section-loop-tests-wall-clock`: The section-loop MIDI tests still assert exact note sequences on the wall clock, with 120-220 ms of margin                                                                       | low      | tests  | fixed  |
+| `webui-smoke-suite-never-runs`: e2e/smoke holds nine specs no Playwright config runs, written against selectors the app no longer has                                                                                      | low      | tests  | fixed  |
+| `webui-vacuous-negative-assertions`: Several e2e tests check that nothing happened before the async work they guard could have happened, so they cannot fail                                                               | low      | tests  | fixed  |
 
 ### The build is reproducible, CI compiles what ships, and pins live in one place (#838)
 
