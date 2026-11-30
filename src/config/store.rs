@@ -381,9 +381,7 @@ impl ConfigStore {
     /// [`DiskWrite::read_back`], and that forgets.
     fn persist(&self, config: &Player, profiles_before: &[String]) -> Result<(), ConfigError> {
         let Some(dir) = self.directory_profiles(config) else {
-            let yaml = to_yaml_string(config)
-                .map_err(|e| ConfigError::StoreSerialization(e.to_string()))?;
-            return staged_write(&self.path, &yaml).map_err(ConfigError::StoreIo);
+            return write_config(&self.path, config);
         };
 
         let profiles_after = serialized_profiles(config)?;
@@ -426,22 +424,21 @@ impl ConfigStore {
             self.warn_if_dropping_inline_profiles();
         }
         *main.profiles_mut() = None;
-        let yaml =
-            to_yaml_string(&main).map_err(|e| ConfigError::StoreSerialization(e.to_string()))?;
-        if crate::util::read_to_string(&self.path).ok().as_deref() != Some(yaml.as_str()) {
-            staged_write(&self.path, &yaml).map_err(ConfigError::StoreIo)?;
-        }
+        write_config(&self.path, &main)?;
 
         // In turn with the web UI's profile saves, which read a file to keep
         // what their editor does not send (#578).
         let _writing = crate::webui::api::profiles::PROFILE_WRITES
             .lock()
             .unwrap_or_else(|e| e.into_inner());
+        let profiles = config.profile_list().unwrap_or_default();
         for (index, (before, after)) in profiles_before.iter().zip(&profiles_after).enumerate() {
             if before == after {
                 continue;
             }
-            staged_write(&files[index], after).map_err(ConfigError::StoreIo)?;
+            if let Some(profile) = profiles.get(index) {
+                write_profile(&files[index], profile)?;
+            }
         }
 
         Ok(())
@@ -888,9 +885,7 @@ fn persist_gains_to_profile_file(
         })?;
         audio.set_track_gains(gains.clone());
 
-        let yaml =
-            to_yaml_string(&profile).map_err(|e| ConfigError::StoreSerialization(e.to_string()))?;
-        staged_write(path, &yaml).map_err(ConfigError::StoreIo)?;
+        write_profile(path, &profile)?;
         return Ok(());
     }
 
@@ -899,6 +894,38 @@ fn persist_gains_to_profile_file(
         dir.display(),
         hostname
     )))
+}
+
+/// The player's config at `path` brought to `value` by mtrack-core's
+/// operations, so only what differs is changed and the rest of the file, its
+/// comments and all, stays as written (decision 0402 of the hub); written new
+/// when there is no file that reads. Not written when nothing changed.
+fn write_config(path: &std::path::Path, value: &Player) -> Result<(), ConfigError> {
+    let old = crate::util::read_to_string(path).ok();
+    let text = old
+        .as_deref()
+        .and_then(|old| mtrack_core::edit::config::bring(old, value).ok())
+        .map_or_else(|| mtrack_core::edit::config::new_file(value), Ok)
+        .map_err(|e| ConfigError::StoreSerialization(e.to_string()))?;
+    if old.as_deref() == Some(text.as_str()) {
+        return Ok(());
+    }
+    staged_write(path, &text).map_err(ConfigError::StoreIo)
+}
+
+/// The profile file at `path` brought to `value`, as [`write_config`] brings
+/// the player's config.
+fn write_profile(path: &std::path::Path, value: &Profile) -> Result<(), ConfigError> {
+    let old = crate::util::read_to_string(path).ok();
+    let text = old
+        .as_deref()
+        .and_then(|old| mtrack_core::edit::profile::bring(old, value).ok())
+        .map_or_else(|| mtrack_core::edit::profile::new_file(value), Ok)
+        .map_err(|e| ConfigError::StoreSerialization(e.to_string()))?;
+    if old.as_deref() == Some(text.as_str()) {
+        return Ok(());
+    }
+    staged_write(path, &text).map_err(ConfigError::StoreIo)
 }
 
 #[cfg(test)]

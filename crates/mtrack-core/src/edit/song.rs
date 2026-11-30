@@ -375,7 +375,15 @@ pub fn checked(text: &str) -> Result<Song, Vec<String>> {
 /// out a song's new settings writes, so that nothing but these operations
 /// edits a song's file (decision 0402 of the hub). Refused when the song
 /// would not read with it.
-pub fn set(text: &str, key: &str, value: Option<serde_json::Value>) -> Result<String, OpError> {
+/// `written`, when given, is the part as the caller writes it, its key and
+/// all (`samples:` and what is under it), for a whole part: written so,
+/// in the order and spelling the caller keeps, and read back as `value`.
+pub fn set(
+    text: &str,
+    key: &str,
+    value: Option<serde_json::Value>,
+    written: Option<&str>,
+) -> Result<String, OpError> {
     let mut text = text.to_string();
     let from = read(&text)?;
     // The song as it would be: what its lists and slots are made.
@@ -465,8 +473,8 @@ pub fn set(text: &str, key: &str, value: Option<serde_json::Value>) -> Result<St
             .map_err(|_| OpError::NotASetting("song", format!("{other:?} is no part of a song")))?;
             ops.push(SongOp::SetPart {
                 part,
+                text: value.as_ref().and(written.map(str::to_string)),
                 value,
-                text: None,
                 before: None,
                 gap: None,
             });
@@ -505,7 +513,7 @@ pub fn bring(text: &str, to: &Song) -> Result<String, OpError> {
             Some(value) if value == default_of::<Song>(&want, key)? => None,
             value => value,
         };
-        text = set(&text, key, value)?;
+        text = set(&text, key, value, None)?;
     }
     if serde_json::to_value(read(&text)?).map_err(unwritable)? != want {
         return Err(OpError::NotAsMeant("song"));
@@ -528,6 +536,28 @@ fn default_of<T: Serialize + serde::de::DeserializeOwned>(
         .and_then(|read| serde_json::to_value(read).ok())
         .and_then(|read| read.get(key).cloned())
         .unwrap_or(serde_json::Value::Null))
+}
+
+/// A new file of a song that says `value`, as mtrack writes one: what a
+/// service that makes one where there was none writes. Refused when it does
+/// not read back as `value`.
+pub fn new_file(value: &Song) -> Result<String, OpError> {
+    let text = crate::util::to_yaml_string(value)
+        .map_err(|e| OpError::Unwritable("song", e.to_string()))?;
+    let text = text.strip_prefix("---\n").unwrap_or(&text).to_string();
+    let text = if text.ends_with('\n') {
+        text
+    } else {
+        format!("{text}\n")
+    };
+    let back = read(&text)?;
+    let unwritable = |e: serde_json::Error| OpError::Unwritable("song", e.to_string());
+    if serde_json::to_value(back).map_err(unwritable)?
+        != serde_json::to_value(value).map_err(unwritable)?
+    {
+        return Err(OpError::NotAsMeant("song"));
+    }
+    Ok(text)
 }
 
 /// `text` put as a song's whole file, as a text editor saves it: the text,
@@ -1453,6 +1483,7 @@ palette:
             SONG,
             "samples",
             Some(serde_json::json!({ "hit": { "file": "hit.wav" } })),
+            None,
         )
         .unwrap();
         assert!(
@@ -1461,11 +1492,20 @@ palette:
         );
         assert!(!edited.contains("fade_time_ms"), "{edited}");
         // Looping on, then back to the default: the key goes.
-        let looping = set(SONG, "loop_playback", Some(serde_json::json!(true))).unwrap();
+        let looping = set(SONG, "loop_playback", Some(serde_json::json!(true)), None).unwrap();
         let back = bring(&looping, &read(SONG).unwrap()).unwrap();
         assert_eq!(back, SONG);
         // A key that is no part of a song is refused.
-        assert!(set(SONG, "nonsense", Some(serde_json::json!(1))).is_err());
+        assert!(set(SONG, "nonsense", Some(serde_json::json!(1)), None).is_err());
+        // Written by the caller: kept as it writes it, a number a number.
+        let written = set(
+            SONG,
+            "samples",
+            Some(serde_json::json!({ "808": { "file": "808.wav" } })),
+            Some("samples:\n  808:\n    file: 808.wav\n"),
+        )
+        .unwrap();
+        assert!(written.contains("samples:\n  808:\n"), "{written}");
     }
 
     #[test]

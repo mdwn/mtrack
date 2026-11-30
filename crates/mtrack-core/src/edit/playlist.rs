@@ -263,6 +263,28 @@ pub fn bring(text: &str, to: &Playlist) -> Result<String, OpError> {
     Ok(text)
 }
 
+/// A new file of a playlist that says `value`, as mtrack writes one: what a
+/// service that makes one where there was none writes. Refused when it does
+/// not read back as `value`.
+pub fn new_file(value: &Playlist) -> Result<String, OpError> {
+    let text =
+        crate::util::to_yaml_string(value).map_err(|e| OpError::Unwritable(e.to_string()))?;
+    let text = text.strip_prefix("---\n").unwrap_or(&text).to_string();
+    let text = if text.ends_with('\n') {
+        text
+    } else {
+        format!("{text}\n")
+    };
+    let back = read(&text)?;
+    let unwritable = |e: serde_json::Error| OpError::Unwritable(e.to_string());
+    if serde_json::to_value(back).map_err(unwritable)?
+        != serde_json::to_value(value).map_err(unwritable)?
+    {
+        return Err(OpError::NotAsMeant);
+    }
+    Ok(text)
+}
+
 /// `text` put as a playlist's whole file, as a text editor saves it: the
 /// text, when the player would take it ([`checked`]), else what is wrong
 /// with it.

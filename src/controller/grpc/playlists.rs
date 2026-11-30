@@ -125,7 +125,7 @@ pub(super) async fn save(
     if let Err(response) = playlists::check_playlist(&playlist, player) {
         return Err(status_of(response).await);
     }
-    let yaml = match playlists::playlist_yaml(&playlist) {
+    let yaml = match playlists::playlist_yaml(&file, &playlist) {
         Ok(yaml) => yaml,
         Err(response) => return Err(status_of(response).await),
     };

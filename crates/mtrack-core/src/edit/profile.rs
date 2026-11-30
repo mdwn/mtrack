@@ -226,6 +226,28 @@ fn default_of(whole: &serde_json::Value, key: &str) -> serde_json::Value {
         .unwrap_or(serde_json::Value::Null)
 }
 
+/// A new file of a hardware profile that says `value`, as mtrack writes one: what a
+/// service that makes one where there was none writes. Refused when it does
+/// not read back as `value`.
+pub fn new_file(value: &Profile) -> Result<String, OpError> {
+    let text = crate::util::to_yaml_string(value)
+        .map_err(|e| OpError::Unwritable("profile", e.to_string()))?;
+    let text = text.strip_prefix("---\n").unwrap_or(&text).to_string();
+    let text = if text.ends_with('\n') {
+        text
+    } else {
+        format!("{text}\n")
+    };
+    let back = read(&text)?;
+    let unwritable = |e: serde_json::Error| OpError::Unwritable("profile", e.to_string());
+    if serde_json::to_value(back).map_err(unwritable)?
+        != serde_json::to_value(value).map_err(unwritable)?
+    {
+        return Err(OpError::NotAsMeant("profile"));
+    }
+    Ok(text)
+}
+
 /// `text` put as a hardware profile's whole file, as a text editor saves it: the text,
 /// when mtrack would take it ([`checked`]), else what is wrong with it.
 pub fn put(text: &str) -> Result<String, Vec<String>> {

@@ -822,13 +822,66 @@ fn apply(
     if map == before {
         return Ok(text.to_string());
     }
-    let mut out = String::new();
-    YamlEmitter::new(&mut out)
-        .dump(&Yaml::Hash(map))
-        .map_err(|e| Status::internal(format!("writing the song failed: {e}")))?;
-    let mut out = out.strip_prefix("---\n").unwrap_or(&out).to_string();
-    out.push('\n');
+    // Each key the request changed, set in the file by mtrack-core's song
+    // operations: the rest of the file, its comments and all, as written.
+    let mut out = text.to_string();
+    let mut keys: Vec<&Yaml> = before.keys().chain(map.keys()).collect();
+    keys.dedup();
+    let mut done = BTreeSet::new();
+    for written in keys {
+        let Some(name) = key_text(written) else {
+            continue;
+        };
+        if !done.insert(name.clone()) || before.get(written) == map.get(written) {
+            continue;
+        }
+        // The part as this file writes it (its keys' order, a number kept
+        // a number), for mtrack-core to put and read back.
+        let part = match map.get(written) {
+            Some(node) => {
+                let mut one = Hash::new();
+                one.insert(written.clone(), node.clone());
+                let mut block = String::new();
+                YamlEmitter::new(&mut block)
+                    .dump(&Yaml::Hash(one))
+                    .map_err(|e| Status::internal(format!("writing the song failed: {e}")))?;
+                Some(format!(
+                    "{}\n",
+                    block.strip_prefix("---\n").unwrap_or(&block).trim_end()
+                ))
+            }
+            None => None,
+        };
+        out = mtrack_core::edit::song::set(
+            &out,
+            &name,
+            map.get(written).map(yaml_to_json),
+            part.as_deref(),
+        )
+        .map_err(|e| Status::invalid_argument(e.to_string()))?;
+    }
     Ok(out)
+}
+
+/// A YAML node as JSON, which mtrack-core's operations take a value as.
+fn yaml_to_json(node: &Yaml) -> serde_json::Value {
+    match node {
+        Yaml::Real(r) => r
+            .parse::<f64>()
+            .ok()
+            .and_then(serde_json::Number::from_f64)
+            .map_or(serde_json::Value::Null, serde_json::Value::Number),
+        Yaml::Integer(i) => serde_json::Value::from(*i),
+        Yaml::String(s) => serde_json::Value::String(s.clone()),
+        Yaml::Boolean(b) => serde_json::Value::Bool(*b),
+        Yaml::Array(items) => serde_json::Value::Array(items.iter().map(yaml_to_json).collect()),
+        Yaml::Hash(map) => serde_json::Value::Object(
+            map.iter()
+                .filter_map(|(k, v)| Some((key_text(k)?, yaml_to_json(v))))
+                .collect(),
+        ),
+        _ => serde_json::Value::Null,
+    }
 }
 
 /// A sample's node with what `sample` sets that differs from `was` (its
