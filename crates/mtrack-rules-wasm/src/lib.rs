@@ -1066,6 +1066,13 @@ pub fn tempo_defaults() -> Result<Ts<wire_messages::PlaybackTempo>, JsError> {
     })
 }
 
+/// How far a MIDI file's beats may miss the click before the tempo editor
+/// warns (`MIDI_ALIGNMENT_WARN_MS`).
+#[wasm_bindgen]
+pub fn midi_alignment_warn_ms() -> f64 {
+    tempo::MIDI_ALIGNMENT_WARN_MS
+}
+
 /// The MIDI events a config can name, and each field's range: what the
 /// trigger editor offers and bounds its inputs by.
 #[wasm_bindgen]

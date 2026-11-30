@@ -1087,14 +1087,33 @@ mod tests {
         assert_eq!(seconds_to_tick(1.5, &events, 480), 1200);
     }
 
+    // ── Corpus checks ────────────────────────────────────────────────────────
+    //
+    // Against the author's backing tracks, which are not in the repository:
+    // ignored unless asked for (`cargo test -p mtrack-core -- --ignored`).
+    // They used to return early when the files were missing, and so passed
+    // having run nothing on every machine but one.
+
+    /// Where the backing tracks are.
+    fn corpus_root() -> std::path::PathBuf {
+        std::path::Path::new(&std::env::var("HOME").unwrap_or_default()).join("src/backing-tracks")
+    }
+
+    /// A file of the backing tracks, which must be there.
+    fn corpus(path: &str) -> std::path::PathBuf {
+        let path = corpus_root().join(path);
+        assert!(
+            path.exists(),
+            "{} not found: the corpus checks need the backing tracks",
+            path.display()
+        );
+        path
+    }
+
     #[test]
+    #[ignore = "corpus: needs the author's backing tracks in ~/src/backing-tracks; run with --ignored"]
     fn saxon_shore_midi() {
-        let midi_path = std::path::Path::new(&std::env::var("HOME").unwrap_or_default())
-            .join("src/backing-tracks/Isenmor/Saxon Shore/Saxon Shore.mid");
-        if !midi_path.exists() {
-            eprintln!("Skipping: MIDI not found");
-            return;
-        }
+        let midi_path = corpus("Isenmor/Saxon Shore/Saxon Shore.mid");
 
         let result = extract_tempo_from_midi(&midi_path, None).unwrap();
 
@@ -1123,17 +1142,8 @@ mod tests {
         click_filename: &str,
         click_channel: u16,
     ) {
-        let base = std::path::Path::new(&std::env::var("HOME").unwrap_or_default())
-            .join("src/backing-tracks")
-            .join(song_dir);
-
-        let midi_path = base.join(midi_filename);
-        let click_path = base.join(click_filename);
-
-        if !midi_path.exists() || !click_path.exists() {
-            eprintln!("Skipping {song_dir}: files not found");
-            return;
-        }
+        let midi_path = corpus(&format!("{song_dir}/{midi_filename}"));
+        let click_path = corpus(&format!("{song_dir}/{click_filename}"));
 
         // Step 1: Build the beat grid from the click track.
         let grid =
@@ -1155,6 +1165,10 @@ mod tests {
         // Step 2: Extract MIDI tempo WITH the beat grid (cross-correlation).
         let result =
             extract_tempo_from_midi(&midi_path, Some(&grid)).expect("MIDI extraction failed");
+        assert!(
+            result.alignment_rms_ms.is_some(),
+            "{song_dir}: given the click's grid, the MIDI's alignment is measured"
+        );
         eprintln!(
             "MIDI result: {} BPM, ts={}/{}, start_offset={:.4}s",
             result.bpm, result.time_signature[0], result.time_signature[1], result.start_seconds
@@ -1231,8 +1245,7 @@ mod tests {
         }
 
         if errors_ms.is_empty() {
-            eprintln!("No overlap between MIDI beats and click grid — cannot evaluate.");
-            return;
+            panic!("{song_dir}: no overlap between MIDI beats and click grid, nothing to evaluate");
         }
 
         let mean_err = errors_ms.iter().sum::<f64>() / errors_ms.len() as f64;
@@ -1300,6 +1313,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "corpus: needs the author's backing tracks in ~/src/backing-tracks; run with --ignored"]
     fn saxon_shore_beat_grid_alignment() {
         eval_midi_vs_click("Isenmor/Saxon Shore", "Saxon Shore.mid", "Click.flac", 0);
     }
@@ -1311,16 +1325,10 @@ mod tests {
     /// spacing in the lead-in region to reveal whether those clicks look
     /// like a count-in or actual song content.
     #[test]
+    #[ignore = "corpus: needs the author's backing tracks in ~/src/backing-tracks; run with --ignored"]
     fn saxon_shore_leadin_analysis() {
-        let base = std::path::Path::new(&std::env::var("HOME").unwrap_or_default())
-            .join("src/backing-tracks/Isenmor/Saxon Shore");
-        let midi_path = base.join("Saxon Shore.mid");
-        let click_path = base.join("Click.flac");
-
-        if !midi_path.exists() || !click_path.exists() {
-            eprintln!("Skipping: files not found");
-            return;
-        }
+        let midi_path = corpus("Isenmor/Saxon Shore/Saxon Shore.mid");
+        let click_path = corpus("Isenmor/Saxon Shore/Click.flac");
 
         let grid = crate::audio::click_analysis::analyze_click_track_default(&click_path, 0)
             .expect("click analysis failed");
@@ -1445,11 +1453,13 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "corpus: needs the author's backing tracks in ~/src/backing-tracks; run with --ignored"]
     fn sigurds_song_beat_grid_alignment() {
         eval_midi_vs_click("Isenmor/Sigurd's Song", "Midi.mid", "Click.flac", 0);
     }
 
     #[test]
+    #[ignore = "corpus: needs the author's backing tracks in ~/src/backing-tracks; run with --ignored"]
     fn operation_orcinianus_copia_beat_grid_alignment() {
         eval_midi_vs_click(
             "Recently Vacated Graves/Operation Orcinianus Copia",
@@ -1460,10 +1470,8 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "corpus: needs the author's backing tracks in ~/src/backing-tracks; run with --ignored"]
     fn alignment_rms_values() {
-        let base = std::path::Path::new(&std::env::var("HOME").unwrap_or_default())
-            .join("src/backing-tracks");
-
         let songs: &[(&str, &str, &str)] = &[
             ("Isenmor/Beornulf", "Beornulf.mid", "Click.flac"),
             ("Isenmor/Battle Scarred", "Battle Scarred.mid", "Click.flac"),
@@ -1482,12 +1490,8 @@ mod tests {
         eprintln!("\n{:<50} {:>14}  note", "Song", "alignment_rms_ms");
         eprintln!("{}", "-".repeat(72));
         for (dir, midi, click) in songs {
-            let midi_path = base.join(dir).join(midi);
-            let click_path = base.join(dir).join(click);
-            if !midi_path.exists() || !click_path.exists() {
-                eprintln!("{:<50} (skipped — files not found)", dir);
-                continue;
-            }
+            let midi_path = corpus(&format!("{dir}/{midi}"));
+            let click_path = corpus(&format!("{dir}/{click}"));
             let grid = crate::audio::click_analysis::analyze_click_track_default(&click_path, 0);
             let result = extract_tempo_from_midi(&midi_path, grid.as_ref());
             match result {
@@ -1498,7 +1502,13 @@ mod tests {
                         .unwrap_or_else(|| "       n/a".into());
                     let flag = t
                         .alignment_rms_ms
-                        .map(|v| if v > 15.0 { " ⚠ poor" } else { "" })
+                        .map(|v| {
+                            if v > crate::tempo::MIDI_ALIGNMENT_WARN_MS {
+                                " ⚠ poor"
+                            } else {
+                                ""
+                            }
+                        })
                         .unwrap_or("");
                     eprintln!("{:<50} {rms}{flag}", dir);
                 }
@@ -1508,6 +1518,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "corpus: needs the author's backing tracks in ~/src/backing-tracks; run with --ignored"]
     fn batch_beat_grid_alignment() {
         let songs: &[(&str, &str, &str)] = &[
             // Isenmor
@@ -1562,28 +1573,17 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "corpus: needs the author's backing tracks in ~/src/backing-tracks; run with --ignored"]
     fn sigurds_song_midi() {
-        let midi_path = std::path::Path::new(&std::env::var("HOME").unwrap_or_default())
-            .join("src/backing-tracks/Isenmor/Sigurd's Song/Sigurd's Song.mid");
-        if !midi_path.exists() {
-            // Try alternate name
-            let alt = std::path::Path::new(&std::env::var("HOME").unwrap_or_default())
-                .join("src/backing-tracks/Isenmor/Sigurd's Song/Midi.mid");
-            if !alt.exists() {
-                eprintln!("Skipping: MIDI not found");
-                return;
-            }
-            let result = extract_tempo_from_midi(&alt, None).unwrap();
-            eprintln!("Base: {} BPM, {:?}", result.bpm, result.time_signature);
-            for c in &result.changes {
-                eprintln!(
-                    "  m{}/{}  {} BPM  ts={}/{}",
-                    c.measure, c.beat, c.bpm, c.time_signature[0], c.time_signature[1]
-                );
-            }
-            assert_eq!(result.bpm, 120.0, "Base should be 120");
-            return;
-        }
+        // Its MIDI goes by either name.
+        let midi_path = ["Sigurd's Song.mid", "Midi.mid"]
+            .iter()
+            .map(|name| format!("Isenmor/Sigurd's Song/{name}"))
+            .find(|path| corpus_root().join(path).exists())
+            .map_or_else(
+                || corpus("Isenmor/Sigurd's Song/Midi.mid"),
+                |path| corpus(&path),
+            );
 
         let result = extract_tempo_from_midi(&midi_path, None).unwrap();
         eprintln!("Base: {} BPM, {:?}", result.bpm, result.time_signature);
@@ -1597,14 +1597,9 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "corpus: needs the author's backing tracks in ~/src/backing-tracks; run with --ignored"]
     fn operation_orcinianus_copia_midi() {
-        let midi_path = std::path::Path::new(&std::env::var("HOME").unwrap_or_default()).join(
-            "src/backing-tracks/Recently Vacated Graves/Operation Orcinianus Copia/automation.mid",
-        );
-        if !midi_path.exists() {
-            eprintln!("Skipping: MIDI not found");
-            return;
-        }
+        let midi_path = corpus("Recently Vacated Graves/Operation Orcinianus Copia/automation.mid");
 
         let result = extract_tempo_from_midi(&midi_path, None).unwrap();
 
