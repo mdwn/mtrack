@@ -35,14 +35,13 @@ jobs:
     - uses: dtolnay/rust-toolchain@stable
       with:
         targets: wasm32-unknown-unknown
-    - uses: taiki-e/install-action@v2
-      with:
-        tool: wasm-pack@0.15.1,wasm-bindgen@0.2.130
+    - name: Install wasm-pack and wasm-bindgen
+      run: ./scripts/install-wasm-tools.sh
     - name: Install wasm-opt
       run: ./scripts/install-binaryen.sh
     - uses: actions/setup-node@v7
       with:
-        node-version: '22'
+        node-version-file: .nvmrc
     - name: Cache node modules
       uses: actions/cache@v6
       with:
@@ -149,9 +148,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }},wasm32-unknown-unknown
-      - uses: taiki-e/install-action@v2
-        with:
-          tool: wasm-pack@0.15.1,wasm-bindgen@0.2.130
+      - name: Install wasm-pack and wasm-bindgen
+        run: ./scripts/install-wasm-tools.sh
       - name: Install wasm-opt
         run: ./scripts/install-binaryen.sh
       - uses: Swatinem/rust-cache@v2
@@ -159,7 +157,7 @@ jobs:
           shared-key: "release-${{ matrix.target }}"
       - uses: actions/setup-node@v7
         with:
-          node-version: '22'
+          node-version-file: .nvmrc
       - uses: actions/cache@v6
         with:
           path: src/webui/svelte/node_modules

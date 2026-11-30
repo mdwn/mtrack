@@ -134,7 +134,7 @@ jobs:
       - uses: actions/setup-node@v7
         if: env.SOURCE_BUILD == 'true'
         with:
-          node-version: '22'
+          node-version-file: mtrack/.nvmrc
       - name: Cache node modules
         if: env.SOURCE_BUILD == 'true'
         uses: actions/cache@v6
@@ -145,13 +145,11 @@ jobs:
       - uses: taiki-e/install-action@v2
         if: env.SOURCE_BUILD == 'true'
         with:
-          tool: cargo-deb,wasm-pack@0.15.1
-      # Not through install-action, which takes the glibc build: that needs a
-      # newer glibc than this runner has. The static one runs here.
-      - name: Install wasm-bindgen (source builds only)
+          tool: cargo-deb
+      - name: Install wasm-pack and wasm-bindgen (source builds only)
         if: env.SOURCE_BUILD == 'true'
         working-directory: mtrack
-        run: ./scripts/install-wasm-bindgen.sh
+        run: ./scripts/install-wasm-tools.sh
       - name: Install wasm-opt (source builds only)
         if: env.SOURCE_BUILD == 'true'
         run: ./mtrack/scripts/install-binaryen.sh

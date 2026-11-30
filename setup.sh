@@ -153,7 +153,7 @@ install_dev_deps() {
   # Node.js (needed for the frontend; buf and its plugin come with its npm
   # dependencies)
   if ! command -v node &>/dev/null; then
-    echo "Node.js not found. Please install Node.js 22+ (https://nodejs.org or via your package manager)."
+    echo "Node.js not found. Please install Node.js $(cat "$(dirname "$0")/.nvmrc")+ (https://nodejs.org or via your package manager)."
   else
     echo "Node.js $(node --version) found."
   fi
@@ -205,14 +205,7 @@ check_rust() {
   # binaryen's wasm-opt -- all pinned, so a build never fetches a binary of
   # its own choosing.
   rustup target add wasm32-unknown-unknown
-  if ! command -v wasm-pack &>/dev/null; then
-    echo "Installing wasm-pack..."
-    cargo install wasm-pack --version 0.15.1
-  fi
-  if ! wasm-bindgen --version 2>/dev/null | grep -q " 0\.2\.122$"; then
-    echo "Installing wasm-bindgen-cli 0.2.130..."
-    cargo install wasm-bindgen-cli --version 0.2.130
-  fi
+  (cd "$(dirname "$0")" && scripts/install-wasm-tools.sh)
   if ! command -v wasm-opt &>/dev/null; then
     "$(dirname "$0")/scripts/install-binaryen.sh"
   fi
