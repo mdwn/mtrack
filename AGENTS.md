@@ -214,9 +214,10 @@ a new lens turns up nothing new, not when you are tired of looking.
   two jobs gets split.
 - **Performance.** The target is a Raspberry Pi, not your machine. The audio
   callback does not allocate, lock, log synchronously or touch the disk; the
-  mixer (`src/audio/mixer.rs`) shows how: reused buffers, a lock-free log queue. Watch cost that grows
-  with a project's size (a long show, a big library): the `pest` `line_col`
-  ban in `clippy.toml` is what one quadratic call did (#788). `benches/` covers
+  mixer (`src/audio/mixer.rs`) shows how, with reused buffers and a lock-free
+  log queue. Watch cost that grows with a project's size (a long show, a big
+  library): the `pest` `line_col` ban in `clippy.toml` is what one quadratic
+  call did (#788). `benches/` covers
   the mixer and lighting evaluation; run them when you touch either.
 - **On stage.** mtrack runs unattended in front of an audience. What happens
   when a device disappears mid-song, a file is malformed, the network drops, or
