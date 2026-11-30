@@ -804,6 +804,35 @@ impl Player {
     }
 
     /// Returns a mutable reference to the profiles list.
+    /// Hides every MCP bearer token in it, top-level and in its profiles
+    /// ([`super::controller::HIDDEN_TOKEN`]), for serving it to a client.
+    pub fn hide_tokens(&mut self) {
+        super::controller::hide_tokens(self.controllers.iter_mut().flatten());
+        for profile in self.profiles.iter_mut().flatten() {
+            profile.hide_tokens();
+        }
+    }
+
+    /// Puts back the tokens a client returned hidden, from `current`: the
+    /// config before the write. Each list is restored from the same list in
+    /// `current` (the top-level one, the profile at the same index), so two
+    /// machines' MCP controllers keep their own tokens.
+    pub fn restore_tokens(&mut self, current: &Player) -> Result<(), String> {
+        use super::controller::restore_tokens;
+        restore_tokens(
+            self.controllers.iter_mut().flatten(),
+            current.controllers.iter().flatten(),
+        )?;
+        for (index, profile) in self.profiles.iter_mut().flatten().enumerate() {
+            let same = current.profiles.iter().flatten().nth(index);
+            restore_tokens(
+                profile.controllers_mut(),
+                same.into_iter().flat_map(|p| p.controllers()),
+            )?;
+        }
+        Ok(())
+    }
+
     pub fn profiles_mut(&mut self) -> &mut Option<Vec<Profile>> {
         &mut self.profiles
     }

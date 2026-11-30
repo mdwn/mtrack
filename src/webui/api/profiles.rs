@@ -297,12 +297,22 @@ pub(crate) async fn read(
     })
     .await?;
 
+    // Served with its MCP bearer tokens hidden, the text as the value: the
+    // file brought to the hidden profile, so its comments read as written.
+    // The version is the file's own, for the save that follows.
+    let version = content_version(raw.as_bytes());
+    let mut profile = profile;
+    profile.hide_tokens();
+    // Never the raw text: it holds the token.
+    let yaml = mtrack_core::edit::profile::bring(&raw, &profile)
+        .or_else(|_| mtrack_core::edit::profile::new_file(&profile))
+        .map_err(|e| ProfileFileError::Internal(format!("Failed to serialize profile: {e}")))?;
     let profile = serde_json::to_value(&profile)
         .map_err(|e| ProfileFileError::Internal(format!("Failed to serialize profile: {e}")))?;
     Ok(ProfileFile {
         profile,
-        version: content_version(raw.as_bytes()),
-        yaml: raw,
+        version,
+        yaml,
     })
 }
 
@@ -352,8 +362,13 @@ pub(crate) async fn save(
     // `null` removes one (#523). The existing file is read the way the
     // profile read does; a missing or unreadable one has nothing to keep.
     let existing = existing_profile(profiles_dir, filename).await;
-    let profile: Profile = Profile::from_update(existing.as_ref(), body)
+    let mut profile: Profile = Profile::from_update(existing.as_ref(), body)
         .map_err(|e| ProfileFileError::Invalid(format!("Invalid profile: {}", e)))?;
+    // A bearer token the read served hidden, sent back as served, keeps the
+    // file's.
+    profile
+        .restore_tokens(existing.as_ref())
+        .map_err(ProfileFileError::Invalid)?;
 
     if let Err(errors) = profile.validate() {
         return Err(ProfileFileError::Invalid(errors.join("; ")));

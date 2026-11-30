@@ -40,8 +40,20 @@ use crate::webui::config_io::staged_write;
 /// than re-serializing `config`, because `HashMap` iteration order is
 /// non-deterministic and a second serialization may produce different
 /// key ordering — breaking the checksum invariant.
+/// The config as YAML for serving to a client: an MCP controller's bearer
+/// token shown as [`mtrack_core::config::controller::HIDDEN_TOKEN`], since
+/// the config is read on unauthenticated surfaces. A write that sends the
+/// placeholder back keeps the stored token (see `mutate_inner`).
+pub fn outward_yaml(config: &Player) -> Result<String, ConfigError> {
+    let mut outward = config.clone();
+    outward.hide_tokens();
+    to_yaml_string(&outward).map_err(|e| ConfigError::StoreSerialization(e.to_string()))
+}
+
 pub struct ConfigSnapshot {
     pub config: Player,
+    /// The config as it is served to a client: its secrets hidden
+    /// ([`outward_yaml`]). The checksum is the whole config's.
     pub yaml: String,
     pub checksum: String,
 }
@@ -167,7 +179,7 @@ impl ConfigStore {
         let checksum = compute_checksum(&yaml);
         Ok(ConfigSnapshot {
             config: guard.clone(),
-            yaml,
+            yaml: outward_yaml(&guard)?,
             checksum,
         })
     }
@@ -234,7 +246,7 @@ impl ConfigStore {
         let yaml =
             to_yaml_string(&*guard).map_err(|e| ConfigError::StoreSerialization(e.to_string()))?;
         let checksum = compute_checksum(&yaml);
-        Ok((yaml, checksum))
+        Ok((outward_yaml(&guard)?, checksum))
     }
 
     /// Subscribes to change notifications.
@@ -321,6 +333,13 @@ impl ConfigStore {
             return Err(e);
         }
 
+        // A bearer token a client was served hidden, and sent back as it
+        // was served, keeps the token stored.
+        if let Err(e) = guard.restore_tokens(&rollback) {
+            *guard = rollback;
+            return Err(ConfigError::Validation(e));
+        }
+
         // Checked as the next start will check it. The running player took
         // a section on its own, so two MIDI controllers in one profile, say,
         // were written, applied, and then refused at the next load (#578).
@@ -347,7 +366,7 @@ impl ConfigStore {
 
         Ok(ConfigSnapshot {
             config: guard.clone(),
-            yaml: new_yaml,
+            yaml: outward_yaml(&guard)?,
             checksum: new_checksum,
         })
     }
@@ -1753,6 +1772,97 @@ profiles:
         let (yaml, _) = store.read_yaml().await.unwrap();
         assert!(!yaml.contains("9090"));
         drop(snap);
+    }
+
+    /// The MCP bearer token of the config's MCP controller, as stored.
+    async fn stored_token(store: &ConfigStore) -> Option<String> {
+        store
+            .read_config()
+            .await
+            .controllers()
+            .iter()
+            .find_map(|c| match c {
+                Controller::Mcp(mcp) => Some(mcp.bearer_token().map(str::to_string)),
+                _ => None,
+            })
+            .flatten()
+    }
+
+    #[tokio::test]
+    async fn a_bearer_token_is_served_hidden_and_kept_when_sent_back() {
+        use mtrack_core::config::controller::HIDDEN_TOKEN;
+        let yaml = format!(
+            "{}    controllers:\n      - kind: mcp\n        port: 43237\n        bearer_token: s3cret\n",
+            basic_yaml()
+        );
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.yaml");
+        std::fs::write(&path, &yaml).unwrap();
+        let store = ConfigStore::new(make_player(&yaml), path.clone());
+
+        // Served hidden, on every read; the checksum is the whole config's.
+        let (served, checksum) = store.read_yaml().await.unwrap();
+        assert!(!served.contains("s3cret"), "{served}");
+        assert!(served.contains(HIDDEN_TOKEN), "{served}");
+
+        // Sent back as served (the web UI saves what it read): kept.
+        let mcp = |token: Option<&str>| {
+            let mut controller = serde_json::json!({"kind": "mcp", "port": 43237});
+            if let Some(token) = token {
+                controller["bearer_token"] = token.into();
+            }
+            vec![serde_json::from_value::<Controller>(controller).unwrap()]
+        };
+        let snap = store
+            .update_controllers(mcp(Some(HIDDEN_TOKEN)), &checksum)
+            .await
+            .unwrap();
+        assert_eq!(stored_token(&store).await.as_deref(), Some("s3cret"));
+        assert!(
+            !snap.yaml.contains("s3cret"),
+            "a write's reply hides it too"
+        );
+        assert!(std::fs::read_to_string(&path).unwrap().contains("s3cret"));
+
+        // Left out: removed.
+        let snap = store
+            .update_controllers(mcp(None), &snap.checksum)
+            .await
+            .unwrap();
+        assert_eq!(stored_token(&store).await, None);
+
+        // The placeholder with no token stored to keep is refused, not saved.
+        let err = store
+            .update_controllers(mcp(Some(HIDDEN_TOKEN)), &snap.checksum)
+            .await
+            .unwrap_err();
+        assert!(err.to_string().contains("no token is stored"), "{err}");
+        assert_eq!(stored_token(&store).await, None);
+    }
+
+    #[test]
+    fn two_machines_tokens_on_one_port_stay_their_own() {
+        let yaml = "songs: songs\nprofiles:\n\
+            \x20 - hostname: a\n    controllers:\n      - kind: mcp\n        bearer_token: one\n\
+            \x20 - hostname: b\n    controllers:\n      - kind: mcp\n        bearer_token: two\n";
+        let current = make_player(yaml);
+        let mut served = current.clone();
+        served.hide_tokens();
+        let served_yaml = crate::util::to_yaml_string(&served).unwrap();
+        assert!(!served_yaml.contains("one") && !served_yaml.contains("two"));
+        // Sent back as served: each profile keeps its own.
+        served.restore_tokens(&current).unwrap();
+        let tokens: Vec<Option<String>> = served
+            .profiles_mut()
+            .iter()
+            .flatten()
+            .flat_map(|p| p.controllers())
+            .filter_map(|c| match c {
+                Controller::Mcp(mcp) => Some(mcp.bearer_token().map(str::to_string)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(tokens, vec![Some("one".into()), Some("two".into())]);
     }
 
     #[tokio::test]

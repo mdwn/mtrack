@@ -53,6 +53,10 @@ claude mcp add --transport http mtrack http://127.0.0.1:43237/mcp
 If a `bearer_token` is configured, supply it as an `Authorization: Bearer <token>` header in your
 client's MCP server settings.
 
+The token is not served back: wherever the config is read (gRPC `GetConfig`, the web UI, the MCP
+`get_config` tool), `bearer_token` reads `(hidden)`. Saving a config or profile with `(hidden)`
+there keeps the token; to change it, write the new token, and to remove it, take the key out.
+
 ## What it exposes
 
 ### Tools

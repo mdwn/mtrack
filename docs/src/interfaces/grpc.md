@@ -102,7 +102,7 @@ empty cell means the RPC is available to gRPC clients only.
 | `GetTrackGains` | Returns the gains of all output tracks, in dB. | |
 | `SetAmbientMode` | Sets the [ambient mode](../lighting/configuration.md#ambient-mode): `auto`, `on` or `off`, in any case. Another name is `INVALID_ARGUMENT`. Returns the ambient status after the change. | |
 | `CancelAutoPlay` | Calls off a song waiting to [auto play](../getting-started/playlists.md#auto-play), leaving the player stopped on it with ambient light up. `cancelled` is false when none was waiting. | |
-| `GetConfig` | Returns the current configuration as YAML with a checksum, which a write presents as its `expected_checksum`. Open while locked. A player with no config store answers `UNIMPLEMENTED`. | |
+| `GetConfig` | Returns the current configuration as YAML with a checksum, which a write presents as its `expected_checksum`. An MCP controller's `bearer_token` is shown as `(hidden)`, here and in every write's reply and `GetProfileFile`: a write that sends `(hidden)` back keeps the stored token, and one that leaves `bearer_token` out removes it. Open while locked. A player with no config store answers `UNIMPLEMENTED`. | |
 | `UpdateAudio` | Updates the audio configuration section. | |
 | `UpdateMidi` | Updates the MIDI configuration section. | |
 | `UpdateDmx` | Updates the DMX configuration section. | |

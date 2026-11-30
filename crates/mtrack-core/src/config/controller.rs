@@ -115,6 +115,94 @@ pub enum Controller {
     Osc(Box<OscController>),
 }
 
+/// What a config served to a client shows in place of an MCP controller's
+/// `bearer_token`: the token is a secret, and the config is read over
+/// unauthenticated surfaces (gRPC, the web UI). A write that brings this
+/// back keeps the token stored for the MCP controller on that port; one
+/// that leaves `bearer_token` out removes it.
+pub const HIDDEN_TOKEN: &str = "(hidden)";
+
+impl Controller {
+    /// Calls `f` on every MCP controller in it, those in a `multi` included.
+    fn each_mcp_mut(&mut self, f: &mut dyn FnMut(&mut McpController)) {
+        match self {
+            Controller::Mcp(mcp) => f(mcp),
+            Controller::Multi(controllers) => {
+                for controller in controllers.values_mut() {
+                    controller.each_mcp_mut(f);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Calls `f` on every MCP controller in it, those in a `multi` included.
+    fn each_mcp(&self, f: &mut dyn FnMut(&McpController)) {
+        match self {
+            Controller::Mcp(mcp) => f(mcp),
+            Controller::Multi(controllers) => {
+                for controller in controllers.values() {
+                    controller.each_mcp(f);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Replaces every MCP bearer token in `controllers` with [`HIDDEN_TOKEN`].
+pub fn hide_tokens<'a>(controllers: impl IntoIterator<Item = &'a mut Controller>) {
+    for controller in controllers {
+        controller.each_mcp_mut(&mut |mcp| {
+            if mcp.bearer_token.is_some() {
+                mcp.bearer_token = Some(HIDDEN_TOKEN.to_string());
+            }
+        });
+    }
+}
+
+/// Puts back, in `incoming`, each [`HIDDEN_TOKEN`] a client returned: the
+/// token `current` (the same list, before the write) stores for that MCP
+/// controller: the one on the same port, or else the one in the same place
+/// among the list's MCP controllers (its port may be what the write changes).
+/// One with no token stored to keep is refused, rather than saved as the
+/// token.
+pub fn restore_tokens<'a, 'b>(
+    incoming: impl IntoIterator<Item = &'a mut Controller>,
+    current: impl IntoIterator<Item = &'b Controller>,
+) -> Result<(), String> {
+    let mut stored: Vec<(u16, Option<String>)> = Vec::new();
+    for controller in current {
+        controller.each_mcp(&mut |mcp| stored.push((mcp.port(), mcp.bearer_token.clone())));
+    }
+    let mut missing = None;
+    let mut position = 0;
+    for controller in incoming {
+        controller.each_mcp_mut(&mut |mcp| {
+            if mcp.bearer_token.as_deref() == Some(HIDDEN_TOKEN) {
+                let port = mcp.port();
+                let token = stored
+                    .iter()
+                    .find(|(p, _)| *p == port)
+                    .or_else(|| stored.get(position))
+                    .and_then(|(_, token)| token.clone());
+                match token {
+                    Some(token) => mcp.bearer_token = Some(token),
+                    None => missing = Some(port),
+                }
+            }
+            position += 1;
+        });
+    }
+    match missing {
+        Some(port) => Err(format!(
+            "the MCP controller on port {port} has bearer_token \"{HIDDEN_TOKEN}\", but no \
+             token is stored for it to keep; give the token itself"
+        )),
+        None => Ok(()),
+    }
+}
+
 /// The kind of a [`Controller`], as its `kind` tag names it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, strum::VariantArray)]
 pub enum ControllerKind {
