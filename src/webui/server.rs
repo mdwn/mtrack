@@ -54,6 +54,9 @@ pub(crate) fn ui_build() -> Option<String> {
 pub struct WebConfig {
     pub port: u16,
     pub address: String,
+    /// Names besides the machine's own the web server answers to
+    /// (`--web-allowed-host`); see [`super::host_guard`].
+    pub allowed_hosts: Vec<String>,
 }
 
 impl Default for WebConfig {
@@ -61,6 +64,7 @@ impl Default for WebConfig {
         Self {
             port: 8080,
             address: "127.0.0.1".to_string(),
+            allowed_hosts: Vec::new(),
         }
     }
 }
@@ -146,13 +150,10 @@ impl Drop for WebUiHandle {
 /// web UI is how the lock is normally released (gRPC's and Bluetooth's
 /// `SetLock` aside), so a player left locked without one would refuse every
 /// gRPC and MCP config write for the whole run.
-pub async fn start_or_unlock(
-    webui_state: WebUiState,
-    address: String,
-    port: u16,
-) -> Option<WebUiHandle> {
+pub async fn start_or_unlock(webui_state: WebUiState, config: &WebConfig) -> Option<WebUiHandle> {
     let player = webui_state.player.clone();
-    match start(webui_state, address, port).await {
+    let allowed = super::host_guard::AllowedHosts::new(&config.allowed_hosts);
+    match start_with(webui_state, config.address.clone(), config.port, allowed).await {
         Ok(handle) => Some(handle),
         Err(e) => {
             tracing::warn!("Failed to start web UI: {}", e);
@@ -183,6 +184,22 @@ pub async fn start(
     address: String,
     port: u16,
 ) -> Result<WebUiHandle, Box<dyn std::error::Error + Send + Sync>> {
+    start_with(
+        webui_state,
+        address,
+        port,
+        super::host_guard::AllowedHosts::new(&[]),
+    )
+    .await
+}
+
+/// [`start`], answering to `allowed` names besides addresses.
+pub async fn start_with(
+    webui_state: WebUiState,
+    address: String,
+    port: u16,
+    allowed: super::host_guard::AllowedHosts,
+) -> Result<WebUiHandle, Box<dyn std::error::Error + Send + Sync>> {
     let (shutdown_tx, shutdown_rx) = tokio::sync::oneshot::channel::<()>();
 
     // Build the app router
@@ -204,7 +221,13 @@ pub async fn start(
         .route("/grpc.health.v1.Health/{method}", any(grpc_health_handler))
         .route("/", get(index_handler))
         .fallback(get(static_handler))
-        .with_state(webui_state);
+        .with_state(webui_state)
+        // Every route: only requests addressed to this player by a name of
+        // its own (DNS-rebinding protection, #842).
+        .layer(axum::middleware::from_fn_with_state(
+            allowed,
+            super::host_guard::guard,
+        ));
 
     let ip: std::net::IpAddr = match address.parse() {
         Ok(ip) => ip,
@@ -493,6 +516,31 @@ mod test {
         assert_eq!(resp.headers()["cache-control"], "no-cache");
         let body = resp.text().await.unwrap();
         assert!(body.contains("html"), "expected HTML response");
+    }
+
+    #[tokio::test]
+    async fn a_request_addressed_by_another_name_is_refused() {
+        // A DNS-rebinding page reaches the player under the attacker's
+        // name: the gRPC-Web route that unlocks it refuses that.
+        let (_handle, base_url, _dir) = start_test_server().await;
+        let client = reqwest::Client::new();
+        let refused = client
+            .post(format!("{base_url}/player.v1.PlayerService/SetLock"))
+            .header(reqwest::header::HOST, "attacker.example:8080")
+            .header("content-type", "application/grpc-web+proto")
+            .body(vec![0u8, 0, 0, 0, 0])
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(refused.status(), 403);
+        let body = refused.text().await.unwrap();
+        assert!(
+            body.contains("--web-allowed-host attacker.example"),
+            "{body}"
+        );
+        // By its address, it is served.
+        let served = client.get(&base_url).send().await.unwrap();
+        assert_eq!(served.status(), 200);
     }
 
     #[tokio::test]
@@ -1252,17 +1300,31 @@ mod test {
         let player = state.player.clone();
         assert!(player.is_locked());
         assert!(
-            start_or_unlock(state, "not-an-ip".to_string(), 0)
-                .await
-                .is_none()
+            start_or_unlock(
+                state,
+                &WebConfig {
+                    address: "not-an-ip".to_string(),
+                    port: 0,
+                    allowed_hosts: vec![]
+                }
+            )
+            .await
+            .is_none()
         );
         assert!(!player.is_locked());
 
         let (state, _dir) = test_webui_state();
         let player = state.player.clone();
-        let _handle = start_or_unlock(state, "127.0.0.1".to_string(), 0)
-            .await
-            .expect("server should start");
+        let _handle = start_or_unlock(
+            state,
+            &WebConfig {
+                address: "127.0.0.1".to_string(),
+                port: 0,
+                allowed_hosts: vec![],
+            },
+        )
+        .await
+        .expect("server should start");
         assert!(player.is_locked(), "a running web UI keeps the lock");
     }
 

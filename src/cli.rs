@@ -188,6 +188,11 @@ enum Commands {
         /// Bind address for the web UI and lighting simulator (default: 0.0.0.0).
         #[arg(long, default_value = "0.0.0.0")]
         web_address: String,
+        /// A name the web UI is reached by, besides an address, localhost and
+        /// the machine's hostname (`<hostname>.local` too). Repeat for more.
+        /// Other names are refused, against DNS rebinding.
+        #[arg(long = "web-allowed-host", value_name = "NAME")]
+        web_allowed_hosts: Vec<String>,
     },
     /// Plays the current song in the playlist.
     Play {
@@ -573,10 +578,12 @@ pub async fn run(tui_mode: bool) -> Result<(), Box<dyn Error>> {
             tui,
             web_port,
             web_address,
+            web_allowed_hosts,
         } => {
             let web_config = crate::webui::server::WebConfig {
                 port: web_port,
                 address: web_address,
+                allowed_hosts: web_allowed_hosts,
             };
             let effective_tui = tui_mode && tui;
             local::start(&path, playlist_path, web_config, effective_tui).await?
@@ -1184,6 +1191,7 @@ mod tests {
                     tui,
                     web_port,
                     web_address,
+                    ..
                 } => {
                     assert_eq!(path, "config.yaml");
                     assert!(playlist_path.is_none());
@@ -1216,6 +1224,7 @@ mod tests {
                     tui,
                     web_port,
                     web_address,
+                    ..
                 } => {
                     assert_eq!(path, "config.yaml");
                     assert_eq!(playlist_path.as_deref(), Some("playlist.yaml"));

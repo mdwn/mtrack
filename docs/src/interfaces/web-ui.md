@@ -10,6 +10,16 @@ Use `--web-port` and `--web-address` to customize:
 $ mtrack start /path/to/project --web-port 8081 --web-address 127.0.0.1
 ```
 
+The web UI answers to the player's IP addresses, `localhost`, and the machine's hostname
+(`<hostname>.local` too). A request addressed by any other name is refused with `403`: that is
+what keeps a web page on another site from reaching the player through DNS rebinding. If you
+reach the player by a name of your own (an entry in the venue's DNS, say), allow it, once for
+each name:
+
+```
+$ mtrack start /path/to/project --web-allowed-host mtrack.stage.lan
+```
+
 The UI is fully responsive — desktop layout above 720px, phone layout (slide-in drawer + sticky
 mini-player) below — and supports both light and dark themes. Click the sun / moon button in
 the top nav to cycle through **system → light → dark → system**; the choice is persisted to
