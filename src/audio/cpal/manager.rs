@@ -73,16 +73,7 @@ impl fmt::Display for OutputManager {
 impl Drop for OutputManager {
     fn drop(&mut self) {
         // Stop all active sources when the output manager is dropped
-        let active_sources_arc = self.mixer.get_active_sources();
-        let active_sources = active_sources_arc.read();
-        let source_ids: Vec<u64> = active_sources
-            .iter()
-            .map(|source| {
-                let source_guard = source.lock();
-                source_guard.id
-            })
-            .collect();
-        drop(active_sources); // Release the read lock
+        let source_ids = self.mixer.source_ids();
         if !source_ids.is_empty() {
             self.mixer.remove_sources(&source_ids);
         }
@@ -125,10 +116,8 @@ impl OutputManager {
     /// Adds a new audio source to be played. The allocation-heavy preparation
     /// (channel-mapping precompute) happens here on the caller's thread; the
     /// audio callback receives a ready-to-insert source and only pushes it.
-    pub(super) fn add_source(&self, mut source: MixerActiveSource) -> Result<(), Box<dyn Error>> {
-        self.mixer.prepare_source(&mut source);
-        self.source_tx
-            .send(std::sync::Arc::new(parking_lot::Mutex::new(source)))?;
+    pub(super) fn add_source(&self, source: MixerActiveSource) -> Result<(), Box<dyn Error>> {
+        self.source_tx.send(self.mixer.prepared(source))?;
         Ok(())
     }
 
@@ -136,10 +125,8 @@ impl OutputManager {
     /// in place once this returns, for a loop's next pass or time round
     /// scheduled under the playback's jump gate, so a loop break that takes
     /// the gate next fades it with the rest.
-    pub(super) fn add_source_now(&self, mut source: MixerActiveSource) {
-        self.mixer.prepare_source(&mut source);
-        self.mixer
-            .push_prepared(std::sync::Arc::new(parking_lot::Mutex::new(source)));
+    pub(super) fn add_source_now(&self, source: MixerActiveSource) {
+        self.mixer.push_prepared(self.mixer.prepared(source));
     }
 
     /// Starts the output thread that creates and manages the audio stream.

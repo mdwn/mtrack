@@ -164,6 +164,7 @@ tonic-web = "0.14"
 tracing.workspace = true
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 crossbeam-channel = "0.5.17"
+crossbeam-queue.workspace = true
 arc-swap = "1.9.5"
 thread-priority = "3.1"
 parking_lot.workspace = true

@@ -1943,11 +1943,7 @@ impl AudioDevice for Device {
 
         // If there are already sources in the mixer (fading out from a previous
         // song), apply a fade-in envelope to the new sources for a smooth crossfade.
-        let has_existing_sources = {
-            let sources = self.output_manager.mixer.get_active_sources();
-            let guard = sources.read();
-            !guard.is_empty()
-        };
+        let has_existing_sources = self.output_manager.mixer.has_sources();
         // Create sources and track their finish flags (no locks needed for monitoring)
         let mut source_finish_flags = Vec::new();
 
