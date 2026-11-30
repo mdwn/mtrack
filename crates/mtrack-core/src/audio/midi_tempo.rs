@@ -107,6 +107,43 @@ fn bpm_of(micros_per_beat: u32) -> f64 {
     (60_000_000.0 / micros_per_beat as f64).round()
 }
 
+/// Where a song's guessed tempo came from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GuessSource {
+    /// Its MIDI file's tempo and time signature events, aligned to its click.
+    Midi,
+    /// Its click track's beat grid.
+    BeatGrid,
+}
+
+/// Why no tempo could be guessed for a song.
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum GuessError {
+    #[error("the song has no MIDI file or beat grid")]
+    Nothing,
+    #[error("the beat grid has too few beats to estimate a tempo")]
+    TooFewBeats,
+}
+
+/// A tempo map guessed for `song`, and from what: its MIDI file's tempo
+/// events first, authoritative, aligned to its click track's beat grid;
+/// else the beat grid's own tempo map. Only a guess: setting the song's
+/// `tempo:` to it is an edit of its own (`edit::song`'s `set_tempo`).
+pub fn guess_for_song(
+    song: &crate::songs::Song,
+) -> Result<(GuessSource, GuessedTempo), GuessError> {
+    if let Some(midi_playback) = song.midi_playback() {
+        if let Some(guessed) = extract_tempo_from_midi(midi_playback.file_path(), song.beat_grid())
+        {
+            return Ok((GuessSource::Midi, guessed));
+        }
+    }
+    let grid = song.beat_grid().ok_or(GuessError::Nothing)?;
+    grid.to_tempo_map()
+        .map(|map| (GuessSource::BeatGrid, GuessedTempo::from_tempo_map(&map)))
+        .ok_or(GuessError::TooFewBeats)
+}
+
 /// Extract a tempo map from a MIDI file.
 ///
 /// When a beat grid is provided, cross-correlates the MIDI's predicted beat
