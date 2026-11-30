@@ -687,6 +687,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   an upload, an MVR import or a project pulled from the hub. A fixture draws at most 16,384 nodes
   now, and says so in its warnings past that.
 
+- **A `.light`, `.fixture` or `.venue` file nested thousands deep is refused, not fatal**: steps
+  or blocks nested past what the parser's stack could hold overflowed it and aborted the whole
+  player, from an upload, a save or a project pulled from the hub. The file is now refused with an
+  error ("stack limit reached"), as any other file that does not parse, and nesting a real show
+  uses still reads.
+
+- **A song whose tempo starts too late for a time is an error in that song**: a `tempo.start`
+  of more seconds than a time can hold (`1e20`) panicked while the song loaded, which took down
+  the whole song library's load and any save that checked the song. It is now that song's error,
+  saying the start is longer than any song, and the other songs load.
+
+- **An MVR's embedded GDTFs are held to a budget together**: inspecting or importing an MVR read
+  each embedded GDTF (up to 256 MB each, decompressed) and kept them all, those that failed to
+  parse too, so a small archive of highly compressible entries could exhaust a Pi's memory. They
+  may come to at most 512 MB together now, the size of the largest MVR accepted; an MVR whose
+  GDTFs come to more is refused with an error saying so. The bytes of one that does not parse are
+  let go.
+
+- **The MVR view finds a mesh whose name the archive stored in another encoding**: an archive
+  that stores a non-ASCII name ("Bühne.glb") without the UTF-8 flag lists it as cp437
+  ("B├╝hne.glb"). The import's scenery already found such a mesh by its ASCII letters and digits;
+  the venue view's deck bounds now find it the same way, through the one rule both share. The view
+  also reads a mesh many objects use once, rather than once per object, and a scene that refers to
+  meshes many times over no longer scans the archive for each reference: 100,000 references took
+  23 seconds to resolve on a desktop, and take a fraction of one now.
+
 - **An MVR's fixture specs and modes keep their escaped characters**: a GDTF file name or mode
   written with `&amp;`, `&lt;` or a character reference (as an MVR writer escapes `&`) lost the
   character on import, so "8 &amp; RGB" read as "8  RGB" and matched no mode of the GDTF. They read
