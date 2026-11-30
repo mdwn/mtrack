@@ -2860,32 +2860,54 @@ mod sample_source_tests {
         }
     }
 
+    /// Every sample of a buffered source over `pool`, read as the mixer
+    /// does: until it says it is done.
+    fn drain_buffered(pool: &Arc<BufferFillPool>, samples: &[f32]) -> Vec<f32> {
+        let memory = MemorySampleSource::new(samples.to_vec(), 1, 44100);
+        let inner: Box<dyn ChannelMappedSampleSource + Send + Sync> = Box::new(
+            ChannelMappedSource::new(Box::new(memory), vec![vec!["M".into()]], 1),
+        );
+        let mut buffered = BufferedSampleSource::new(inner, pool.clone(), 8);
+        let mut out = Vec::new();
+        let mut batch = [0.0f32; 16];
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        loop {
+            let frames = buffered.read_frames(&mut batch, 16).unwrap();
+            out.extend_from_slice(&batch[..frames]);
+            if frames == 0 {
+                if buffered.is_exhausted() == Some(true) {
+                    return out;
+                }
+                assert!(std::time::Instant::now() < deadline, "never refilled");
+                std::thread::sleep(std::time::Duration::from_millis(1));
+            }
+        }
+    }
+
     #[test]
     fn test_buffer_fill_pool_creation() {
-        // 0 threads should be clamped to 1
-        let pool = BufferFillPool::new(0).unwrap();
-        // Just verify it can spawn work
-        let (tx, rx) = std::sync::mpsc::channel();
-        pool.spawn(move || {
-            tx.send(42).unwrap();
-        });
-        assert_eq!(rx.recv().unwrap(), 42);
+        // 0 threads is clamped to 1, which fills a source's refills.
+        let pool = Arc::new(BufferFillPool::new(0).unwrap());
+        let samples: Vec<f32> = (0..500).map(|i| i as f32).collect();
+        assert_eq!(drain_buffered(&pool, &samples), samples);
     }
 
     #[test]
     fn test_buffer_fill_pool_multiple_threads() {
-        let pool = BufferFillPool::new(4).unwrap();
-        let (tx, rx) = std::sync::mpsc::channel();
-        for i in 0..8 {
-            let tx = tx.clone();
-            pool.spawn(move || {
-                tx.send(i).unwrap();
-            });
+        // Eight sources share four workers, each refilled to its end.
+        let pool = Arc::new(BufferFillPool::new(4).unwrap());
+        let readers: Vec<_> = (0..8)
+            .map(|n| {
+                let pool = pool.clone();
+                std::thread::spawn(move || {
+                    let samples: Vec<f32> = (0..400).map(|i| (n * 1000 + i) as f32).collect();
+                    assert_eq!(drain_buffered(&pool, &samples), samples);
+                })
+            })
+            .collect();
+        for reader in readers {
+            reader.join().unwrap();
         }
-        drop(tx);
-        let mut results: Vec<_> = rx.iter().collect();
-        results.sort();
-        assert_eq!(results, (0..8).collect::<Vec<_>>());
     }
 
     // -----------------------------------------------------------------
