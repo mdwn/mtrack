@@ -13,7 +13,7 @@
 //
 //! A playlist's operations: an entry (a song, with its transitions, auto
 //! play, ambient light and palette in the playlist) put in, changed, moved
-//! or taken out.
+//! or taken out; and the playlist's own ambient light set.
 //!
 //! Each works on the text of a playlist's file and changes only the entry it
 //! is about: the rest of the file, its comments, its order and its spacing,
@@ -29,9 +29,12 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::config::ambient::PlaylistAmbient;
 use crate::config::{Playlist, PlaylistEntry};
 
-use super::yaml::{blocks, insert_entry, item_text, put_block, remove_entry, replace_entry, Kind};
+use super::yaml::{
+    blocks, insert_entry, item_text, put_block, remove_entry, replace_entry, set_part, yaml, Kind,
+};
 use super::Operation;
 
 /// The playlist's operations, by name.
@@ -52,10 +55,17 @@ pub const OPERATIONS: &[Operation] = &[
         name: "playlist.move_entry",
         area: "playlist",
     },
+    Operation {
+        name: "playlist.set_ambient",
+        area: "playlist",
+    },
 ];
 
 /// The part of a playlist's file its entries are.
 const SONGS: &str = "songs";
+
+/// The part of a playlist's file its own ambient light is.
+const AMBIENT: &str = "ambient";
 
 /// One edit of a playlist's file.
 ///
@@ -102,6 +112,17 @@ pub enum PlaylistOp {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         was: Option<String>,
     },
+    /// The playlist's own `ambient:`: `false` for none between its songs, a
+    /// map of settings over the player's, or none written (`null`), when the
+    /// player's is played. `text` and `before`, an inverse's, put it back as
+    /// it was written and where it was, as a song's tempo map is put back.
+    SetAmbient {
+        ambient: Option<PlaylistAmbient>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        text: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        before: Option<String>,
+    },
 }
 
 impl PlaylistOp {
@@ -112,6 +133,7 @@ impl PlaylistOp {
             PlaylistOp::RemoveEntry { .. } => "playlist.remove_entry",
             PlaylistOp::ReplaceEntry { .. } => "playlist.replace_entry",
             PlaylistOp::MoveEntry { .. } => "playlist.move_entry",
+            PlaylistOp::SetAmbient { .. } => "playlist.set_ambient",
         }
     }
 
@@ -121,6 +143,7 @@ impl PlaylistOp {
             | PlaylistOp::RemoveEntry { was, .. }
             | PlaylistOp::ReplaceEntry { was, .. }
             | PlaylistOp::MoveEntry { was, .. } => was.as_deref(),
+            PlaylistOp::SetAmbient { .. } => None,
         }
     }
 
@@ -130,6 +153,8 @@ impl PlaylistOp {
             | PlaylistOp::RemoveEntry { was, .. }
             | PlaylistOp::ReplaceEntry { was, .. }
             | PlaylistOp::MoveEntry { was, .. } => *was = Some(block),
+            // Put back whole, `text`, where it was, `before`.
+            PlaylistOp::SetAmbient { .. } => {}
         }
     }
 }
@@ -311,6 +336,26 @@ fn edit(text: &str, playlist: &Playlist, op: &PlaylistOp) -> Result<(String, Pla
                 was: None,
             }
         }
+        PlaylistOp::SetAmbient {
+            ambient,
+            text: given,
+            before,
+        } => {
+            let block = match (ambient, given) {
+                (None, _) => None,
+                (Some(_), Some(given)) => Some(given.clone()),
+                (Some(ambient), None) => Some(
+                    yaml(&std::collections::BTreeMap::from([(AMBIENT, ambient)]))
+                        .map_err(OpError::Unwritable)?,
+                ),
+            };
+            let (old, next) = set_part(&mut edited, AMBIENT, block, before.as_deref());
+            PlaylistOp::SetAmbient {
+                ambient: playlist.ambient().cloned(),
+                text: old,
+                before: next,
+            }
+        }
         PlaylistOp::MoveEntry { from, to, was } => {
             if *from >= list.len() {
                 return Err(OpError::NoEntry(*from));
@@ -335,8 +380,8 @@ fn edit(text: &str, playlist: &Playlist, op: &PlaylistOp) -> Result<(String, Pla
             }
         }
     };
-    // The file reads back as the playlist meant: its entries as the
-    // operation says, and the rest as it was.
+    // The file reads back as the playlist meant: its entries and its
+    // ambient light as the operation says, and the rest as it was.
     let mut want =
         serde_json::to_value(playlist).map_err(|e| OpError::Unwritable(e.to_string()))?;
     if let Some(fields) = want.as_object_mut() {
@@ -344,6 +389,16 @@ fn edit(text: &str, playlist: &Playlist, op: &PlaylistOp) -> Result<(String, Pla
             SONGS.to_string(),
             serde_json::to_value(&list).map_err(|e| OpError::Unwritable(e.to_string()))?,
         );
+        if let PlaylistOp::SetAmbient { ambient, .. } = op {
+            match ambient {
+                Some(ambient) => fields.insert(
+                    AMBIENT.to_string(),
+                    serde_json::to_value(ambient)
+                        .map_err(|e| OpError::Unwritable(e.to_string()))?,
+                ),
+                None => fields.remove(AMBIENT),
+            };
+        }
     }
     let got = read(&edited)
         .ok()
@@ -612,6 +667,59 @@ songs:
             },
         );
         assert_eq!(names(&edited), ["B", "A"]);
+    }
+
+    #[test]
+    fn its_ambient_light_is_set_turned_off_and_taken_back_where_it_was() {
+        use crate::config::ambient::Ambient;
+        let on: Ambient = serde_json::from_value(serde_json::json!({
+            "show": "lighting/house.light", "fade_in": "6s"
+        }))
+        .unwrap();
+        // Put in where there was none, then off, then none: as it was.
+        let edited = local(
+            SET,
+            PlaylistOp::SetAmbient {
+                ambient: Some(PlaylistAmbient::On(on.clone())),
+                text: None,
+                before: None,
+            },
+        );
+        assert_eq!(
+            read(&edited).unwrap().ambient(),
+            Some(&PlaylistAmbient::On(on))
+        );
+        assert!(edited.starts_with(SET));
+        let off = local(
+            &edited,
+            PlaylistOp::SetAmbient {
+                ambient: Some(PlaylistAmbient::Off),
+                text: None,
+                before: None,
+            },
+        );
+        assert!(off.contains("ambient: false"), "{off}");
+        let none = local(
+            &off,
+            PlaylistOp::SetAmbient {
+                ambient: None,
+                text: None,
+                before: None,
+            },
+        );
+        assert_eq!(none, SET);
+        // Written above the songs with a comment: taken out with it, and
+        // put back there.
+        let above = "kind: playlist\n# Between songs.\nambient:\n  fade_in: 2s\nsongs:\n  - A\n";
+        let gone = local(
+            above,
+            PlaylistOp::SetAmbient {
+                ambient: None,
+                text: None,
+                before: None,
+            },
+        );
+        assert_eq!(gone, "kind: playlist\nsongs:\n  - A\n");
     }
 
     #[test]

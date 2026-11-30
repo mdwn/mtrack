@@ -37,8 +37,8 @@ use serde::{Deserialize, Serialize};
 use crate::config::{Section, Song, TempoConfig};
 
 use super::yaml::{
-    blanks_after, blocks, comments_above, entries, indented, insert_entry, item_text, put_block,
-    remove_entry, replace_entry, top_key, yaml, Kind,
+    blocks, entries, indented, insert_entry, item_text, put_block, remove_entry, replace_entry,
+    set_part, top_key, yaml, Kind,
 };
 use super::Operation;
 
@@ -357,53 +357,12 @@ fn edit(text: &str, song: &Song, op: &SongOp) -> Result<(String, SongOp), OpErro
             text: given,
             before,
         } => {
-            let found = blocks(&edited);
-            let at = found.iter().position(|b| b.key == key);
-            let (old_text, next);
-            match (tempo, at) {
-                (None, Some(i)) => {
-                    // Taken out with the comments written just above it and
-                    // the blank lines after it, which come back with it,
-                    // before the part of the file after it.
-                    let start = comments_above(&edited, found[i].span.start);
-                    let end = blanks_after(&edited, found[i].span.end);
-                    old_text = Some(edited[start..end].to_string());
-                    next = found.get(i + 1).map(|b| b.key.clone());
-                    edited = format!("{}{}", &edited[..start], &edited[end..]);
-                }
-                (None, None) => (old_text, next) = (None, None),
-                (Some(tempo), Some(i)) => {
-                    let span = found[i].span.clone();
-                    old_text = Some(edited[span.clone()].to_string());
-                    next = None;
-                    let mut block = match given {
-                        Some(given) => given.clone(),
-                        None => block_text(key, tempo)?,
-                    };
-                    if !block.ends_with('\n') {
-                        block.push('\n');
-                    }
-                    edited.replace_range(span, &block);
-                }
-                (Some(tempo), None) => {
-                    (old_text, next) = (None, None);
-                    let block = match given {
-                        Some(given) => given.clone(),
-                        None => block_text(key, tempo)?,
-                    };
-                    // Before the part `before` names, its comments above it;
-                    // or after the file's last part, before any comments
-                    // the file ends with.
-                    let place = match before
-                        .as_deref()
-                        .and_then(|name| found.iter().find(|b| b.key == name))
-                    {
-                        Some(b) => comments_above(&edited, b.span.start),
-                        None => found.last().map_or(edited.len(), |b| b.span.end),
-                    };
-                    edited.insert_str(place, &block);
-                }
-            }
+            let block = match (tempo, given) {
+                (None, _) => None,
+                (Some(_), Some(given)) => Some(given.clone()),
+                (Some(tempo), None) => Some(block_text(key, tempo)?),
+            };
+            let (old_text, next) = set_part(&mut edited, key, block, before.as_deref());
             (
                 serde_json::to_value(tempo),
                 SongOp::SetTempo {
