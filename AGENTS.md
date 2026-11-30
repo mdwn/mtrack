@@ -1,0 +1,190 @@
+# AGENTS.md
+
+The working agreement for any AI agent in this repository. Read it before you
+change anything. `CLAUDE.md` holds nothing but an import of this file, so every
+tool reads the same text and the two cannot disagree.
+
+It is short on purpose. Most of it is a stance, and the stance is the part to
+take seriously: an agent left to its defaults is conservative in exactly the
+places this project wants it bold, and bold where it wants it careful.
+
+## What mtrack is
+
+A multitrack audio, MIDI and DMX lighting player for live performance, built
+to run unattended on small machines like a Raspberry Pi. The `README.md` has
+the features; the user documentation is the mdBook under `docs/src/`.
+
+| Where                       | What                                                                                                                |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `src/`                      | The player: audio, MIDI, DMX, lighting engine, web UI server, CLI, TUI, the rig's side of the hub                   |
+| `src/webui/svelte/`         | The web UI (Svelte)                                                                                                 |
+| `src/proto/`                | The gRPC protocol (`player/v1`) and the Bluetooth protocol (`ble/v1`)                                               |
+| `crates/mtrack-core/`       | Reading and checking a project with no hardware: config, songs, lighting, edit operations. Released with the player |
+| `crates/mtrack-rules-wasm/` | The player's rules compiled to WebAssembly for the web UI, from the player's own sources through `#[path]` includes |
+| `app/`                      | The phone app (Flutter)                                                                                             |
+| `harness/`                  | The hardware end-to-end suite; `harness/FINDINGS.md` records what it found                                          |
+| `design/`                   | Design docs, one per feature: the _why_ behind the code                                                             |
+| `packaging/`                | The Debian package and the Raspberry Pi image; their tests are under `tests/`                                       |
+
+`mtrack-core` has a consumer outside this repository: the Nonchord hub links it.
+Changing its API is allowed (see below), but say in the PR that the hub will
+have to follow.
+
+## How we work
+
+Three principles. Everything else in this file serves one of them.
+
+### 1. The code reflects what we know now
+
+The code should look the way we would write it today, knowing what we know
+today, not the way it happened to be written the first time.
+
+- **Duplicated knowledge is a defect.** When one fact (a default, a rule, a
+  format, a list of valid values) lives in two places, they will drift, and one
+  of them will be wrong. Find the one place it belongs and derive the rest from
+  it. Similar-looking code is a reason to ask whether it is the same knowledge;
+  if it is, merge it. If the two only look alike today and will change for
+  different reasons, leave them apart: a merged function full of flags is worse
+  than two copies. Docs count: `src/docs_tests.rs` holds the docs' tables to
+  the constants they restate, and the rules crate compiles the player's sources
+  rather than copying them. Do the same when you add something like it.
+- **"It is already like this" is not a reason to keep it.** But understand
+  _why_ it is like this before you change it: read `git log`/`git blame`, the
+  `design/` doc, the CHANGELOG entry, the comment above it. The comments in this
+  codebase usually say why. Then change it if the reason no longer holds. What
+  you may not do is change it without having looked, or keep it without having
+  a reason.
+- **Refactor freely.** A refactor is cheap here because the tests catch what it
+  breaks. That holds only where tests exist: if the area you are reshaping is
+  not covered, write the tests first, against the current behaviour, then
+  refactor. Don't add an abstraction for a second caller that does not exist
+  yet.
+
+### 2. Deliver the whole thing
+
+- **A PR is as big as the feature needs.** Don't split work into small PRs to
+  keep each one tidy. A PR delivers a feature, or a fix, completely: the code,
+  its tests, its docs, its CHANGELOG entry, and whatever had to change around it
+  for it to sit right.
+- **Fix what you find on the way.** A bug, a wrong doc, a stale comment, a
+  duplication, a clumsy name you notice while working gets fixed in the same
+  PR. A follow-up issue is for work that is genuinely separate and large, and
+  then say why it is separate. Don't leave something broken because it was not
+  the task.
+- **Every change gets a line in the PR description**, the incidental fixes
+  included. PRs are squash-merged, so the description is the only lasting list
+  of what a PR contains. A fix that changes what a user sees is stated as
+  plainly as the main change, never buried.
+
+### 3. Solid at release, free in between
+
+mtrack is not an always-online service. Nobody is running `main`. What has to be
+solid is a release; between releases we can take large steps.
+
+- **`main` must always build and pass its tests.** That is the floor.
+  Half-finished features are fine on `main`; before a release they are either
+  finished or taken out.
+- **Internal churn is free.** Restructure modules, rename types, change
+  `mtrack-core`'s API, rewrite a subsystem. None of it needs a compatibility
+  shim, a deprecation period or a feature flag.
+- **Upgrade dependencies without hesitation, major versions included.** Being
+  on current versions is how this stays maintainable. Do the upgrade properly:
+  move off deprecated APIs instead of suppressing the warnings, and use what the
+  new version gives you. Take the Rust edition along too when a new one is out.
+  Two cautions, neither of which is a reason not to upgrade:
+  - A crate that reaches hardware (audio, MIDI, DMX, Bluetooth, serial) can
+    change behaviour that CI cannot see. Say in the PR that the upgrade was not
+    tested on hardware, unless you ran `scripts/hardware-test.sh`.
+  - `mtrack-core` must not depend on a hardware library
+    (`scripts/check-core-deps.sh` checks it), and the Debian package and Pi
+    image build against the system libraries those distributions ship.
+
+## The contracts
+
+The freedom above stops at what a user has on disk or in their hands. These
+reach people at release, so breaking one needs a way through for them:
+
+- the project files: `mtrack.yaml`, hardware profiles, `song.yaml`, playlists;
+- the lighting files: the `.light` DSL, and `.fixture`/`.venue`;
+- the command line: `mtrack`'s subcommands and flags;
+- the gRPC protocol (`src/proto/player/v1/`) and the Bluetooth protocol
+  (`src/proto/ble/v1/`), because the phone app and the web UI of another
+  version speak them;
+- the rig's side of the hub protocol;
+- the TouchOSC layout in `touchosc/`.
+
+Changing one is allowed. It needs one of: the old form still reads; `mtrack
+migrate` (`src/cli/migrate.rs`) rewrites it; or, if neither is reasonable, a
+CHANGELOG entry marked **Breaking:**, as the existing ones are, that tells the
+user exactly what to do.
+Pick the first that fits, and say in the PR which you chose. Formats we only
+read from elsewhere (GDTF, MVR, MIDI files) are not ours to change.
+
+## Verification
+
+A change is done when you have run something that would have failed before it
+and passes after it, not when it compiles.
+
+Set up once with `./setup.sh --dev`. Build the web UI (`make build-ui`) before
+any Cargo command: the binary embeds `src/webui/svelte/dist/`, and CI builds it
+first too.
+
+| Run                                                                      | Covers                                                                                   |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| `cargo test --workspace --all-features`                                  | The player, `mtrack-core`, the harness's unit tests, the rules crate                     |
+| `make lint`                                                              | Clippy (`--all-features`, all targets), the web UI's ESLint and svelte-check, shellcheck |
+| `make check`                                                             | Rust and web UI formatting (`make fmt` writes the fix)                                   |
+| `make test-unit`, `make test-ui`                                         | The web UI's unit tests and its Playwright tests against a mock server                   |
+| `make test-journeys`                                                     | The web UI against the real binary, for changes the two meet in                          |
+| `scripts/check-core-deps.sh`, `scripts/check-versions.sh`                | `mtrack-core` stays hardware-free; the two crates' versions agree                        |
+| `mdbook build docs`                                                      | The user docs build                                                                      |
+| `flutter analyze && flutter test` in `app/` (after `make gen-app-proto`) | The phone app, when you touch it or the protocols it speaks                              |
+
+`make test` runs the Cargo, unit and Playwright tests together, but without
+`--all-features`, which leaves out the `ble` and `hub` code. CI tests with all
+features on, so do the same.
+
+Run the ones your change touches, and when in doubt run them all. CI is where
+these run a second time, not the first.
+
+**Hardware is not covered by CI.** Audio devices, MIDI ports, DMX output and
+Bluetooth are only exercised by `scripts/hardware-test.sh` on a machine that has
+them. If you could not run it, a change that touches those paths says so.
+
+**Never report a check you did not run.** Keep three states apart, every time:
+_ran it, here is the result_; _reasoned about it, did not run it_; _did not
+check it_.
+
+## Housekeeping
+
+- **License header.** Every source file starts with the GPL-3.0 header the
+  existing files carry. `.licensure.yml` lists what is exempt (Markdown, YAML,
+  JSON, media, generated code, …).
+- **CHANGELOG.** Anything a user would notice gets an entry under
+  `[Unreleased]` in `CHANGELOG.md`, in the same PR, in the existing style: a
+  bold title saying what is now true, then what changed. This is what makes
+  "free in between" safe: the release is written from it.
+- **Docs move with the code.** A change that makes `docs/src/` wrong fixes it in
+  the same PR. A `design/` doc that the code has moved past gets a note at
+  its top saying where and why, as the drafts there already do.
+- **Generated code is not committed.** The TypeScript and Dart protocol
+  bindings and the WebAssembly module are generated (`make gen-proto`,
+  `make gen-app-proto`, `make gen-wasm`). Change the source, not the output.
+- **Commit and PR titles** follow the log: `feat(core): a playlist's entries as
+operations that take themselves back`. A conventional-commit prefix and scope,
+  then a sentence saying what is true after the change. Reference the issue.
+
+## Reporting
+
+Say what you did, what you verified, and what you left out. The last one is the
+one that gets dropped, and the one that matters most. A PR description has:
+
+- **What changed**, one entry per change, including the fixes you made on the
+  way.
+- **Verified**: the commands you ran and what they said.
+- **Not verified**: every check you skipped, hardware included, and why.
+- **Assumed**: every ambiguity you settled by choosing rather than asking.
+
+Ask before you decide only when the choice changes what a user sees or has on
+disk (the contracts above) and both options are expensive. Everything else,
+decide, do, and report.
