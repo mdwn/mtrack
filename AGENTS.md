@@ -87,6 +87,11 @@ solid is a release; between releases we can take large steps.
 - **Internal churn is free.** Restructure modules, rename types, change
   `mtrack-core`'s API, rewrite a subsystem. None of it needs a compatibility
   shim, a deprecation period or a feature flag.
+- **User-facing surfaces are different, but not frozen.** Avoid breaking what a
+  user has on disk or in their hands (the contracts below) where you can. When
+  the break is clearly the better design, take it and pay for it: give the user
+  a way through. Weigh it honestly in both directions. A shim kept forever so an
+  old form still reads is duplication too, and a cost every later change pays.
 - **Upgrade dependencies without hesitation, major versions included.** Being
   on current versions is how this stays maintainable. Do the upgrade properly:
   move off deprecated APIs instead of suppressing the warnings, and use what the
@@ -101,8 +106,8 @@ solid is a release; between releases we can take large steps.
 
 ## The contracts
 
-The freedom above stops at what a user has on disk or in their hands. These
-reach people at release, so breaking one needs a way through for them:
+These reach people at release. Don't break one casually; when breaking one is
+clearly the better choice, it needs a way through for the user:
 
 - the project files: `mtrack.yaml`, hardware profiles, `song.yaml`, playlists;
 - the lighting files: the `.light` DSL, and `.fixture`/`.venue`;
@@ -113,7 +118,7 @@ reach people at release, so breaking one needs a way through for them:
 - the rig's side of the hub protocol;
 - the TouchOSC layout in `touchosc/`.
 
-Changing one is allowed. It needs one of: the old form still reads; `mtrack
+The way through is one of: the old form still reads; `mtrack
 migrate` (`src/cli/migrate.rs`) rewrites it; or, if neither is reasonable, a
 CHANGELOG entry marked **Breaking:**, as the existing ones are, that tells the
 user exactly what to do.
@@ -170,9 +175,73 @@ check it_.
 - **Generated code is not committed.** The TypeScript and Dart protocol
   bindings and the WebAssembly module are generated (`make gen-proto`,
   `make gen-app-proto`, `make gen-wasm`). Change the source, not the output.
-- **Commit and PR titles** follow the log: `feat(core): a playlist's entries as
-operations that take themselves back`. A conventional-commit prefix and scope,
-  then a sentence saying what is true after the change. Reference the issue.
+- **Commit and PR titles** follow the log, a conventional-commit prefix and
+  scope, then a sentence saying what is true after the change:
+  `feat(core): a playlist's entries as operations that take themselves back`.
+  Reference the issue.
+
+## Reviewing
+
+Every change gets reviewed before its PR opens, including your own, and your
+own most of all: often nobody else reads it before it ships.
+
+**Review as an adversary.** Not "does this look fine" but "this is wrong; find
+how". Read the diff as if someone you doubt wrote it.
+
+**A finding names a concrete failure**: the input or state, and the wrong thing
+that happens. "Consider extracting a helper" is a preference, not a finding.
+Preferences are welcome, but list them apart and they never block.
+
+**Go through each lens, one at a time.** A pass that rereads the same lines the
+same way finds nothing and looks like a clean result. Stop when a pass through
+a new lens turns up nothing new, not when you are tired of looking.
+
+- **Security.** The web UI and the gRPC server listen on the network, and on a
+  stage that network is often shared. Anything that reaches the filesystem from
+  a request goes through `SafePath` (`src/webui/safe_path.rs`). Everything from
+  outside is untrusted input: uploads, imported GDTF and MVR files, projects
+  pulled from the hub, Bluetooth frames. Parsers of those have fuzz targets in
+  `fuzz/`; a new one gets one too. No secret (hub credentials, tokens) in logs,
+  errors or the UI; no user input in a shell command.
+- **Code quality.** Duplicated knowledge (principle 1). Names that say what a
+  thing is. Errors that tell the user what went wrong and what to do, instead of
+  a panic or a swallowed `Result`. Dead code, stale comments, a comment that
+  says _what_ where the code already does and is silent on _why_.
+- **Code organization.** Does each piece live where it belongs? Logic that needs
+  no hardware belongs in `mtrack-core`, not the player. A rule the web UI also
+  needs is shared through the rules crate, not rewritten in TypeScript. Module
+  boundaries follow what changes together. A file or function that has grown
+  two jobs gets split.
+- **Performance.** The target is a Raspberry Pi, not your machine. The audio
+  callback does not allocate, lock, log synchronously or touch the disk; the
+  mixer (`src/audio/mixer.rs`) shows how: reused buffers, a lock-free log queue. Watch cost that grows
+  with a project's size (a long show, a big library): the `pest` `line_col`
+  ban in `clippy.toml` is what one quadratic call did (#788). `benches/` covers
+  the mixer and lighting evaluation; run them when you touch either.
+- **On stage.** mtrack runs unattended in front of an audience. What happens
+  when a device disappears mid-song, a file is malformed, the network drops, or
+  the disk is full? The show keeps going: a fault in one part (lighting, the web
+  UI, a controller) must not stop the audio, and the player must not panic.
+- **Contracts.** Does the change touch anything in the contracts list? If so,
+  is there a way through, and does the CHANGELOG say so?
+- **Tests.** Does the new test run (not skip, not get filtered out by a
+  feature), and would it have failed without the change? Is the error path
+  tested, or only the happy one?
+- **The claims.** Every doc line, CHANGELOG entry, comment and PR sentence the
+  change adds. Run the commands you wrote down. A wrong doc is a defect.
+- **What you worked around.** A command that failed, a doc that was wrong, a
+  check you skipped. A detour you took silently is a finding you already have.
+
+**Verify every finding before acting on it.** Reviewers, human or tool or
+agent, produce confident wrong findings. Reproduce it, or read the code path
+until you are sure. If you can't confirm it, say so.
+
+**Every finding gets one of three answers:** fix it; show it is already
+handled (cite the line or the test); or say why it is wrong, with the reason. A
+follow-up issue is not an answer for a defect in what you are shipping.
+Deciding your own finding is not real is the cheapest outcome, so it needs the
+most evidence: name what you read that dissolved it. Report how many findings
+the review produced and what became of each.
 
 ## Reporting
 
@@ -184,6 +253,8 @@ one that gets dropped, and the one that matters most. A PR description has:
 - **Verified**: the commands you ran and what they said.
 - **Not verified**: every check you skipped, hardware included, and why.
 - **Assumed**: every ambiguity you settled by choosing rather than asking.
+- **Reviewed**: how many findings the review produced, and what became of
+  each.
 
 Ask before you decide only when the choice changes what a user sees or has on
 disk (the contracts above) and both options are expensive. Everything else,
