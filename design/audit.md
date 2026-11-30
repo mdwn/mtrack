@@ -98,9 +98,9 @@ Severity is the verifier's. `C` marks a finding whose fix changes a user contrac
 
 | Finding                                                                                                                                                                           | Severity | Lens        | Status |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ----------- | ------ |
-| `playback-callback-allocates-via-rayon-spawn`: The audio callback allocates, can take a std Mutex, and can drop the last reference to a decoder (freeing it and closing its file) | medium   | performance | open   |
-| `playback-mixer-blocking-locks-in-callback`: The audio callback takes blocking locks that normal-priority threads hold while iterating every source                               | medium   | performance | open   |
-| `playback-trigger-input-callback-allocates-per-frame`: The trigger input callback allocates a Vec for every audio frame and logs synchronously when its channel is full           | medium   | performance | open   |
+| `playback-callback-allocates-via-rayon-spawn`: The audio callback allocates, can take a std Mutex, and can drop the last reference to a decoder (freeing it and closing its file) | medium   | performance | fixed  |
+| `playback-mixer-blocking-locks-in-callback`: The audio callback takes blocking locks that normal-priority threads hold while iterating every source                               | medium   | performance | fixed  |
+| `playback-trigger-input-callback-allocates-per-frame`: The trigger input callback allocates a Vec for every audio frame and logs synchronously when its channel is full           | medium   | performance | fixed  |
 
 ### The network surfaces are hardened (#842)
 
