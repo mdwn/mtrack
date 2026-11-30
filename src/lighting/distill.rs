@@ -39,6 +39,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use tracing::warn;
 
+use super::capped_zip::{EntryIndex, Resolved};
 use super::gdtf::{self, Description, RIG_VERSION, RigModel};
 use super::mvr::{self, Matrix, Scene};
 pub use super::stage_model::{SceneryMesh, SceneryModel, SceneryObject};
@@ -52,15 +53,6 @@ pub const SCENERY_VERSION: u32 = 1;
 
 /// The most bytes of meshes copied out of one MVR.
 const MAX_SCENERY_BYTES_TOTAL: u64 = 256 * 1024 * 1024;
-
-/// A name reduced to its lowercase ASCII letters and digits — what two
-/// spellings of one non-ASCII name agree on.
-fn ascii_skeleton(name: &str) -> String {
-    name.chars()
-        .filter(|c| c.is_ascii_alphanumeric())
-        .map(|c| c.to_ascii_lowercase())
-        .collect()
-}
 
 /// An MVR transform as a row-major 4×4 with the translation converted from
 /// millimeters, re-origined by `origin_mm`.
@@ -356,8 +348,9 @@ impl DistillCache {
             origin_m[1] * 1000.0,
             origin_m[2] * 1000.0,
         ];
-        let entries: std::collections::HashSet<String> =
-            mvr::list_entries(mvr_bytes)?.into_iter().collect();
+        let mut archive = mvr::MvrArchive::open(mvr_bytes)?;
+        let entries = archive.entries().to_vec();
+        let entries = EntryIndex::new(&entries);
 
         let mut model = SceneryModel {
             version: SCENERY_VERSION,
@@ -394,30 +387,13 @@ impl DistillCache {
                     out.skipped.push(mesh.file.clone());
                     continue;
                 }
-                // Entry names are matched as written, then case-folded,
-                // then by ASCII skeleton: an archive that stores UTF-8
-                // names without the UTF-8 flag reads back as cp437
-                // ("B├╝hnenpodest"), and the scene spells it "Bühnenpodest".
-                let entry = if entries.contains(&mesh.file) {
-                    Some(mesh.file.clone())
-                } else {
-                    entries
-                        .iter()
-                        .find(|e| e.eq_ignore_ascii_case(&mesh.file))
-                        .or_else(|| {
-                            let wanted = ascii_skeleton(&mesh.file);
-                            let mut candidates =
-                                entries.iter().filter(|e| ascii_skeleton(e) == wanted);
-                            match (candidates.next(), candidates.next()) {
-                                (Some(one), None) => Some(one),
-                                (Some(_), Some(_)) => {
-                                    ambiguous.insert(mesh.file.clone());
-                                    None
-                                }
-                                _ => None,
-                            }
-                        })
-                        .cloned()
+                let entry = match entries.resolve(&mesh.file) {
+                    Resolved::Found(entry) => Some(entry.to_string()),
+                    Resolved::Ambiguous => {
+                        ambiguous.insert(mesh.file.clone());
+                        None
+                    }
+                    Resolved::Missing => None,
                 };
                 let Some(entry) = entry else {
                     if !ambiguous.contains(&mesh.file) {
@@ -482,7 +458,7 @@ impl DistillCache {
         let mut ordered: Vec<(&String, &String)> = file_of.iter().collect();
         ordered.sort();
         for (entry, file) in ordered {
-            let bytes = match mvr::read_mesh_entry(mvr_bytes, entry) {
+            let bytes = match archive.read_mesh(entry) {
                 Ok(bytes) => bytes,
                 Err(e) => {
                     dropped.insert(file.clone(), format!("{entry}: {e}"));
@@ -937,7 +913,6 @@ mod tests {
         let deck = model.objects.iter().find(|o| o.name == "Deck").unwrap();
         assert_eq!(deck.meshes.len(), 1);
         assert_eq!(deck.meshes[0].file, "models/B__hnenpodest_1.glb");
-        assert_eq!(ascii_skeleton("Bühnenpodest_1.glb"), "bhnenpodest1glb");
     }
 
     #[test]

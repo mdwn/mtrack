@@ -247,6 +247,7 @@ fn read_archive(mvr_path: &Path) -> Result<(Vec<u8>, String), Box<dyn Error>> {
 /// An embedded GDTF, parsed once however many fixtures reference it.
 struct Embedded {
     file_name: String,
+    /// The archive's bytes; empty when `description` is an error.
     bytes: Vec<u8>,
     description: Result<gdtf::Description, String>,
 }
@@ -374,7 +375,8 @@ fn plan(
     }
 
     // --- Embedded GDTFs, parsed once each.
-    let entries = mvr::list_gdtf_entries(bytes)?;
+    let mut mvr_archive = mvr::MvrArchive::open(bytes)?;
+    let entries = mvr_archive.gdtf_entries();
     let mut embedded: HashMap<String, Embedded> = HashMap::new();
     let mut resolved: Vec<(usize, Option<TypeKey>, Option<String>)> = Vec::new();
     for (index, fixture) in scene.fixtures.iter().enumerate() {
@@ -399,8 +401,13 @@ fn plan(
         };
         let entry = entry.to_string();
         if !embedded.contains_key(&entry) {
-            let gdtf_bytes = mvr::read_gdtf_entry(bytes, &entry)?;
+            let mut gdtf_bytes = mvr_archive.read_gdtf(&entry)?;
             let description = gdtf::parse_archive(&gdtf_bytes).map_err(|e| e.to_string());
+            // Only a GDTF that parses is placed in the library; the bytes
+            // of one that does not are not held for the rest of the plan.
+            if description.is_err() {
+                gdtf_bytes = Vec::new();
+            }
             let mut file_name = mvr::entry_basename(&entry).to_string();
             if !file_name.to_ascii_lowercase().ends_with(".gdtf") {
                 file_name.push_str(".gdtf");

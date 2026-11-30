@@ -16,16 +16,15 @@
 //!
 //! Nothing is extracted by the archive's own names — the asset cache writes
 //! model files under names it derives, so zip-slip has no surface here.
-//! What remains is decompression abuse, capped hard: a bounded entry count,
-//! a bounded decompressed size per entry and for all assets together, and a
-//! strict read that refuses an entry lying about its size.
+//! What remains is decompression abuse, capped hard through
+//! [`capped_zip`]: a bounded entry count, a bounded decompressed size per
+//! entry and for all assets together, and a strict read that refuses an
+//! entry lying about its size.
 
 use std::collections::HashSet;
-use std::io::{Cursor, Read};
-
-use zip::ZipArchive;
 
 use super::GdtfError;
+use crate::lighting::capped_zip::{self, Archive, entry_names};
 
 /// The most entries a plausible GDTF archive holds. Real manufacturer files
 /// carry a description, thumbnails, and a models tree — tens of entries;
@@ -41,7 +40,7 @@ const MAX_DESCRIPTION_BYTES: u64 = 64 * 1024 * 1024;
 /// The largest whole archive accepted. Real manufacturer files run 1–10 MB
 /// (description + thumbnails + 3D models); the cap bounds the central
 /// directory parse and everything after it.
-const MAX_ARCHIVE_BYTES: usize = 256 * 1024 * 1024;
+pub const MAX_ARCHIVE_BYTES: usize = 256 * 1024 * 1024;
 
 /// The largest mesh accepted. Manufacturer glTF models run tens of KB to a
 /// few MB.
@@ -62,64 +61,12 @@ fn mesh_entry(name: &str) -> Option<(String, usize)> {
     })
 }
 
-/// Opens an archive with the entry-count and size caps applied.
-fn open(bytes: &[u8]) -> Result<ZipArchive<Cursor<&[u8]>>, GdtfError> {
-    if bytes.len() > MAX_ARCHIVE_BYTES {
-        return Err(GdtfError::new(format!(
-            "archive is {} bytes; refusing more than {MAX_ARCHIVE_BYTES}",
-            bytes.len()
-        )));
-    }
-    let archive = ZipArchive::new(Cursor::new(bytes))
-        .map_err(|e| GdtfError::new(format!("not a readable GDTF archive: {e}")))?;
-    if archive.len() > MAX_ARCHIVE_ENTRIES {
-        return Err(GdtfError::new(format!(
-            "archive has {} entries; refusing more than {MAX_ARCHIVE_ENTRIES}",
-            archive.len()
-        )));
-    }
-    Ok(archive)
+fn open(bytes: &[u8]) -> Result<Archive<'_>, GdtfError> {
+    capped_zip::open(bytes, "GDTF", MAX_ARCHIVE_BYTES, MAX_ARCHIVE_ENTRIES).map_err(GdtfError::new)
 }
 
-/// Reads one entry through a hard limit; an entry lying about its size
-/// can't decompress past the cap either.
-fn read_capped(
-    archive: &mut ZipArchive<Cursor<&[u8]>>,
-    name: &str,
-    cap: u64,
-) -> Result<Vec<u8>, GdtfError> {
-    let mut entry = archive
-        .by_name(name)
-        .map_err(|e| GdtfError::new(format!("archive has no {name} ({e})")))?;
-    if entry.size() > cap {
-        return Err(GdtfError::new(format!(
-            "{name} claims {} bytes; refusing more than {cap}",
-            entry.size()
-        )));
-    }
-    let mut content = Vec::new();
-    entry
-        .by_ref()
-        .take(cap + 1)
-        .read_to_end(&mut content)
-        .map_err(|e| GdtfError::new(format!("failed to read {name}: {e}")))?;
-    if content.len() as u64 > cap {
-        return Err(GdtfError::new(format!(
-            "{name} decompressed past the {cap}-byte cap"
-        )));
-    }
-    Ok(content)
-}
-
-/// Every entry name the archive can decode. zip 9 reports a name it cannot
-/// decode as an error per entry; such an entry cannot be looked up by name
-/// either, so it is left out rather than failing the whole listing.
-fn entry_names<R: std::io::Read + std::io::Seek>(archive: &ZipArchive<R>) -> Vec<String> {
-    archive
-        .file_names()
-        .filter_map(Result::ok)
-        .map(|name| name.into_owned())
-        .collect()
+fn read_capped(archive: &mut Archive, name: &str, cap: u64) -> Result<Vec<u8>, GdtfError> {
+    capped_zip::read_capped(archive, name, cap).map_err(GdtfError::new)
 }
 
 /// The mesh stems the archive carries under `models/gltf/` or
@@ -127,10 +74,9 @@ fn entry_names<R: std::io::Read + std::io::Seek>(archive: &ZipArchive<R>) -> Vec
 /// resolve to.
 pub fn list_model_files(bytes: &[u8]) -> Result<HashSet<String>, GdtfError> {
     let archive = open(bytes)?;
-    Ok(archive
-        .file_names()
-        .filter_map(Result::ok)
-        .filter_map(|name| mesh_entry(&name).map(|(stem, _)| stem))
+    Ok(entry_names(&archive)
+        .iter()
+        .filter_map(|name| mesh_entry(name).map(|(stem, _)| stem))
         .collect())
 }
 
@@ -204,47 +150,14 @@ pub fn read_assets(
 /// Reads `description.xml` out of a GDTF archive held in memory.
 pub fn read_description_xml(bytes: &[u8]) -> Result<String, GdtfError> {
     let mut archive = open(bytes)?;
-
-    let mut entry = archive.by_name("description.xml").map_err(|e| {
-        GdtfError::new(format!(
-            "archive has no description.xml ({e}); is this a GDTF file?"
-        ))
-    })?;
-
-    if entry.size() > MAX_DESCRIPTION_BYTES {
-        return Err(GdtfError::new(format!(
-            "description.xml claims {} bytes; refusing more than {MAX_DESCRIPTION_BYTES}",
-            entry.size()
-        )));
-    }
-
-    // The claimed size is untrusted; read through a hard limit so an entry
-    // lying about its size can't decompress past the cap either.
-    let mut content = Vec::new();
-    entry
-        .by_ref()
-        .take(MAX_DESCRIPTION_BYTES + 1)
-        .read_to_end(&mut content)
-        .map_err(|e| GdtfError::new(format!("failed to read description.xml: {e}")))?;
-    if content.len() as u64 > MAX_DESCRIPTION_BYTES {
-        return Err(GdtfError::new(format!(
-            "description.xml decompressed past the {MAX_DESCRIPTION_BYTES}-byte cap"
-        )));
-    }
-
-    // GDTF descriptions are UTF-8. Some tools emit a BOM; strip it rather
-    // than letting it poison the first tag name.
-    let content = if content.starts_with(&[0xEF, 0xBB, 0xBF]) {
-        content[3..].to_vec()
-    } else {
-        content
-    };
-    String::from_utf8(content).map_err(|_| GdtfError::new("description.xml is not valid UTF-8"))
+    let content = capped_zip::read_capped(&mut archive, "description.xml", MAX_DESCRIPTION_BYTES)
+        .map_err(|e| GdtfError::new(format!("{e}; is this a GDTF file?")))?;
+    capped_zip::xml_text(content, "description.xml").map_err(GdtfError::new)
 }
 
 #[cfg(test)]
 pub(super) mod tests {
-    use std::io::Write;
+    use std::io::{Cursor, Write};
 
     use super::*;
 

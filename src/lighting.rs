@@ -20,6 +20,7 @@ pub use mtrack_core::lighting::{
 pub mod analyze;
 pub mod asset_store;
 pub mod brightness_changes;
+pub(crate) mod capped_zip;
 #[cfg(test)]
 mod consistency_tests;
 pub mod diff;
