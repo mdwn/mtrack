@@ -11,8 +11,10 @@
 // You should have received a copy of the GNU General Public License along with
 // this program. If not, see <https://www.gnu.org/licenses/>.
 //
-//! A song's operations: a section added, changed or taken out; the tempo
-//! map set or taken out; a palette override set or taken out.
+//! A song's operations: a section or a track added, changed or taken out;
+//! the tempo map set or taken out; a palette override set or taken out; and
+//! any other part of its file (its name, MIDI, loop, metronome, pilot,
+//! samples, notification sounds, light shows) set or taken out whole.
 //!
 //! Each works on the text of a song's `song.yaml` and changes only the part
 //! of it the operation is about: the rest of the file, its comments, its
@@ -34,7 +36,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::config::{Section, Song, TempoConfig};
+use crate::config::{Section, Song, TempoConfig, Track};
 
 use super::yaml::{
     blocks, entries, indented, insert_entry, item_text, put_block, remove_entry, replace_entry,
@@ -64,7 +66,69 @@ pub const OPERATIONS: &[Operation] = &[
         name: "song.set_palette_color",
         area: "song",
     },
+    Operation {
+        name: "song.insert_track",
+        area: "song",
+    },
+    Operation {
+        name: "song.remove_track",
+        area: "song",
+    },
+    Operation {
+        name: "song.replace_track",
+        area: "song",
+    },
+    Operation {
+        name: "song.set_part",
+        area: "song",
+    },
 ];
+
+/// A part of a song's file that is set whole ([`SongOp::SetPart`]): every
+/// one its `song.yaml` has but its sections, tracks, tempo map and palette,
+/// which have operations of their own.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum SongPart {
+    Name,
+    MidiEvent,
+    MidiFile,
+    MidiPlayback,
+    /// Its MIDI light shows: DMX from a MIDI file.
+    LightShows,
+    /// Its `.light` shows.
+    Lighting,
+    Samples,
+    SampleTriggers,
+    LoopPlayback,
+    LoopCrossfade,
+    LoopCrossfadeCut,
+    Metronome,
+    Pilot,
+    NotificationAudio,
+}
+
+impl SongPart {
+    /// Its key in the file.
+    pub fn key(self) -> &'static str {
+        match self {
+            SongPart::Name => "name",
+            SongPart::MidiEvent => "midi_event",
+            SongPart::MidiFile => "midi_file",
+            SongPart::MidiPlayback => "midi_playback",
+            SongPart::LightShows => "light_shows",
+            SongPart::Lighting => "lighting",
+            SongPart::Samples => "samples",
+            SongPart::SampleTriggers => "sample_triggers",
+            SongPart::LoopPlayback => "loop_playback",
+            SongPart::LoopCrossfade => "loop_crossfade",
+            SongPart::LoopCrossfadeCut => "loop_crossfade_cut",
+            SongPart::Metronome => "metronome",
+            SongPart::Pilot => "pilot",
+            SongPart::NotificationAudio => "notification_audio",
+        }
+    }
+}
 
 /// One edit of a song's `song.yaml`.
 ///
@@ -117,6 +181,44 @@ pub enum SongOp {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         before: Option<String>,
     },
+    /// `track` put at place `at` among the song's tracks (after the last,
+    /// when `at` is their number), as a section is put in.
+    InsertTrack {
+        at: usize,
+        track: Track,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        text: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        was: Option<String>,
+    },
+    /// The track at place `track` taken out, with the comments above it.
+    RemoveTrack {
+        track: usize,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        was: Option<String>,
+    },
+    /// The track at place `track` made `with`.
+    ReplaceTrack {
+        track: usize,
+        with: Track,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        text: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        was: Option<String>,
+    },
+    /// The part `part` of the file made `value`, as its YAML reads (JSON
+    /// here), or taken out (`null`), when the song plays as it does without
+    /// it. Refused when the song would not read with it. `text` and
+    /// `before`, an inverse's, put it back as written and where it was, as
+    /// a tempo map is put back.
+    SetPart {
+        part: SongPart,
+        value: Option<serde_json::Value>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        text: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        before: Option<String>,
+    },
     /// The palette slot `slot` played in `color` for this song, over the
     /// colour its shows give it, or as they give it (`None`).
     SetPaletteColor {
@@ -143,10 +245,14 @@ impl SongOp {
             SongOp::ReplaceSection { .. } => "song.replace_section",
             SongOp::SetTempo { .. } => "song.set_tempo",
             SongOp::SetPaletteColor { .. } => "song.set_palette_color",
+            SongOp::InsertTrack { .. } => "song.insert_track",
+            SongOp::RemoveTrack { .. } => "song.remove_track",
+            SongOp::ReplaceTrack { .. } => "song.replace_track",
+            SongOp::SetPart { .. } => "song.set_part",
         }
     }
 
-    /// The part of the file it edits: `sections`, `tempo` or `palette`.
+    /// The part of the file it edits.
     fn key(&self) -> &'static str {
         match self {
             SongOp::InsertSection { .. }
@@ -154,6 +260,10 @@ impl SongOp {
             | SongOp::ReplaceSection { .. } => "sections",
             SongOp::SetTempo { .. } => "tempo",
             SongOp::SetPaletteColor { .. } => "palette",
+            SongOp::InsertTrack { .. }
+            | SongOp::RemoveTrack { .. }
+            | SongOp::ReplaceTrack { .. } => "tracks",
+            SongOp::SetPart { part, .. } => part.key(),
         }
     }
 
@@ -162,8 +272,11 @@ impl SongOp {
             SongOp::InsertSection { was, .. }
             | SongOp::RemoveSection { was, .. }
             | SongOp::ReplaceSection { was, .. }
-            | SongOp::SetPaletteColor { was, .. } => was.as_deref(),
-            SongOp::SetTempo { .. } => None,
+            | SongOp::SetPaletteColor { was, .. }
+            | SongOp::InsertTrack { was, .. }
+            | SongOp::RemoveTrack { was, .. }
+            | SongOp::ReplaceTrack { was, .. } => was.as_deref(),
+            SongOp::SetTempo { .. } | SongOp::SetPart { .. } => None,
         }
     }
 
@@ -172,9 +285,12 @@ impl SongOp {
             SongOp::InsertSection { was, .. }
             | SongOp::RemoveSection { was, .. }
             | SongOp::ReplaceSection { was, .. }
-            | SongOp::SetPaletteColor { was, .. } => *was = Some(block),
-            // A tempo map is put back whole, `text`.
-            SongOp::SetTempo { .. } => {}
+            | SongOp::SetPaletteColor { was, .. }
+            | SongOp::InsertTrack { was, .. }
+            | SongOp::RemoveTrack { was, .. }
+            | SongOp::ReplaceTrack { was, .. } => *was = Some(block),
+            // A tempo map, or a part set whole, is put back whole, `text`.
+            SongOp::SetTempo { .. } | SongOp::SetPart { .. } => {}
         }
     }
 }
@@ -201,6 +317,12 @@ pub enum OpError {
     Unwritable(&'static str, String),
     #[error("the song's {0} are written in a way this edit would not read back as it meant")]
     NotAsMeant(&'static str),
+    #[error("the song has no track {0}")]
+    NoTrack(usize),
+    #[error("a track cannot go at {0}: the song has fewer tracks than that")]
+    TrackOutOfRange(usize),
+    #[error("the song would not read with that {0}: {1}")]
+    NotASetting(&'static str, String),
 }
 
 /// Applies `op` to `text`, a song's `song.yaml`, and answers its inverse.
@@ -263,7 +385,118 @@ fn edit(text: &str, song: &Song, op: &SongOp) -> Result<(String, SongOp), OpErro
         Some(was) => put_block(text, key, was),
         None => text.to_string(),
     };
+    // The whole song an operation means, where it says it whole (a part
+    // set by its value), rather than the one part.
+    let mut whole: Option<serde_json::Value> = None;
     let (expected, inverse) = match op {
+        SongOp::InsertTrack {
+            at,
+            track,
+            text: given,
+            was,
+        } => {
+            let mut tracks = song.tracks().to_vec();
+            if *at > tracks.len() {
+                return Err(OpError::TrackOutOfRange(*at));
+            }
+            tracks.insert(*at, track.clone());
+            if was.is_none() {
+                edited = put_item(&edited, key, &tracks, *at, track, given.as_ref())?;
+            }
+            (
+                serde_json::to_value(&tracks),
+                SongOp::RemoveTrack {
+                    track: *at,
+                    was: None,
+                },
+            )
+        }
+        SongOp::RemoveTrack { track, was } => {
+            let mut tracks = song.tracks().to_vec();
+            if *track >= tracks.len() {
+                return Err(OpError::NoTrack(*track));
+            }
+            let old = tracks.remove(*track);
+            let mut taken = None;
+            if was.is_none() {
+                (edited, taken) = take_item(&edited, key, &tracks, *track)?;
+            }
+            (
+                serde_json::to_value(&tracks),
+                SongOp::InsertTrack {
+                    at: *track,
+                    track: old,
+                    text: taken,
+                    was: None,
+                },
+            )
+        }
+        SongOp::ReplaceTrack {
+            track,
+            with,
+            text: given,
+            was,
+        } => {
+            let mut tracks = song.tracks().to_vec();
+            let Some(slot) = tracks.get_mut(*track) else {
+                return Err(OpError::NoTrack(*track));
+            };
+            let old = std::mem::replace(slot, with.clone());
+            let mut taken = None;
+            if was.is_none() {
+                (edited, taken) = swap_item(&edited, key, &tracks, *track, with, given.as_ref())?;
+            }
+            (
+                serde_json::to_value(&tracks),
+                SongOp::ReplaceTrack {
+                    track: *track,
+                    with: old,
+                    text: taken,
+                    was: None,
+                },
+            )
+        }
+        SongOp::SetPart {
+            part,
+            value,
+            text: given,
+            before,
+        } => {
+            // The song as it would be with it: refused when it would not
+            // read so, and the whole of it what the file must read back as.
+            let mut meant =
+                serde_json::to_value(song).map_err(|e| OpError::Unwritable(key, e.to_string()))?;
+            let old = meant.get(key).cloned();
+            if let Some(fields) = meant.as_object_mut() {
+                match value {
+                    Some(value) => fields.insert(key.to_string(), value.clone()),
+                    None => fields.remove(key),
+                };
+            }
+            let meant: Song = serde_json::from_value(meant)
+                .map_err(|e| OpError::NotASetting(key, e.to_string()))?;
+            whole = Some(
+                serde_json::to_value(&meant)
+                    .map_err(|e| OpError::Unwritable(key, e.to_string()))?,
+            );
+            let block = match (value, given) {
+                (None, _) => None,
+                (Some(_), Some(given)) => Some(given.clone()),
+                (Some(value), None) => Some(block_text(key, value)?),
+            };
+            let (old_text, next) = set_part(&mut edited, key, block, before.as_deref());
+            (
+                Ok(serde_json::Value::Null),
+                SongOp::SetPart {
+                    part: *part,
+                    // As it was written, when it was: what is not there
+                    // reads as its default, which taking it out gives back.
+                    value: old_text.as_ref().and(old),
+                    text: old_text,
+                    before: next,
+                },
+            )
+        }
         SongOp::InsertSection {
             at,
             section,
@@ -438,12 +671,14 @@ fn edit(text: &str, song: &Song, op: &SongOp) -> Result<(String, SongOp), OpErro
     // The file reads back as the song meant: the part edited as the
     // operation says, and the rest as it was.
     let expected = expected.map_err(|e| OpError::Unwritable(key, e.to_string()))?;
-    let mut want =
-        serde_json::to_value(song).map_err(|e| OpError::Unwritable(key, e.to_string()))?;
+    let mut want = match whole {
+        Some(whole) => whole,
+        None => serde_json::to_value(song).map_err(|e| OpError::Unwritable(key, e.to_string()))?,
+    };
     let got = read(&edited)
         .ok()
         .and_then(|after| serde_json::to_value(after).ok());
-    if let Some(fields) = want.as_object_mut() {
+    if let (false, Some(fields)) = (matches!(op, SongOp::SetPart { .. }), want.as_object_mut()) {
         // A song leaves out an empty palette and no tempo map when it is
         // written; its sections it writes, empty or not.
         let left_out = expected.is_null() || expected.as_object().is_some_and(|o| o.is_empty());
@@ -501,6 +736,78 @@ fn rewrite_sections(text: &str, sections: &[Section]) -> Result<String, OpError>
         block
     };
     Ok(put_block(text, "sections", &block))
+}
+
+/// `item` put at place `at` of the list `key` (which, with it, is
+/// `items`): as written when `given`, in place among the others when they
+/// are written a line an entry, or the list written anew.
+fn put_item<T: Serialize>(
+    text: &str,
+    key: &'static str,
+    items: &[T],
+    at: usize,
+    item: &T,
+    given: Option<&String>,
+) -> Result<String, OpError> {
+    let entry = match given {
+        Some(given) => given.clone(),
+        None => item_text(item).map_err(|e| OpError::Unwritable(key, e))?,
+    };
+    insert_entry(text, key, Kind::Sequence, at, &entry)
+        .map_or_else(|| rewrite_list(text, key, items), Ok)
+}
+
+/// The list `key`'s entry at `at` taken out (`items` is the list without
+/// it), and its text as written when it was taken out in place.
+fn take_item<T: Serialize>(
+    text: &str,
+    key: &'static str,
+    items: &[T],
+    at: usize,
+) -> Result<(String, Option<String>), OpError> {
+    match remove_entry(text, key, Kind::Sequence, at) {
+        Some((rest, taken)) => Ok((rest, Some(taken))),
+        None => Ok((rewrite_list(text, key, items)?, None)),
+    }
+}
+
+/// The list `key`'s entry at `at` made `item` (`items` is the list with
+/// it), and its text as it was when it was changed in place.
+fn swap_item<T: Serialize>(
+    text: &str,
+    key: &'static str,
+    items: &[T],
+    at: usize,
+    item: &T,
+    given: Option<&String>,
+) -> Result<(String, Option<String>), OpError> {
+    let entry = match given {
+        Some(given) => given.clone(),
+        None => item_text(item).map_err(|e| OpError::Unwritable(key, e))?,
+    };
+    match replace_entry(text, key, Kind::Sequence, at, &entry) {
+        Some((rest, taken)) => Ok((rest, Some(taken))),
+        None => Ok((rewrite_list(text, key, items)?, None)),
+    }
+}
+
+/// The list `key` written anew as `items`, in its place.
+fn rewrite_list<T: Serialize>(
+    text: &str,
+    key: &'static str,
+    items: &[T],
+) -> Result<String, OpError> {
+    let block = if items.is_empty() {
+        format!("{key}: []\n")
+    } else {
+        let mut block = format!("{key}:\n");
+        for item in items {
+            let entry = item_text(item).map_err(|e| OpError::Unwritable(key, e))?;
+            block.push_str(&indented(&entry, 2));
+        }
+        block
+    };
+    Ok(put_block(text, key, &block))
 }
 
 fn rewrite_palette(text: &str, palette: &BTreeMap<String, String>) -> Result<String, OpError> {
@@ -722,6 +1029,154 @@ palette:
                 }
             }
         }
+    }
+
+    fn track(name: &str, file: &str) -> Track {
+        serde_json::from_value(serde_json::json!({ "name": name, "file": file })).unwrap()
+    }
+
+    #[test]
+    fn every_track_operation_on_every_example_song_is_taken_back_in_place() {
+        for text in examples() {
+            let count = read(&text).unwrap().tracks().len();
+            for at in 0..=count {
+                local(
+                    &text,
+                    SongOp::InsertTrack {
+                        at,
+                        track: track("bass", "bass.wav"),
+                        text: None,
+                        was: None,
+                    },
+                );
+            }
+            for at in 0..count {
+                let remove = SongOp::RemoveTrack {
+                    track: at,
+                    was: None,
+                };
+                // The last taken out leaves `tracks: []`, written anew, as a
+                // song's last section does: its undo puts the list back whole.
+                if count == 1 {
+                    round_trip(&text, remove);
+                } else {
+                    local(&text, remove);
+                }
+                local(
+                    &text,
+                    SongOp::ReplaceTrack {
+                        track: at,
+                        with: track("keys", "keys.flac"),
+                        text: None,
+                        was: None,
+                    },
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn every_part_set_and_taken_out_on_every_example_song_is_taken_back() {
+        let parts = [
+            (SongPart::Name, serde_json::json!("Another name")),
+            (SongPart::LoopPlayback, serde_json::json!(true)),
+            (SongPart::LoopCrossfade, serde_json::json!("2measures")),
+            (SongPart::LoopCrossfadeCut, serde_json::json!(["click"])),
+            (SongPart::MidiFile, serde_json::json!("song.mid")),
+            (
+                SongPart::MidiEvent,
+                serde_json::json!({ "type": "program_change", "channel": 16, "program": 3 }),
+            ),
+            (
+                SongPart::LightShows,
+                serde_json::json!([{ "universe_name": "light-show", "dmx_file": "dmx.mid" }]),
+            ),
+            (
+                SongPart::Lighting,
+                serde_json::json!([{ "file": "lighting/show.light" }]),
+            ),
+            (
+                SongPart::Metronome,
+                serde_json::json!({ "track": "the-click" }),
+            ),
+            (
+                SongPart::Samples,
+                serde_json::json!({ "hit": { "file": "samples/hit.wav" } }),
+            ),
+            (
+                SongPart::MidiPlayback,
+                serde_json::json!({ "file": "song.mid", "exclude_midi_channels": [15] }),
+            ),
+        ];
+        for text in examples() {
+            for (part, value) in &parts {
+                let edited = round_trip(
+                    &text,
+                    SongOp::SetPart {
+                        part: *part,
+                        value: Some(value.clone()),
+                        text: None,
+                        before: None,
+                    },
+                );
+                // As read: what mtrack makes of the value, its defaults
+                // filled in.
+                let mut meant = serde_json::to_value(read(&text).unwrap()).unwrap();
+                meant[part.key()] = value.clone();
+                let meant: Song = serde_json::from_value(meant).unwrap();
+                assert_eq!(
+                    serde_json::to_value(read(&edited).unwrap()).unwrap()[part.key()],
+                    serde_json::to_value(meant).unwrap()[part.key()],
+                    "{part:?}"
+                );
+                // And taken out again, from what set it.
+                if *part != SongPart::Name {
+                    round_trip(
+                        &edited,
+                        SongOp::SetPart {
+                            part: *part,
+                            value: None,
+                            text: None,
+                            before: None,
+                        },
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_part_the_song_would_not_read_with_is_refused_and_the_text_kept() {
+        let mut text = SONG.to_string();
+        let refused = apply(
+            &mut text,
+            &SongOp::SetPart {
+                part: SongPart::LoopPlayback,
+                value: Some(serde_json::json!("sometimes")),
+                text: None,
+                before: None,
+            },
+        );
+        assert!(
+            matches!(refused, Err(OpError::NotASetting("loop_playback", _))),
+            "{refused:?}"
+        );
+        assert_eq!(text, SONG);
+    }
+
+    #[test]
+    fn a_part_written_with_a_comment_comes_back_with_it() {
+        let text = "name: x\n# The keys, live.\nmidi_file: keys.mid\ntracks: []\n";
+        let gone = round_trip(
+            text,
+            SongOp::SetPart {
+                part: SongPart::MidiFile,
+                value: None,
+                text: None,
+                before: None,
+            },
+        );
+        assert_eq!(gone, "name: x\ntracks: []\n");
     }
 
     #[test]

@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A song's tracks and the rest of its settings as operations**: `edit::song`'s `insert_track`,
+  `remove_track` and `replace_track` add, take out and change a track among the song's, as a
+  section is; `set_part` sets any other part of a `song.yaml` whole (its name, MIDI event, file and
+  playback, MIDI light shows, `.light` shows, samples, sample triggers, loop settings, metronome,
+  pilot, notification sounds), or takes it out, refused when the song would not read with it. Each
+  leaves the rest of the file as written and answers its inverse. `Track` derives `Debug` and
+  `PartialEq`.
+
 - **A playlist's ambient light as an operation**: `edit::playlist`'s `set_ambient` sets a
   playlist's own `ambient:` (settings over the player's, `false` for none, or none written) and
   answers its inverse, which puts the part back as it was written and where it was, the comments

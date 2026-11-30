@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 
 /// A YAML representation of a track.
 #[cfg_attr(feature = "tsify", derive(tsify::Tsify), tsify(missing_as_null))]
-#[derive(Deserialize, Clone, Serialize)]
+#[derive(Deserialize, Clone, Debug, PartialEq, Serialize)]
 pub struct Track {
     /// The name of the track.
     name: String,
