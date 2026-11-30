@@ -557,7 +557,7 @@ struct Instance {
 /// The deepest chain of nested references followed, and the most
 /// instances one channel may expand to: a wrong file must not explode.
 const MAX_TEMPLATE_DEPTH: usize = 6;
-const MAX_INSTANCES: usize = 4096;
+pub(super) const MAX_INSTANCES: usize = 4096;
 
 /// Every placement of `geometry`: `None` when nothing references it or any
 /// geometry enclosing it (a plain channel), else the instances, each

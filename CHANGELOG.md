@@ -681,6 +681,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A GDTF whose geometries reference each other in a fan no longer takes the player down**: a few
+  kilobytes of description whose references fan out level on level (ten per level, seven levels)
+  drew ten million nodes for the fixture's 3D view, and the allocation aborted the player, from
+  an upload, an MVR import or a project pulled from the hub. A fixture draws at most 16,384 nodes
+  now, and says so in its warnings past that.
+
 - **An MVR's fixture specs and modes keep their escaped characters**: a GDTF file name or mode
   written with `&amp;`, `&lt;` or a character reference (as an MVR writer escapes `&`) lost the
   character on import, so "8 &amp; RGB" read as "8  RGB" and matched no mode of the GDTF. They read
