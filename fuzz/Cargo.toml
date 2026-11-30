@@ -48,3 +48,31 @@ path = "fuzz_targets/ble_frames.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "light_file"
+path = "fuzz_targets/light_file.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "gdtf_distill"
+path = "fuzz_targets/gdtf_distill.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "glb_bounds"
+path = "fuzz_targets/glb_bounds.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "mvr_inspect"
+path = "fuzz_targets/mvr_inspect.rs"
+test = false
+doc = false
+bench = false
