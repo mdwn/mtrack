@@ -963,6 +963,9 @@ show "Ambient" {
 - **When it plays.** When the player starts, at once; when a song ends by itself or is
   stopped, once `delay` is up. A pause holds the song's lights, and a loop break goes straight
   into the next song, so neither brings it up.
+- **With none.** With no ambient light configured (or `ambient: false` in the playlist), a song
+  that ends by itself leaves its last frame lit. A stop, or a song that failed and stopped every
+  output, fades the stage to dark over 1 s rather than holding the stopped song's look.
 - **How it comes and goes.** It fades in from whatever is lit over `fade_in`, and when a song
   with lights of its own starts, fades out under that song's show over `fade_out`. A song with
   no lights at all leaves it playing.

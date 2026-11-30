@@ -681,6 +681,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **An output that fails stops the song, the other outputs with it**: on stage a partial
+  failure is worse than a full one. When the audio failed at a song's start, the MIDI and the
+  lights played the whole song without it, and when it panicked the song was reported a success; a
+  MIDI or lighting failure was logged and the rest played on. Now an output that fails or panics
+  stops the others with it: the song ends as failed, the playlist moves on without auto play, and
+  the error is in the log. A MIDI port that fails to open at a song's start now stops the song
+  rather than leaving it to play without its MIDI.
+
+- **A track that fails to decode mid-song stops the song**: a decode error or a decoder panic
+  ended that one track (logged as a warning) while the others, the MIDI and the lights played the
+  song out, and the missing stem was found by ear. The song now stops with all its outputs, and
+  the error says which song.
+
+- **A MIDI port gone mid-song stops the song, and a failed send is an error**: every send to a
+  MIDI output that disappeared failed silently (at debug level) while the audio and lights played
+  on. The first failure of a run is now logged as an error, and three in a row, a port gone rather
+  than a glitch, stop the song.
+
+- **A stop with no ambient light leaves the stage dark**: with ambient in `auto` and none
+  configured (or `ambient: false` in the playlist), a stop held the stopped song's look until the
+  next song. A stop, or a song that failed, now fades the stage to dark over 1 s; a song that ends
+  by itself still leaves its last frame lit.
+
+- **A fixture patched past address 512 no longer stops the lights**: the venue loaded, with the
+  warning that its last channels are never sent, and then every frame of the effects loop panicked
+  on those channels, so no light changed again. Its channels up to 512 play and the rest are not
+  sent, as the warning says. A fixture test of such a fixture lists only the channels up to 512.
+
+- **The lights come back after olad restarts**: the player only tried to reconnect to olad when
+  a light changed, so a held look never brought it back, and once back it sent only the one
+  universe that changed. It now retries every 5 seconds on its own and, once back, sends every
+  universe's look.
+
+- **A lighting reload cannot panic the effects loop**: when a reload dropped the old lighting
+  engine during an effects-loop frame, the loop's thread was left to join itself, which panics.
+
 - **A GDTF whose geometries reference each other in a fan no longer takes the player down**: a few
   kilobytes of description whose references fan out level on level (ten per level, seven levels)
   drew ten million nodes for the fixture's 3D view, and the allocation aborted the player, from
