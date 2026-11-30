@@ -123,7 +123,11 @@ pub trait ChannelMappedSampleSource: Send + Sync {
             let offset = frame_idx * channel_count;
             match self.next_frame(&mut output[offset..offset + channel_count]) {
                 Ok(Some(_)) => frames_read += 1,
-                Ok(None) | Err(_) => break,
+                Ok(None) => break,
+                // The error, not a short read: a short read is taken for
+                // the end of the track, and a track that failed would go
+                // quiet while the song played on. The song stops on it.
+                Err(e) => return Err(e),
             }
         }
         Ok(frames_read)

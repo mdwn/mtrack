@@ -697,6 +697,9 @@ impl AudioMixer {
                     }
                 }
                 Err(_) => {
+                    // A track gone mid-song fails the song: the rest are
+                    // not to play on without it.
+                    active_source.cancel_handle.flag_failure();
                     active_source.is_finished.store(true, Ordering::Relaxed);
                     finished_source_ids.push(active_source.id);
                 }
@@ -1043,6 +1046,10 @@ impl AudioMixer {
                             source_id: active_source.id,
                             error,
                         });
+                        // A track gone mid-song fails the song, the rest of
+                        // it not to play on without the track; the device's
+                        // watch cancels it (no lock taken here).
+                        active_source.cancel_handle.flag_failure();
                         active_source.is_finished.store(true, Ordering::Relaxed);
                         finished_source_ids.push(active_source.id);
                     }
@@ -1933,6 +1940,43 @@ mod tests {
         fn is_exhausted(&self) -> Option<bool> {
             Some(self.exhausted.load(Ordering::Relaxed))
         }
+    }
+
+    /// A track whose decoding has failed: every read is the failure.
+    struct FailedTrack;
+
+    impl ChannelMappedSampleSource for FailedTrack {
+        fn next_sample(
+            &mut self,
+        ) -> Result<Option<f32>, crate::audio::sample_source::error::SampleSourceError> {
+            Err(crate::audio::sample_source::error::SampleSourceError::DecodeFailed)
+        }
+
+        fn channel_mappings(&self) -> &[Vec<String>] {
+            static MAPPINGS: std::sync::OnceLock<Vec<Vec<String>>> = std::sync::OnceLock::new();
+            MAPPINGS.get_or_init(|| vec![vec!["t".to_string()]])
+        }
+
+        fn source_channel_count(&self) -> u16 {
+            1
+        }
+    }
+
+    #[test]
+    fn a_track_failing_flags_its_playback_as_failed() {
+        let mixer = AudioMixer::new(2, 44100);
+        let mut mappings = HashMap::new();
+        mappings.insert("t".to_string(), vec![1]);
+        let active = make_active_source(1, Box::new(FailedTrack), mappings);
+        let cancel = active.cancel_handle.clone();
+        mixer.add_source(active);
+        let mut output = vec![0.0f32; 64 * 2];
+        mixer.process_into_output(&mut output, 64);
+        // The callback cannot take the cancel's lock: it flags, and the
+        // device's watch ends the song with all its outputs.
+        assert!(cancel.failure_flagged());
+        assert!(!cancel.is_cancelled());
+        assert_eq!(mixer.active_sources.read().len(), 0);
     }
 
     #[test]

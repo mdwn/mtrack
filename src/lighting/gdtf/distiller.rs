@@ -24,6 +24,7 @@
 //! expansion cache.
 
 use crate::lighting::names::NameMap;
+use mtrack_core::lighting::UNIVERSE_SIZE;
 use std::collections::HashMap;
 
 use super::GdtfError;
@@ -134,7 +135,7 @@ pub fn mode_summaries(description: &Description) -> Vec<ModeSummary> {
                         for shift in instances.iter().filter_map(|i| i.shift) {
                             // A byte past the universe is skipped by the
                             // distiller, so it reserves nothing here.
-                            if top + shift as u32 <= 512 {
+                            if top + shift as u32 <= u32::from(UNIVERSE_SIZE) {
                                 channel_count += 1;
                                 footprint = footprint.max(top + shift as u32);
                             }
@@ -491,7 +492,7 @@ fn expand_templates(
                         .unwrap_or(copy.def.offset)
                         .max(copy.def.offset) as u32
                         + shift as u32;
-                    if end > 512 {
+                    if end > u32::from(UNIVERSE_SIZE) {
                         warnings.push(format!(
                             "channel \"{}\" of \"{}\" would land at byte {end}, past the \
                              universe; skipped",

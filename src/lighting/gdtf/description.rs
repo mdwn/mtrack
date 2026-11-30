@@ -24,6 +24,7 @@
 //! quick-xml performs no DTD processing or custom entity expansion, and the
 //! walk enforces a nesting-depth cap — the input is a stranger's file.
 
+use mtrack_core::lighting::UNIVERSE_SIZE;
 use quick_xml::Reader;
 use quick_xml::events::{BytesStart, Event};
 
@@ -621,9 +622,9 @@ fn parse_offsets(offset: Option<&str>) -> Result<Vec<u16>, GdtfError> {
                 .trim()
                 .parse()
                 .map_err(|_| GdtfError::new(format!("unparseable channel offset \"{offset}\"")))?;
-            if !(1..=512).contains(&value) {
+            if !(1..=UNIVERSE_SIZE).contains(&value) {
                 return Err(GdtfError::new(format!(
-                    "channel offset {value} outside the DMX universe (1..=512)"
+                    "channel offset {value} outside the DMX universe (1..={UNIVERSE_SIZE})"
                 )));
             }
             Ok(value)

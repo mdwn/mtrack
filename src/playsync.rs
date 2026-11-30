@@ -462,6 +462,10 @@ pub struct CancelHandle {
     /// fades the playback out and says it is breaking: a jump is either
     /// scheduled before the break, and made under its fade, or not at all.
     jumps: Arc<Mutex<()>>,
+    /// Set, lock-free, where a failure cannot take the lock a cancel does
+    /// (the audio callback, when a track's source fails): the playback's
+    /// watch turns it into a failure cancel.
+    failure_flagged: Arc<AtomicBool>,
 }
 
 impl CancelHandle {
@@ -472,6 +476,7 @@ impl CancelHandle {
             cancelled_flag: Arc::new(AtomicBool::new(false)),
             condvar: Arc::new(Condvar::new()),
             jumps: Arc::new(Mutex::new(())),
+            failure_flagged: Arc::new(AtomicBool::new(false)),
         }
     }
 }
@@ -570,6 +575,19 @@ impl CancelHandle {
             self.cancelled_flag.store(true, Ordering::Release);
             self.condvar.notify_all();
         }
+    }
+
+    /// Says, without a lock or an allocation, that part of the playback
+    /// failed: for the audio callback, which may do neither. Whoever watches
+    /// the playback ([`CancelHandle::failure_flagged`]) then cancels it with
+    /// [`CancelHandle::cancel_due_to_failure`].
+    pub fn flag_failure(&self) {
+        self.failure_flagged.store(true, Ordering::Release);
+    }
+
+    /// Whether [`CancelHandle::flag_failure`] was called.
+    pub fn failure_flagged(&self) -> bool {
+        self.failure_flagged.load(Ordering::Acquire)
     }
 
     /// Whether cancellation came from playback failing rather than from a
@@ -729,6 +747,18 @@ mod test {
 
         cancel_handle.cancel();
         assert!(join.join().unwrap());
+    }
+
+    /// A failure flagged where no lock may be taken is seen by every clone
+    /// and cancels nothing until the playback's watch acts on it.
+    #[test]
+    fn a_flagged_failure_is_shared_and_cancels_nothing_by_itself() {
+        let handle = CancelHandle::new();
+        let callback_side = handle.clone();
+        assert!(!handle.failure_flagged());
+        callback_side.flag_failure();
+        assert!(handle.failure_flagged());
+        assert!(!handle.is_cancelled());
     }
 
     /// Cancelled either way, the handle says so without its lock, and keeps

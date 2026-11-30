@@ -25,6 +25,11 @@ pub enum SampleSourceError {
 
     #[error("IO error: {0}")]
     IoError(#[from] std::io::Error),
+
+    /// The source's decoding failed partway (its error was logged where it
+    /// happened); what it decoded before has been played.
+    #[error("the track's decoding failed partway")]
+    DecodeFailed,
 }
 
 #[cfg(test)]

@@ -3612,7 +3612,7 @@ mod sample_source_tests {
     }
 
     // -----------------------------------------------------------------
-    // Trait default: read_frames with an erroring source (line 126)
+    // Trait default: read_frames with an erroring source
     // -----------------------------------------------------------------
 
     /// A sample source that errors after delivering a fixed number of samples.
@@ -3658,26 +3658,20 @@ mod sample_source_tests {
 
     #[test]
     fn test_default_read_frames_error_mid_read() {
-        // Source delivers 3 mono samples then errors.
-        // read_frames should return Ok(3) (frames read before error), not Err.
+        // Source delivers 3 mono samples then errors: the read is the
+        // error, not a short read that would be taken for the track's end.
         let mut source = ErrorAfterN::new(3, 1);
-
         let mut output = [0.0f32; 5];
-        let frames = source.read_frames(&mut output, 5).unwrap();
-        assert_eq!(frames, 3);
-        assert_eq!(output[0], 0.5);
-        assert_eq!(output[1], 0.5);
-        assert_eq!(output[2], 0.5);
+        assert!(source.read_frames(&mut output, 5).is_err());
     }
 
     #[test]
     fn test_default_read_frames_error_on_first() {
-        // Source errors immediately — should return 0 frames
+        // An error with nothing read is the error, not the end of the
+        // source: a track that fails to decode fails, not goes quiet.
         let mut source = ErrorAfterN::new(0, 1);
-
         let mut output = [0.0f32; 3];
-        let frames = source.read_frames(&mut output, 3).unwrap();
-        assert_eq!(frames, 0);
+        assert!(source.read_frames(&mut output, 3).is_err());
     }
 
     #[test]
@@ -3697,21 +3691,59 @@ mod sample_source_tests {
     // Buffered: error from inner source during fill
     // -----------------------------------------------------------------
 
+    /// A source whose decoder panics after delivering `n` samples.
+    struct PanicAfterN(usize);
+    impl ChannelMappedSampleSource for PanicAfterN {
+        fn next_sample(
+            &mut self,
+        ) -> Result<Option<f32>, crate::audio::sample_source::error::SampleSourceError> {
+            if self.0 == 0 {
+                panic!("decoder");
+            }
+            self.0 -= 1;
+            Ok(Some(0.5))
+        }
+        fn channel_mappings(&self) -> &[Vec<String>] {
+            static MAPPINGS: std::sync::OnceLock<Vec<Vec<String>>> = std::sync::OnceLock::new();
+            MAPPINGS.get_or_init(|| vec![vec!["M".to_string()]])
+        }
+        fn source_channel_count(&self) -> u16 {
+            1
+        }
+    }
     #[test]
-    fn test_buffered_source_inner_error_treated_as_eof() {
-        // The fill task treats Err as "done" (line 235 in buffered.rs)
+    fn test_buffered_source_decoder_panic_fails_the_track() {
+        let pool = Arc::new(BufferFillPool::new(1).unwrap());
+        let mut buffered = BufferedSampleSource::new(Box::new(PanicAfterN(0)), pool, 8);
+        let mut output = [0.0f32; 8];
+        assert!(matches!(
+            buffered.read_frames(&mut output, 8),
+            Err(crate::audio::sample_source::error::SampleSourceError::DecodeFailed)
+        ));
+    }
+    #[test]
+    fn test_buffered_source_inner_error_fails_once_drained() {
+        // What decoded before the error plays; then reads fail, so the
+        // mixer fails the song rather than the track going quiet.
         let source = ErrorAfterN::new(4, 1);
         let inner: Box<dyn ChannelMappedSampleSource + Send + Sync> = Box::new(source);
-
         let pool = Arc::new(BufferFillPool::new(1).unwrap());
         let mut buffered = BufferedSampleSource::new(inner, pool, 8);
-
         let mut count = 0;
-        while buffered.next_sample().unwrap().is_some() {
-            count += 1;
-        }
-        // Should get 4 samples then EOF (error treated as done)
+        let ended = loop {
+            match buffered.next_sample() {
+                Ok(Some(_)) => count += 1,
+                other => break other,
+            }
+        };
         assert_eq!(count, 4);
+        assert!(
+            matches!(
+                ended,
+                Err(crate::audio::sample_source::error::SampleSourceError::DecodeFailed)
+            ),
+            "{ended:?}"
+        );
         assert_eq!(buffered.is_exhausted(), Some(true));
     }
 

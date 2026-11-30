@@ -441,7 +441,7 @@ async fn the_warnings_name_the_venue_fixtures_and_the_unpatched_universe() {
         .collect();
     assert_eq!(kinds, vec!["past_universe_end", "universe_unpatched"]);
     // Only the channels up to 512 are in the override.
-    assert_eq!(body["frame"].as_array().unwrap().len(), 4);
+    assert_eq!(body["frame"].as_array().unwrap().len(), 3);
 
     let body = start(&p, &red_par()).await.unwrap();
     let overlap = body["warnings"]

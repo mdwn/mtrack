@@ -81,9 +81,9 @@ impl Player {
         if !self.stop_for_pause(&mut join).await {
             // A loop break had the player on its way to the next song: the
             // pause stops it there, with nothing to resume, and the lights
-            // go to ambient as after a stop.
+            // go to ambient as after a stop, or dark with none.
             self.song_playing.store(false, Ordering::Relaxed);
-            self.idle_ambient(true);
+            self.stopped_ambient(true);
             self.reload_deferred_hardware();
             return Ok(None);
         }

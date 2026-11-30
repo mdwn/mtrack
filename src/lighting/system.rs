@@ -962,9 +962,25 @@ impl LightingSystem {
         if let Some(first) = overruns.first() {
             let who: Vec<&str> = overruns.iter().map(|o| o.fixture.as_str()).collect();
             lines.push(format!(
-                "{} fixture(s) run past address 512: {}; first: {first}",
+                "{} fixture(s) run past address {}: {}; first: {first}",
                 overruns.len(),
+                patch::UNIVERSE_SIZE,
                 names(&who)
+            ));
+        }
+        // Address 0 is no channel: the venue reads, but the fixture's first
+        // channel is never sent.
+        let at_zero: Vec<&str> = spans
+            .iter()
+            .filter(|span| span.address == 0)
+            .map(|span| span.fixture.as_str())
+            .collect();
+        if !at_zero.is_empty() {
+            lines.push(format!(
+                "{} fixture(s) patched at address 0, which no universe has (addresses start at \
+                 1), so their first channel is never sent: {}",
+                at_zero.len(),
+                names(&at_zero)
             ));
         }
         lines
@@ -2400,6 +2416,21 @@ mod tests {
         assert_eq!(
             (overlaps[0].first.as_str(), overlaps[0].second.as_str()),
             ("Spot", "Wash")
+        );
+    }
+
+    #[test]
+    fn a_fixture_at_address_0_is_reported() {
+        let (_dir, system) = modal_project(
+            BRICK_TYPE,
+            "venue \"house\" {\n  fixture \"Low\" Par @ 1:0\n  fixture \"Dim\" Par @ 1:20\n}\n",
+            "house",
+        );
+        let report = system.current_venue_report();
+        assert_eq!(report.len(), 1, "{report:?}");
+        assert!(
+            report[0].contains("address 0") && report[0].contains("Low"),
+            "{report:?}"
         );
     }
 

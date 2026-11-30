@@ -21,6 +21,9 @@ pub use crate::{patch, tempo};
 
 #[path = "../../mtrack-core/src/lighting/channels.rs"]
 pub mod channels;
+#[path = "../../mtrack-core/src/lighting/universe.rs"]
+mod universe;
+pub use universe::{UNIVERSE_SIZE, channel_slot};
 pub mod effects;
 #[path = "../../mtrack-core/src/lighting/findings.rs"]
 pub mod findings;

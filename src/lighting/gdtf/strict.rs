@@ -20,6 +20,7 @@
 //! `Name` within the spec's charset, every DMX value well formed. It is a
 //! test oracle, not a gate on import.
 
+use mtrack_core::lighting::UNIVERSE_SIZE;
 use std::collections::{HashMap, HashSet};
 
 use quick_xml::Reader;
@@ -315,7 +316,7 @@ fn check_fixture_type(fixture: &Node, problems: &mut Vec<String>) {
                 Some(offsets) => {
                     for text in offsets.split(',') {
                         match text.trim().parse::<u32>() {
-                            Ok(offset) if (1..=512).contains(&offset) => {
+                            Ok(offset) if (1..=u32::from(UNIVERSE_SIZE)).contains(&offset) => {
                                 let scope = if referenced_templates.contains(geometry) {
                                     geometry.to_string()
                                 } else {

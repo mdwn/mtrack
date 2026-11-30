@@ -26,6 +26,7 @@
 //! degrade to "absent" with a warning on the scene rather than failing the
 //! whole file — one console's quirk must not hide the rest of the patch.
 
+use mtrack_core::lighting::UNIVERSE_SIZE;
 use quick_xml::Reader;
 use quick_xml::events::{BytesStart, Event};
 
@@ -622,13 +623,14 @@ impl Walk {
 }
 
 /// Parses an MVR address: either dotted `universe.address` or an absolute
-/// value where `absolute = (universe - 1) * 512 + address`.
+/// value where `absolute = (universe - 1) * 512 + address` (512 being
+/// [`UNIVERSE_SIZE`]).
 fn parse_address(text: &str) -> Option<(u16, u16)> {
     let text = text.trim();
     if let Some((universe, address)) = text.split_once('.') {
         let universe: u16 = universe.trim().parse().ok()?;
         let address: u16 = address.trim().parse().ok()?;
-        if universe == 0 || !(1..=512).contains(&address) {
+        if universe == 0 || !(1..=UNIVERSE_SIZE).contains(&address) {
             return None;
         }
         return Some((universe, address));
@@ -637,8 +639,9 @@ fn parse_address(text: &str) -> Option<(u16, u16)> {
     if absolute == 0 {
         return None;
     }
-    let universe = ((absolute - 1) / 512 + 1).try_into().ok()?;
-    let address = ((absolute - 1) % 512 + 1) as u16;
+    let size = u32::from(UNIVERSE_SIZE);
+    let universe = ((absolute - 1) / size + 1).try_into().ok()?;
+    let address = ((absolute - 1) % size + 1) as u16;
     Some((universe, address))
 }
 

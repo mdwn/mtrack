@@ -117,6 +117,11 @@ pub struct BufferedSampleSource {
     channel_mappings: Vec<Vec<String>>,
     refill_in_progress: Arc<AtomicBool>,
     finished_flag: Arc<AtomicBool>,
+    /// Set with `finished_flag` when the source ended on a decode error or
+    /// a decoder panic rather than at its end: once the ring is drained,
+    /// reads fail, so the mixer fails the song rather than the track
+    /// going quiet while the rest plays on.
+    failed_flag: Arc<AtomicBool>,
     /// Pre‑allocated frame buffer reused by `next_sample` to avoid per-call
     /// allocation.
     frame_buffer: Vec<f32>,
@@ -163,6 +168,7 @@ impl BufferedSampleSource {
         // the sole producer; cleared once it exits.
         let refill_in_progress = Arc::new(AtomicBool::new(true));
         let finished_flag = Arc::new(AtomicBool::new(false));
+        let failed_flag = Arc::new(AtomicBool::new(false));
 
         let warmup = Arc::new(WarmupSignal::new());
 
@@ -172,6 +178,7 @@ impl BufferedSampleSource {
             producer_slot.clone(),
             refill_in_progress.clone(),
             finished_flag.clone(),
+            failed_flag.clone(),
             channels,
             warmup_min_samples,
             Some(warmup.clone()),
@@ -192,6 +199,7 @@ impl BufferedSampleSource {
             channel_mappings,
             refill_in_progress,
             finished_flag,
+            failed_flag,
             frame_buffer: vec![0.0f32; channels],
         }
     }
@@ -219,6 +227,7 @@ impl BufferedSampleSource {
             self.producer_slot.clone(),
             self.refill_in_progress.clone(),
             self.finished_flag.clone(),
+            self.failed_flag.clone(),
             self.channels as usize,
             self.warmup_min_samples,
             None,
@@ -232,6 +241,7 @@ impl BufferedSampleSource {
         producer_slot: Arc<Mutex<Option<Producer<f32>>>>,
         refill_in_progress: Arc<AtomicBool>,
         finished_flag: Arc<AtomicBool>,
+        failed_flag: Arc<AtomicBool>,
         channels: usize,
         warmup_min_samples: usize,
         warmup_signal: Option<Arc<WarmupSignal>>,
@@ -245,6 +255,7 @@ impl BufferedSampleSource {
             // finished.
             let refill_flag = refill_in_progress.clone();
             let finished = finished_flag.clone();
+            let failed = failed_flag.clone();
             let warmup = warmup_signal.clone();
             let unwound = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
                 Self::run_fill_task(
@@ -252,6 +263,7 @@ impl BufferedSampleSource {
                     producer_slot,
                     refill_in_progress,
                     finished_flag,
+                    failed_flag,
                     channels,
                     warmup_min_samples,
                     warmup_signal,
@@ -259,9 +271,10 @@ impl BufferedSampleSource {
             }));
             if let Err(payload) = unwound {
                 tracing::error!(
-                    "Audio fill task panicked ({}); ending this source early while the rest of the mix continues",
+                    "Audio fill task panicked ({}); the track fails, and the song with it",
                     crate::util::panic_message(payload.as_ref())
                 );
+                failed.store(true, Ordering::Release);
                 finished.store(true, Ordering::Release);
                 refill_flag.store(false, Ordering::Release);
                 if let Some(sig) = warmup {
@@ -277,6 +290,7 @@ impl BufferedSampleSource {
         producer_slot: Arc<Mutex<Option<Producer<f32>>>>,
         refill_in_progress: Arc<AtomicBool>,
         finished_flag: Arc<AtomicBool>,
+        failed_flag: Arc<AtomicBool>,
         channels: usize,
         warmup_min_samples: usize,
         warmup_signal: Option<Arc<WarmupSignal>>,
@@ -311,10 +325,10 @@ impl BufferedSampleSource {
                     Ok(Some(_)) => false,
                     Ok(None) => true,
                     Err(e) => {
-                        // A decode error permanently ends just this source
-                        // while the rest of the mix continues — make sure
-                        // that leaves a trace in the logs.
-                        tracing::warn!("Audio source ended early due to decode error: {}", e);
+                        // A decode error ends this source for good, and the
+                        // song with it (see `failed_flag`).
+                        tracing::error!("Audio source failed to decode: {}", e);
+                        failed_flag.store(true, Ordering::Release);
                         true
                     }
                 }
@@ -429,6 +443,9 @@ impl ChannelMappedSampleSource for BufferedSampleSource {
 
         self.spawn_refill_if_needed();
 
+        if frames_read == 0 && self.failed_flag.load(Ordering::Acquire) {
+            return Err(SampleSourceError::DecodeFailed);
+        }
         Ok(frames_read)
     }
 
@@ -598,18 +615,22 @@ mod tests {
         let mut output = Vec::new();
         let batch_size = 128;
         let mut batch = vec![0.0f32; batch_size];
+        // Read until the source says it is done: an empty read is only the
+        // fill task behind (under load it can be behind for a while), not
+        // the end. A wait of its own once took a slow refill for the end.
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
         loop {
             let frames = buffered.read_frames(&mut batch, batch_size).unwrap();
+            output.extend_from_slice(&batch[..frames]);
             if frames == 0 {
-                // Wait briefly for the fill task and try once more
-                std::thread::sleep(std::time::Duration::from_millis(20));
-                let frames = buffered.read_frames(&mut batch, batch_size).unwrap();
-                if frames == 0 {
+                if buffered.is_exhausted() == Some(true) {
                     break;
                 }
-                output.extend_from_slice(&batch[..frames]);
-            } else {
-                output.extend_from_slice(&batch[..frames]);
+                assert!(
+                    std::time::Instant::now() < deadline,
+                    "the fill task never caught up"
+                );
+                std::thread::sleep(std::time::Duration::from_millis(1));
             }
             if output.len() >= num_samples + 100 {
                 break;

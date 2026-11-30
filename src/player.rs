@@ -1514,24 +1514,6 @@ fn decide_cleanup_action(
     CleanupAction::AdvancePlaylist
 }
 
-/// Resolves the final playback outcome from the audio thread result.
-fn resolve_playback_outcome(
-    has_audio: bool,
-    audio_outcome: Option<Result<(), String>>,
-) -> Result<(), String> {
-    if has_audio {
-        audio_outcome.unwrap_or_else(|| {
-            warn!(
-                "Audio thread did not set outcome (e.g. panicked before setting); \
-                 treating as success so playlist is not stuck"
-            );
-            Ok(())
-        })
-    } else {
-        Ok(())
-    }
-}
-
 /// Where the player's songs and playlists are read from, resolved from the
 /// config by one resolver, [`SongSources::resolve`], whichever surface asks.
 /// Resolved per surface, the web UI and MCP reloaded different sets after a
@@ -1968,6 +1950,43 @@ mod test {
         // stop() when nothing is playing should return None.
         let result = player.stop().await;
         assert!(result.is_none());
+        Ok(())
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn an_output_failing_at_the_start_stops_the_song() -> Result<(), Box<dyn Error>> {
+        let player = make_test_player().await?;
+        let audio = player
+            .audio_device()
+            .expect("audio device should be present")
+            .to_mock()?;
+        to_a_long_song(&player).await?;
+        let song = player.get_playlist().current().expect("a long song");
+        player
+            .midi_device()
+            .expect("MIDI should be present")
+            .to_mock()?
+            .unplug();
+
+        let started = std::time::Instant::now();
+        player.play().await?;
+        eventually(
+            || {
+                !player
+                    .get_playlist()
+                    .current()
+                    .is_some_and(|s| s.name() == song.name())
+            },
+            "the failed song never ended",
+        );
+        // The audio played the whole 20-second song on its own before.
+        assert!(
+            started.elapsed() < Duration::from_secs(10),
+            "the song played on for {:?}",
+            started.elapsed()
+        );
+        assert!(!audio.is_playing(), "the audio stopped with the MIDI");
+        assert!(!player.is_playing().await);
         Ok(())
     }
 
@@ -3762,33 +3781,6 @@ mod test {
             .expect("the status loop outlived its init round")?;
         assert_eq!(midi.get_emitted_event(), None, "emitted for a round gone");
         Ok(())
-    }
-
-    // --- resolve_playback_outcome tests ---
-
-    #[test]
-    fn playback_outcome_no_audio() {
-        assert_eq!(resolve_playback_outcome(false, None), Ok(()));
-    }
-
-    #[test]
-    fn playback_outcome_audio_ok() {
-        assert_eq!(resolve_playback_outcome(true, Some(Ok(()))), Ok(()));
-    }
-
-    #[test]
-    fn playback_outcome_audio_err() {
-        let err_msg = "device disconnected".to_string();
-        assert_eq!(
-            resolve_playback_outcome(true, Some(Err(err_msg.clone()))),
-            Err(err_msg)
-        );
-    }
-
-    #[test]
-    fn playback_outcome_audio_none_panicked() {
-        // Thread panicked before setting outcome — treated as success
-        assert_eq!(resolve_playback_outcome(true, None), Ok(()));
     }
 
     // --- decide_cleanup_action tests ---

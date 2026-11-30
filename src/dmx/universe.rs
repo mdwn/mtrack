@@ -34,8 +34,10 @@ pub(crate) use super::midi_dmx_store::{
     DEFAULT_DIM_TICKS, FRAMES_PER_SECOND, TARGET_HZ, dim_rate, dim_step, dim_ticks,
 };
 
-/// A DMX universe is 512 channels.
-const UNIVERSE_SIZE: usize = 512;
+use mtrack_core::lighting::channel_slot;
+
+/// A DMX universe's channels.
+const UNIVERSE_SIZE: usize = mtrack_core::lighting::UNIVERSE_SIZE as usize;
 
 /// When frame `k` of a run at [`FRAMES_PER_SECOND`] falls, from the run's
 /// start: to the nanosecond below, as a period of 1/44 s is not a whole
@@ -120,11 +122,6 @@ pub(crate) fn dimmed_at(from: f64, target: f64, rate: f64, ticks: f64) -> f64 {
 /// value, or none.
 type TestChannels = Option<Vec<(usize, u8)>>;
 
-/// The 0-based index of a 1-based DMX channel; channel 0 is taken as 1.
-fn channel_index(channel: u16) -> usize {
-    usize::from(channel.max(1) - 1)
-}
-
 /// A DMX universe.
 pub(crate) struct Universe {
     /// The current DMX state.
@@ -181,8 +178,7 @@ impl Universe {
         *self.test_override.write() = channels.map(|channels| {
             channels
                 .iter()
-                .filter(|(channel, _)| (1..=UNIVERSE_SIZE as u16).contains(channel))
-                .map(|(channel, value)| (channel_index(*channel), *value))
+                .filter_map(|&(channel, value)| Some((channel_slot(channel)?, value)))
                 .collect()
         });
         self.test_generation.fetch_add(1, Ordering::SeqCst);
@@ -234,19 +230,25 @@ impl Universe {
     }
 
     /// A 1-based DMX channel about to be written: the universe thread's
-    /// range grows to cover it, and its 0-based index comes back.
-    fn touch(&self, channel: u16) -> usize {
+    /// range grows to cover it, and its 0-based index comes back. A channel
+    /// the universe does not have (0, or past its end) is `None`, and is
+    /// not written: a fixture patched past 512 has its last channels never
+    /// sent, as its warning says, rather than its frame panicking.
+    fn touch(&self, channel: u16) -> Option<usize> {
+        let index = channel_slot(channel)?;
         let _ =
             self.max_channels
                 .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |current_channel| {
                     (channel >= current_channel).then_some(channel + 1)
                 });
-        channel_index(channel)
+        Some(index)
     }
 
     /// Updates the universe with the DMX channel/value.
     pub fn update_channel_data(&self, channel: u16, value: u8, dim: bool) {
-        let channel_index = self.touch(channel);
+        let Some(channel_index) = self.touch(channel) else {
+            return;
+        };
         let value = f64::from(value);
         // The rate first, with no other lock held: an assignment evaluates
         // its value before its place, so reading `current` inside it held
@@ -272,7 +274,9 @@ impl Universe {
     /// reached leaves `current` to the thread, which sends a channel only
     /// as it moves: set there too, it would never go out.
     pub fn restore_channel_data(&self, channel: u16, current: f64, target: f64, rate: f64) {
-        let channel_index = self.touch(channel);
+        let Some(channel_index) = self.touch(channel) else {
+            return;
+        };
         self.target.write()[channel_index] = target;
         self.rates.write()[channel_index] = rate;
         if rate != 0.0 {
@@ -292,7 +296,9 @@ impl Universe {
         let mut rates = self.rates.write();
 
         for (channel, value) in commands {
-            let idx = channel_index(channel);
+            let Some(idx) = channel_slot(channel) else {
+                continue;
+            };
             let value_f = f64::from(value);
             if target[idx] != value_f || rates[idx] != 0.0 {
                 self.touch(channel);
@@ -956,22 +962,13 @@ mod test {
     }
 
     #[test]
-    fn test_update_channel_data_channel_zero() {
+    fn channels_no_universe_has_are_not_written() {
         let (universe, _) = new_universe();
-
-        // Channel 0 should map to index 0
-        universe.update_channel_data(0, 100, false);
-        assert_eq!(universe.get_target_value(0), 100.0);
-    }
-
-    #[test]
-    fn test_update_effect_commands_channel_zero() {
-        let (universe, _) = new_universe();
-
-        // Channel 0 edge case — should map to index 0
-        let commands = vec![(0u16, 128u8)];
-        universe.update_effect_commands(commands);
-        assert_eq!(universe.get_target_value(0), 128.0);
+        // A fixture patched past 512 used to make this panic every frame.
+        universe.update_effect_commands(vec![(0, 1), (512, 2), (513, 3), (u16::MAX, 4)]);
+        universe.update_channel_data(513, 5, false);
+        universe.update_channel_data(u16::MAX, 6, false);
+        assert_eq!(universe.lit_channels(), vec![(512, 2)]);
     }
 
     #[test]

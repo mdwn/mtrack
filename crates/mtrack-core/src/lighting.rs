@@ -16,6 +16,8 @@
 //! a song's shows and their lint. Sending the result to a rig is the player's.
 
 pub mod channels;
+mod universe;
+pub use universe::{UNIVERSE_SIZE, channel_slot};
 pub mod effects;
 pub mod engine;
 pub mod findings;

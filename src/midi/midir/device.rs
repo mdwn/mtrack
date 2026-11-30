@@ -315,8 +315,9 @@ impl crate::midi::Device for Device {
             let finished = finished.clone();
 
             thread::spawn(move || {
+                let mut sender = super::PortWatch::new(&mut connection, &cancel_handle, "notes");
                 run_playback(
-                    &mut connection,
+                    &mut sender,
                     PlaybackContext {
                         precomputed: &midi_sheet.precomputed,
                         start_time,
@@ -332,6 +333,7 @@ impl crate::midi::Device for Device {
                         transport,
                     },
                 );
+                sender.gave_up()
             })
         };
 
@@ -341,8 +343,12 @@ impl crate::midi::Device for Device {
             info!("MIDI playback has been cancelled.");
         }
 
-        if join_handle.join().is_err() {
-            return Err("Error while joining thread!".into());
+        let gave_up = match join_handle.join() {
+            Ok(gave_up) => gave_up,
+            Err(_) => return Err("Error while joining thread!".into()),
+        };
+        if gave_up {
+            return Err(format!("MIDI output {} stopped taking notes", self.name).into());
         }
 
         info!("MIDI playback stopped.");

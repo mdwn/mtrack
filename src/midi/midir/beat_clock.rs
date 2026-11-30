@@ -259,9 +259,8 @@ pub(super) fn run_beat_clock(
                 pause(START_TO_CLOCK - since, true);
             }
         }
-        if let Err(e) = sender.send(&clock_bytes) {
-            debug!("MIDI beat clock send failed: {:?}", e);
-        }
+        // A failed send is the port's watch's to report (PortWatch).
+        let _ = sender.send(&clock_bytes);
 
         let due = tick_time + looped;
         if let Some(prev) = prev_tick {
@@ -1005,8 +1004,9 @@ pub(super) fn beat_clock_engine_loop(
             clock: play.clock.clone(),
             delay: play.playback_delay,
         };
+        let mut watched = super::PortWatch::new(&mut *sender, &play.cancel, "beat clock");
         let mut announcing = Announcing {
-            inner: &mut *sender,
+            inner: &mut watched,
             transport: play.transport.as_deref(),
         };
         let outcome = run_beat_clock(

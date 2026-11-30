@@ -1728,6 +1728,20 @@ type PassBuild = (
     mpsc::Receiver<Result<(GroupedSources, Duration), String>>,
 );
 
+/// A track of `song` failed during playback: the playback is cancelled as
+/// failed, so its other outputs stop with it, and the error says which song.
+fn track_failed(song: &Song, cancel_handle: &CancelHandle) -> crate::audio::AudioError {
+    error!(
+        song = song.name(),
+        "A track failed during playback; ending the song with all its outputs"
+    );
+    cancel_handle.cancel_due_to_failure();
+    crate::audio::AudioError::Stream(format!(
+        "a track of song '{}' failed during playback",
+        song.name()
+    ))
+}
+
 fn build_active_source(
     source: Box<dyn crate::audio::sample_source::ChannelMappedSampleSource + Send + Sync>,
     track_mappings: &HashMap<String, Vec<u16>>,
@@ -1919,11 +1933,12 @@ impl AudioDevice for Device {
                 .collect()
         };
 
-        // Add all sources to the output manager
+        // A song with no audio (lights or MIDI only) has nothing for the
+        // audio to play: that is not a failure, which would stop the song's
+        // other outputs with it.
         if channel_mapped_sources.is_empty() {
-            return Err(crate::audio::AudioError::Playback(
-                "No sources found in song".to_string(),
-            ));
+            info!(song = song.name(), "Song has no audio to play.");
+            return Ok(());
         }
 
         // If there are already sources in the mixer (fading out from a previous
@@ -2120,6 +2135,13 @@ impl AudioDevice for Device {
                 )));
             }
 
+            // A track's source failed (a decode error, a decoder panic): the
+            // callback said so lock-free, and the song ends here, the MIDI
+            // and lights with it, rather than playing on without the track.
+            if cancel_handle.failure_flagged() {
+                return Err(track_failed(&song, &cancel_handle));
+            }
+
             let armed = active_section.read().clone();
             let break_requested = section_loop_break.load(Ordering::Relaxed);
             // The one section looping now: the armed one, or else the whole
@@ -2158,6 +2180,11 @@ impl AudioDevice for Device {
                 loop_scheduler::Poll::Idle => thread::sleep(Duration::from_millis(10)),
                 loop_scheduler::Poll::Stop => break,
             }
+        }
+        // The last track failing as the loop saw every track finished: it
+        // failed all the same.
+        if cancel_handle.failure_flagged() && !cancel_handle.is_cancelled() {
+            return Err(track_failed(&song, &cancel_handle));
         }
         let (song_loop, pass_end) = scheduler.finish();
 

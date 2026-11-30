@@ -24,7 +24,7 @@ use crate::{dmx, playsync::CancelHandle, songs::Song};
 
 use super::{
     CleanupAction, LoopExit, PlayDeclined, PlayHandles, PlayPosition, PlaybackContext,
-    PlaybackResult, Player, ReactiveLoopState, decide_cleanup_action, resolve_playback_outcome,
+    PlaybackResult, Player, ReactiveLoopState, decide_cleanup_action,
 };
 
 /// The entry whose gap the player is in on `playlist`: the one it is on,
@@ -461,6 +461,13 @@ impl Player {
 
                     match auto_play {
                         Some(gap) => player.schedule_auto_play(gap),
+                        // A song that failed stopped every output: as at a
+                        // stop, the stage goes dark with no ambient to go
+                        // to. One that ended holds its look.
+                        None if !succeeded => {
+                            player.stopped_ambient(true);
+                            player.reload_deferred_hardware();
+                        }
                         None => {
                             player.idle_ambient(true);
                             player.reload_deferred_hardware();
@@ -543,14 +550,17 @@ impl Player {
         let (ready_tx, ready_rx) = std::sync::mpsc::channel::<()>();
         let mut expected_ready: usize = 0;
 
-        let audio_outcome: Arc<parking_lot::Mutex<Option<Result<(), String>>>> =
-            Arc::new(parking_lot::Mutex::new(None));
+        // What each output that failed said. On stage a partial failure is
+        // worse than a full one: an output that fails or panics stops the
+        // others with it (a failure cancel), rather than the rest playing
+        // the song out around the gap, and the song ends as failed.
+        let failures = OutputFailures::default();
 
         let audio_join_handle = match (device, mappings) {
             (Some(device), Some(mappings)) => {
                 let song = song.clone();
                 let cancel_handle = cancel_handle.clone();
-                let audio_outcome = audio_outcome.clone();
+                let output = failures.guard("audio", cancel_handle.clone());
                 let ready_tx = crate::playsync::ReadyGuard::new(ready_tx.clone());
                 let clock = clock.clone();
                 let loop_control = loop_control.clone();
@@ -601,9 +611,7 @@ impl Player {
                         );
                     }
                     drop(done);
-                    let outcome = result.map_err(|e| e.to_string());
-                    let mut guard = audio_outcome.lock();
-                    *guard = Some(outcome);
+                    output.finish(result.map_err(|e| e.to_string()));
                 }))
             }
             _ => None,
@@ -616,12 +624,13 @@ impl Player {
             let clock = clock.clone();
             let ready_tx = crate::playsync::ReadyGuard::new(ready_tx.clone());
             let loop_control = loop_control.clone();
+            let output = failures.guard("lighting", cancel_handle.clone());
             expected_ready += 1;
 
             thread::spawn(move || {
                 let song_name = song.name().to_string();
 
-                if let Err(e) = dmx::engine::Engine::play(
+                let result = dmx::engine::Engine::play(
                     dmx_engine,
                     song,
                     crate::playsync::PlaybackSync {
@@ -631,13 +640,15 @@ impl Player {
                         start_time,
                         loop_control,
                     },
-                ) {
+                );
+                if let Err(ref e) = result {
                     error!(
                         err = %e,
                         song = song_name,
                         "Error while playing DMX"
                     );
                 }
+                output.finish(result.map_err(|e| e.to_string()));
             })
         });
 
@@ -648,12 +659,13 @@ impl Player {
             let ready_tx = crate::playsync::ReadyGuard::new(ready_tx.clone());
             let clock = clock.clone();
             let loop_control = loop_control.clone();
+            let output = failures.guard("MIDI", cancel_handle.clone());
             expected_ready += 1;
 
             Some(thread::spawn(move || {
                 let song_name = song.name().to_string();
 
-                if let Err(e) = midi_device.play_from(
+                let result = midi_device.play_from(
                     song,
                     crate::playsync::PlaybackSync {
                         cancel_handle,
@@ -662,13 +674,15 @@ impl Player {
                         start_time,
                         loop_control,
                     },
-                ) {
+                );
+                if let Err(ref e) = result {
                     error!(
                         err = e.as_ref(),
                         song = song_name,
                         "Error while playing song"
                     );
                 }
+                output.finish(result.map_err(|e| e.to_string()));
             }))
         } else {
             None
@@ -727,7 +741,15 @@ impl Player {
 
         subsystems_done.store(true, Ordering::Relaxed);
         loop_control.section_jumps.close();
-        let outcome = resolve_playback_outcome(has_audio, audio_outcome.lock().take());
+        // An output that failed without saying so (a MIDI port that went
+        // away, the audio callback stopping) still failed the song.
+        let outcome = failures.outcome().and_then(|()| {
+            if cancel_handle.cancelled_due_to_failure() {
+                Err("an output failed and stopped the song".to_string())
+            } else {
+                Ok(())
+            }
+        });
         if play_tx.send(outcome).is_err() {
             error!("Error while sending to finish channel (receiver dropped).")
         }
@@ -769,8 +791,9 @@ impl Player {
         }
         // Stopped, or a stop after a pause: between songs either way. A cut
         // ending is "now": ambient comes in at once, over its lights going
-        // dark, rather than after the rest of its delay.
-        self.idle_ambient(!ending);
+        // dark, rather than after the rest of its delay. With no ambient,
+        // the stage goes dark rather than holding the stopped song.
+        self.stopped_ambient(!ending);
         self.reload_deferred_hardware();
         song
     }
@@ -940,12 +963,21 @@ impl Player {
     /// delay is up (`hold`) or at once.
     pub(super) fn idle_ambient(&self, hold: bool) {
         let past_last_entry = self.transport.lock().past_last_entry;
-        self.idle_ambient_at(hold, past_last_entry);
+        self.idle_ambient_at(hold, past_last_entry, false);
     }
 
-    /// [`Player::idle_ambient`] with the transport's `past_last_entry` read
-    /// already, for a caller holding the transport lock.
-    fn idle_ambient_at(&self, hold: bool, past_last_entry: bool) {
+    /// The player has stopped, by a stop or because an output failed: as
+    /// [`Player::idle_ambient`], but with no ambient light the stage goes
+    /// dark rather than holding the stopped song's look.
+    pub(super) fn stopped_ambient(&self, hold: bool) {
+        let past_last_entry = self.transport.lock().past_last_entry;
+        self.idle_ambient_at(hold, past_last_entry, true);
+    }
+
+    /// [`Player::idle_ambient`] (or, `stopped`, [`Player::stopped_ambient`])
+    /// with the transport's `past_last_entry` read already, for a caller
+    /// holding the transport lock.
+    fn idle_ambient_at(&self, hold: bool, past_last_entry: bool, stopped: bool) {
         let dmx_engine = self.hardware.read().dmx_engine.clone();
         if let Some(dmx_engine) = dmx_engine {
             // An engine new since the mode was set (a hardware reload) takes
@@ -955,7 +987,11 @@ impl Player {
                 dmx_engine.set_ambient_mode(mode);
             }
             let ambient = self.waiting_ambient(past_last_entry);
-            dmx_engine.idle_ambient(ambient.as_ref(), hold);
+            if stopped {
+                dmx_engine.stop_ambient(ambient.as_ref(), hold);
+            } else {
+                dmx_engine.idle_ambient(ambient.as_ref(), hold);
+            }
         }
     }
 
@@ -1000,7 +1036,7 @@ impl Player {
             // lights start -- between the look and the dark.
             let transport = self.transport.lock();
             if transport.auto_play.waiting.is_some() {
-                self.idle_ambient_at(true, transport.past_last_entry);
+                self.idle_ambient_at(true, transport.past_last_entry, false);
             }
         }
     }
@@ -1631,5 +1667,119 @@ impl Player {
                 |_| false,
             );
         }
+    }
+}
+
+/// What the outputs of one playback that failed said, in the order they
+/// failed.
+#[derive(Clone, Default)]
+struct OutputFailures(Arc<parking_lot::Mutex<Vec<String>>>);
+
+impl OutputFailures {
+    /// A guard for one output's thread, to finish with its result.
+    fn guard(&self, output: &'static str, cancel: CancelHandle) -> OutputGuard {
+        OutputGuard {
+            output,
+            cancel,
+            failures: self.clone(),
+            finished: false,
+        }
+    }
+
+    /// The playback's outcome: the failures, if any output failed.
+    fn outcome(&self) -> Result<(), String> {
+        let failures = self.0.lock();
+        if failures.is_empty() {
+            Ok(())
+        } else {
+            Err(failures.join("; "))
+        }
+    }
+}
+
+/// One output's part in a playback. An error it finishes with, or a panic
+/// it unwinds through without finishing, is a failure: recorded, and the
+/// playback cancelled as failed, so the other outputs stop with it.
+struct OutputGuard {
+    output: &'static str,
+    cancel: CancelHandle,
+    failures: OutputFailures,
+    finished: bool,
+}
+
+impl OutputGuard {
+    fn finish(mut self, result: Result<(), String>) {
+        self.finished = true;
+        if let Err(e) = result {
+            self.fail(format!("{} failed: {e}", self.output));
+        }
+    }
+
+    fn fail(&self, failure: String) {
+        self.failures.0.lock().push(failure);
+        self.cancel.cancel_due_to_failure();
+    }
+}
+
+impl Drop for OutputGuard {
+    fn drop(&mut self) {
+        if !self.finished {
+            error!(output = self.output, "Output stopped without finishing");
+            self.fail(format!("{} stopped without finishing", self.output));
+        }
+    }
+}
+
+#[cfg(test)]
+mod output_test {
+    use super::*;
+
+    #[test]
+    fn a_failing_output_stops_the_others_and_fails_the_song() {
+        let failures = OutputFailures::default();
+        let cancel = CancelHandle::new();
+        failures.guard("audio", cancel.clone()).finish(Ok(()));
+        assert_eq!(failures.outcome(), Ok(()));
+        assert!(
+            !cancel.is_cancelled(),
+            "an output that finishes stops nothing"
+        );
+        failures
+            .guard("MIDI", cancel.clone())
+            .finish(Err("port gone".to_string()));
+        assert!(cancel.cancelled_due_to_failure());
+        assert_eq!(
+            failures.outcome(),
+            Err("MIDI failed: port gone".to_string())
+        );
+    }
+
+    #[test]
+    fn a_panicking_output_stops_the_others_and_fails_the_song() {
+        let failures = OutputFailures::default();
+        let cancel = CancelHandle::new();
+        let guard = failures.guard("audio", cancel.clone());
+        let panicked = thread::spawn(move || {
+            let _guard = guard;
+            panic!("decoder");
+        })
+        .join();
+        assert!(panicked.is_err());
+        assert!(cancel.cancelled_due_to_failure());
+        assert_eq!(
+            failures.outcome(),
+            Err("audio stopped without finishing".to_string())
+        );
+    }
+
+    #[test]
+    fn an_error_after_a_stop_is_not_a_failure_cancel() {
+        let failures = OutputFailures::default();
+        let cancel = CancelHandle::new();
+        cancel.cancel();
+        failures
+            .guard("audio", cancel.clone())
+            .finish(Err("stream closed".to_string()));
+        assert!(!cancel.cancelled_due_to_failure(), "the stop stays a stop");
     }
 }

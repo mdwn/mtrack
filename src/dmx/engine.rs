@@ -43,6 +43,7 @@ use super::universe::Universe;
 mod ambient;
 mod ambient_mode;
 mod midi_playback;
+mod ola_link;
 mod pass;
 mod playback;
 mod test_output;
@@ -946,46 +947,12 @@ impl Engine {
     /// Sends messages to OLA using the injected client.
     /// Handles connection failures by attempting to reconnect with backoff.
     fn ola_thread(client: Arc<Mutex<Box<dyn OlaClient>>>, receiver: Receiver<DmxMessage>) {
-        let mut disconnected = false;
-        let mut last_reconnect_attempt = std::time::Instant::now();
-        let reconnect_interval = Duration::from_secs(5);
-
+        let mut link = ola_link::OlaLink::new(client);
         loop {
-            match receiver.recv() {
-                Ok(message) => {
-                    if disconnected {
-                        // While disconnected, attempt to reconnect periodically.
-                        // Messages are dropped until the connection is restored.
-                        let now = std::time::Instant::now();
-                        if now.duration_since(last_reconnect_attempt) >= reconnect_interval {
-                            last_reconnect_attempt = now;
-                            let mut client = client.lock();
-                            match client.reconnect() {
-                                Ok(()) => {
-                                    info!("Reconnected to OLA");
-                                    disconnected = false;
-                                    if let Err(err) =
-                                        client.send_dmx(message.universe, &message.buffer)
-                                    {
-                                        error!("Lost connection to OLA: {}", err);
-                                        disconnected = true;
-                                    }
-                                }
-                                Err(err) => {
-                                    warn!("Failed to reconnect to OLA: {}", err);
-                                }
-                            }
-                        }
-                    } else {
-                        let mut client = client.lock();
-                        if let Err(err) = client.send_dmx(message.universe, &message.buffer) {
-                            error!("Lost connection to OLA: {}", err);
-                            disconnected = true;
-                            last_reconnect_attempt = std::time::Instant::now();
-                        }
-                    }
-                }
-                Err(_) => return,
+            match receiver.recv_timeout(ola_link::RETRY) {
+                Ok(message) => link.frame(message, std::time::Instant::now()),
+                Err(mpsc::RecvTimeoutError::Timeout) => link.idle(std::time::Instant::now()),
+                Err(mpsc::RecvTimeoutError::Disconnected) => return,
             }
         }
     }
@@ -998,36 +965,62 @@ impl Drop for Engine {
         // We still cancel the handle for any other consumers.
         self.cancel_handle.cancel();
 
-        // Join the effects loop thread (it will exit since the weak ref can no longer upgrade)
-        if let Some(handle) = self.effects_loop_handle.lock().take()
-            && handle.join().is_err()
-        {
-            error!("Error joining effects loop handle");
+        // Join the effects loop thread (it will exit since the weak ref can
+        // no longer upgrade). It may be the thread dropping the engine: one
+        // frame holds the upgraded Arc, and a reload can drop the old
+        // engine's last other reference meanwhile.
+        if let Some(handle) = self.effects_loop_handle.lock().take() {
+            join_unless_current(handle, "effects loop");
         }
 
-        self.join_handles.drain(..).for_each(|join_handle| {
-            if join_handle.join().is_err() {
-                error!("Error joining handle");
-            }
-        });
+        self.join_handles
+            .drain(..)
+            .for_each(|join_handle| join_unless_current(join_handle, "engine"));
 
         self.universes.drain();
 
-        if self
-            .client_handle
-            .take()
-            .expect("Expected client handle")
-            .join()
-            .is_err()
-        {
-            error!("Error joining handle");
-        }
+        join_unless_current(
+            self.client_handle.take().expect("Expected client handle"),
+            "OLA client",
+        );
+    }
+}
+
+/// Joins a thread of the engine's, unless it is the thread running this:
+/// a thread joining itself panics (the OS refuses it as a deadlock). That
+/// thread is on its way out once the engine is gone, so it is left to end.
+fn join_unless_current(handle: JoinHandle<()>, what: &str) {
+    if handle.thread().id() == thread::current().id() {
+        return;
+    }
+    if handle.join().is_err() {
+        error!(thread = what, "Error joining handle");
     }
 }
 
 #[cfg(test)]
 mod test {
     use std::{collections::HashSet, error::Error, sync::Arc, time::Duration};
+
+    #[test]
+    fn a_thread_dropping_the_engine_does_not_join_itself() {
+        // A thread handed its own handle, as the effects loop is when its
+        // frame holds the engine's last reference and drops it.
+        let (give, take) = std::sync::mpsc::channel::<std::thread::JoinHandle<()>>();
+        let (report, outcome) = std::sync::mpsc::channel::<bool>();
+        let own = std::thread::spawn(move || {
+            let handle = take.recv().unwrap();
+            let joined = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                super::join_unless_current(handle, "itself")
+            }));
+            report.send(joined.is_ok()).unwrap();
+        });
+        give.send(own).unwrap();
+        assert!(
+            outcome.recv().unwrap(),
+            "joining its own handle panicked the thread"
+        );
+    }
 
     use midly::num::u7;
 
