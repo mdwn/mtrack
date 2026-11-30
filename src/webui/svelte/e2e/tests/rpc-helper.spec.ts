@@ -14,10 +14,24 @@
 
 // The gRPC answer helper (support/rpc.ts), on calls the app really makes:
 // the transport buttons.
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { Code } from "@connectrpc/connect";
 import { PlayerService } from "../../src/gen/player/v1/player_pb";
 import { mockRpc } from "../support/rpc";
+
+/** Once the page has had `method`'s reply and drawn what it does with it:
+ *  an alert it raises for a reply it could not read is there by then. */
+async function replied(page: Page, method: string) {
+  await page.waitForEvent("requestfinished", (req) =>
+    req.url().endsWith(`/${method}`),
+  );
+  await page.evaluate(
+    () =>
+      new Promise((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(done)),
+      ),
+  );
+}
 
 test.describe("Answering gRPC calls from a spec", () => {
   test.beforeEach(async ({ page }) => {
@@ -33,11 +47,11 @@ test.describe("Answering gRPC calls from a spec", () => {
     const rpc = await mockRpc(page);
     rpc.unary(PlayerService.method.play, {});
 
+    const reply = replied(page, "Play");
     await page.getByRole("button", { name: "Play" }).click();
+    await reply;
 
-    await expect
-      .poll(() => rpc.calls(PlayerService.method.play).length)
-      .toBe(1);
+    expect(rpc.calls(PlayerService.method.play)).toHaveLength(1);
     expect(rpc.calls("PlayerService/Play")).toHaveLength(1);
     expect(rpc.calls(PlayerService.method.stop)).toHaveLength(0);
     expect(rpc.allCalls.map((c) => c.method)).toEqual(["Play"]);
@@ -52,9 +66,11 @@ test.describe("Answering gRPC calls from a spec", () => {
       return {};
     });
 
+    const reply = replied(page, "Play");
     await page.getByRole("button", { name: "Play" }).click();
+    await reply;
 
-    await expect.poll(() => seen.length).toBe(1);
+    expect(seen).toHaveLength(1);
     await expect(page.getByRole("alert")).toHaveCount(0);
   });
 

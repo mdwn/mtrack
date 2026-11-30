@@ -85,12 +85,12 @@ const LIBRARY_READS = new Set<string>([
  *  answered with the mock server's songs and playlists. */
 export async function stubPlayerService(
   page: Page,
-  options: { reply?: GrpcReply; onCall?: () => void } = {},
+  options: { reply?: GrpcReply; onCall?: (method: string) => void } = {},
 ): Promise<void> {
   const rpc = await mockRpc(page, {
     otherwise: options.reply ?? "trailers-only",
     onCall: (call) => {
-      if (!LIBRARY_READS.has(call.method)) options.onCall?.();
+      if (!LIBRARY_READS.has(call.method)) options.onCall?.(call.method);
     },
   });
   rpc.unary(PlayerService.method.listSongs, listSongsReply(SONGS));

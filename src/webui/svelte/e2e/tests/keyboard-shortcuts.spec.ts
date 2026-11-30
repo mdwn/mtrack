@@ -12,7 +12,7 @@
 // this program. If not, see <https://www.gnu.org/licenses/>.
 //
 
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { stubPlayerService } from "../support/grpc";
 
 test.describe("Keyboard Shortcuts", () => {
@@ -57,27 +57,36 @@ test.describe("Keyboard Shortcuts", () => {
     await requestPromise;
   });
 
+  // A shortcut that wrongly fired would send its call at once, from the key
+  // press: so absence is read after a press that must send one (Next), whose
+  // request then follows any the first press made.
+  async function pressNext(page: Page) {
+    const next = page.waitForRequest((req) => req.url().endsWith("/Next"));
+    await page.keyboard.press("ArrowRight");
+    await next;
+  }
+
+  const TRANSPORT = ["Play", "Pause", "Stop", "Next", "Previous"];
+
   test("space bar does not trigger when typing in input", async ({ page }) => {
-    let grpcCalled = false;
-    await stubPlayerService(page, {
-      onCall: () => {
-        grpcCalled = true;
-      },
+    const calls: string[] = [];
+    await stubPlayerService(page, { onCall: (method) => calls.push(method) });
+
+    // A text field on the dashboard itself, where the shortcuts are live.
+    await page.evaluate(() => {
+      const input = document.createElement("input");
+      input.id = "typing";
+      document.body.appendChild(input);
+      input.focus();
     });
-
-    // Even on the dashboard, focusing an input should suppress shortcuts
-    // (The playlist select is an input-like element on the dashboard)
-    // Navigate to songs page to find a text input
-    await page.goto("/#/songs");
-    await expect(page.locator(".search-input")).toBeVisible();
-    await page.locator(".search-input").focus();
     await page.keyboard.press("Space");
+    await page.locator("#typing").blur();
 
-    // gRPC should NOT have been called (wrong page + input focused)
-    expect(grpcCalled).toBe(false);
+    await pressNext(page);
+    expect(calls.filter((m) => TRANSPORT.includes(m))).toEqual(["Next"]);
   });
 
-  test("Ctrl+S prevents browser save dialog on config page", async ({
+  test("Ctrl+S prevents the browser's save on the config page", async ({
     page,
   }) => {
     await page.goto("/#/config");
@@ -85,34 +94,39 @@ test.describe("Keyboard Shortcuts", () => {
       page.getByRole("heading", { name: "Hardware Profiles" }),
     ).toBeVisible();
 
-    // Press Ctrl+S — should not trigger a download/save dialog
-    // (verified by no dialog event firing)
-    let dialogFired = false;
-    page.on("dialog", () => {
-      dialogFired = true;
+    // Registered after the page's own handler, so it sees what that did.
+    await page.evaluate(() => {
+      window.addEventListener("keydown", (e) => {
+        if (e.ctrlKey && e.key === "s") {
+          (window as unknown as { savePrevented: boolean }).savePrevented =
+            e.defaultPrevented;
+        }
+      });
     });
     await page.keyboard.press("Control+s");
-    // Small wait to check no dialog appeared
-    await page.waitForTimeout(500);
-    expect(dialogFired).toBe(false);
+    expect(
+      await page.evaluate(
+        () => (window as unknown as { savePrevented?: boolean }).savePrevented,
+      ),
+    ).toBe(true);
   });
 
   test("shortcuts do not trigger on non-dashboard pages", async ({ page }) => {
-    let grpcCalled = false;
-    await stubPlayerService(page, {
-      onCall: () => {
-        grpcCalled = true;
-      },
-    });
+    const calls: string[] = [];
+    await stubPlayerService(page, { onCall: (method) => calls.push(method) });
 
-    // Navigate to config page and press space
     await page.goto("/#/config");
     await expect(
       page.getByRole("heading", { name: "Hardware Profiles" }),
     ).toBeVisible();
     await page.keyboard.press("Space");
+    await page.keyboard.press("ArrowLeft");
 
-    // gRPC should NOT have been called
-    expect(grpcCalled).toBe(false);
+    await page.goto("/#/");
+    await expect(page.locator(".playback-card__title")).toContainText(
+      "Test Song Alpha",
+    );
+    await pressNext(page);
+    expect(calls.filter((m) => TRANSPORT.includes(m))).toEqual(["Next"]);
   });
 });
