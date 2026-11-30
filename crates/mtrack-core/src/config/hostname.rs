@@ -30,6 +30,12 @@ pub fn resolve_hostname() -> String {
         .unwrap_or_else(|| "unknown".to_string())
 }
 
+/// The machine's own hostname, as the OS has it, whatever `MTRACK_HOSTNAME`
+/// says: what a client on the network reaches it by (with mDNS's `.local`).
+pub fn machine_hostname() -> Option<String> {
+    hostname::get().ok().and_then(|h| h.into_string().ok())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

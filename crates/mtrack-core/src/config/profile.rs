@@ -345,7 +345,6 @@ impl Profile {
         &self.controllers
     }
 
-    /// Sets the controllers (used during legacy config normalization).
     /// Hides its MCP bearer tokens ([`super::controller::HIDDEN_TOKEN`]),
     /// for serving it to a client.
     pub fn hide_tokens(&mut self) {
@@ -360,6 +359,7 @@ impl Profile {
         )
     }
 
+    /// Sets the controllers (used during legacy config normalization).
     pub fn set_controllers(&mut self, controllers: Vec<Controller>) {
         self.controllers = controllers;
     }

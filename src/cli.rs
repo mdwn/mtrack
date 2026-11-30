@@ -190,7 +190,8 @@ enum Commands {
         web_address: String,
         /// A name the web UI is reached by, besides an address, localhost and
         /// the machine's hostname (`<hostname>.local` too). Repeat for more.
-        /// Other names are refused, against DNS rebinding.
+        /// Other names are refused, against DNS rebinding; `*` allows every
+        /// name, which turns that protection off.
         #[arg(long = "web-allowed-host", value_name = "NAME")]
         web_allowed_hosts: Vec<String>,
     },

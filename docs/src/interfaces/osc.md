@@ -89,9 +89,10 @@ argument, is logged and ignored. The change applies immediately and is persisted
 
 The player sends these to every address in `broadcast_addresses` every 500 ms, and again
 right after it handles a control message. It also sends them to each device that has sent it an
-OSC message, so a control surface sees the player's state without being listed: up to 16 of them,
-the one heard from longest ago dropped for a new one. A datagram that is not OSC does not make its
-sender one.
+OSC message it acts on (one of the addresses below), so a control surface sees the player's state
+without being listed: up to 16 of them, the one heard from longest ago dropped for a new one. A
+datagram that is not OSC, or OSC to an address the player does not know, does not make its sender
+one.
 
 | Key | Default address | Arguments |
 |---|---|---|

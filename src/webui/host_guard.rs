@@ -18,10 +18,12 @@
 //! name, and the browser, seeing one origin, would let it (#842). The MCP
 //! server guards the same way.
 //!
-//! A request is let through when its `Host` is an IP address, `localhost`,
-//! the machine's hostname or `<hostname>.local`, or a name the operator
-//! allowed with `--web-allowed-host`. A request with no `Host` (not a
-//! browser's) is let through too.
+//! A request is let through when its `Host` is an IP address (any: one is
+//! no name an attacker can point at the player), `localhost`, the machine's
+//! hostname or its `.local` name (with the `-N` avahi gives a second machine
+//! of one name), or a name the operator allowed with `--web-allowed-host`
+//! (`*` allows every name, and turns this off). A request with no `Host`
+//! (not a browser's) is let through too.
 
 use std::sync::Arc;
 
@@ -35,34 +37,68 @@ use axum::{
 /// The names the web server answers to.
 #[derive(Clone, Debug)]
 pub struct AllowedHosts {
-    /// Lowercased, without ports.
+    /// Names answered to as they are, lowercased, without ports.
     names: Arc<Vec<String>>,
+    /// The machine's names' first labels: each answered to with `.local`,
+    /// and with the `-N` avahi gives a second machine of the same name
+    /// (`mtrack-2.local`).
+    labels: Arc<Vec<String>>,
+    /// `--web-allowed-host '*'`: every name answered to.
+    any: bool,
 }
 
 impl AllowedHosts {
     /// The machine's own names, and `extra` (`--web-allowed-host`).
     pub fn new(extra: &[String]) -> AllowedHosts {
-        let hostname = crate::config::resolve_hostname().to_ascii_lowercase();
-        let mut names = vec![
-            "localhost".to_string(),
-            format!("{hostname}.local"),
-            hostname,
-        ];
-        names.extend(extra.iter().map(|name| name.trim().to_ascii_lowercase()));
+        // The OS's hostname, and the one the player goes by
+        // (`MTRACK_HOSTNAME`, which picks a profile), when they differ.
+        let own: Vec<String> = [
+            mtrack_core::config::hostname::machine_hostname(),
+            Some(crate::config::resolve_hostname()),
+        ]
+        .into_iter()
+        .flatten()
+        .map(|name| name.trim().trim_end_matches('.').to_ascii_lowercase())
+        .filter(|name| !name.is_empty())
+        .collect();
+        let labels: Vec<String> = own
+            .iter()
+            .filter_map(|name| name.split('.').next())
+            .map(str::to_string)
+            .collect();
+        let mut names = vec!["localhost".to_string()];
+        names.extend(own);
+        let extra: Vec<String> = extra
+            .iter()
+            .map(|name| name.trim().to_ascii_lowercase())
+            .collect();
+        let any = extra.iter().any(|name| name == "*");
+        names.extend(extra);
         AllowedHosts {
             names: Arc::new(names),
+            labels: Arc::new(labels),
+            any,
         }
     }
 
     /// Whether a request addressed to `host` (a `Host` header's value, with
     /// or without a port) is let through.
     pub fn allows(&self, host: &str) -> bool {
-        let name = host_name(host);
-        name.parse::<std::net::IpAddr>().is_ok()
-            || self
-                .names
-                .iter()
-                .any(|allowed| allowed == "*" || allowed.eq_ignore_ascii_case(name))
+        let name = host_name(host).to_ascii_lowercase();
+        if self.any || name.parse::<std::net::IpAddr>().is_ok() || self.names.contains(&name) {
+            return true;
+        }
+        // `<label>.local`, or `<label>-N.local` as avahi renames a second.
+        let Some(stem) = name.strip_suffix(".local") else {
+            return false;
+        };
+        let base = match stem.rsplit_once('-') {
+            Some((base, n)) if !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()) => base,
+            _ => stem,
+        };
+        self.labels
+            .iter()
+            .any(|label| label == stem || label == base)
     }
 }
 
@@ -126,6 +162,19 @@ mod test {
         ] {
             assert!(allowed.allows(host), "{host}");
         }
+    }
+
+    #[test]
+    fn a_second_machine_of_one_name_and_a_long_hostname_are_answered() {
+        let allowed = AllowedHosts {
+            names: Arc::new(vec!["localhost".into(), "stage.example.lan".into()]),
+            labels: Arc::new(vec!["stage".into()]),
+            any: false,
+        };
+        for host in ["stage.local", "stage-2.local:8080", "stage.example.lan"] {
+            assert!(allowed.allows(host), "{host}");
+        }
+        assert!(!allowed.allows("stage-x.local"));
     }
 
     #[test]

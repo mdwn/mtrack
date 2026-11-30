@@ -803,10 +803,11 @@ impl Player {
         }
     }
 
-    /// Returns a mutable reference to the profiles list.
-    /// Hides every MCP bearer token in it, top-level and in its profiles
+    /// Hides every MCP bearer token in it, the legacy `controller` and the
+    /// top-level list included, and those in its profiles
     /// ([`super::controller::HIDDEN_TOKEN`]), for serving it to a client.
     pub fn hide_tokens(&mut self) {
+        super::controller::hide_tokens(self.controller.iter_mut());
         super::controller::hide_tokens(self.controllers.iter_mut().flatten());
         for profile in self.profiles.iter_mut().flatten() {
             profile.hide_tokens();
@@ -815,16 +816,28 @@ impl Player {
 
     /// Puts back the tokens a client returned hidden, from `current`: the
     /// config before the write. Each list is restored from the same list in
-    /// `current` (the top-level one, the profile at the same index), so two
-    /// machines' MCP controllers keep their own tokens.
+    /// `current` (the legacy `controller`, the top-level list, and the
+    /// profile for the same hostname, or at the same index for one without),
+    /// so two machines' MCP controllers keep their own tokens.
     pub fn restore_tokens(&mut self, current: &Player) -> Result<(), String> {
         use super::controller::restore_tokens;
+        restore_tokens(self.controller.iter_mut(), current.controller.iter())?;
         restore_tokens(
             self.controllers.iter_mut().flatten(),
             current.controllers.iter().flatten(),
         )?;
+        let before: Vec<&Profile> = current.profiles.iter().flatten().collect();
         for (index, profile) in self.profiles.iter_mut().flatten().enumerate() {
-            let same = current.profiles.iter().flatten().nth(index);
+            let same = match profile.hostname() {
+                Some(hostname) => before
+                    .iter()
+                    .find(|p| p.hostname() == Some(hostname))
+                    .copied(),
+                None => before
+                    .get(index)
+                    .copied()
+                    .filter(|p| p.hostname().is_none()),
+            };
             restore_tokens(
                 profile.controllers_mut(),
                 same.into_iter().flat_map(|p| p.controllers()),
@@ -833,6 +846,7 @@ impl Player {
         Ok(())
     }
 
+    /// Returns a mutable reference to the profiles list.
     pub fn profiles_mut(&mut self) -> &mut Option<Vec<Profile>> {
         &mut self.profiles
     }

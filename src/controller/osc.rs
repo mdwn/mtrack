@@ -209,7 +209,7 @@ impl super::Driver for Driver {
                 }
                 // Datagrams queue on the socket from here on.
                 bound.set(socket.local_addr()?);
-                let (rx_sender, mut rx_receiver) = mpsc::channel::<OscPacket>(10);
+                let (rx_sender, mut rx_receiver) = mpsc::channel::<(SocketAddr, OscPacket)>(10);
                 let (tx_sender, tx_receiver) = mpsc::channel::<OscPacket>(10);
                 let connected_clients: Arc<Mutex<Clients>> =
                     Arc::new(Mutex::new(Clients::default()));
@@ -251,7 +251,7 @@ impl super::Driver for Driver {
                     let packet = rx_receiver.recv().await;
                     let tx_sender = tx_sender.clone();
 
-                    if let Some(packet) = packet {
+                    if let Some((sender, packet)) = packet {
                         // A bad packet (a malformed address, say) is one client's
                         // mistake, so log it and carry on. Ending here would take
                         // OSC control away from everyone until a restart.
@@ -263,6 +263,16 @@ impl super::Driver for Driver {
                                     false
                                 }
                             };
+                        // A sender is answered once it has sent a message
+                        // the player acts on: a datagram that is not OSC,
+                        // or OSC to an address it does not know, earns it
+                        // nothing (nor a place among the clients answered).
+                        if recognized {
+                            connected_clients
+                                .lock()
+                                .await
+                                .heard(sender, std::time::Instant::now());
+                        }
                         if recognized
                             && let Err(e) = Self::broadcast(&player, &osc_events, &tx_sender).await
                         {
@@ -322,7 +332,7 @@ impl Driver {
         socket: UdpSocket,
         broadcast_addresses: Vec<SocketAddr>,
         connected_clients: Arc<Mutex<Clients>>,
-        rx_sender: Sender<OscPacket>,
+        rx_sender: Sender<(SocketAddr, OscPacket)>,
         mut tx_receiver: Receiver<OscPacket>,
     ) {
         let mut buf = [0u8; rosc::decoder::MTU];
@@ -336,20 +346,13 @@ impl Driver {
                         Ok((size, sender_addr)) => {
                             match rosc::decoder::decode_udp(&buf[..size]) {
                                 Ok((_, packet)) => {
-                                    // A sender is answered once it has sent a
-                                    // message the player can read: a datagram
-                                    // that is not OSC earns it nothing.
-                                    connected_clients
-                                        .lock()
-                                        .await
-                                        .heard(sender_addr, std::time::Instant::now());
                                     // Keep sending while waiting for room in the
                                     // receive queue. The main loop drains that
                                     // queue, but it can itself be waiting for room
                                     // in the send queue to broadcast status, which
                                     // only this task drains: waiting here alone
                                     // would deadlock the driver during a burst.
-                                    let forward = rx_sender.send(packet);
+                                    let forward = rx_sender.send((sender_addr, packet));
                                     tokio::pin!(forward);
                                     loop {
                                         select! {
@@ -754,7 +757,21 @@ fn build_broadcast_packets(
 
 #[cfg(test)]
 mod docs_test {
-    use super::{STATUS_PLAYING, STATUS_STOPPED};
+    use super::{MAX_CLIENTS, STATUS_PLAYING, STATUS_STOPPED};
+
+    /// The docs state how many senders the player answers as the code has it.
+    #[test]
+    fn the_docs_state_how_many_senders_are_answered() {
+        let osc = include_str!("../../docs/src/interfaces/osc.md");
+        let stated = format!("up to {MAX_CLIENTS} of them");
+        assert!(
+            osc.split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+                .contains(&stated),
+            "osc.md does not say \"{stated}\""
+        );
+    }
 
     /// The docs name the two status strings the player sends, and nothing
     /// else as the status message's argument.
@@ -824,7 +841,7 @@ mod test {
         let server_addr = server.local_addr()?;
         let stranger = UdpSocket::bind("127.0.0.1:0").await?;
         let stranger_addr = stranger.local_addr()?;
-        let (rx_sender, _rx_receiver) = mpsc::channel::<OscPacket>(10);
+        let (rx_sender, _rx_receiver) = mpsc::channel::<(SocketAddr, OscPacket)>(10);
         let (_tx_sender, tx_receiver) = mpsc::channel::<OscPacket>(10);
         let clients: Arc<tokio::sync::Mutex<Clients>> = Arc::default();
         let task = tokio::spawn(Driver::handle_udp_comms(
@@ -1052,7 +1069,7 @@ mod test {
         let client_addr = client_socket.local_addr()?;
 
         // Set up channels
-        let (rx_sender, _rx_receiver) = mpsc::channel::<OscPacket>(10);
+        let (rx_sender, mut rx_receiver) = mpsc::channel::<(SocketAddr, OscPacket)>(10);
         let (tx_sender, tx_receiver) = mpsc::channel::<OscPacket>(10);
 
         // Create connected clients tracker
@@ -1084,13 +1101,15 @@ mod test {
         // Wait a bit for the message to be processed
         tokio::time::sleep(Duration::from_millis(100)).await;
 
-        // Verify the client was added to the connected clients list
-        let clients = connected_clients.lock().await;
-        assert!(
-            clients.contains(&client_addr),
-            "Client address should be in connected clients list"
-        );
-        drop(clients);
+        // The UDP task hands the packet on with its sender; the driver
+        // notes the sender as a client once it has handled the message
+        // (a_client_is_answered_once_it_sends_a_message_the_player_knows).
+        let (sender, _) = rx_receiver.recv().await.expect("the packet handed on");
+        assert_eq!(sender, client_addr);
+        connected_clients
+            .lock()
+            .await
+            .heard(client_addr, std::time::Instant::now());
 
         // Send a broadcast packet
         let broadcast_packet = OscPacket::Message(OscMessage {
@@ -1160,7 +1179,7 @@ mod test {
         let client2_addr = client2_socket.local_addr()?;
 
         // Set up channels
-        let (rx_sender, _rx_receiver) = mpsc::channel::<OscPacket>(10);
+        let (rx_sender, mut rx_receiver) = mpsc::channel::<(SocketAddr, OscPacket)>(10);
         let (tx_sender, tx_receiver) = mpsc::channel::<OscPacket>(10);
 
         // Create connected clients tracker
@@ -1193,7 +1212,21 @@ mod test {
         // Wait for messages to be processed
         tokio::time::sleep(Duration::from_millis(100)).await;
 
-        // Verify both clients are in the list
+        // Both handed on with their senders; the driver would note them.
+        let mut senders = vec![
+            rx_receiver.recv().await.expect("handed on").0,
+            rx_receiver.recv().await.expect("handed on").0,
+        ];
+        senders.sort();
+        let mut expected = vec![client1_addr, client2_addr];
+        expected.sort();
+        assert_eq!(senders, expected);
+        for addr in expected {
+            connected_clients
+                .lock()
+                .await
+                .heard(addr, std::time::Instant::now());
+        }
         let clients = connected_clients.lock().await;
         assert!(
             clients.contains(&client1_addr),
@@ -1798,6 +1831,46 @@ mod test {
         let handle = super::super::Driver::monitor_events(&*driver);
         let port = driver.bound.port().await;
         Ok((handle, port))
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_client_is_answered_once_it_sends_a_message_the_player_knows()
+    -> Result<(), Box<dyn Error>> {
+        let player = make_monitor_player().await?;
+        let (handle, port) = start_driver(player.clone(), vec![]).await?;
+        async fn send(socket: &UdpSocket, port: u16, addr: &str) -> Result<(), Box<dyn Error>> {
+            let packet = OscPacket::Message(OscMessage {
+                addr: addr.to_string(),
+                args: vec![],
+            });
+            let encoded = rosc::encoder::encode(&packet)?;
+            socket
+                .send_to(&encoded, format!("127.0.0.1:{port}"))
+                .await?;
+            Ok(())
+        }
+        // OSC to an address the player does not know earns nothing: no
+        // status, and no place among the clients answered.
+        let stranger = UdpSocket::bind("127.0.0.1:0").await?;
+        send(&stranger, port, "/somewhere/else").await?;
+        let mut buf = [0u8; 2048];
+        assert!(
+            timeout(Duration::from_millis(1200), stranger.recv_from(&mut buf))
+                .await
+                .is_err(),
+            "a stranger was sent status"
+        );
+        // A control surface that sends one it knows is answered.
+        let surface = UdpSocket::bind("127.0.0.1:0").await?;
+        send(&surface, port, "/mtrack/next").await?;
+        assert!(
+            timeout(Duration::from_millis(1200), surface.recv_from(&mut buf))
+                .await
+                .is_ok(),
+            "the control surface was not answered"
+        );
+        handle.abort();
+        Ok(())
     }
 
     #[tokio::test(flavor = "multi_thread")]

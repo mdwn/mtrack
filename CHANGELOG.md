@@ -367,8 +367,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Breaking: the web UI answers only to the player's own names.** A request whose `Host` is not
-  one of the player's IP addresses, `localhost`, its hostname or `<hostname>.local` is refused
-  with `403`, so a page on another site cannot reach the player through DNS rebinding and unlock
+  an IP address, `localhost`, the machine's hostname or its mDNS name (`<hostname>.local`, or
+  `<hostname>-2.local` as avahi renames a second machine of one name) is refused with `403`, so a page on another site cannot reach the player through DNS rebinding and unlock
   it or rewrite its config. If you reach the web UI by a name of your own (a DNS entry for the
   stage machine, say), start the player with `--web-allowed-host <name>`, once for each name; the
   `403` says which.
@@ -695,11 +695,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **OSC answers at most 16 senders, and only ones that sent OSC**: every UDP datagram's sender,
+- **OSC answers at most 16 senders, and only ones that sent OSC it acts on**: every UDP datagram's sender,
   even one that was not OSC, was added to the clients sent the status every 500 ms, and never
   taken off: a stream of datagrams from changing addresses on a shared stage network grew the
   list, and the traffic, without end. The docs also said nothing is broadcast by default; they say
-  now that each control surface that sends the player OSC is answered.
+  now that each control surface that sends the player OSC it acts on is answered; OSC to an
+  address the player does not know earns its sender nothing, so it cannot push a control surface
+  out of the 16.
 
 - **The audio and trigger callbacks no longer wait on other threads' locks, free, or allocate as
   they play**: the audio callback took locks that fades, loop jumps and cuts held on ordinary

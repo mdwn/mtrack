@@ -128,7 +128,11 @@ impl Controller {
         match self {
             Controller::Mcp(mcp) => f(mcp),
             Controller::Multi(controllers) => {
-                for controller in controllers.values_mut() {
+                // In key order: a map's own order differs between two maps
+                // of the same keys, and a restore pairs them up.
+                let mut keyed: Vec<_> = controllers.iter_mut().collect();
+                keyed.sort_by(|a, b| a.0.cmp(b.0));
+                for (_, controller) in keyed {
                     controller.each_mcp_mut(f);
                 }
             }
@@ -141,7 +145,9 @@ impl Controller {
         match self {
             Controller::Mcp(mcp) => f(mcp),
             Controller::Multi(controllers) => {
-                for controller in controllers.values() {
+                let mut keyed: Vec<_> = controllers.iter().collect();
+                keyed.sort_by(|a, b| a.0.cmp(b.0));
+                for (_, controller) in keyed {
                     controller.each_mcp(f);
                 }
             }
@@ -163,41 +169,53 @@ pub fn hide_tokens<'a>(controllers: impl IntoIterator<Item = &'a mut Controller>
 
 /// Puts back, in `incoming`, each [`HIDDEN_TOKEN`] a client returned: the
 /// token `current` (the same list, before the write) stores for that MCP
-/// controller: the one on the same port, or else the one in the same place
-/// among the list's MCP controllers (its port may be what the write changes).
+/// controller, the one on the same address and port. A write that changes
+/// those finds it only when each side has just the one MCP controller.
 /// One with no token stored to keep is refused, rather than saved as the
-/// token.
+/// token, so a token never moves to a controller that is not its own.
 pub fn restore_tokens<'a, 'b>(
     incoming: impl IntoIterator<Item = &'a mut Controller>,
     current: impl IntoIterator<Item = &'b Controller>,
 ) -> Result<(), String> {
-    let mut stored: Vec<(u16, Option<String>)> = Vec::new();
+    let mut stored: Vec<(String, u16, Option<String>)> = Vec::new();
     for controller in current {
-        controller.each_mcp(&mut |mcp| stored.push((mcp.port(), mcp.bearer_token.clone())));
+        controller.each_mcp(&mut |mcp| {
+            stored.push((
+                mcp.bind_address.clone(),
+                mcp.port(),
+                mcp.bearer_token.clone(),
+            ))
+        });
     }
+    let mut incoming: Vec<&mut Controller> = incoming.into_iter().collect();
+    let mut count = 0;
+    for controller in incoming.iter() {
+        controller.each_mcp(&mut |_| count += 1);
+    }
+    let only = (stored.len() == 1 && count == 1)
+        .then(|| stored[0].2.clone())
+        .flatten();
     let mut missing = None;
-    let mut position = 0;
-    for controller in incoming {
+    for controller in incoming.iter_mut() {
         controller.each_mcp_mut(&mut |mcp| {
             if mcp.bearer_token.as_deref() == Some(HIDDEN_TOKEN) {
                 let port = mcp.port();
                 let token = stored
                     .iter()
-                    .find(|(p, _)| *p == port)
-                    .or_else(|| stored.get(position))
-                    .and_then(|(_, token)| token.clone());
+                    .find(|(bind, p, _)| *p == port && *bind == mcp.bind_address)
+                    .and_then(|(_, _, token)| token.clone())
+                    .or_else(|| only.clone());
                 match token {
                     Some(token) => mcp.bearer_token = Some(token),
-                    None => missing = Some(port),
+                    None => missing = Some(format!("{}:{port}", mcp.bind_address)),
                 }
             }
-            position += 1;
         });
     }
     match missing {
-        Some(port) => Err(format!(
-            "the MCP controller on port {port} has bearer_token \"{HIDDEN_TOKEN}\", but no \
-             token is stored for it to keep; give the token itself"
+        Some(at) => Err(format!(
+            "the MCP controller at {at} has bearer_token \"{HIDDEN_TOKEN}\", but no token is \
+             stored for it to keep; give the token itself"
         )),
         None => Ok(()),
     }

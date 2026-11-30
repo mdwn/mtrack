@@ -155,8 +155,17 @@ fn serialized_profiles(config: &Player) -> Result<Vec<String>, ConfigError> {
 /// Computes a deterministic hex-encoded SHA-256 hash of a YAML string.
 fn compute_checksum(yaml: &str) -> String {
     use sha2::{Digest, Sha256};
-    let hash = Sha256::digest(yaml.as_bytes());
-    mtrack_core::project::hex(&hash)
+    // Keyed with a secret of this process's: the checksum is served beside
+    // a config whose secrets are hidden (`outward_yaml`), and a plain hash
+    // of the whole config would let a reader test guesses at a hidden token
+    // against it, offline. A checksum is only compared within the run that
+    // made it, so a key that changes with each start costs nothing.
+    static KEY: std::sync::OnceLock<[u8; 32]> = std::sync::OnceLock::new();
+    let key = KEY.get_or_init(rand::random);
+    let mut hasher = Sha256::new();
+    hasher.update(key);
+    hasher.update(yaml.as_bytes());
+    mtrack_core::project::hex(&hasher.finalize())
 }
 
 impl ConfigStore {
@@ -1838,6 +1847,35 @@ profiles:
             .unwrap_err();
         assert!(err.to_string().contains("no token is stored"), "{err}");
         assert_eq!(stored_token(&store).await, None);
+    }
+
+    #[test]
+    fn the_legacy_controller_keys_token_is_hidden_too() {
+        for yaml in [
+            "songs: songs\ncontroller:\n  kind: mcp\n  port: 4000\n  bearer_token: s3cret\n",
+            "songs: songs\ncontroller:\n  kind: multi\n  a:\n    kind: mcp\n    port: 4000\n    bearer_token: s3cret\n",
+        ] {
+            let current = make_player(yaml);
+            let served = outward_yaml(&current).unwrap();
+            assert!(!served.contains("s3cret"), "{served}");
+        }
+    }
+
+    #[test]
+    fn two_mcp_controllers_on_one_port_keep_their_own_tokens() {
+        // One on the loopback, one on the LAN, the same port: a save of
+        // what was served must not give the LAN one the loopback's token.
+        let yaml = "songs: songs\nprofiles:\n  - controllers:\n\
+            \x20     - kind: mcp\n        port: 4000\n        bind_address: 127.0.0.1\n        bearer_token: loopback\n\
+            \x20     - kind: mcp\n        port: 4000\n        bind_address: 192.168.1.20\n        bearer_token: lan\n";
+        let current = make_player(yaml);
+        let mut served = current.clone();
+        served.hide_tokens();
+        served.restore_tokens(&current).unwrap();
+        assert_eq!(
+            crate::util::to_yaml_string(&served).unwrap(),
+            crate::util::to_yaml_string(&current).unwrap()
+        );
     }
 
     #[test]

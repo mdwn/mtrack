@@ -10,15 +10,19 @@ Use `--web-port` and `--web-address` to customize:
 $ mtrack start /path/to/project --web-port 8081 --web-address 127.0.0.1
 ```
 
-The web UI answers to the player's IP addresses, `localhost`, and the machine's hostname
-(`<hostname>.local` too). A request addressed by any other name is refused with `403`: that is
-what keeps a web page on another site from reaching the player through DNS rebinding. If you
-reach the player by a name of your own (an entry in the venue's DNS, say), allow it, once for
-each name:
+The web UI answers to an IP address, `localhost`, and the machine's hostname: as the OS has it,
+its first part, and its mDNS name (`<hostname>.local`, or `<hostname>-2.local` when avahi renames
+a second machine of the same name). A request addressed by any other name is refused with `403`:
+that is what keeps a web page on another site from reaching the player through DNS rebinding.
+If you reach the player by a name of your own (an entry in the venue's DNS, say), allow it, once
+for each name:
 
 ```
 $ mtrack start /path/to/project --web-allowed-host mtrack.stage.lan
 ```
+
+`--web-allowed-host '*'` answers to every name, which turns this protection off: do that only
+on a network where no one else's browser is.
 
 The UI is fully responsive — desktop layout above 720px, phone layout (slide-in drawer + sticky
 mini-player) below — and supports both light and dark themes. Click the sun / moon button in
