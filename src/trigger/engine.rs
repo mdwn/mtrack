@@ -57,12 +57,6 @@ fn warrants_rebuild(err: &cpal::Error) -> bool {
 /// Shared shutdown signal so `Drop` can wake the recovery thread.
 type ShutdownNotify = Arc<(Mutex<bool>, Condvar)>;
 
-/// Manages a cpal input stream and per-channel trigger detectors.
-///
-/// The engine captures audio from the configured input device, feeds samples
-/// to the appropriate detectors, and forwards resulting `TriggerAction` events
-/// through a crossbeam channel. On backend errors (e.g. ALSA POLLERR), the
-/// stream is automatically recreated.
 /// Where the input callback sends what its detectors fire: the channel, and
 /// a count of the events dropped because it was full. The callback counts
 /// rather than logs (it must not format or wait on a logger); whoever reads
@@ -88,6 +82,12 @@ impl Events {
     }
 }
 
+/// Manages a cpal input stream and per-channel trigger detectors.
+///
+/// The engine captures audio from the configured input device, feeds samples
+/// to the appropriate detectors, and forwards resulting `TriggerAction` events
+/// through a crossbeam channel. On backend errors (e.g. ALSA POLLERR), the
+/// stream is automatically recreated.
 pub struct TriggerEngine {
     /// Receiver for trigger actions produced by detectors.
     receiver: Receiver<TriggerAction>,

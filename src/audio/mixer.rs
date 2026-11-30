@@ -30,15 +30,9 @@ use tracing::debug;
 
 // Thread-local scratch buffers for process_into_output.
 // BATCH_READ_SCRATCH: 8192 samples covers 512 frames * 16 channels; resized if needed.
-// SOURCES_SCRATCH: the sources the last callback mixed, reused across callbacks
-// to avoid a per-callback allocation, and mixed again by a callback that
-// cannot take the list without waiting.
-// FINISHED_SCRATCH: the ids of the sources a callback finds finished, reused
-// the same way.
+
 thread_local! {
     static BATCH_READ_SCRATCH: RefCell<Vec<f32>> = RefCell::new(vec![0.0; 8192]);
-    static SOURCES_SCRATCH: RefCell<Vec<Arc<SourceEntry>>> = const { RefCell::new(Vec::new()) };
-    static FINISHED_SCRATCH: RefCell<Vec<u64>> = const { RefCell::new(Vec::new()) };
 }
 
 /// Something the audio callback has to say about a source, logged off the
@@ -140,6 +134,32 @@ struct Retired {
 enum Retiree {
     Source(#[allow(dead_code)] Arc<SourceEntry>),
     Envelope(#[allow(dead_code)] Arc<GainEnvelope>),
+    Gains(#[allow(dead_code)] Arc<TrackGains>),
+}
+
+/// The audio callback's own state, kept with its mixer (a thread-local would
+/// be shared by two mixers' callbacks on one thread) and locked only by it.
+/// Allocated up front, so the callback adds to it without allocating while
+/// it is under [`SOURCES_CAPACITY`].
+struct CallbackState {
+    /// The sources the last callback mixed: refreshed from the list when the
+    /// list is free, mixed again when another thread holds it.
+    snapshot: Vec<Arc<SourceEntry>>,
+    /// Sources the callback took in but could not yet put in the list (it
+    /// was taken): mixed from the callback they arrive in all the same.
+    unlisted: Vec<Arc<SourceEntry>>,
+    /// The ids of the sources a callback finds finished.
+    finished: Vec<u64>,
+}
+
+impl CallbackState {
+    fn new() -> CallbackState {
+        CallbackState {
+            snapshot: Vec::with_capacity(SOURCES_CAPACITY),
+            unlisted: Vec::with_capacity(SOURCES_CAPACITY),
+            finished: Vec::with_capacity(SOURCES_CAPACITY),
+        }
+    }
 }
 
 /// How long what the mixer lets go of is kept before it is dropped: many
@@ -304,6 +324,12 @@ pub struct AudioMixer {
     track_gains: Arc<ArcSwapOption<TrackGains>>,
     /// What the mixer let go of, for its log thread to drop.
     retired: Arc<Retired>,
+    /// The audio callback's state; only the callback locks it.
+    callback: Arc<Mutex<CallbackState>>,
+    /// Held by a thread setting envelopes (fades, cuts) from its reading of
+    /// them to its writing, so two such threads do not interleave. Never
+    /// taken by the callback.
+    envelope_setter: Arc<Mutex<()>>,
     /// Where the audio callback queues what it has to say, for logging off it.
     log: MixerLog,
     /// Performance monitoring (test only)
@@ -399,6 +425,8 @@ impl AudioMixer {
             track_gains: Arc::new(ArcSwapOption::empty()),
             log: MixerLog::new(retired.clone()),
             retired,
+            callback: Arc::new(Mutex::new(CallbackState::new())),
+            envelope_setter: Arc::new(Mutex::new(())),
             #[cfg(test)]
             frame_count: Arc::new(AtomicUsize::new(0)),
             #[cfg(test)]
@@ -422,8 +450,11 @@ impl AudioMixer {
     /// afterwards; sources already playing pick up gain changes (not new
     /// slot tables) on their next callback.
     pub fn set_track_gains(&self, track_gains: Arc<TrackGains>) {
-        let old = self.track_gains.swap(Some(track_gains));
-        drop(old); // Not the callback's to free: it holds its own reference only during a callback.
+        // The old gains go to the log thread to drop: a callback holding
+        // them as they are replaced would otherwise free them.
+        if let Some(old) = self.track_gains.swap(Some(track_gains)) {
+            self.retired.others.lock().push(Retiree::Gains(old));
+        }
     }
 
     /// Precomputes channel mappings for optimal performance during mixing.
@@ -524,13 +555,20 @@ impl AudioMixer {
     /// nor allocates while it is under [`SOURCES_CAPACITY`]. Taken, the list
     /// leaves them waiting for the next callback.
     pub fn insert_pending(&self, pending: &crossbeam_channel::Receiver<PreparedSource>) {
-        if pending.is_empty() {
+        let Some(mut state) = self.callback.try_lock() else {
             return;
+        };
+        let state = &mut *state;
+        // Taken in now, and mixed from this callback whether or not the
+        // list is free: a sample's start is a buffer from its trigger.
+        while let Ok(source) = pending.try_recv() {
+            state.snapshot.push(source.clone());
+            state.unlisted.push(source);
         }
-        if let Some(mut sources) = self.active_sources.try_write() {
-            while let Ok(source) = pending.try_recv() {
-                sources.push(source);
-            }
+        if !state.unlisted.is_empty()
+            && let Some(mut sources) = self.active_sources.try_write()
+        {
+            sources.extend(state.unlisted.drain(..));
         }
     }
 
@@ -552,6 +590,9 @@ impl AudioMixer {
         sources.retain(|source| {
             let remove = source_ids.contains(&source.id);
             if remove {
+                // Finished: a callback mixing its last snapshot, the list
+                // being taken, skips it rather than playing it on.
+                source.is_finished.store(true, Ordering::Relaxed);
                 others.push(Retiree::Source(source.clone()));
             }
             !remove
@@ -646,6 +687,7 @@ impl AudioMixer {
         cut_samples: u64,
         cut: impl Fn(&[Vec<String>]) -> bool,
     ) -> Vec<u64> {
+        let _setting = self.envelope_setter.lock();
         use crate::audio::crossfade::{CrossfadeCurve, GainEnvelope};
         let now = self.current_sample();
         let sources = self.active_sources.read();
@@ -693,6 +735,7 @@ impl AudioMixer {
         samples: u64,
         spare: &[u64],
     ) -> Vec<u64> {
+        let _setting = self.envelope_setter.lock();
         use crate::audio::crossfade::GainEnvelope;
         let now = self.current_sample();
         let sources = self.active_sources.read();
@@ -749,6 +792,7 @@ impl AudioMixer {
         envelope: &crate::audio::crossfade::GainEnvelope,
         keep: impl Fn(&[Vec<String>]) -> bool,
     ) {
+        let _setting = self.envelope_setter.lock();
         let sources = self.active_sources.read();
         for source in sources.iter() {
             if ids.contains(&source.id) && keep(&source.labels) {
@@ -766,6 +810,7 @@ impl AudioMixer {
         source_ids: &[u64],
         envelope: Arc<crate::audio::crossfade::GainEnvelope>,
     ) {
+        let _setting = self.envelope_setter.lock();
         let sources = self.active_sources.read();
         for source in sources.iter() {
             if source_ids.contains(&source.id) {
@@ -926,21 +971,27 @@ impl AudioMixer {
         // Clear the buffer once
         output.fill(0.0);
 
-        // Take the scratch Vec (reuses capacity across callbacks, avoids heap
-        // alloc). It holds the sources the last callback mixed: refreshed
-        // from the list when the list is free, mixed again when another
-        // thread holds it, rather than waiting for that thread. What it
-        // holds that has left the list is dropped by the log thread, later.
-        let mut sources_to_process =
-            SOURCES_SCRATCH.with(|cell| std::mem::take(&mut *cell.borrow_mut()));
+        // The callback's own state: only it locks it, so this does not wait.
+        // (Two threads mixing one mixer at once is not a callback; the second
+        // gets silence.)
+        let Some(mut state) = self.callback.try_lock() else {
+            return;
+        };
+        let CallbackState {
+            snapshot: sources_to_process,
+            unlisted,
+            finished: finished_source_ids,
+        } = &mut *state;
+        finished_source_ids.clear();
+        // The sources the last callback mixed, refreshed from the list when
+        // the list is free, mixed again when another thread holds it, rather
+        // than waiting for that thread. What it holds that has left the list
+        // is dropped by the log thread, later.
         if let Some(sources) = self.active_sources.try_read() {
             sources_to_process.clear();
             sources_to_process.extend(sources.iter().cloned());
+            sources_to_process.extend(unlisted.iter().cloned());
         }
-
-        let mut finished_source_ids =
-            FINISHED_SCRATCH.with(|cell| std::mem::take(&mut *cell.borrow_mut()));
-        finished_source_ids.clear();
 
         // Snapshot the shared track gains once per callback. Individual gain
         // targets are read once per source below — never per sample.
@@ -1246,15 +1297,13 @@ impl AudioMixer {
                 before,
             });
         }
-
-        // Put back the scratch Vecs for reuse. The sources stay in it, for a
-        // callback that cannot take the list to mix again.
-        SOURCES_SCRATCH.with(|cell| {
-            *cell.borrow_mut() = sources_to_process;
-        });
-        FINISHED_SCRATCH.with(|cell| {
-            *cell.borrow_mut() = finished_source_ids;
-        });
+        // One that finished before it could be listed is retired the same way.
+        if !finished_source_ids.is_empty() {
+            unlisted.retain(|source| {
+                !finished_source_ids.contains(&source.id)
+                    || self.retired.from_callback.push(source.clone()).is_err()
+            });
+        }
     }
 
     /// Gets the number of output channels
@@ -1380,6 +1429,76 @@ mod tests {
         );
         release.send(()).unwrap();
         holder.join().unwrap();
+    }
+
+    /// Holds `list` for writing on another thread until the returned sender
+    /// is dropped or sent to.
+    fn hold_list(
+        list: Arc<RwLock<Vec<Arc<SourceEntry>>>>,
+    ) -> (std::sync::mpsc::Sender<()>, std::thread::JoinHandle<()>) {
+        let (taken, take) = std::sync::mpsc::channel();
+        let (release, released) = std::sync::mpsc::channel::<()>();
+        let holder = std::thread::spawn(move || {
+            let _guard = list.write();
+            taken.send(()).unwrap();
+            let _ = released.recv();
+        });
+        take.recv().unwrap();
+        (release, holder)
+    }
+
+    #[test]
+    fn a_mixer_never_mixes_another_mixers_sources() {
+        // Two mixers' callbacks on one thread: the second, its list taken,
+        // mixes its own last snapshot (none), not the first one's.
+        let a = AudioMixer::new(1, 44100);
+        let (source, mappings) = mono(vec![0.5; 44100]);
+        a.add_source(make_active_source(1, source, mappings));
+        let b = AudioMixer::new(1, 44100);
+        let mut output = vec![0.0f32; 64];
+        a.process_into_output(&mut output, 64);
+        assert!(output.iter().all(|&s| s == 0.5));
+        let (release, holder) = hold_list(b.active_sources.clone());
+        let mut output = vec![0.0f32; 64];
+        b.process_into_output(&mut output, 64);
+        assert!(output.iter().all(|&s| s == 0.0), "{output:?}");
+        drop(release);
+        holder.join().unwrap();
+    }
+
+    #[test]
+    fn a_new_source_plays_from_its_callback_while_the_list_is_taken() {
+        let mixer = AudioMixer::new(1, 44100);
+        let (tx, rx) = crossbeam_channel::bounded(4);
+        let (release, holder) = hold_list(mixer.active_sources.clone());
+        let (source, mappings) = mono(vec![0.5; 44100]);
+        tx.send(mixer.prepared(make_active_source(1, source, mappings)))
+            .unwrap();
+        let mut output = vec![0.0f32; 64];
+        mixer.insert_pending(&rx);
+        mixer.process_into_output(&mut output, 64);
+        assert!(output.iter().all(|&s| s == 0.5), "not delayed: {output:?}");
+        drop(release);
+        holder.join().unwrap();
+        // Once the list is free, it is listed.
+        mixer.insert_pending(&rx);
+        assert_eq!(mixer.source_ids(), vec![1]);
+    }
+
+    #[test]
+    fn replaced_track_gains_are_retired_not_dropped() {
+        let mixer = AudioMixer::new(1, 44100);
+        mixer.set_track_gains(Arc::new(TrackGains::from_config(&HashMap::new(), None)));
+        mixer.set_track_gains(Arc::new(TrackGains::from_config(&HashMap::new(), None)));
+        assert!(
+            mixer
+                .retired
+                .others
+                .lock()
+                .iter()
+                .any(|r| matches!(r, Retiree::Gains(_))),
+            "the old gains wait for the log thread"
+        );
     }
 
     #[test]

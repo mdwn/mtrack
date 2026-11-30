@@ -78,12 +78,21 @@ impl BufferFillPool {
         });
         let mut workers = Vec::with_capacity(threads);
         for i in 0..threads {
-            let shared = shared.clone();
-            let handle = std::thread::Builder::new()
+            let worker_shared = shared.clone();
+            let spawned = std::thread::Builder::new()
                 .name(format!("mtrack-buffer-fill-{i}"))
-                .spawn(move || shared.work())
-                .map_err(|e| e.to_string())?;
-            workers.push(handle.thread().clone());
+                .spawn(move || worker_shared.work());
+            match spawned {
+                Ok(handle) => workers.push(handle.thread().clone()),
+                Err(e) => {
+                    // The workers already started end, as at a drop.
+                    shared.closed.store(true, Ordering::Release);
+                    for worker in &workers {
+                        worker.unpark();
+                    }
+                    return Err(e.to_string());
+                }
+            }
         }
         let _ = shared.workers.set(workers);
         Ok(Self { shared })
