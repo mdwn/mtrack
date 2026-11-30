@@ -9,6 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A song's sections, tempo map and palette overrides as operations**: `edit::song` edits a
+  song's `song.yaml` as text: `insert_section`, `remove_section` and `replace_section` add, take
+  out and change a section among the song's others; `set_tempo` sets the song's `tempo:` map or
+  takes it out; `set_palette_color` sets the colour a palette slot plays in for the song, over its
+  shows', or takes the override out. Each changes only its part of the file and leaves the rest,
+  comments included, as written, and answers its inverse, which gives back the file it was applied
+  to: a section or an override taken out comes back where it was, with the comments above it. Each
+  checks that the file reads back as the song it meant, and is refused otherwise; `edit::song::checked`
+  says whether mtrack would save the result, and `edit::song::read` reads a song's text as mtrack
+  does, unchecked. `edit::OPERATIONS` lists the song's operations after the
+  light show's.
+
 - **A cue's measure numbering as an operation**: `edit::light_show`'s `set_cue_measures` sets what a
   cue's `offset N measures` lines add up to, or takes them out, and whether it holds a
   `reset_measures`, on a show's cue or a sequence's, and answers its inverse, which puts the lines
