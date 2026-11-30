@@ -16,18 +16,8 @@
 //! a song's shows and their lint. Sending the result to a rig is the player's.
 
 pub mod channels;
-
-/// The channels of a DMX universe, numbered 1 to 512.
-pub const UNIVERSE_SIZE: u16 = 512;
-
-/// Where 1-based DMX channel `channel` sits in a universe's frame
-/// (0-based), if a universe has it: channel 0 and channels past
-/// [`UNIVERSE_SIZE`] are no channel any universe sends.
-pub fn channel_slot(channel: u16) -> Option<usize> {
-    (1..=UNIVERSE_SIZE)
-        .contains(&channel)
-        .then(|| usize::from(channel - 1))
-}
+mod universe;
+pub use universe::{UNIVERSE_SIZE, channel_slot};
 pub mod effects;
 pub mod engine;
 pub mod findings;

@@ -225,7 +225,7 @@ pub fn overlaps_with(spans: &[PatchSpan], candidate: &PatchSpan) -> Vec<PatchOve
 }
 
 /// The last DMX address of a universe, in the patch's wider arithmetic.
-pub const UNIVERSE_SIZE: u32 = mtrack_core::lighting::UNIVERSE_SIZE as u32;
+pub const UNIVERSE_SIZE: u32 = crate::lighting::UNIVERSE_SIZE as u32;
 
 /// A fixture whose footprint runs past the end of its universe: the
 /// addresses past 512 do not exist, so its last channels are never sent.

@@ -2120,6 +2120,21 @@ impl AudioDevice for Device {
                 )));
             }
 
+            // A track's source failed (a decode error, a decoder panic): the
+            // callback said so lock-free, and the song ends here, the MIDI
+            // and lights with it, rather than playing on without the track.
+            if cancel_handle.failure_flagged() {
+                error!(
+                    song = song.name(),
+                    "A track failed during playback; ending the song with all its outputs"
+                );
+                cancel_handle.cancel_due_to_failure();
+                return Err(crate::audio::AudioError::Stream(format!(
+                    "a track of song '{}' failed during playback",
+                    song.name()
+                )));
+            }
+
             let armed = active_section.read().clone();
             let break_requested = section_loop_break.load(Ordering::Relaxed);
             // The one section looping now: the armed one, or else the whole
