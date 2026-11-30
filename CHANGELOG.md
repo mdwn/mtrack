@@ -675,6 +675,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Fixtures added quickly to a venue are placed after one another**: in the web UI's venue form,
+  Add Fixture places a fixture from a GDTF by its mode's addresses, which are read from the archive
+  only once the first row of it is in the form. Rows added before that read finished (a quick second
+  click, or a Pi slow to read the archive) sat one address apart, overlapping; Add Fixture now waits
+  for the archive's modes, and for the list of fixture types, before placing a row.
+
 - **A part of a config file taken out and put back lands where it was**: the inverse of taking out
   a whole part (a song's tempo map or other part, a playlist's ambient light) carries how many lines
   it was from the part after it (`gap`), so it comes back on its own side of a comment paragraph

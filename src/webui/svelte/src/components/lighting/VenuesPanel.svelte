@@ -172,13 +172,19 @@
     return rules.venue_row_problems(editVenueFixtures, gdtf) ?? [];
   }
 
-  async function loadFixtureTypes() {
-    try {
-      fixtureTypes = (await fetchFixtureTypes(ftDir || undefined))
-        .fixture_types;
-    } catch {
-      // The dropdown falls back to a text input when no types are listed.
-    }
+  /** The newest read of the type list: Add Fixture waits on it for the
+   *  type a first row takes. */
+  let typesRead: Promise<void> = Promise.resolve();
+
+  function loadFixtureTypes() {
+    typesRead = (async () => {
+      try {
+        fixtureTypes = (await fetchFixtureTypes(ftDir || undefined))
+          .fixture_types;
+      } catch {
+        // The dropdown falls back to a text input when no types are listed.
+      }
+    })();
   }
 
   /** Re-reads the venue list. Only the newest read's answer is kept: an
@@ -234,6 +240,7 @@
     await loadVenues();
     const v = venues[name];
     if (!v) return;
+    form = {};
     editVersion = venueVersions[name];
     editingVenue = name;
     editVenueName = name;
@@ -262,6 +269,7 @@
 
   function startNewVenue() {
     checkRows = false;
+    form = {};
     editingVenue = "__new__";
     editVenueName = "";
     editVenueFixtures = [];
@@ -308,9 +316,31 @@
   // per type for the life of the form, lazily, never blocking typing.
 
   let archives = $state<Record<string, FixtureTypeGdtf | null>>({});
+  /** Each type's read, started once: Add Fixture waits on it to place a
+   *  row by its mode's footprint. */
+  let archiveReads: Record<string, Promise<void>> = {};
   $effect(() => {
-    if ($fixtureTypeChanges > 0) untrack(() => (archives = {}));
+    if ($fixtureTypeChanges > 0)
+      untrack(() => {
+        archives = {};
+        archiveReads = {};
+      });
   });
+
+  /** Reads `type`'s GDTF into `archives`, unless it is read or being read. */
+  function readArchive(type: string): Promise<void> {
+    if (!(type in archiveReads)) {
+      archives[type] = null;
+      archiveReads[type] = fetchFixtureTypeGdtf(type, ftDir || undefined)
+        .then((answer) => {
+          archives[type] = answer;
+        })
+        .catch(() => {
+          // No select for this type: its rows keep the mode they have.
+        });
+    }
+    return archiveReads[type];
+  }
   let gdtfTypes = $derived(
     editingVenue
       ? [
@@ -323,16 +353,8 @@
       : [],
   );
   $effect(() => {
-    const dir = ftDir;
-    for (const type of gdtfTypes) {
-      if (untrack(() => type in archives)) continue;
-      archives[type] = null;
-      fetchFixtureTypeGdtf(type, dir || undefined)
-        .then((answer) => (archives[type] = answer))
-        .catch(() => {
-          // No select for this type: its rows keep the mode they have.
-        });
-    }
+    void ftDir;
+    for (const type of gdtfTypes) untrack(() => readArchive(type));
   });
 
   type Row = (typeof editVenueFixtures)[number];
@@ -367,7 +389,9 @@
    *  known. */
   function rowFootprint(row: Row): number | null {
     if (!fromGdtf(row.fixture_type)) return footprintOf(row.fixture_type);
-    const own = row.mode ?? null;
+    // A row waiting for its first drivable mode will have it.
+    const own =
+      row.mode ?? (row.pickFirst ? firstDrivable(row.fixture_type) : null);
     return (
       (own && modesOf(row)?.find((m) => m.name === own)?.footprint) || null
     );
@@ -429,10 +453,34 @@
     row.pickFirst = fromGdtf(row.fixture_type) && !row.mode;
   }
 
+  /** The form open now: a new one each time one opens. */
+  let form = {};
+  /** Rows are added in turn, each once what places it is known. */
+  let adding: Promise<void> = Promise.resolve();
+
+  function addVenueFixture() {
+    adding = adding
+      .then(placeVenueFixture)
+      .catch((e) => console.error("Add Fixture failed", e));
+  }
+
   /** A new row continues the patch from the last row: its type, its
    *  universe, and the address after it. It gets the first unused
-   *  `Fixture N`, so adding and saving just works. */
-  function addVenueFixture() {
+   *  `Fixture N`, so adding and saving just works.
+   *
+   *  A footprint not known yet would place it one address on, and a row is
+   *  never moved once placed: so it waits for the type list and, for a
+   *  fixture from a GDTF, for that GDTF's modes, which are read only once a
+   *  row of it is in the form (as a fast second click, or a Pi slow to read
+   *  the archive, found). */
+  async function placeVenueFixture() {
+    const openForm = form;
+    await typesRead;
+    const prior = editVenueFixtures[editVenueFixtures.length - 1];
+    const priorType = prior?.fixture_type || fixtureTypeNames[0] || "";
+    if (fromGdtf(priorType)) await readArchive(priorType);
+    // The form closed, or another opened, while it waited.
+    if (form !== openForm || editingVenue === null) return;
     const last = editVenueFixtures[editVenueFixtures.length - 1];
     const type = last?.fixture_type || fixtureTypeNames[0] || "";
     // A fixture from a GDTF: the previous row's mode when it is the same

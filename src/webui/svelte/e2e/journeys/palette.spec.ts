@@ -140,8 +140,12 @@ test("a slot added in the show editor, used by an effect and recolored by a play
     page.getByTestId("strip-tile-1").getByTestId("strip-band").nth(1),
   ).toHaveAttribute("data-source", "entry");
 
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.locator(".dirty-flag")).toHaveCount(0);
+  // Saved once the button is Save again and disabled: it reads Saving while
+  // the write is in flight. (The unsaved flag is no sign: it hides as soon
+  // as the save starts, before anything is written.)
+  const save = page.getByRole("button", { name: "Save", exact: true });
+  await save.click();
+  await expect(save).toBeDisabled();
   expect(project.read("playlists/set.yaml")).toMatch(
     /palette:\s+accent: ['"]?#ff0000/,
   );

@@ -1717,7 +1717,7 @@ mod test {
         songs,
         testutil::{
             eventually, eventually_async,
-            player::{assets_player, assets_player_with_devices, no_devices},
+            player::{assets_player, assets_player_with_devices, no_devices, to_a_long_song},
         },
     };
 
@@ -1980,6 +1980,7 @@ mod test {
 
         assert!(!player.is_playing().await);
 
+        to_a_long_song(&player).await?;
         player.play().await?;
         eventually(|| device.is_playing(), "Song never started playing");
         assert!(player.is_playing().await);
@@ -2008,6 +2009,7 @@ mod test {
             .expect("audio device should be present");
         let device = binding.to_mock()?;
 
+        to_a_long_song(&player).await?;
         player.play().await?;
         eventually(|| device.is_playing(), "Song never started playing");
         elapsed_eventually(&player).await?;
@@ -2026,6 +2028,7 @@ mod test {
         let device = binding.to_mock()?;
 
         // First play should succeed.
+        to_a_long_song(&player).await?;
         let result = player.play().await?;
         assert!(result.is_some());
         eventually(|| device.is_playing(), "Song never started playing");
@@ -2237,12 +2240,13 @@ mod test {
             .expect("audio device should be present");
         let device = binding.to_mock()?;
 
+        to_a_long_song(&player).await?;
         player.play().await?;
         eventually(|| device.is_playing(), "Song never started playing");
 
         let song = player.stop().await;
         assert!(song.is_some(), "stop() should return the current song");
-        assert_eq!(song.unwrap().name(), "Song 1");
+        assert_eq!(song.unwrap().name(), "Song 5");
 
         eventually(|| !device.is_playing(), "Song never stopped playing");
         Ok(())
@@ -2256,6 +2260,7 @@ mod test {
             .expect("audio device should be present");
         let device = binding.to_mock()?;
 
+        to_a_long_song(&player).await?;
         player.play().await?;
         eventually(|| device.is_playing(), "Song never started playing");
         tokio::time::sleep(Duration::from_millis(50)).await;
@@ -2286,6 +2291,7 @@ mod test {
             .expect("audio device should be present");
         let device = binding.to_mock()?;
 
+        to_a_long_song(&player).await?;
         player.play().await?;
         eventually(|| device.is_playing(), "Song never started playing");
         tokio::time::sleep(Duration::from_millis(50)).await;
@@ -2325,6 +2331,7 @@ mod test {
     ) -> Result<(), Box<dyn Error>> {
         let player = make_test_player().await?;
         let start = Duration::from_millis(300);
+        to_a_long_song(&player).await?;
         assert!(player.play_from(start).await?.is_some());
         let elapsed = player.elapsed().await?;
         assert!(
@@ -2344,6 +2351,7 @@ mod test {
             .expect("audio device should be present");
         let device = binding.to_mock()?;
 
+        to_a_long_song(&player).await?;
         player.play().await?;
         eventually(|| device.is_playing(), "Song never started playing");
 
@@ -2513,6 +2521,7 @@ mod test {
             .expect("audio device should be present");
         let device = binding.to_mock()?;
 
+        to_a_long_song(&player).await?;
         player.play().await?;
         eventually(|| device.is_playing(), "Song never started playing");
 
@@ -3278,6 +3287,7 @@ mod test {
 
         assert_eq!(player.get_playlist().name(), "playlist");
 
+        to_a_long_song(&player).await?;
         player.play().await?;
         eventually(|| device.is_playing(), "Song never started playing");
 
@@ -3521,6 +3531,7 @@ mod test {
         let player =
             make_test_player_with_playlist("songs:\n- Song 1\n- Song 3\n- Song 5\n").await?;
         let device = player.audio_device().expect("audio device").to_mock()?;
+        to_a_long_song(&player).await?;
         player.play().await?;
         eventually(|| device.is_playing(), "Song never started playing");
         player.pause().await?;
@@ -3604,13 +3615,14 @@ mod test {
         player.navigate_to_song(0, None).await?;
 
         // A paused song stays paused.
+        to_a_long_song(&player).await?;
         player.play().await?;
         eventually(|| device.is_playing(), "Song never started playing");
         player.pause().await?;
         eventually(|| !device.is_playing(), "Song never paused");
         let events = announced.0.lock().len();
-        let song = player.navigate_to_song(0, Some("Song 1")).await?;
-        assert_eq!(song.name(), "Song 1");
+        let song = player.navigate_to_song(2, Some("Song 5")).await?;
+        assert_eq!(song.name(), "Song 5");
         assert!(player.pending_start().is_some(), "still paused");
         assert_eq!(announced.0.lock().len(), events);
         Ok(())
@@ -3621,12 +3633,13 @@ mod test {
         let player =
             make_test_player_with_playlist("songs:\n- Song 1\n- Song 3\n- Song 5\n").await?;
         let device = player.audio_device().expect("audio device").to_mock()?;
+        to_a_long_song(&player).await?;
         player.play().await?;
         eventually(|| device.is_playing(), "Song never started playing");
         let announced = announce(&player);
-        let song = player.navigate_to_song(2, Some("Song 5")).await?;
-        assert_eq!(song.name(), "Song 1");
-        assert_eq!(player.get_playlist().entry(), Some(0));
+        let song = player.navigate_to_song(0, Some("Song 1")).await?;
+        assert_eq!(song.name(), "Song 5");
+        assert_eq!(player.get_playlist().entry(), Some(2));
         assert!(announced.0.lock().is_empty());
         player.stop().await;
         Ok(())
@@ -3940,6 +3953,7 @@ mod test {
 
         assert_eq!(player.get_playlist().current().unwrap().name(), "Song 1");
 
+        to_a_long_song(&player).await?;
         player.play().await?;
         eventually(|| device.is_playing(), "Song never started playing");
 
@@ -3947,12 +3961,12 @@ mod test {
         let song = player.next().await.unwrap();
         assert_eq!(
             song.name(),
-            "Song 1",
+            "Song 5",
             "next() while playing should return current song"
         );
         assert_eq!(
             player.get_playlist().current().unwrap().name(),
-            "Song 1",
+            "Song 5",
             "playlist should not advance while playing"
         );
 
@@ -3960,7 +3974,7 @@ mod test {
         let song = player.prev().await.unwrap();
         assert_eq!(
             song.name(),
-            "Song 1",
+            "Song 5",
             "prev() while playing should return current song"
         );
 
@@ -4031,6 +4045,7 @@ mod test {
         player.switch_to_playlist("all_songs").await.unwrap();
         assert_eq!(player.get_playlist().name(), "all_songs");
 
+        to_a_long_song(&player).await?;
         player.play().await?;
         eventually(|| device.is_playing(), "Song never started playing");
 
@@ -4096,6 +4111,7 @@ mod test {
             .expect("audio device should be present");
         let device = binding.to_mock()?;
 
+        to_a_long_song(&player).await?;
         player.play().await?;
         eventually(|| device.is_playing(), "Song never started playing");
 
@@ -4224,6 +4240,7 @@ mod test {
         let device = binding.to_mock()?;
         let _dir = set_store_without_audio(&player)?;
 
+        to_a_long_song(&player).await?;
         player.play().await?;
         eventually(|| device.is_playing(), "Song never started playing");
 
@@ -4897,18 +4914,19 @@ mod test {
 
     #[tokio::test(flavor = "multi_thread")]
     async fn play_song_from_valid() -> Result<(), Box<dyn Error>> {
-        let player = assets_player().midi("mock-midi-device").build()?;
-        player.await_hardware_ready().await;
+        // A playlist without Song 5 (20 seconds: still playing when
+        // asked which playlist is on).
+        let player = make_test_player_with_playlist("songs:\n- Song 1\n").await?;
         let device = player.audio_device().expect("audio device").to_mock()?;
 
         let result = player
-            .play_song_from("Song 2", std::time::Duration::ZERO)
+            .play_song_from("Song 5", std::time::Duration::ZERO)
             .await?;
         assert!(result.is_some());
-        assert_eq!(result.unwrap().name(), "Song 2");
+        assert_eq!(result.unwrap().name(), "Song 5");
         eventually(|| device.is_playing(), "Song never started playing");
 
-        // Song 2 is not in the active playlist, so this switches to
+        // Song 5 is not in the active playlist, so this switches to
         // all_songs (session-only) for the duration of playback.
         assert_eq!(player.get_playlist().name(), "all_songs");
 
@@ -4923,13 +4941,13 @@ mod test {
         player.await_hardware_ready().await;
         let device = player.audio_device().expect("audio device").to_mock()?;
 
-        // Song 3 is in the active playlist: jumping to it must not switch
+        // Song 5 is in the active playlist: jumping to it must not switch
         // the player to all_songs.
         let result = player
-            .play_song_from("Song 3", std::time::Duration::ZERO)
+            .play_song_from("Song 5", std::time::Duration::ZERO)
             .await?;
         assert!(result.is_some());
-        assert_eq!(result.unwrap().name(), "Song 3");
+        assert_eq!(result.unwrap().name(), "Song 5");
         eventually(|| device.is_playing(), "Song never started playing");
         assert_eq!(player.get_playlist().name(), "playlist");
         assert_eq!(
@@ -4937,7 +4955,7 @@ mod test {
                 .get_playlist()
                 .current()
                 .map(|s| s.name().to_string()),
-            Some("Song 3".to_string())
+            Some("Song 5".to_string())
         );
 
         player.stop().await;
@@ -4991,6 +5009,7 @@ mod test {
         let device = player.audio_device().expect("audio device").to_mock()?;
 
         // Start playing first
+        to_a_long_song(&player).await?;
         player.play().await?;
         eventually(|| device.is_playing(), "Song never started playing");
 
@@ -5027,6 +5046,7 @@ mod test {
             .expect("audio device should be present");
         let device = binding.to_mock()?;
 
+        to_a_long_song(&player).await?;
         player.play().await?;
         eventually(|| device.is_playing(), "Song never started playing");
 

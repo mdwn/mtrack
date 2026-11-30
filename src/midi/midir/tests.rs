@@ -1324,59 +1324,29 @@ mod run_playback_tests {
     #[test]
     fn crossfading_loop_overlaps_its_passes() {
         // A 1 s song with a 0.4 s overlap: a pass every 0.6 s, notes
-        // 60, 61, 62 at 0, 0.3 and 0.9 s into each.
-        let midi = make_events(&[0, 300, 900]);
-        let cancel = CancelHandle::new();
-        let (ready_tx, _ready_rx) = std::sync::mpsc::channel::<()>();
-        let exclude = HashSet::new();
-        let clock = PlaybackClock::wall();
-        clock.start();
-        let mut timed = TimedSender::new(&clock);
-        // The loop is broken as the last note expected goes out (1.5 s),
-        // by the sender, not by a thread watching the clock: a thread a
-        // loaded machine held up past the next pass's first note (1.8 s)
-        // let that note out too.
-        struct BreakAfter<'a> {
-            timed: &'a mut TimedSender,
-            notes: usize,
-            loop_break: Arc<AtomicBool>,
-        }
-        impl MidiSender for BreakAfter<'_> {
-            fn send(&mut self, bytes: &[u8]) -> Result<(), Box<dyn Error>> {
-                self.timed.send(bytes)?;
-                if self.timed.sent.len() == self.notes {
-                    self.loop_break.store(true, Ordering::Relaxed);
-                }
-                Ok(())
-            }
-        }
-        let loop_break = Arc::new(AtomicBool::new(false));
-        let mut sender = BreakAfter {
-            timed: &mut timed,
-            notes: 8,
-            loop_break: loop_break.clone(),
+        // 60, 61, 62 at 0, 0.3 and 0.9 s into each. The loop is broken
+        // between the last note expected (1.5 s) and the next pass's
+        // first (1.8 s).
+        //
+        // In virtual time (see the next test): on the wall clock a loaded
+        // machine could hold the thread past any bound on lateness.
+        let time = VirtualTime::new(&[], 1);
+        let loop_break = AtomicBool::new(false);
+        let wall = WallOnly {
+            time: &time,
+            break_at: 1.65,
+            loop_break: &loop_break,
         };
-
-        run_playback(
-            &mut sender,
-            PlaybackContext {
-                precomputed: &midi,
-                start_time: Duration::ZERO,
-                playback_delay: Duration::ZERO,
-                cancel_handle: &cancel,
-                ready_tx: crate::playsync::ReadyGuard::new(ready_tx),
-                finished: Arc::new(AtomicBool::new(false)),
-                exclude_channels: &exclude,
-                clock: &clock,
-                loop_break: loop_break.clone(),
-                active_section: Arc::new(parking_lot::RwLock::new(None)),
-                section_jumps: passes(&[600, 1_200], 600, 400),
-                transport: None,
-            },
+        let sent = play_streams_on(
+            &wall,
+            &make_events(&[0, 300, 900]),
+            &loop_break,
+            passes(&[600, 1_200], 600, 400),
         );
 
         // Pass 0 at 0, pass 1 at 0.6, pass 2 at 1.2: the first pass's
-        // last note (0.9) lands with the second's second (0.6 + 0.3).
+        // last note (0.9) lands with the second's second (0.6 + 0.3),
+        // older pass first.
         let expected = [
             (0.0, 60),
             (0.3, 61),
@@ -1387,13 +1357,9 @@ mod run_playback_tests {
             (1.5, 62),
             (1.5, 61),
         ];
-        let sent = &timed.sent;
         assert_eq!(sent.len(), expected.len(), "{sent:?}");
-        // Never early, and late by less than a third of the 0.3 s between
-        // notes: a loaded machine's thread waking late cannot put a note
-        // nearer another's time than its own.
         for ((at, note), (want_at, want_note)) in sent.iter().zip(expected) {
-            assert!(*at - want_at > -0.03 && *at - want_at < 0.1, "{sent:?}");
+            assert!((at - want_at).abs() < 0.001, "{sent:?}");
             assert_eq!(*note, want_note, "{sent:?}");
         }
     }
@@ -1405,43 +1371,24 @@ mod run_playback_tests {
         // A 0.5 s song whose MIDI is done by 0.1 s: each pass starts on
         // the half second, as the audio's does, rather than as soon as
         // the last note has played.
-        let midi = make_events(&[0, 100]);
-        let cancel = CancelHandle::new();
-        let (ready_tx, _ready_rx) = std::sync::mpsc::channel::<()>();
-        let exclude = HashSet::new();
-        let clock = PlaybackClock::wall();
-        clock.start();
-        let mut sender = TimedSender::new(&clock);
-        let loop_break = Arc::new(AtomicBool::new(false));
-        let breaker = {
-            let loop_break = loop_break.clone();
-            let clock = clock.clone();
-            std::thread::spawn(move || {
-                while clock.elapsed() < Duration::from_millis(1_250) {
-                    std::thread::sleep(Duration::from_millis(5));
-                }
-                loop_break.store(true, Ordering::Relaxed);
-            })
+        //
+        // In virtual time: on the wall clock a loaded runner (CI under
+        // coverage) started the thread 277ms late, and both of the first
+        // pass's notes went out at once, outside any bound that still
+        // tells a late pass from a wrong one.
+        let time = VirtualTime::new(&[], 1);
+        let loop_break = AtomicBool::new(false);
+        let wall = WallOnly {
+            time: &time,
+            break_at: 1.25,
+            loop_break: &loop_break,
         };
-
-        run_playback(
-            &mut sender,
-            PlaybackContext {
-                precomputed: &midi,
-                start_time: Duration::ZERO,
-                playback_delay: Duration::ZERO,
-                cancel_handle: &cancel,
-                ready_tx: crate::playsync::ReadyGuard::new(ready_tx),
-                finished: Arc::new(AtomicBool::new(false)),
-                exclude_channels: &exclude,
-                clock: &clock,
-                loop_break: loop_break.clone(),
-                active_section: Arc::new(parking_lot::RwLock::new(None)),
-                section_jumps: passes(&[500, 1_000], 500, 0),
-                transport: None,
-            },
+        let sent = play_streams_on(
+            &wall,
+            &make_events(&[0, 100]),
+            &loop_break,
+            passes(&[500, 1_000], 500, 0),
         );
-        breaker.join().unwrap();
 
         let expected = [
             (0.0, 60),
@@ -1451,19 +1398,74 @@ mod run_playback_tests {
             (1.0, 60),
             (1.1, 61),
         ];
-        let sent = &sender.sent;
         assert_eq!(sent.len(), expected.len(), "{sent:?}");
-        // On the song's clock, which every pass restarts on: a note may be
-        // late (a loaded runner, under coverage on CI, has started the
-        // playback thread 125 ms late, which timing from the first note
-        // read as the later passes being early) but never early.
         // Restarting on the MIDI's length instead would put the second and
         // third passes 400 ms early.
         for ((at, note), (want_at, want_note)) in sent.iter().zip(expected) {
-            let late = at - want_at;
-            assert!((-0.02..0.25).contains(&late), "{sent:?}");
+            assert!((at - want_at).abs() < 0.001, "{sent:?}");
             assert_eq!(*note, want_note, "{sent:?}");
         }
+    }
+
+    /// [`VirtualTime`] on a rig with no audio device (its wall clock
+    /// alone), breaking the loop once it reads `break_at`.
+    struct WallOnly<'a> {
+        time: &'a VirtualTime,
+        break_at: f64,
+        loop_break: &'a AtomicBool,
+    }
+
+    impl NoteTime for WallOnly<'_> {
+        fn wall(&self) -> f64 {
+            self.time.wall()
+        }
+
+        fn reading(&self) -> Option<f64> {
+            None
+        }
+
+        fn sleep(&self, length: Duration, precise: bool) {
+            self.time.sleep(length, precise);
+            if self.wall() >= self.break_at {
+                self.loop_break.store(true, Ordering::Relaxed);
+            }
+        }
+    }
+
+    /// Plays `midi` on `time`, following `jumps` until `loop_break`; each
+    /// note on with when it went out (seconds) and its key.
+    fn play_streams_on(
+        time: &(dyn NoteTime + Sync),
+        midi: &crate::midi::playback::PrecomputedMidi,
+        loop_break: &AtomicBool,
+        jumps: Arc<crate::playsync::SectionJumpLog>,
+    ) -> Vec<(f64, u8)> {
+        struct Sender<'a>(&'a (dyn NoteTime + Sync), Vec<(f64, u8)>);
+        impl MidiSender for Sender<'_> {
+            fn send(&mut self, bytes: &[u8]) -> Result<(), Box<dyn Error>> {
+                if bytes[0] & 0xF0 == 0x90 {
+                    self.1.push((self.0.wall(), bytes[1]));
+                }
+                Ok(())
+            }
+        }
+        let mut sender = Sender(time, Vec::new());
+        play_streams(
+            &NoteStreams {
+                precomputed: midi,
+                start_time: Duration::ZERO,
+                cancel_handle: &CancelHandle::new(),
+                loop_break,
+                active_section: &parking_lot::RwLock::new(None),
+                exclude_channels: &HashSet::new(),
+                time,
+                delay: Duration::ZERO,
+                transport: None,
+            },
+            &mut crate::playsync::JumpCursor::new(jumps),
+            &mut sender,
+        );
+        sender.1
     }
 
     /// A looping song's pass plays all of its own notes: one on the

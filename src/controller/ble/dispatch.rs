@@ -405,7 +405,10 @@ mod tests {
 
     #[tokio::test(flavor = "multi_thread")]
     async fn play_then_stop() {
-        let (_player, dispatcher, device) = setup().await;
+        let (player, dispatcher, device) = setup().await;
+        crate::testutil::player::to_a_long_song(&player)
+            .await
+            .expect("Song 5");
 
         let response = call(&dispatcher, 1, "Play", Vec::new()).await;
         assert_eq!(response.code, 0, "{}", response.message);
