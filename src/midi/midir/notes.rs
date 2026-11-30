@@ -614,10 +614,9 @@ impl NoteStream {
                 message,
             };
             let mut bytes = Vec::with_capacity(3);
-            if off.write_std(&mut bytes).is_ok()
-                && let Err(e) = sender.send(&bytes)
-            {
-                debug!("MIDI send failed: {:?}", e);
+            // A failed send is the port's watch's to report (PortWatch).
+            if off.write_std(&mut bytes).is_ok() {
+                let _ = sender.send(&bytes);
             }
         }
     }
@@ -763,9 +762,8 @@ pub(super) fn play_streams(
                     if let Some(bytes) =
                         serialize_midi_event(event, params.exclude_channels, &mut buf)
                     {
-                        if let Err(e) = sender.send(&bytes) {
-                            debug!("MIDI send failed: {:?}", e);
-                        }
+                        // A failed send is the port's watch's to report.
+                        let _ = sender.send(&bytes);
                         stream.sent(event);
                     }
                     stream.index += 1;

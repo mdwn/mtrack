@@ -734,7 +734,15 @@ impl Player {
 
         subsystems_done.store(true, Ordering::Relaxed);
         loop_control.section_jumps.close();
-        let outcome = failures.outcome();
+        // An output that failed without saying so (a MIDI port that went
+        // away, the audio callback stopping) still failed the song.
+        let outcome = failures.outcome().and_then(|()| {
+            if cancel_handle.cancelled_due_to_failure() {
+                Err("an output failed and stopped the song".to_string())
+            } else {
+                Ok(())
+            }
+        });
         if play_tx.send(outcome).is_err() {
             error!("Error while sending to finish channel (receiver dropped).")
         }
