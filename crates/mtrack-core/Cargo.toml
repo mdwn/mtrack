@@ -30,6 +30,7 @@ pest_derive.workspace = true
 rand.workspace = true
 rayon.workspace = true
 rtrb = "0.4"
+crossbeam-queue.workspace = true
 rubato = "5"
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true

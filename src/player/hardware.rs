@@ -1568,12 +1568,19 @@ pub(super) fn init_trigger_engine(
             // to the sample engine. When the TriggerEngine drops, the sender
             // closes and the receiver returns Err, ending the thread.
             let receiver = engine.subscribe();
+            let dropped = engine.dropped_events();
             let se = sample_engine.clone();
             thread::Builder::new()
                 .name("trigger-fwd".to_string())
                 .spawn(move || {
                     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                         while let Ok(action) = receiver.recv() {
+                            // The input callback counts what it could not
+                            // send; it is told here, off the callback.
+                            let lost = dropped.swap(0, std::sync::atomic::Ordering::Relaxed);
+                            if lost > 0 {
+                                error!(lost, "Trigger events dropped (channel full)");
+                            }
                             match action {
                                 samples::TriggerAction::Trigger(event) => {
                                     let engine = se.read();

@@ -53,9 +53,9 @@ pub(super) struct TriggerDetector {
     /// Fixed velocity value (used when curve is Fixed).
     fixed_velocity: u8,
     /// Sample name to trigger (None for release-only inputs).
-    sample_name: Option<String>,
+    sample_name: std::sync::Arc<str>,
     /// Release group for voice management.
-    release_group: Option<String>,
+    release_group: Option<std::sync::Arc<str>>,
     /// Action type (trigger or release).
     action: TriggerInputAction,
     /// Optional high-pass filter for low-frequency rejection.
@@ -134,8 +134,10 @@ impl TriggerDetector {
             lockout_samples: super::ms_to_samples(retrigger_time_ms, sample_rate),
             velocity_curve,
             fixed_velocity,
-            sample_name,
-            release_group,
+            // Shared, so a fire on the input callback copies a pointer, not
+            // a string (#841).
+            sample_name: sample_name.unwrap_or_default().into(),
+            release_group: release_group.map(Into::into),
             action,
             highpass,
             dynamic_decay_coeff,
@@ -289,13 +291,13 @@ impl TriggerDetector {
             TriggerInputAction::Trigger => {
                 let velocity = self.amplitude_to_velocity(peak);
                 TriggerAction::Trigger(TriggerEvent {
-                    sample_name: self.sample_name.clone().unwrap_or_default(),
+                    sample_name: self.sample_name.clone(),
                     velocity,
                     release_group: self.release_group.clone(),
                 })
             }
             TriggerInputAction::Release => TriggerAction::Release {
-                group: self.release_group.clone().unwrap_or_default(),
+                group: self.release_group.clone().unwrap_or_else(|| "".into()),
             },
         }
     }
@@ -323,7 +325,7 @@ mod tests {
 
     fn expect_release(action: Option<TriggerAction>) -> String {
         match action {
-            Some(TriggerAction::Release { group }) => group,
+            Some(TriggerAction::Release { group }) => group.to_string(),
             other => panic!("Expected TriggerAction::Release, got {:?}", other),
         }
     }
@@ -361,8 +363,8 @@ mod tests {
         let mut det = make_trigger_detector(0.1, 0, 30);
         // With scan_time=0, should fire immediately on threshold crossing
         let event = expect_trigger(det.process_sample(0.5));
-        assert_eq!(event.sample_name, "kick");
-        assert_eq!(event.release_group, Some("kick".to_string()));
+        assert_eq!(&*event.sample_name, "kick");
+        assert_eq!(event.release_group.as_deref(), Some("kick"));
         // Linear velocity: 0.5 * 127 = 63
         assert_eq!(event.velocity, 63);
     }

@@ -408,9 +408,7 @@ pub(super) fn drain_pending_sources(
     mixer: &AudioMixer,
     source_rx: &crossbeam_channel::Receiver<PreparedSource>,
 ) {
-    while let Ok(new_source) = source_rx.try_recv() {
-        mixer.push_prepared(new_source);
-    }
+    mixer.insert_pending(source_rx);
 }
 
 /// What observes one callback: timing, which is opt-in and env-gated, and
@@ -801,11 +799,9 @@ pub(super) mod test {
             let samples: Vec<f32> = (0..4 * channels as usize)
                 .map(|i| (i + 1) as f32 * 0.1)
                 .collect();
-            let mut source =
+            let source =
                 make_active_source(make_test_source(samples, channels, labels), track_mappings);
-            mixer.prepare_source(&mut source);
-            tx.send(std::sync::Arc::new(parking_lot::Mutex::new(source)))
-                .unwrap();
+            tx.send(mixer.prepared(source)).unwrap();
 
             (mixer, rx)
         }
@@ -1008,13 +1004,11 @@ pub(super) mod test {
             for _ in 0..2 {
                 let mut mappings = HashMap::new();
                 mappings.insert("ch0".to_string(), vec![1]);
-                let mut source = make_active_source(
+                let source = make_active_source(
                     make_test_source(vec![0.5; 4], 1, vec![vec!["ch0".to_string()]]),
                     mappings,
                 );
-                mixer.prepare_source(&mut source);
-                tx.send(std::sync::Arc::new(parking_lot::Mutex::new(source)))
-                    .unwrap();
+                tx.send(mixer.prepared(source)).unwrap();
             }
 
             let (mut profiler, health) = (CallbackProfiler::new(false), OutputHealth::new());

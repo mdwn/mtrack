@@ -11,6 +11,7 @@ config = "0.15.27"
 cpal = "0.18.2"
 futures-util = "0.3"
 hound = "3.5.1"
+crossbeam-queue = "0.3.14"
 indexmap = "2"
 midir = "0.11.2"
 midly = "0.5.3"
@@ -163,6 +164,8 @@ tonic-web = "0.14"
 tracing.workspace = true
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 crossbeam-channel = "0.5.17"
+crossbeam-queue.workspace = true
+arc-swap = "1.9.5"
 thread-priority = "3.1"
 parking_lot.workspace = true
 tokio-util = "0.7"

@@ -681,6 +681,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The audio and trigger callbacks no longer wait on other threads' locks, free, or allocate as
+  they play**: the audio callback took locks that fades, loop jumps and cuts held on ordinary
+  threads while they walked every source, asked for a track's refill through a pool that
+  allocated, and could free a finished track's decoder and close its file itself; the trigger
+  input callback allocated for every audio frame and for every trigger it fired, and logged when its
+  queue was full. On a loaded Raspberry Pi any of these could keep the callback past its deadline,
+  which is a dropout. What allocation is left is once: when a callback first runs, or first meets a
+  larger buffer than before. (Not measured on hardware.)
+
 - **An output that fails stops the song, the other outputs with it**: on stage a partial
   failure is worse than a full one. When the audio failed at a song's start, the MIDI and the
   lights played the whole song without it, and when it panicked the song was reported a success; a

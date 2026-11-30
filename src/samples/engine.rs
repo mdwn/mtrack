@@ -308,8 +308,8 @@ impl SampleEngine {
         let is_finished = Arc::new(AtomicBool::new(false));
 
         let voice = Voice::new(
-            event.sample_name.clone(),
-            event.release_group.clone(),
+            event.sample_name.to_string(),
+            event.release_group.as_deref().map(str::to_string),
             prepared.release_behavior,
             source_cancel_handle.clone(),
             source_cancel_at_sample.clone(),
@@ -343,17 +343,12 @@ impl SampleEngine {
         };
 
         // Prepare on this thread so the audio callback's drain only inserts.
-        let mut active_source = active_source;
-        self.mixer.prepare_source(&mut active_source);
-        if let Err(e) = self
-            .source_tx
-            .send(std::sync::Arc::new(parking_lot::Mutex::new(active_source)))
-        {
+        if let Err(e) = self.source_tx.send(self.mixer.prepared(active_source)) {
             error!(error = %e, "Failed to send sample to mixer");
         }
 
         debug!(
-            sample = event.sample_name.as_str(),
+            sample = &*event.sample_name,
             velocity = event.velocity,
             source_id = prepared.source_id,
             "Sample triggered"
@@ -478,9 +473,9 @@ impl SampleEngine {
                     .extract_note_channel(&event)
                     .map(|(note, channel)| Self::midi_release_group(channel, note));
                 let trigger_event = TriggerEvent {
-                    sample_name: trigger.sample_name.clone(),
+                    sample_name: trigger.sample_name.as_str().into(),
                     velocity,
-                    release_group,
+                    release_group: release_group.map(Into::into),
                 };
                 self.trigger(&trigger_event);
             }
@@ -667,9 +662,9 @@ mod tests {
         let engine = create_loaded_engine();
 
         let event = TriggerEvent {
-            sample_name: "kick".to_string(),
+            sample_name: "kick".into(),
             velocity: 100,
-            release_group: Some("test:group".to_string()),
+            release_group: Some("test:group".into()),
         };
 
         engine.trigger(&event);
@@ -682,7 +677,7 @@ mod tests {
         let engine = create_loaded_engine();
 
         let event = TriggerEvent {
-            sample_name: "nonexistent".to_string(),
+            sample_name: "nonexistent".into(),
             velocity: 100,
             release_group: None,
         };
@@ -697,9 +692,9 @@ mod tests {
         let engine = create_loaded_engine();
 
         let event = TriggerEvent {
-            sample_name: "kick".to_string(),
+            sample_name: "kick".into(),
             velocity: 100,
-            release_group: Some("midi:10:36".to_string()),
+            release_group: Some("midi:10:36".into()),
         };
 
         engine.trigger(&event);
@@ -733,9 +728,9 @@ mod tests {
         engine.load_global_config(&config, &base_path).unwrap();
 
         let event = TriggerEvent {
-            sample_name: "pad".to_string(),
+            sample_name: "pad".into(),
             velocity: 100,
-            release_group: Some("group:pad".to_string()),
+            release_group: Some("group:pad".into()),
         };
 
         engine.trigger(&event);
@@ -750,9 +745,9 @@ mod tests {
         let engine = create_loaded_engine();
 
         let event = TriggerEvent {
-            sample_name: "kick".to_string(),
+            sample_name: "kick".into(),
             velocity: 100,
-            release_group: Some("midi:10:36".to_string()),
+            release_group: Some("midi:10:36".into()),
         };
         engine.trigger(&event);
 
@@ -765,7 +760,7 @@ mod tests {
         let engine = create_loaded_engine();
 
         let event = TriggerEvent {
-            sample_name: "kick".to_string(),
+            sample_name: "kick".into(),
             velocity: 100,
             release_group: None,
         };
@@ -919,7 +914,7 @@ mod tests {
         // Trigger 3 times — only 2 should remain active (oldest stolen)
         for _ in 0..3 {
             let event = TriggerEvent {
-                sample_name: "limited".to_string(),
+                sample_name: "limited".into(),
                 velocity: 100,
                 release_group: None,
             };

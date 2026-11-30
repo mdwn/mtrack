@@ -19,6 +19,7 @@
 
 use std::error::Error;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use cpal::traits::{DeviceTrait, StreamTrait};
 use crossbeam_channel::{Receiver, Sender};
@@ -56,6 +57,31 @@ fn warrants_rebuild(err: &cpal::Error) -> bool {
 /// Shared shutdown signal so `Drop` can wake the recovery thread.
 type ShutdownNotify = Arc<(Mutex<bool>, Condvar)>;
 
+/// Where the input callback sends what its detectors fire: the channel, and
+/// a count of the events dropped because it was full. The callback counts
+/// rather than logs (it must not format or wait on a logger); whoever reads
+/// the channel reports the count ([`TriggerEngine::dropped_events`]).
+#[derive(Clone)]
+struct Events {
+    tx: Sender<TriggerAction>,
+    dropped: Arc<AtomicU64>,
+}
+
+impl Events {
+    fn new(tx: Sender<TriggerAction>) -> Events {
+        Events {
+            tx,
+            dropped: Arc::new(AtomicU64::new(0)),
+        }
+    }
+
+    fn send(&self, action: TriggerAction) {
+        if self.tx.try_send(action).is_err() {
+            self.dropped.fetch_add(1, Ordering::Relaxed);
+        }
+    }
+}
+
 /// Manages a cpal input stream and per-channel trigger detectors.
 ///
 /// The engine captures audio from the configured input device, feeds samples
@@ -65,6 +91,8 @@ type ShutdownNotify = Arc<(Mutex<bool>, Condvar)>;
 pub struct TriggerEngine {
     /// Receiver for trigger actions produced by detectors.
     receiver: Receiver<TriggerAction>,
+    /// Events the input callback dropped, the channel full, not yet reported.
+    dropped: Arc<AtomicU64>,
     /// The thread holding the input stream. Dropped after `receiver`, and its
     /// drop returns only once the stream, and so the device, is released.
     _recovery: RecoveryThread,
@@ -166,6 +194,8 @@ impl TriggerEngine {
 
         // Create the event channel (bounded to prevent unbounded growth under load)
         let (tx, rx) = crossbeam_channel::bounded(256);
+        let tx = Events::new(tx);
+        let dropped = tx.dropped.clone();
 
         let params = StreamParams {
             device_name: device_name.to_string(),
@@ -205,6 +235,7 @@ impl TriggerEngine {
 
         Ok(TriggerEngine {
             receiver: rx,
+            dropped,
             _recovery: recovery,
         })
     }
@@ -214,11 +245,18 @@ impl TriggerEngine {
         self.receiver.clone()
     }
 
+    /// The count of trigger events the input callback dropped, the channel
+    /// full, for the receiving side to report and reset: the callback cannot
+    /// log them itself.
+    pub fn dropped_events(&self) -> Arc<AtomicU64> {
+        self.dropped.clone()
+    }
+
     /// Makes one attempt at replacing a dead input stream, signalling errors
     /// through `attempt_notify`. A failure is logged here; the caller backs off.
     fn rebuild_stream(
         params: &StreamParams,
-        tx: &Sender<TriggerAction>,
+        tx: &Events,
         attempt_notify: ErrorNotify,
         waker: &ShutdownNotify,
     ) -> Result<cpal::Stream, ()> {
@@ -261,7 +299,7 @@ impl TriggerEngine {
         config: &cpal::StreamConfig,
         detectors: Vec<Option<TriggerDetector>>,
         channels: u16,
-        tx: Sender<TriggerAction>,
+        tx: Events,
         sample_format: cpal::SampleFormat,
         crosstalk: Option<(u32, f32)>,
         error_notify: ErrorNotify,
@@ -308,7 +346,7 @@ impl TriggerEngine {
         config: &cpal::StreamConfig,
         mut detectors: Vec<Option<TriggerDetector>>,
         channels: u16,
-        tx: Sender<TriggerAction>,
+        tx: Events,
         crosstalk: Option<(u32, f32)>,
         error_notify: ErrorNotify,
         waker: ShutdownNotify,
@@ -321,16 +359,18 @@ impl TriggerEngine {
         let rt_audio = rt_audio_enabled();
         let mut priority_set = false;
 
+        // One frame's samples, converted: allocated here, once, not per
+        // frame in the callback.
+        let mut f32_frame = vec![0.0f32; usize::from(channels)];
         let stream = device.build_input_stream(
             *config,
             move |data: &[T], _: &cpal::InputCallbackInfo| {
                 promote_to_realtime(callback_priority, rt_audio, &mut priority_set);
                 // Data is interleaved: [ch0, ch1, ch2, ..., ch0, ch1, ...]
                 for frame in data.chunks_exact(channels as usize) {
-                    let f32_frame: Vec<f32> = frame
-                        .iter()
-                        .map(|s| <f32 as cpal::FromSample<T>>::from_sample_(*s))
-                        .collect();
+                    for (out, sample) in f32_frame.iter_mut().zip(frame) {
+                        *out = <f32 as cpal::FromSample<T>>::from_sample_(*sample);
+                    }
                     process_frame(&f32_frame, &mut detectors, &tx, crosstalk);
                 }
             },
@@ -594,7 +634,7 @@ fn validate_channel_index(channel: u16, device_channels: u16) -> Option<usize> {
 fn process_frame(
     frame: &[f32],
     detectors: &mut [Option<TriggerDetector>],
-    tx: &Sender<TriggerAction>,
+    tx: &Events,
     crosstalk: Option<(u32, f32)>,
 ) -> u64 {
     let mut fired_channels: u64 = 0;
@@ -606,9 +646,7 @@ fn process_frame(
             if ch_idx < 64 {
                 fired_channels |= 1u64 << ch_idx;
             }
-            if tx.try_send(action).is_err() {
-                error!("Trigger event dropped (channel full)");
-            }
+            tx.send(action);
         }
     }
 
@@ -1091,7 +1129,7 @@ mod test {
                 vec![Some(make_detector(44100)), None];
             let frame = [0.0f32, 0.0];
 
-            let fired = process_frame(&frame, &mut detectors, &tx, None);
+            let fired = process_frame(&frame, &mut detectors, &Events::new(tx.clone()), None);
 
             assert_eq!(fired, 0);
             assert!(rx.try_recv().is_err());
@@ -1106,7 +1144,7 @@ mod test {
             // Feed enough loud samples to get through scan phase.
             // With scan_time_ms=0, a single above-threshold sample should trigger.
             let frame = [0.9f32, 0.0];
-            let fired = process_frame(&frame, &mut detectors, &tx, None);
+            let fired = process_frame(&frame, &mut detectors, &Events::new(tx.clone()), None);
 
             // The detector fires on the transition from scanning→lockout.
             // With scan_time_ms=0 and retrigger_time_ms=0, one sample should do it.
@@ -1122,7 +1160,7 @@ mod test {
             let mut detectors: Vec<Option<TriggerDetector>> = vec![None, None, None];
             let frame = [0.9f32, 0.9, 0.9];
 
-            let fired = process_frame(&frame, &mut detectors, &tx, None);
+            let fired = process_frame(&frame, &mut detectors, &Events::new(tx.clone()), None);
 
             assert_eq!(fired, 0);
             assert!(rx.try_recv().is_err());
@@ -1134,9 +1172,12 @@ mod test {
             let (tx, _rx) = crossbeam_channel::bounded(0);
             let mut detectors: Vec<Option<TriggerDetector>> = vec![Some(make_detector(44100))];
 
-            // Just verify we don't panic on a full channel.
+            // A full channel drops the event and counts it, without a
+            // panic or a log line from the callback.
             let frame = [0.9f32];
-            process_frame(&frame, &mut detectors, &tx, None);
+            let events = Events::new(tx);
+            process_frame(&frame, &mut detectors, &events, None);
+            assert_eq!(events.dropped.load(Ordering::Relaxed), 1);
         }
 
         #[test]
@@ -1147,7 +1188,7 @@ mod test {
 
             // Both channels loud
             let frame = [0.9f32, 0.9];
-            let fired = process_frame(&frame, &mut detectors, &tx, None);
+            let fired = process_frame(&frame, &mut detectors, &Events::new(tx.clone()), None);
 
             // Both channels should fire
             assert_eq!(fired, 0b11);
@@ -1163,7 +1204,7 @@ mod test {
                 vec![None, Some(make_detector(44100)), None];
 
             let frame = [0.0f32, 0.9, 0.0];
-            let fired = process_frame(&frame, &mut detectors, &tx, None);
+            let fired = process_frame(&frame, &mut detectors, &Events::new(tx.clone()), None);
 
             assert_eq!(fired, 0b10); // bit 1 set
         }
@@ -1186,7 +1227,12 @@ mod test {
 
             // Frame 1: ch0 fires loud, ch1 is quiet — ch1 gets crosstalk suppression
             let frame = [0.9f32, 0.0];
-            let fired = process_frame(&frame, &mut detectors, &tx, Some((441, 5.0)));
+            let fired = process_frame(
+                &frame,
+                &mut detectors,
+                &Events::new(tx.clone()),
+                Some((441, 5.0)),
+            );
             assert_eq!(fired & 1, 1); // ch0 fired
 
             // Drain the event
@@ -1195,7 +1241,12 @@ mod test {
             // Frame 2: ch1 has a moderate signal that would normally trigger (0.3 > 0.1)
             // but crosstalk suppression raised its threshold to 0.1 * 5.0 = 0.5
             let frame = [0.0f32, 0.3];
-            let fired = process_frame(&frame, &mut detectors, &tx, Some((441, 5.0)));
+            let fired = process_frame(
+                &frame,
+                &mut detectors,
+                &Events::new(tx.clone()),
+                Some((441, 5.0)),
+            );
             assert_eq!(fired, 0, "ch1 should be suppressed by crosstalk");
             assert!(rx.try_recv().is_err());
         }
@@ -1209,7 +1260,12 @@ mod test {
             // Simulate channel 0 firing by having a loud sample.
             // Channel 1 is quiet, so crosstalk suppression should be applied to it.
             let frame = [0.9f32, 0.0];
-            let fired = process_frame(&frame, &mut detectors, &tx, Some((441, 3.0)));
+            let fired = process_frame(
+                &frame,
+                &mut detectors,
+                &Events::new(tx.clone()),
+                Some((441, 3.0)),
+            );
 
             // We can't easily verify the internal state of the detector,
             // but we confirm no panic and the function completes.

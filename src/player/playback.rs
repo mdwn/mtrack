@@ -1600,11 +1600,7 @@ impl Player {
                 });
             // An earlier song may still be fading out under this one: a stop
             // cuts it too.
-            let active: std::collections::HashSet<u64> = {
-                let sources = mixer.get_active_sources();
-                let guard = sources.read();
-                guard.iter().map(|s| s.lock().id).collect()
-            };
+            let active: std::collections::HashSet<u64> = mixer.source_ids().into_iter().collect();
             let mut fading = self.break_fade_ids.lock();
             fading.retain(|id| active.contains(id));
             if fade.is_some() {
