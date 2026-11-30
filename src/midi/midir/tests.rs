@@ -3102,7 +3102,7 @@ mod run_playback_tests {
             time: &time,
             audio: true,
             at: f64::INFINITY,
-            flag: &AtomicBool::new(false),
+            flag: &transport,
         };
         let sent = play_streams_on(
             &never,
