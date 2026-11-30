@@ -357,7 +357,6 @@ impl PrecomputedMidi {
     }
 
     /// Returns true if there are no events.
-    #[cfg(any(test, feature = "test-util"))]
     pub fn is_empty(&self) -> bool {
         self.events.is_empty()
     }
