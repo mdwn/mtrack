@@ -183,11 +183,7 @@ pub(crate) fn plan_break_carry(t: BreakCarryTiming) -> Option<BreakCarry> {
         }
         let (down, rise) =
             CrossfadeCurve::EqualPower.gains(at.saturating_sub(from) as f32 / (to - from) as f32);
-        if up {
-            rise
-        } else {
-            down
-        }
+        if up { rise } else { down }
     };
     let knots = |from: u64, to: u64, gain: &dyn Fn(u64) -> f32| -> Knots {
         let mut knots: Knots = (from..to)

@@ -20,9 +20,9 @@ use super::color::Color;
 use super::composite::INTENSITY;
 use super::state::ChannelState;
 use super::types::{BlendMode, EffectLayer};
-use crate::lighting::channels::{base_channel, is_position_channel, CMY_OF_RGB};
+use crate::lighting::channels::{CMY_OF_RGB, base_channel, is_position_channel};
 use crate::lighting::names::{self, ChannelSet, NameMap};
-use crate::lighting::types::{strobe_function, FunctionStep, PhysicalUnit, StrobeCurve};
+use crate::lighting::types::{FunctionStep, PhysicalUnit, StrobeCurve, strobe_function};
 
 /// The one internal contribution a level makes, whatever the fixture's
 /// hardware: its layer, blend mode and value, composited with the colour

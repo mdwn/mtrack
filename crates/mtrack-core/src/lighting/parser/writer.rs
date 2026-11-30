@@ -33,12 +33,12 @@
 //! `TRANSITION` and `TRANSITION_SNAP`).
 
 use super::super::tempo::{
-    parse_signature_in, SignatureRange, TempoTransition, DEFAULT_BPM, DEFAULT_TIME_SIGNATURE,
+    DEFAULT_BPM, DEFAULT_TIME_SIGNATURE, SignatureRange, TempoTransition, parse_signature_in,
 };
 use super::document::{
     Cue, CueEffect, CueLine, Document, DocumentItem, DurationUnit, LayerCommand, LayerCommandParam,
-    OffsetLine, PaletteSection, Param, Remarks, SequenceArg, SequenceRef, TempoChange, TempoField,
-    TempoSection, Timestamp, TimestampKind, TRANSITION,
+    OffsetLine, PaletteSection, Param, Remarks, SequenceArg, SequenceRef, TRANSITION, TempoChange,
+    TempoField, TempoSection, Timestamp, TimestampKind,
 };
 use super::tempo_parse::{TRANSITION_MEASURES, TRANSITION_SNAP};
 
@@ -528,13 +528,13 @@ fn edited(
     );
     let mut params: Vec<Listed> = kept.iter().map(param).collect();
     for (name, _) in set {
-        if let Some(v) = value(name) {
-            if last(name).is_none() {
-                params.push(Listed {
-                    text: format!("{name}: {v}"),
-                    remarks: Remarks::default(),
-                });
-            }
+        if let Some(v) = value(name)
+            && last(name).is_none()
+        {
+            params.push(Listed {
+                text: format!("{name}: {v}"),
+                remarks: Remarks::default(),
+            });
         }
     }
     (params, orphans)
@@ -875,7 +875,7 @@ mod tests {
     use std::path::{Path, PathBuf};
 
     use super::super::document::{
-        document, Document, DurationValue, TimestampKind, WrittenDuration,
+        Document, DurationValue, TimestampKind, WrittenDuration, document,
     };
     use super::super::edit::EffectEdit;
     use super::*;
@@ -1220,7 +1220,9 @@ mod tests {
 
     #[test]
     fn a_comment_after_a_references_arguments_stays_before_its_loop() {
-        let source = show("    sequence \"x\"(hit: \"#FF0000\"), # c\n        loop: 2\n    sequence \"y\" # e\n        # above\n        loop: 3\n");
+        let source = show(
+            "    sequence \"x\"(hit: \"#FF0000\"), # c\n        loop: 2\n    sequence \"y\" # e\n        # above\n        loop: 3\n",
+        );
         assert_eq!(write(&read(&source)), source);
     }
 
@@ -1258,14 +1260,18 @@ mod tests {
     #[test]
     fn an_effects_parameters_all_removed_leave_their_comments_after_it() {
         let cleared = edit_effect(
-            &show("    # above\n    front: static, color: \"red\", # one\n        # two\n        dimmer: 50%\n    clear(layer: background)\n"),
+            &show(
+                "    # above\n    front: static, color: \"red\", # one\n        # two\n        dimmer: 50%\n    clear(layer: background)\n",
+            ),
             EffectEdit::Remove {
                 names: vec!["color".to_string(), "dimmer".to_string()],
             },
         );
         assert_eq!(
             cleared,
-            show("    # above\n    front: static\n    # one\n    # two\n    clear(layer: background)\n")
+            show(
+                "    # above\n    front: static\n    # one\n    # two\n    clear(layer: background)\n"
+            )
         );
         assert!(document(&cleared, None).error.is_none());
     }
@@ -1349,7 +1355,9 @@ mod tests {
     fn an_effect_emptied_then_ungrouped_writes_each_comment_once() {
         // Its parameters removed (their comments become its own lines
         // after it), then its groups: each comment is written once.
-        let source = show("    front, back: static, # after colon\n        color: \"red\", # c1\n        duration: 1measure # c2\n");
+        let source = show(
+            "    front, back: static, # after colon\n        color: \"red\", # c1\n        duration: 1measure # c2\n",
+        );
         let written = edit_cue(&source, |cue| {
             let emptied = cue.effects[0].edited(&EffectEdit::Remove {
                 names: vec!["color".to_string(), "duration".to_string()],
@@ -1372,7 +1380,9 @@ mod tests {
     #[test]
     fn an_effect_with_no_group_left_leaves_its_comments_where_it_was() {
         let written = edit_cue(
-            &show("    # above\n    front, # g\n        back: static, # p\n        color: \"red\" # last\n    clear(layer: background)\n"),
+            &show(
+                "    # above\n    front, # g\n        back: static, # p\n        color: \"red\" # last\n    clear(layer: background)\n",
+            ),
             |cue| cue.effects[0].groups.clear(),
         );
         assert_eq!(

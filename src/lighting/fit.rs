@@ -28,7 +28,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::config::lighting::{GroupConstraint, LogicalGroup};
 use crate::lighting::effects::{FixtureCapabilities, FixtureInfo};
-use crate::lighting::lint::{focus_targets, GroupCapabilities};
+use crate::lighting::lint::{GroupCapabilities, focus_targets};
 use crate::lighting::parser::LightShow;
 
 pub use crate::lighting::lint::Want;
@@ -307,7 +307,7 @@ pub fn suggest(needs: &Needs, wants: &BTreeSet<Want>, fixtures: &[FitFixture]) -
         })
         .collect();
     // Largest first; the BTreeMap order already broke ties by type, then place.
-    found.sort_by(|a, b| b.1.fixtures.len().cmp(&a.1.fixtures.len()));
+    found.sort_by_key(|b| std::cmp::Reverse(b.1.fixtures.len()));
 
     let mut clusters = found.into_iter().map(|(_, c)| c);
     let Some(first) = clusters.next() else {

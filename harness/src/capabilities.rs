@@ -295,7 +295,9 @@ impl Capabilities {
         }
         match (self.ola_port, self.ola_http) {
             (Some(p), Some(h)) => {
-                println!("  dmx       : olad on port {p}, read back via web server on {h} [DMX output checks ON]")
+                println!(
+                    "  dmx       : olad on port {p}, read back via web server on {h} [DMX output checks ON]"
+                )
             }
             (Some(p), None) => {
                 println!("  dmx       : olad on port {p} [frames sent, not read back]")

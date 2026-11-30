@@ -18,8 +18,8 @@
 //
 
 use std::sync::{
-    atomic::{AtomicBool, Ordering},
     Arc, Condvar, Mutex,
+    atomic::{AtomicBool, Ordering},
 };
 
 use rayon::ThreadPoolBuilder;
@@ -356,10 +356,8 @@ impl BufferedSampleSource {
 
         // If the source ended before we hit the warmup threshold, unblock
         // the constructor anyway.
-        if !warmup_signalled {
-            if let Some(sig) = warmup_signal {
-                sig.signal();
-            }
+        if !warmup_signalled && let Some(sig) = warmup_signal {
+            sig.signal();
         }
     }
 }
@@ -453,9 +451,9 @@ impl ChannelMappedSampleSource for BufferedSampleSource {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::audio::sample_source::traits::ChannelMappedSampleSource;
     use crate::audio::sample_source::ChannelMappedSource;
     use crate::audio::sample_source::MemorySampleSource;
+    use crate::audio::sample_source::traits::ChannelMappedSampleSource;
 
     fn create_test_pool() -> Arc<BufferFillPool> {
         Arc::new(BufferFillPool::new(1).unwrap())

@@ -24,8 +24,8 @@
 //! quick-xml performs no DTD processing or custom entity expansion, and the
 //! walk enforces a nesting-depth cap — the input is a stranger's file.
 
-use quick_xml::events::{BytesStart, Event};
 use quick_xml::Reader;
+use quick_xml::events::{BytesStart, Event};
 
 use super::GdtfError;
 
@@ -302,9 +302,7 @@ pub fn parse_description(xml: &str) -> Result<Description, GdtfError> {
 }
 
 fn element_name(element: &BytesStart<'_>) -> Result<String, GdtfError> {
-    std::str::from_utf8(element.name().as_ref())
-        .map(|s| s.to_string())
-        .map_err(|_| GdtfError::new("non-UTF-8 element name in description.xml"))
+    Ok(element.name().as_ref().to_string())
 }
 
 /// Reads an attribute's unescaped value, if present.
@@ -312,7 +310,7 @@ fn attr(element: &BytesStart<'_>, name: &str) -> Result<Option<String>, GdtfErro
     for attribute in element.attributes() {
         let attribute =
             attribute.map_err(|e| GdtfError::new(format!("malformed XML attribute: {e}")))?;
-        if attribute.key.as_ref() == name.as_bytes() {
+        if attribute.key.as_ref() == name {
             let value = attribute
                 .normalized_value(quick_xml::XmlVersion::Implicit1_0)
                 .map_err(|e| GdtfError::new(format!("malformed XML attribute value: {e}")))?;

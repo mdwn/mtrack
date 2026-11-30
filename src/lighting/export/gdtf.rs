@@ -27,7 +27,7 @@ use std::error::Error;
 use std::io::Write;
 
 use super::escape;
-use crate::lighting::effects::{degree_span, PhysicalParameter};
+use crate::lighting::effects::{PhysicalParameter, degree_span};
 use crate::lighting::types::{Cell, ChannelDef, FixtureType, PhysicalUnit};
 
 /// The generated mode's name.
@@ -343,16 +343,17 @@ fn emit_channel(out: &mut Emitted, geometry: &str, name: &str, def: &ChannelDef)
                     .unwrap_or_default(),
             });
             let next_from = sorted.get(i + 1).map(|f| f.dmx_from);
-            if let Some(next_from) = next_from {
-                if function.dmx_to < u8::MAX && function.dmx_to + 1 < next_from {
-                    gaps += 1;
-                    functions.push(Fn_ {
-                        name: format!("unused {gaps}"),
-                        attribute: "NoFeature".to_string(),
-                        from: function.dmx_to + 1,
-                        physical: String::new(),
-                    });
-                }
+            if let Some(next_from) = next_from
+                && function.dmx_to < u8::MAX
+                && function.dmx_to + 1 < next_from
+            {
+                gaps += 1;
+                functions.push(Fn_ {
+                    name: format!("unused {gaps}"),
+                    attribute: "NoFeature".to_string(),
+                    from: function.dmx_to + 1,
+                    physical: String::new(),
+                });
             }
         }
     }

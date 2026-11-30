@@ -38,10 +38,10 @@ Severity is the verifier's. `C` marks a finding whose fix changes a user contrac
 
 ### Dependencies and the Rust edition are current (#836)
 
-| Finding                                                                                                                                                                     | Severity | Lens         | Status |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------------ | ------ |
-| `build-edition-2021`: Every crate is still on edition 2021 although edition 2024 has been stable since Rust 1.85, against AGENTS.md's 'take the Rust edition along'         | low      | dependencies | open   |
-| `build-deps-majors-behind`: About a dozen Rust dependencies and two npm dependencies are a major (or 0.x minor) version behind, and one leaves a duplicate sha2 in the tree | low      | dependencies | open   |
+| Finding                                                                                                                                                                     | Severity | Lens         | Status                                                                           |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------------ | -------------------------------------------------------------------------------- |
+| `build-edition-2021`: Every crate is still on edition 2021 although edition 2024 has been stable since Rust 1.85, against AGENTS.md's 'take the Rust edition along'         | low      | dependencies | fixed                                                                            |
+| `build-deps-majors-behind`: About a dozen Rust dependencies and two npm dependencies are a major (or 0.x minor) version behind, and one leaves a duplicate sha2 in the tree | low      | dependencies | fixed (TypeScript 7 held: svelte-check and typescript-eslint do not take it yet) |
 
 ### Tests that cannot fail, or run nothing, are made to test (#837)
 

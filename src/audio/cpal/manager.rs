@@ -36,11 +36,11 @@ const FLAP_WARN_INTERVAL: Duration = Duration::from_secs(10);
 use crate::audio::mixer::{ActiveSource as MixerActiveSource, AudioMixer, PreparedSource};
 
 use crate::audio::health::{
-    callback_period_ms, OutputHealth, OutputHealthSnapshot, SustainedUnderruns, UnderrunWatch,
+    OutputHealth, OutputHealthSnapshot, SustainedUnderruns, UnderrunWatch, callback_period_ms,
 };
 
-use super::stream::{OutputDescription, OutputStreamFactory};
 use super::CondvarNotify;
+use super::stream::{OutputDescription, OutputStreamFactory};
 
 /// Manages the continuous output stream and mixing of multiple audio sources.
 pub(super) struct OutputManager {

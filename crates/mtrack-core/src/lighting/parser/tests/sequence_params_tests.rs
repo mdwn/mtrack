@@ -78,9 +78,11 @@ show "Song" {
         .flat_map(|c| c.effects.iter())
         .collect();
     assert_eq!(first.len(), 2);
-    assert!(first
-        .iter()
-        .all(|e| e.groups == vec!["all_wash".to_string()]));
+    assert!(
+        first
+            .iter()
+            .all(|e| e.groups == vec!["all_wash".to_string()])
+    );
 
     // Overridden: red hit on front_wash, the bed still its default blue.
     let second: Vec<_> = show
@@ -90,9 +92,11 @@ show "Song" {
         .flat_map(|c| c.effects.iter())
         .collect();
     assert_eq!(second.len(), 2);
-    assert!(second
-        .iter()
-        .all(|e| e.groups == vec!["front_wash".to_string()]));
+    assert!(
+        second
+            .iter()
+            .all(|e| e.groups == vec!["front_wash".to_string()])
+    );
     let colours: Vec<(f64, f64, f64)> = second
         .iter()
         .map(|e| match &e.effect_type {
@@ -112,11 +116,12 @@ show "Song" {
         "{colours:?}"
     );
     // Every instance stops under the sequence's own name.
-    assert!(show
-        .cues
-        .iter()
-        .flat_map(|c| c.effects.iter())
-        .all(|e| e.sequence_name() == Some("strike-2")));
+    assert!(
+        show.cues
+            .iter()
+            .flat_map(|c| c.effects.iter())
+            .all(|e| e.sequence_name() == Some("strike-2"))
+    );
 }
 
 #[test]

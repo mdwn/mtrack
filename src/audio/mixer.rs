@@ -17,10 +17,10 @@ use crate::audio::track_gains::TrackGains;
 use parking_lot::{Mutex, RwLock};
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::sync::Arc;
 #[cfg(test)]
 use std::sync::atomic::AtomicUsize;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::Arc;
 #[cfg(test)]
 use std::time::Instant;
 use tracing::debug;
@@ -135,19 +135,21 @@ impl MixerLog {
         let log_dropped = dropped.clone();
         let _ = std::thread::Builder::new()
             .name("mtrack-mixer-log".into())
-            .spawn(move || loop {
+            .spawn(move || {
                 loop {
-                    match rx.try_recv() {
-                        Ok(event) => event.log(),
-                        Err(crossbeam_channel::TryRecvError::Empty) => break,
-                        Err(crossbeam_channel::TryRecvError::Disconnected) => return,
+                    loop {
+                        match rx.try_recv() {
+                            Ok(event) => event.log(),
+                            Err(crossbeam_channel::TryRecvError::Empty) => break,
+                            Err(crossbeam_channel::TryRecvError::Disconnected) => return,
+                        }
                     }
+                    let dropped = log_dropped.swap(0, Ordering::Relaxed);
+                    if dropped > 0 {
+                        tracing::warn!(dropped, "mixer: log events dropped (queue full)");
+                    }
+                    std::thread::sleep(MIXER_LOG_POLL);
                 }
-                let dropped = log_dropped.swap(0, Ordering::Relaxed);
-                if dropped > 0 {
-                    tracing::warn!(dropped, "mixer: log events dropped (queue full)");
-                }
-                std::thread::sleep(MIXER_LOG_POLL);
             });
         MixerLog { tx, dropped }
     }
@@ -419,10 +421,10 @@ impl AudioMixer {
         let sources = self.active_sources.read();
         for source_arc in sources.iter() {
             let source = source_arc.lock();
-            if source_ids.contains(&source.id) {
-                if let Some(ref cancel_at) = source.cancel_at_sample {
-                    cancel_at.store(sample, Ordering::Relaxed);
-                }
+            if source_ids.contains(&source.id)
+                && let Some(ref cancel_at) = source.cancel_at_sample
+            {
+                cancel_at.store(sample, Ordering::Relaxed);
             }
         }
     }
@@ -1056,15 +1058,15 @@ impl AudioMixer {
         // sources locked: the callback does not wait for it. They are marked
         // finished (or their playback cancelled), so the next callback finds
         // them again and removes them then.
-        if !finished_source_ids.is_empty() {
-            if let Some(mut sources) = self.active_sources.try_write() {
-                let before = sources.len();
-                Self::retain_unlisted(&mut sources, &finished_source_ids);
-                self.log.send(MixerEvent::Removed {
-                    count: before - sources.len(),
-                    before,
-                });
-            }
+        if !finished_source_ids.is_empty()
+            && let Some(mut sources) = self.active_sources.try_write()
+        {
+            let before = sources.len();
+            Self::retain_unlisted(&mut sources, &finished_source_ids);
+            self.log.send(MixerEvent::Removed {
+                count: before - sources.len(),
+                before,
+            });
         }
 
         // Put back the scratch Vecs for reuse (drop Arc refs first)
@@ -1098,8 +1100,8 @@ mod tests {
     use super::*;
     use crate::audio::sample_source::ChannelMappedSampleSource;
     use crate::playsync::CancelHandle;
-    use std::sync::atomic::AtomicBool;
     use std::sync::Arc;
+    use std::sync::atomic::AtomicBool;
 
     use crate::testutil::mixer::{
         active_source_uncached as make_active_source, memory_source as create_test_source,
@@ -1125,8 +1127,8 @@ mod tests {
         let frames = mixer.process_frames(2);
 
         assert_eq!(frames.len(), 4); // 2 frames * 2 channels
-                                     // The output should be: [frame1_ch1, frame1_ch2, frame2_ch1, frame2_ch2]
-                                     // Which is: [0.5, 0.0, 0.8, 0.0] based on the input samples
+        // The output should be: [frame1_ch1, frame1_ch2, frame2_ch1, frame2_ch2]
+        // Which is: [0.5, 0.0, 0.8, 0.0] based on the input samples
         assert_eq!(frames[0], 0.5); // Frame 1, Channel 1
         assert_eq!(frames[1], 0.0); // Frame 1, Channel 2 (unused)
         assert_eq!(frames[2], 0.8); // Frame 2, Channel 1
@@ -1467,8 +1469,8 @@ mod tests {
         let late_finished = {
             let sources = mixer.active_sources.read();
             let s = sources.iter().find(|s| s.lock().id == 6).unwrap().clone();
-            let finished = s.lock().is_finished.load(Ordering::Relaxed);
-            finished
+
+            s.lock().is_finished.load(Ordering::Relaxed)
         };
         assert!(
             late_finished,
@@ -1866,7 +1868,7 @@ mod tests {
         assert_eq!(output[6], 0.2); // Frame 3
         assert_eq!(output[8], 0.3); // Frame 4
         assert_eq!(output[10], 0.4); // Frame 5
-                                     // Frames 6-7: silence (after cancel)
+        // Frames 6-7: silence (after cancel)
         assert_eq!(output[12], 0.0);
         assert_eq!(output[14], 0.0);
     }
@@ -2160,7 +2162,7 @@ mod tests {
 
     mod track_gain_tests {
         use super::*;
-        use crate::audio::track_gains::{TrackGains, MIN_GAIN_DB};
+        use crate::audio::track_gains::{MIN_GAIN_DB, TrackGains};
 
         fn t_mappings() -> HashMap<String, Vec<u16>> {
             HashMap::from([("t".to_string(), vec![1])])

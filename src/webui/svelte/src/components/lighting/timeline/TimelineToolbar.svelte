@@ -82,54 +82,68 @@
       class="btn btn-sm btn-transport"
       onclick={onskipstart}
       title={$t("timeline.toolbar.goToStart")}
-      disabled={isPlaying}>&#9198;</button
+      disabled={isPlaying}
     >
+      &#9198;
+    </button>
     <button
       class="btn btn-sm btn-transport btn-stop-transport"
       onclick={onstop}
       title={$t("timeline.toolbar.stopReset")}
       disabled={!isPlaying && (playCursorMs === null || playCursorMs === 0)}
-      >&#9632;</button
     >
+      &#9632;
+    </button>
     {#if isPlaying}
       <button
         class="btn btn-sm btn-transport btn-pause"
         onclick={onpause}
-        title={$t("timeline.toolbar.pause")}>&#9646;&#9646;</button
+        title={$t("timeline.toolbar.pause")}
       >
+        &#9646;&#9646;
+      </button>
     {:else}
       <button
         class="btn btn-sm btn-transport btn-play"
         onclick={onplay}
         disabled={!canPlay}
-        title={$t("timeline.toolbar.playFromCursor")}>&#9654;</button
+        title={$t("timeline.toolbar.playFromCursor")}
       >
+        &#9654;
+      </button>
     {/if}
     <button
       class="btn btn-sm btn-transport"
       onclick={onskipend}
       title={$t("timeline.toolbar.goToEnd")}
-      disabled={isPlaying}>&#9197;</button
+      disabled={isPlaying}
     >
+      &#9197;
+    </button>
   </div>
 
   <div class="toolbar-group">
     <button
       class="btn btn-sm"
       onclick={zoomOut}
-      title={$t("timeline.toolbar.zoomOut")}>-</button
+      title={$t("timeline.toolbar.zoomOut")}
     >
+      -
+    </button>
     <button
       class="btn btn-sm"
       onclick={onfitview}
       title={$t("timeline.toolbar.fitToView")}
-      >{$t("timeline.toolbar.fit")}</button
     >
+      {$t("timeline.toolbar.fit")}
+    </button>
     <button
       class="btn btn-sm"
       onclick={zoomIn}
-      title={$t("timeline.toolbar.zoomIn")}>+</button
+      title={$t("timeline.toolbar.zoomIn")}
     >
+      +
+    </button>
   </div>
 
   {#if hasTempo}
@@ -162,26 +176,26 @@
   {/if}
 
   <div class="toolbar-group">
-    <button class="btn btn-sm" onclick={onaddshow}
-      >{$t("timeline.toolbar.addShow")}</button
-    >
-    <button class="btn btn-sm" onclick={onaddsequence}
-      >{$t("timeline.toolbar.addSequence")}</button
-    >
+    <button class="btn btn-sm" onclick={onaddshow}>
+      {$t("timeline.toolbar.addShow")}
+    </button>
+    <button class="btn btn-sm" onclick={onaddsequence}>
+      {$t("timeline.toolbar.addSequence")}
+    </button>
   </div>
 
   <div class="toolbar-spacer"></div>
 
   {#if isPlaying && playheadMs !== null}
-    <span class="cursor-time playhead-time"
-      >{rules.clock(playheadMs / 1000, 3)}</span
-    >
+    <span class="cursor-time playhead-time">
+      {rules.clock(playheadMs / 1000, 3)}
+    </span>
   {:else if cursorMs !== null}
     <span class="cursor-time">{rules.clock(cursorMs / 1000, 3)}</span>
   {:else if playCursorMs !== null && playCursorMs > 0}
-    <span class="cursor-time play-cursor-time"
-      >{rules.clock(playCursorMs / 1000, 3)}</span
-    >
+    <span class="cursor-time play-cursor-time">
+      {rules.clock(playCursorMs / 1000, 3)}
+    </span>
   {/if}
 </div>
 

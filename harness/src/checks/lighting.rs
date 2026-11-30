@@ -29,7 +29,7 @@ use mtrack::proto::player::v1::{
 use crate::capabilities::Capabilities;
 use crate::client::Client;
 use crate::outcome::CheckOutcome;
-use crate::project::{ProfileSpec, ProjectBuilder, LIGHTING_GROUP};
+use crate::project::{LIGHTING_GROUP, ProfileSpec, ProjectBuilder};
 use crate::server::Server;
 use crate::songs::{LightingSpec, SongSpec};
 use crate::{check, check_eq};

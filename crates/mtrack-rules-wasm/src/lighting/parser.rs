@@ -56,7 +56,7 @@ pub(crate) mod grammar {
 }
 
 pub use include::{IncludeReader, Sources};
-pub use palette::{declared_slots, resolve_shows, ColorRef, Palette};
+pub use palette::{ColorRef, Palette, declared_slots, resolve_shows};
 pub(crate) use show::file_items;
 pub use show::{parse_light_file_with, parse_light_shows, parse_light_shows_with_tempo};
 pub use types::{Cue, Effect, LayerCommand, LayerCommandType, LightShow, LightShows};

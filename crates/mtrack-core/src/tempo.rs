@@ -98,7 +98,7 @@ pub fn parse_signature_in(raw: &str, range: SignatureRange) -> Result<TimeSignat
         _ => {
             return Err(format!(
                 "time signature {raw:?} must be numerator/denominator"
-            ))
+            ));
         }
     };
     match range {
@@ -1668,9 +1668,11 @@ mod tests {
         /// No time, no pulses.
         #[test]
         fn nothing_to_play_has_no_pulses() {
-            assert!(map(Duration::ZERO, 120.0, vec![])
-                .beat_clock_ticks(Duration::ZERO)
-                .is_empty());
+            assert!(
+                map(Duration::ZERO, 120.0, vec![])
+                    .beat_clock_ticks(Duration::ZERO)
+                    .is_empty()
+            );
         }
     }
 
@@ -1925,9 +1927,11 @@ mod tests {
     #[test]
     fn beats_past_a_ramps_reach_are_timed_at_the_settled_tempo() {
         // 120 to 60 BPM over 4 s covers 6 beats; 100 beats are past it.
-        assert!(TransitionCurve::Linear
-            .solve_duration_for_beats(120.0, 60.0, 4.0, 0.0, 100.0)
-            .is_none());
+        assert!(
+            TransitionCurve::Linear
+                .solve_duration_for_beats(120.0, 60.0, 4.0, 0.0, 100.0)
+                .is_none()
+        );
         let secs = ramp(120.0, 60.0, 4.0, 0.0).secs_for_beats(100.0, 60.0);
         assert!((secs - (4.0 + 94.0)).abs() < 1e-9, "{secs}");
     }

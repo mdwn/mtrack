@@ -41,7 +41,7 @@ use std::path::{Path, PathBuf};
 use mtrack_core::project::Manifest;
 use serde::{Deserialize, Serialize};
 
-use super::state::{read_json, write_json, StateDir, SyncState};
+use super::state::{StateDir, SyncState, read_json, write_json};
 
 /// Where a journal's incoming files are.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

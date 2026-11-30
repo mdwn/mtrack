@@ -15,7 +15,7 @@
 
 use std::path::{Path, PathBuf};
 
-use mtrack_core::project::{hash_file, FileEntry, Manifest};
+use mtrack_core::project::{FileEntry, Manifest, hash_file};
 
 use super::*;
 use crate::hub::standin::{Corruption, StandIn};
@@ -310,12 +310,14 @@ async fn a_revision_that_names_a_path_outside_the_project_is_refused_whole() {
         );
         assert_eq!(files(&second_dir), before, "{path}");
     }
-    assert!(!second_dir
-        .path()
-        .parent()
-        .unwrap()
-        .join("escaped.txt")
-        .exists());
+    assert!(
+        !second_dir
+            .path()
+            .parent()
+            .unwrap()
+            .join("escaped.txt")
+            .exists()
+    );
     assert_eq!(hub.downloads().len(), 4, "nothing was even fetched");
 }
 

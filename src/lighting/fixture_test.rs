@@ -34,8 +34,8 @@ use std::time::Duration;
 pub use types::*;
 
 use super::effects::{
-    degree_span, Color, Easing, EffectInstance, EffectLayer, EffectType, FixtureInfo, MoveTarget,
-    PhysicalParameter, TempoAwareFrequency,
+    Color, Easing, EffectInstance, EffectLayer, EffectType, FixtureInfo, MoveTarget,
+    PhysicalParameter, TempoAwareFrequency, degree_span,
 };
 use super::engine::EffectEngine;
 use super::types::ChannelDef;

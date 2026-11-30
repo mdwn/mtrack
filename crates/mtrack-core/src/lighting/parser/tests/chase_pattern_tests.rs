@@ -45,13 +45,7 @@ show "Test" {
 
     let effect = &cue.effects[0];
     match &effect.effect_type {
-        EffectType::Chase {
-            pattern,
-            speed: _,
-            direction: _,
-            transition: _,
-            ..
-        } => {
+        EffectType::Chase { pattern, .. } => {
             println!("Parsed pattern: {:?}", pattern);
             println!("Pattern debug: pattern={:?}", pattern);
             match pattern {

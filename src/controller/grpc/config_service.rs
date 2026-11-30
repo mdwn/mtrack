@@ -26,15 +26,15 @@ use tracing::warn;
 use crate::config;
 use crate::player::{ConfigChange, Player};
 use crate::proto::player::v1::{
-    self as proto, config_service_server::ConfigService, CalibrationNoiseFloor, CalibrationResult,
-    CancelCalibrationRequest, CancelCalibrationResponse, CaptureCalibrationRequest,
-    CaptureCalibrationResponse, DeleteProfileFileRequest, GetProfileFileRequest,
-    GetProfileFileResponse, ListAudioDevicesRequest, ListAudioDevicesResponse,
-    ListMidiDevicesRequest, ListMidiDevicesResponse, ListProfileFilesRequest,
-    ListProfileFilesResponse, ProbeAudioDeviceRequest, ProbeAudioDeviceResponse, ProfileFileSaved,
-    RestartControllersRequest, RestartControllersResponse, SaveProfileFileRequest,
-    StartCalibrationRequest, StopCalibrationRequest, UpdateConfigResponse, UpdateMetronomeRequest,
-    UpdateSamplesRequest,
+    self as proto, CalibrationNoiseFloor, CalibrationResult, CancelCalibrationRequest,
+    CancelCalibrationResponse, CaptureCalibrationRequest, CaptureCalibrationResponse,
+    DeleteProfileFileRequest, GetProfileFileRequest, GetProfileFileResponse,
+    ListAudioDevicesRequest, ListAudioDevicesResponse, ListMidiDevicesRequest,
+    ListMidiDevicesResponse, ListProfileFilesRequest, ListProfileFilesResponse,
+    ProbeAudioDeviceRequest, ProbeAudioDeviceResponse, ProfileFileSaved, RestartControllersRequest,
+    RestartControllersResponse, SaveProfileFileRequest, StartCalibrationRequest,
+    StopCalibrationRequest, UpdateConfigResponse, UpdateMetronomeRequest, UpdateSamplesRequest,
+    config_service_server::ConfigService,
 };
 use crate::webui::api::bluetooth::{self, BluetoothError};
 use crate::webui::api::devices::{self, CalibrateStart, DeviceError};
@@ -703,13 +703,13 @@ mod tests {
 
     use tonic::{Code, Request};
 
-    use super::{ConfigServer, CURRENT_VERSION_KEY};
+    use super::{CURRENT_VERSION_KEY, ConfigServer};
     use crate::config;
     use crate::player::Player;
     use crate::proto::player::v1::{
-        config_service_server::ConfigService, DeleteProfileFileRequest, GetProfileFileRequest,
-        ListProfileFilesRequest, ProfileFileInfo, ProfileFileSaved, SaveProfileFileRequest,
-        UpdateConfigResponse, UpdateMetronomeRequest, UpdateSamplesRequest,
+        DeleteProfileFileRequest, GetProfileFileRequest, ListProfileFilesRequest, ProfileFileInfo,
+        ProfileFileSaved, SaveProfileFileRequest, UpdateConfigResponse, UpdateMetronomeRequest,
+        UpdateSamplesRequest, config_service_server::ConfigService,
     };
     use crate::testutil::{eventually, player::assets_player};
 
@@ -1361,7 +1361,7 @@ mod tests {
         // UpdateProfile, the inline edit, refuses the same way.
         {
             use crate::proto::player::v1::{
-                player_service_server::PlayerService, UpdateProfileRequest,
+                UpdateProfileRequest, player_service_server::PlayerService,
             };
             let players = crate::controller::grpc::PlayerServer::with_config_store(
                 served.player.clone(),
@@ -1758,13 +1758,15 @@ mod tests {
         assert_eq!(deleted.version, None);
         assert!(deleted.applied, "{deleted:?}");
         assert!(!served.file("host-a.yaml").exists());
-        assert!(served
-            .store
-            .read_config()
-            .await
-            .profile_list()
-            .unwrap_or_default()
-            .is_empty());
+        assert!(
+            served
+                .store
+                .read_config()
+                .await
+                .profile_list()
+                .unwrap_or_default()
+                .is_empty()
+        );
 
         let e = served.delete("host-a").await.unwrap_err();
         assert_eq!(e.code(), Code::NotFound);

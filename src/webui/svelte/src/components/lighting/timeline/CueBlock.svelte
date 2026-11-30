@@ -336,18 +336,18 @@
       </div>
       <span class="cue-label">{label}</span>
       {#if !subLaneType && cue.commands.length > 0}
-        <span class="badge cmd-badge"
-          >{$t("timeline.cueBlock.cmdCount", {
+        <span class="badge cmd-badge">
+          {$t("timeline.cueBlock.cmdCount", {
             values: { count: cue.commands.length },
-          })}</span
-        >
+          })}
+        </span>
       {/if}
       {#if !subLaneType && cue.sequences.length > 0}
-        <span class="badge seq-badge"
-          >{$t("timeline.cueBlock.seqCount", {
+        <span class="badge seq-badge">
+          {$t("timeline.cueBlock.seqCount", {
             values: { count: cue.sequences.length },
-          })}</span
-        >
+          })}
+        </span>
       {/if}
     {:else if subLaneType === "commands"}
       <span class="cue-label cmd-label">{label}</span>

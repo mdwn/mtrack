@@ -18,8 +18,9 @@ use std::{
     error::Error,
     fmt,
     sync::{
+        Arc, Mutex,
         atomic::{AtomicBool, Ordering},
-        mpsc, Arc, Mutex,
+        mpsc,
     },
     thread,
     time::Duration,
@@ -76,8 +77,8 @@ fn publish_jumps_for_test(
     }
     (log, done)
 }
-use midly::num::u7;
 use midly::MidiMessage;
+use midly::num::u7;
 
 /// Records what it is sent; or, made `failing`, fails every send.
 struct MockSender {
@@ -1809,11 +1810,11 @@ mod run_playback_tests {
         at_ms: &[u64],
         section: (u64, u64),
         driver: impl FnOnce(
-                PlaybackClock,
-                Arc<parking_lot::RwLock<Option<crate::player::SectionBounds>>>,
-                Arc<AtomicBool>,
-            ) + Send
-            + 'static,
+            PlaybackClock,
+            Arc<parking_lot::RwLock<Option<crate::player::SectionBounds>>>,
+            Arc<AtomicBool>,
+        ) + Send
+        + 'static,
     ) -> Vec<(f64, u8)> {
         let midi = make_events(at_ms);
         let cancel = CancelHandle::new();
@@ -2437,11 +2438,7 @@ mod run_playback_tests {
 
     /// How far `sent` is from `due`, either way.
     fn off(sent: std::time::Instant, due: std::time::Instant) -> Duration {
-        if sent >= due {
-            sent - due
-        } else {
-            due - sent
-        }
+        if sent >= due { sent - due } else { due - sent }
     }
 
     /// A time of a test's own, for the notes' clock: the wall clock
@@ -4458,8 +4455,8 @@ mod beat_clock_engine_tests {
     use super::*;
     use crate::playsync::CancelHandle;
 
-    use std::sync::mpsc;
     use std::sync::Arc;
+    use std::sync::mpsc;
 
     /// A sender whose buffer can be inspected from another thread while the
     /// engine loop runs.

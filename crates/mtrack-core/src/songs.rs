@@ -19,22 +19,22 @@ use std::sync::Arc;
 use std::time::Duration;
 use std::{cmp, fmt};
 
-use crate::audio::sample_source::create_sample_source_from_file;
 use crate::audio::SampleFormat;
-use midly::live::LiveEvent;
+use crate::audio::sample_source::create_sample_source_from_file;
 use midly::Smf;
+use midly::live::LiveEvent;
 
 use tracing::{debug, info, warn};
 
 use crate::audio::TargetFormat;
 use crate::config;
 use crate::lighting::effects::LayerSet;
-use crate::util::{filename_display, FileStamp};
+use crate::util::{FileStamp, filename_display};
 
 mod file_kind;
 pub use file_kind::{
-    extension_of, has_exact_extension, has_extension, is_yaml_config, FileKind, AUDIO_EXTENSIONS,
-    LIGHTING_EXTENSIONS, MIDI_EXTENSIONS, YAML_EXTENSIONS,
+    AUDIO_EXTENSIONS, FileKind, LIGHTING_EXTENSIONS, MIDI_EXTENSIONS, YAML_EXTENSIONS,
+    extension_of, has_exact_extension, has_extension, is_yaml_config,
 };
 
 /// A resolved DSL lighting show with absolute file path and cached parsed shows.
@@ -663,11 +663,15 @@ impl Song {
             }
             let file_type = entry.file_type()?;
             if file_type.is_dir() {
-                warn!("Song directory {song_directory:?} has a subdirectory called '{entry:?}'. It will be ignored for initialization.");
+                warn!(
+                    "Song directory {song_directory:?} has a subdirectory called '{entry:?}'. It will be ignored for initialization."
+                );
                 continue;
             }
             if !file_type.is_file() {
-                warn!("Song directory {song_directory:?} has an entry '{entry:?}' that is not a regular file. It will be ignored during initialization.");
+                warn!(
+                    "Song directory {song_directory:?} has an entry '{entry:?}' that is not a regular file. It will be ignored during initialization."
+                );
                 continue;
             }
 
@@ -1365,9 +1369,9 @@ impl Song {
         track_mappings: &HashMap<String, Vec<u16>>,
     ) -> Result<Vec<Box<dyn crate::audio::sample_source::ChannelMappedSampleSource>>, Box<dyn Error>>
     {
+        use crate::audio::sample_source::BufferedSampleSource;
         use crate::audio::sample_source::create_channel_mapped_sample_source;
         use crate::audio::sample_source::create_sample_source_from_file;
-        use crate::audio::sample_source::BufferedSampleSource;
 
         let mut sources = Vec::new();
 
@@ -1464,65 +1468,65 @@ impl Song {
         // Append the virtual metronome track when configured, mapped in the
         // profile, and a beat grid is available. It synthesizes at the device
         // sample rate, so no transcoding is needed beyond format conversion.
-        if let Some(metronome) = &self.metronome {
-            if track_mappings.contains_key(&metronome.track) {
-                if let Some(grid) = &self.beat_grid {
-                    let metronome_source = crate::audio::metronome::MetronomeSource::new(
-                        grid,
-                        metronome,
-                        context.metronome_defaults.as_ref(),
-                        &self.base_path,
-                        context.target_format.sample_rate,
-                        start_time,
-                        self.duration,
-                    )?;
-                    let source = create_channel_mapped_sample_source(
-                        Box::new(metronome_source),
-                        context.target_format.clone(),
-                        vec![vec![metronome.track.clone()]],
-                        context.resampler_type,
-                    )?;
-                    sources.push(source);
-                } else {
-                    warn!(
-                        song = self.name.as_str(),
-                        "Metronome configured but no beat grid available (add a tempo map or click track)"
-                    );
-                }
+        if let Some(metronome) = &self.metronome
+            && track_mappings.contains_key(&metronome.track)
+        {
+            if let Some(grid) = &self.beat_grid {
+                let metronome_source = crate::audio::metronome::MetronomeSource::new(
+                    grid,
+                    metronome,
+                    context.metronome_defaults.as_ref(),
+                    &self.base_path,
+                    context.target_format.sample_rate,
+                    start_time,
+                    self.duration,
+                )?;
+                let source = create_channel_mapped_sample_source(
+                    Box::new(metronome_source),
+                    context.target_format.clone(),
+                    vec![vec![metronome.track.clone()]],
+                    context.resampler_type,
+                )?;
+                sources.push(source);
+            } else {
+                warn!(
+                    song = self.name.as_str(),
+                    "Metronome configured but no beat grid available (add a tempo map or click track)"
+                );
             }
         }
 
         // Append the virtual pilot track when configured, mapped in the
         // profile, and at least one hint carries audio.
-        if let Some(pilot) = &self.pilot {
-            if track_mappings.contains_key(&pilot.track) {
-                let clips: Vec<crate::audio::pilot::PilotClip> = self
-                    .pilot_hints
-                    .iter()
-                    .filter_map(|hint| {
-                        hint.file
-                            .as_ref()
-                            .map(|path| crate::audio::pilot::PilotClip {
-                                start_secs: hint.start_secs,
-                                path: path.clone(),
-                            })
-                    })
-                    .collect();
-                if !clips.is_empty() {
-                    let pilot_source = crate::audio::pilot::PilotSource::new(
-                        &clips,
-                        context.target_format.sample_rate,
-                        start_time,
-                        self.duration,
-                    )?;
-                    let source = create_channel_mapped_sample_source(
-                        Box::new(pilot_source),
-                        context.target_format.clone(),
-                        vec![vec![pilot.track.clone()]],
-                        context.resampler_type,
-                    )?;
-                    sources.push(source);
-                }
+        if let Some(pilot) = &self.pilot
+            && track_mappings.contains_key(&pilot.track)
+        {
+            let clips: Vec<crate::audio::pilot::PilotClip> = self
+                .pilot_hints
+                .iter()
+                .filter_map(|hint| {
+                    hint.file
+                        .as_ref()
+                        .map(|path| crate::audio::pilot::PilotClip {
+                            start_secs: hint.start_secs,
+                            path: path.clone(),
+                        })
+                })
+                .collect();
+            if !clips.is_empty() {
+                let pilot_source = crate::audio::pilot::PilotSource::new(
+                    &clips,
+                    context.target_format.sample_rate,
+                    start_time,
+                    self.duration,
+                )?;
+                let source = create_channel_mapped_sample_source(
+                    Box::new(pilot_source),
+                    context.target_format.clone(),
+                    vec![vec![pilot.track.clone()]],
+                    context.resampler_type,
+                )?;
+                sources.push(source);
             }
         }
         Ok(sources)
@@ -1579,7 +1583,9 @@ impl fmt::Display for Song {
             self.num_channels,
             self.sample_rate,
             self.midi_event,
-            self.midi_playback.as_ref().map(|midi_playback|&midi_playback.file),
+            self.midi_playback
+                .as_ref()
+                .map(|midi_playback| &midi_playback.file),
             self.tracks
                 .iter()
                 .map(|track| track.name.clone())
@@ -2993,8 +2999,10 @@ mod test {
         assert!(err("loop_crossfade: 3measures\n").is_some_and(|e| e.contains("at most half")));
         assert!(looping_song("loop_crossfade: 2measures\n").is_ok());
         assert!(err("loop_crossfade: soon\n").is_some_and(|e| e.contains("invalid length")));
-        assert!(err("loop_crossfade: 1s\nloop_crossfade_cut: [clik]\n")
-            .is_some_and(|e| e.contains("\"clik\"")));
+        assert!(
+            err("loop_crossfade: 1s\nloop_crossfade_cut: [clik]\n")
+                .is_some_and(|e| e.contains("\"clik\""))
+        );
     }
 
     fn count_songs(path: &Path) -> Result<usize, TestError> {
@@ -4330,10 +4338,12 @@ tempo:
         let song_config = crate::config::Song::deserialize(song_dir.join("song.yaml").as_path())?;
         let result = super::Song::new(&song_dir, &song_config);
         assert!(result.is_err());
-        assert!(result
-            .err()
-            .map(|e| e.to_string().contains("invalid tempo config"))
-            .unwrap_or(false));
+        assert!(
+            result
+                .err()
+                .map(|e| e.to_string().contains("invalid tempo config"))
+                .unwrap_or(false)
+        );
         Ok(())
     }
 
@@ -4796,8 +4806,8 @@ sections:
     /// configured under the songs root; an unreadable root leaves the
     /// player's alone, with a warning, rather than failing.
     #[test]
-    fn taken_song_names_adds_configured_names_and_passes_over_a_missing_root(
-    ) -> Result<(), Box<dyn Error>> {
+    fn taken_song_names_adds_configured_names_and_passes_over_a_missing_root()
+    -> Result<(), Box<dyn Error>> {
         let tempdir = tempfile::tempdir()?;
         let root = tempdir.path();
         fs::create_dir_all(root.join("Old"))?;
@@ -5292,10 +5302,12 @@ pilot:
         let song_config = crate::config::Song::deserialize(song_dir.join("song.yaml").as_path())?;
         let result = super::Song::new(&song_dir, &song_config);
         assert!(result.is_err());
-        assert!(result
-            .err()
-            .map(|e| e.to_string().contains("beat grid"))
-            .unwrap_or(false));
+        assert!(
+            result
+                .err()
+                .map(|e| e.to_string().contains("beat grid"))
+                .unwrap_or(false)
+        );
         Ok(())
     }
 

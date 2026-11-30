@@ -20,7 +20,7 @@ mod remote;
 
 use crate::audio;
 use crate::midi;
-use clap::{crate_version, Parser, Subcommand};
+use clap::{Parser, Subcommand, crate_version};
 use std::env;
 use std::error::Error;
 use std::fmt::Display;

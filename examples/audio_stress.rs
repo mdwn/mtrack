@@ -46,10 +46,10 @@ fn prepare_for_send(mixer: &AudioMixer, mut source: ActiveSource) -> PreparedSou
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tracing::Subscriber;
+use tracing_subscriber::Layer;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::registry::LookupSpan;
 use tracing_subscriber::util::SubscriberInitExt;
-use tracing_subscriber::Layer;
 
 // ---------------------------------------------------------------------------
 // CLI

@@ -16,15 +16,15 @@
 use std::path::Path;
 use std::time::Duration;
 
-use mtrack_core::project::{hex, FileEntry, Manifest};
-use serde::{de::DeserializeOwned, Serialize};
+use mtrack_core::project::{FileEntry, Manifest, hex};
+use serde::{Serialize, de::DeserializeOwned};
 use sha2::{Digest, Sha256};
 use tokio::io::AsyncWriteExt;
 
 use super::protocol::{
-    ApiError, MissingRequest, MissingResponse, NewRevision, Paired, PairingRequest, PairingStarted,
-    ProjectState, Revision, RigReport, TokenRequest, Upload, API, AUTHORIZATION_PENDING,
-    INVALID_PROJECT, NOT_CURRENT, SLOW_DOWN,
+    API, AUTHORIZATION_PENDING, ApiError, INVALID_PROJECT, MissingRequest, MissingResponse,
+    NOT_CURRENT, NewRevision, Paired, PairingRequest, PairingStarted, ProjectState, Revision,
+    RigReport, SLOW_DOWN, TokenRequest, Upload,
 };
 
 /// What went wrong talking to the hub.
@@ -230,10 +230,10 @@ impl Client {
             .timeout(PATIENCE + Duration::from_secs(size / SLOWEST_UPLOAD))
             .header(reqwest::header::CONTENT_LENGTH, size);
         // The token goes to the hub alone: the URL may be storage's own.
-        if upload.url.starts_with(&format!("{}/", self.base)) {
-            if let Some(token) = &self.token {
-                request = request.bearer_auth(token);
-            }
+        if upload.url.starts_with(&format!("{}/", self.base))
+            && let Some(token) = &self.token
+        {
+            request = request.bearer_auth(token);
         }
         for (name, value) in &upload.headers {
             request = request.header(name, value);

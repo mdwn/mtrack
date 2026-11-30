@@ -26,7 +26,7 @@ use std::sync::Arc;
 use crate::dmx::engine::Engine;
 use crate::lighting::effects::LayerSet;
 use crate::lighting::lint::{
-    lint_shows, universe_coverage, GroupCapabilities, LintContext, Severity, Warning,
+    GroupCapabilities, LintContext, Severity, Warning, lint_shows, universe_coverage,
 };
 use crate::lighting::parser::LightShow;
 use crate::lighting::system::LightingSystem;

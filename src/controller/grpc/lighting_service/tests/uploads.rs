@@ -18,11 +18,11 @@
 //! (the GDTF import, the MVR inspector and import, the MVR export download).
 //! The answers are read back as the JSON the routes sent ([`super::json`]).
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tonic::{Code, Request, Status};
 
 use super::types::synthetic_gdtf_bytes;
-use super::{json as read, Project};
+use super::{Project, json as read};
 use crate::proto::player::v1::{self as proto, lighting_service_server::LightingService};
 use crate::webui::api::mvr_api::test::synthetic_mvr;
 use crate::webui::transfers::Purpose;
@@ -225,11 +225,12 @@ async fn a_gdtf_is_imported_through_the_shared_importer() {
         !p.dir.path().parent().unwrap().join("synth.gdtf").exists(),
         "traversal filename must not escape the library"
     );
-    assert!(p
-        .dir
-        .path()
-        .join("lighting/fixture_types/brick.fixture")
-        .exists());
+    assert!(
+        p.dir
+            .path()
+            .join("lighting/fixture_types/brick.fixture")
+            .exists()
+    );
     assert!(p.dir.path().join("lighting/.cache").is_dir());
     assert_eq!(p.staged(), 0, "the staged archive went with the claim");
 
@@ -281,11 +282,12 @@ async fn an_import_goes_to_the_hosts_configured_fixture_types_dir() {
         .await
         .unwrap();
     assert!(p.dir.path().join("rig/types/brick.fixture").exists());
-    assert!(!p
-        .dir
-        .path()
-        .join("lighting/fixture_types/brick.fixture")
-        .exists());
+    assert!(
+        !p.dir
+            .path()
+            .join("lighting/fixture_types/brick.fixture")
+            .exists()
+    );
     assert!(!p.dir.path().join("other/types/brick.fixture").exists());
     // Taken there: another archive under the name is a conflict.
     let other = crate::lighting::gdtf::build_zip(&[(
@@ -576,11 +578,13 @@ async fn import_plans_without_writing_and_then_writes() {
     assert_eq!(body["plan"]["venue_name"], "kellys");
     assert_eq!(body["plan"]["merge"], false);
     assert_eq!(body["plan"]["origin"], json!([0.0, 1.0, 0.0]));
-    assert!(body["plan"]["fixtures"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .any(|f| f["name"] == "Lost" && f["todo"].is_string()));
+    assert!(
+        body["plan"]["fixtures"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|f| f["name"] == "Lost" && f["todo"].is_string())
+    );
     assert!(
         !p.dir.path().join("lighting").exists(),
         "a plan must not write"

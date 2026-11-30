@@ -24,10 +24,10 @@ use tokio::sync::watch;
 use tokio::task::JoinHandle;
 use tokio::time;
 
+use crate::lighting::EffectEngine;
 use crate::lighting::channels::{fine_name, mirror_name};
 use crate::lighting::effects::FixtureState;
 use crate::lighting::names::{self, Name};
-use crate::lighting::EffectEngine;
 
 /// Pre-computed fixture display state: all channels at 0-255.
 ///
@@ -138,7 +138,7 @@ fn poses_from_bytes<'a>(
     registry: &crate::lighting::names::NameTable<crate::lighting::effects::FixtureInfo>,
     read: impl Fn(u16, u16) -> Option<u8>,
 ) {
-    use crate::lighting::effects::{degrees_from_bytes, PhysicalParameter, Pose};
+    use crate::lighting::effects::{PhysicalParameter, Pose, degrees_from_bytes};
     for name in names {
         let Some(info) = registry.get(name) else {
             continue;
@@ -413,7 +413,7 @@ pub(crate) fn fill_dark_fixtures(
         .filter(|(name, info)| info.parent.is_none() && !held.contains(name))
         .collect();
     if missing.is_empty() {
-        fixtures.sort_by(|a, b| a.name.cmp(&b.name));
+        fixtures.sort_by_key(|a| a.name);
         return;
     }
     let mut dark = Vec::new();
@@ -435,7 +435,7 @@ pub(crate) fn fill_dark_fixtures(
         }
     }
     fixtures.extend(dark);
-    fixtures.sort_by(|a, b| a.name.cmp(&b.name));
+    fixtures.sort_by_key(|a| a.name);
 }
 
 /// The farthest a beam footprint is drawn from its fixture, meters: a
@@ -487,7 +487,7 @@ pub(crate) fn compute_pose_snapshots(
             })
         })
         .collect();
-    out.sort_by(|a, b| a.name.cmp(&b.name));
+    out.sort_by_key(|a| a.name);
     out
 }
 
@@ -668,7 +668,7 @@ pub(crate) fn compute_fixture_snapshots(
         })
         .collect();
 
-    snapshots.sort_by(|a, b| a.name.cmp(&b.name));
+    snapshots.sort_by_key(|a| a.name);
     snapshots
 }
 

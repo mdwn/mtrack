@@ -325,10 +325,11 @@
               type="button"
               aria-expanded={aboutOpen}
               onclick={() => (aboutOpen = !aboutOpen)}
-              >{aboutOpen
-                ? $t("lighting.gdtfDetails.less")
-                : $t("lighting.gdtfDetails.more")}</button
             >
+              {aboutOpen
+                ? $t("lighting.gdtfDetails.less")
+                : $t("lighting.gdtfDetails.more")}
+            </button>
           {/if}
         {/if}
       </div>
@@ -336,9 +337,9 @@
 
     <div class="ftd__modes">
       <div class="ftd__pick">
-        <span class="ftd__label" id="ft-details-modes-label"
-          >{$t("lighting.gdtfDetails.modes")}</span
-        >
+        <span class="ftd__label" id="ft-details-modes-label">
+          {$t("lighting.gdtfDetails.modes")}
+        </span>
         <input
           class="input"
           type="search"
@@ -374,25 +375,25 @@
             >
               <span class="ftd__mode-name">{m.name}</span>
               {#if counts.get(m.name)}
-                <span class="ftd__pill" data-testid="ft-details-mode-in-use"
-                  >{$t("lighting.gdtfDetails.inUseCount", {
+                <span class="ftd__pill" data-testid="ft-details-mode-in-use">
+                  {$t("lighting.gdtfDetails.inUseCount", {
                     values: { count: counts.get(m.name) },
-                  })}</span
-                >
+                  })}
+                </span>
               {:else}
                 <span></span>
               {/if}
-              <span class="ftd__mode-ch"
-                >{$t("lighting.gdtfDetails.footprint", {
+              <span class="ftd__mode-ch">
+                {$t("lighting.gdtfDetails.footprint", {
                   values: { count: m.footprint },
-                })}</span
-              >
+                })}
+              </span>
               {#if refused}
-                <span class="ftd__mode-reason"
-                  >{$t("lighting.gdtf.refused", {
+                <span class="ftd__mode-reason">
+                  {$t("lighting.gdtf.refused", {
                     values: { reason: m.refused ?? "" },
-                  })}</span
-                >
+                  })}
+                </span>
               {/if}
             </li>
           {:else}
@@ -411,11 +412,11 @@
         {#if mode}
           <div class="ftd__detail-head">
             <h5 class="ftd__detail-name">{mode.name}</h5>
-            <span class="ftd__badge"
-              >{$t("lighting.gdtf.addresses", {
+            <span class="ftd__badge">
+              {$t("lighting.gdtf.addresses", {
                 values: { count: mode.footprint },
-              })}</span
-            >
+              })}
+            </span>
           </div>
 
           <div class="ftd__label">{$t("lighting.gdtfDetails.canUse")}</div>

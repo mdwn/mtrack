@@ -25,7 +25,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use futures_util::{stream::BoxStream, StreamExt};
+use futures_util::{StreamExt, stream::BoxStream};
 use prost_types::Duration as ProtoDuration;
 use tokio::sync::broadcast::error::RecvError;
 use tokio::sync::mpsc;
@@ -37,7 +37,7 @@ use crate::player::{
     HardwareStatusSnapshot, Player,
 };
 use crate::proto::player::v1 as proto;
-use crate::proto::player::v1::{watch_event::Event, WatchEvent, WatchRequest, WatchTopic};
+use crate::proto::player::v1::{WatchEvent, WatchRequest, WatchTopic, watch_event::Event};
 use crate::webui::wire::messages as wire;
 
 pub(super) type WatchStream = BoxStream<'static, Result<WatchEvent, Status>>;
@@ -155,18 +155,18 @@ async fn feed(player: Arc<Player>, topics: Topics, out: mpsc::Sender<WatchEvent>
             return;
         }
     }
-    if topics.waveform {
-        if let Some((song_name, tracks)) = player.watch_hub().cached_waveform(&player) {
-            let waveform = proto::Waveform {
-                song_name,
-                tracks: tracks
-                    .into_iter()
-                    .map(|(name, peaks)| proto::WaveformTrack { name, peaks })
-                    .collect(),
-            };
-            if !send(&out, Event::Waveform(waveform)).await {
-                return;
-            }
+    if topics.waveform
+        && let Some((song_name, tracks)) = player.watch_hub().cached_waveform(&player)
+    {
+        let waveform = proto::Waveform {
+            song_name,
+            tracks: tracks
+                .into_iter()
+                .map(|(name, peaks)| proto::WaveformTrack { name, peaks })
+                .collect(),
+        };
+        if !send(&out, Event::Waveform(waveform)).await {
+            return;
         }
     }
 
@@ -852,10 +852,10 @@ mod tests {
         let _hub = player.watch_hub().start(player.clone());
         let mut stream = open(&player, &[topic(WatchTopic::Waveform)]).await;
         let first = loop {
-            if let Event::Waveform(waveform) = next_event(&mut stream).await {
-                if waveform.song_name == "S" {
-                    break waveform;
-                }
+            if let Event::Waveform(waveform) = next_event(&mut stream).await
+                && waveform.song_name == "S"
+            {
+                break waveform;
             }
         };
         assert_eq!(first.tracks[0].name, "t");
@@ -863,11 +863,11 @@ mod tests {
 
         player.next().await.expect("next");
         loop {
-            if let Event::Waveform(waveform) = next_event(&mut stream).await {
-                if waveform.song_name == "T" {
-                    assert_eq!(waveform.tracks[0].name, "t");
-                    break;
-                }
+            if let Event::Waveform(waveform) = next_event(&mut stream).await
+                && waveform.song_name == "T"
+            {
+                assert_eq!(waveform.tracks[0].name, "t");
+                break;
             }
         }
         assert!(player.watch_hub().waveform_cache().lock().contains_key("T"));

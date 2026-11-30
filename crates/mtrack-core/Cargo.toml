@@ -4,7 +4,7 @@ description = "What mtrack does without any hardware: reads a project's configur
 license = "GPL-3.0"
 version = "0.18.1"
 authors = ["Michael Wilson <mike@mdwn.dev>"]
-edition = "2021"
+edition = "2024"
 repository = "https://github.com/mdwn/mtrack"
 readme = "README.md"
 keywords = ["audio"]
@@ -18,35 +18,35 @@ tsify = ["dep:tsify", "dep:wasm-bindgen"]
 test-util = ["dep:hound"]
 
 [dependencies]
-config = "0.15.19"
+config = "0.15.27"
 hostname = "0.4"
 # Writes the WAV files tests are made of (the `test-util` feature).
 hound = { version = "3.5.1", optional = true }
 indexmap = { version = "2", features = ["serde"] }
 midly = "0.5.3"
-parking_lot = "0.12"
-pest = "2.8"
-pest_derive = "2.8"
+parking_lot = "0.13"
+pest = "2.9"
+pest_derive = "2.9"
 rand = "0.10"
-rayon = "1.11.0"
-rtrb = "0.3"
-rubato = "3"
+rayon = "1.12.0"
+rtrb = "0.4"
+rubato = "5"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
-sha2 = "0.10"
+sha2 = "0.11"
 strum = { version = "0.28", features = ["derive"] }
 # Decodes audio files: a song's length and channels are read from them.
 symphonia = { version = "0.6", features = ["all"] }
-thiserror = "2.0.18"
+thiserror = "2.0.21"
 # The blocking pool, for the file writes a server makes from async code.
-tokio = { version = "1.50.0", features = ["rt"] }
+tokio = { version = "1.54.1", features = ["rt"] }
 tracing = "0.1.44"
-yaml-rust2 = "0.11"
+yaml-rust2 = "0.13"
 # Only with the `tsify` feature (see [features]).
 tsify = { version = "0.5.8", default-features = false, features = ["js"], optional = true }
 wasm-bindgen = { version = "0.2", optional = true }
 
 [dev-dependencies]
 hound = "3.5.1"
-serial_test = "3.4.0"
-tempfile = "3.26.0"
+serial_test = "4.0.1"
+tempfile = "3.27.0"

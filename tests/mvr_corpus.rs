@@ -178,7 +178,7 @@ fn every_embedded_gdtf_distills_a_rig_per_mode() {
                         .channel_defs()
                         .iter()
                         .find(|(_, d)| d.offset == red("P1 Zone1"))
-                        .map(|(n, d)| (n.clone(), d.mirrors.len()))
+                        .map(|(n, d)| (n, d.mirrors.len()))
                         .unwrap();
                     assert_eq!(owner_red.1, 18, "{owner_red:?}");
                     for cell in cells {
@@ -255,8 +255,8 @@ fn assert_rotations_match_source(
 #[test]
 #[ignore = "bring-your-own corpus: put .mvr files in tests/mvr-corpus/ and run with --ignored"]
 fn every_corpus_venue_round_trips_through_export() {
-    use mtrack::lighting::export::{export_mvr_bytes, MvrExportOptions};
-    use mtrack::lighting::import::{import_mvr_bytes, inspect_mvr_bytes, MvrImportOptions};
+    use mtrack::lighting::export::{MvrExportOptions, export_mvr_bytes};
+    use mtrack::lighting::import::{MvrImportOptions, import_mvr_bytes, inspect_mvr_bytes};
 
     let files = common::corpus_files("mvr-corpus", "mvr", common::Listing::MayBeEmpty);
     for path in files {

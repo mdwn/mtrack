@@ -15,9 +15,9 @@
 use ola::DmxBuffer;
 use parking_lot::RwLock;
 use spin_sleep;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU16, AtomicU64, Ordering};
 use std::sync::mpsc::Sender;
-use std::sync::Arc;
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 use tracing::error;
@@ -31,7 +31,7 @@ use super::engine::DmxMessage;
 // is `mtrack-core`'s, with the store, and the frame rate it is counted at is
 // kept beside it.
 pub(crate) use super::midi_dmx_store::{
-    dim_rate, dim_step, dim_ticks, DEFAULT_DIM_TICKS, FRAMES_PER_SECOND, TARGET_HZ,
+    DEFAULT_DIM_TICKS, FRAMES_PER_SECOND, TARGET_HZ, dim_rate, dim_step, dim_ticks,
 };
 
 /// A DMX universe is 512 channels.

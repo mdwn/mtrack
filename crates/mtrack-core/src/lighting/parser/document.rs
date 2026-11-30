@@ -26,8 +26,8 @@ use std::error::Error;
 use std::path::Path;
 use std::time::Duration;
 
-use pest::iterators::Pair;
 use pest::Parser;
+use pest::iterators::Pair;
 use serde::{Deserialize, Serialize};
 
 use super::grammar::{LightingParser, Rule};
@@ -36,7 +36,7 @@ use super::tempo_parse::{bpm_of, signature_of};
 pub use super::types::{EffectKind, LayerCommandParam, LayerCommandType};
 pub use super::utils::DurationUnit;
 use super::utils::{
-    parse_measure_time, parse_time_string, parse_time_unit, parse_time_value, unquote, TimeValue,
+    TimeValue, parse_measure_time, parse_time_string, parse_time_unit, parse_time_value, unquote,
 };
 
 /// A `.light` file as written.
@@ -886,7 +886,7 @@ fn text_end(pair: &Pair<Rule>, source: &str) -> usize {
     // The last pair's end; after it, only punctuation (a `)`), whitespace
     // and comments, which the `gap` rule tells apart.
     fn last(pair: &Pair<Rule>) -> usize {
-        match pair.clone().into_inner().last() {
+        match pair.clone().into_inner().next_back() {
             Some(child) => last(&child),
             None => pair.as_span().end(),
         }
@@ -1090,7 +1090,7 @@ impl LineComments<'_> {
     }
 
     /// The remarks of the elements of `rule`, in order.
-    fn of(&mut self, rule: Rule) -> impl Iterator<Item = Remarks> + '_ {
+    fn of(&mut self, rule: Rule) -> impl Iterator<Item = Remarks> + '_ + use<'_> {
         self.elements
             .iter_mut()
             .filter(move |(r, _)| *r == rule)
@@ -1391,10 +1391,11 @@ fn tempo_changes(
                 after_comma: bool,
                 changes: &mut Vec<TempoChange>,
                 comments: &mut Comments| {
-        if inline && !after_comma {
-            if let Some(change) = changes.last_mut().filter(|c| c.comment.is_none()) {
-                change.comment_before_comma = Some(true);
-            }
+        if inline
+            && !after_comma
+            && let Some(change) = changes.last_mut().filter(|c| c.comment.is_none())
+        {
+            change.comment_before_comma = Some(true);
         }
         let slot = changes.last_mut().map(|c| &mut c.comment);
         comments.keep(text, inline, slot);
@@ -1744,7 +1745,7 @@ fn cues(
                      timeline; edit the text",
                     item.line_col().0
                 )
-                .into())
+                .into());
             }
             Rule::cue | Rule::sequence_cue => {
                 let (mut cue, trailing) = cue(item, source)?;
@@ -2122,8 +2123,7 @@ fn sequence_ref<'i>(pair: Pair<'i, Rule>, whole: &'i str) -> (SequenceRef, Vec<I
     let close = pair
         .clone()
         .into_inner()
-        .filter(|p| matches!(p.as_rule(), Rule::sequence_name | Rule::sequence_args))
-        .last()
+        .rfind(|p| matches!(p.as_rule(), Rule::sequence_name | Rule::sequence_args))
         .map(|p| p.as_span().end());
     let mut found = LineComments::read_closed(&pair, whole, &|r| r == Rule::sequence_arg, close);
     let mut reference = SequenceRef {
@@ -2638,8 +2638,10 @@ show "Song" {
             assert!(player(&source).contains(&refused), "{refused}");
         }
         // An include with no file to resolve against, or not a `.light`.
-        assert!(error(&format!("include \"a.light\"\n{show}"), None)
-            .contains("resolves against the file's folder"));
+        assert!(
+            error(&format!("include \"a.light\"\n{show}"), None)
+                .contains("resolves against the file's folder")
+        );
         assert!(
             error(&format!("include \"a.txt\"\n{show}"), Some("s.light"))
                 .contains("only .light files can be included")
@@ -2649,23 +2651,31 @@ show "Song" {
     #[test]
     fn refuses_what_the_editor_does_not_edit() {
         let venue = "venue \"v\" {\n}\nshow \"S\" {\n    @0.0\n}\n";
-        assert!(document(venue, None)
-            .error
-            .unwrap()
-            .contains("defines a venue"));
+        assert!(
+            document(venue, None)
+                .error
+                .unwrap()
+                .contains("defines a venue")
+        );
         let two = "tempo {\n    bpm: 100\n}\ntempo {\n    bpm: 120\n}\nshow \"S\" {\n    @1/1\n}\n";
-        assert!(document(two, None)
-            .error
-            .unwrap()
-            .contains("second tempo block"));
+        assert!(
+            document(two, None)
+                .error
+                .unwrap()
+                .contains("second tempo block")
+        );
         let own_tempo = "show \"S\" {\n    tempo {\n        bpm: 100\n    }\n    @1/1\n}\n";
-        assert!(document(own_tempo, None)
-            .error
-            .unwrap()
-            .contains("tempo block of its own"));
-        assert!(document("show \"S\" {\n    @zzz\n}\n", None)
-            .error
-            .unwrap()
-            .contains("parsing error"));
+        assert!(
+            document(own_tempo, None)
+                .error
+                .unwrap()
+                .contains("tempo block of its own")
+        );
+        assert!(
+            document("show \"S\" {\n    @zzz\n}\n", None)
+                .error
+                .unwrap()
+                .contains("parsing error")
+        );
     }
 }

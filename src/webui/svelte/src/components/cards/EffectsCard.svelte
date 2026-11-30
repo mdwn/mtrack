@@ -40,9 +40,9 @@
     {:else}
       <div class="effects-card__chips">
         {#each $effectsStore as effect, i (`${i}:${effect}`)}
-          <span class="badge badge--pill badge--{badgeKindFor(effect)}"
-            >{effect}</span
-          >
+          <span class="badge badge--pill badge--{badgeKindFor(effect)}">
+            {effect}
+          </span>
         {/each}
       </div>
     {/if}

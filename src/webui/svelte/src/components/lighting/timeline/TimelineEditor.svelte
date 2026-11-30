@@ -758,11 +758,9 @@
         ? "Expand details panel"
         : "Collapse details panel"}
     >
-      <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor"
-        ><path
-          d={bottomPanelCollapsed ? "M2 8L6 4l4 4" : "M2 4l4 4 4-4"}
-        /></svg
-      >
+      <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor">
+        <path d={bottomPanelCollapsed ? "M2 8L6 4l4 4" : "M2 4l4 4 4-4"} />
+      </svg>
     </button>
     {#if !bottomPanelCollapsed}
       <div class="stage-area">

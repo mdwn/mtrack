@@ -222,11 +222,7 @@ mod test {
         let mut calls = 0;
         let (found, last_err) = retry_connect(10, Duration::from_millis(1), &|| false, || {
             calls += 1;
-            if calls < 3 {
-                Err("not yet")
-            } else {
-                Ok(calls)
-            }
+            if calls < 3 { Err("not yet") } else { Ok(calls) }
         });
         assert_eq!(found, Some(3));
         assert_eq!(last_err, None);

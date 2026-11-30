@@ -16,14 +16,14 @@ use std::{
     collections::{HashMap, HashSet},
     error::Error,
     sync::{
-        atomic::{AtomicBool, AtomicU64, Ordering},
         Arc,
+        atomic::{AtomicBool, AtomicU64, Ordering},
     },
     thread::{self, JoinHandle},
     time::Duration,
 };
 
-use tracing::{error, info, span, warn, Level};
+use tracing::{Level, error, info, span, warn};
 
 use crate::{lighting::effects::Color, playsync::CancelHandle, songs::Song};
 
@@ -481,10 +481,10 @@ impl Engine {
             if finished && follow_done.load(Ordering::Relaxed) {
                 break;
             }
-            if timeline_watcher.as_ref().is_some_and(|w| w.is_finished()) {
-                if let Some(Err(e)) = timeline_watcher.take().map(JoinHandle::join) {
-                    error!("Error while joining timeline watcher thread: {:?}", e);
-                }
+            if timeline_watcher.as_ref().is_some_and(|w| w.is_finished())
+                && let Some(Err(e)) = timeline_watcher.take().map(JoinHandle::join)
+            {
+                error!("Error while joining timeline watcher thread: {:?}", e);
             }
             if !finished && timeline_watcher.is_none() {
                 let cancel_handle = cancel_handle.clone();
@@ -510,10 +510,10 @@ impl Engine {
         stop_following.store(true, Ordering::Relaxed);
         dmx_engine.timeline_finished.store(true, Ordering::Relaxed);
         cancel_handle.notify();
-        if let Some(watcher) = timeline_watcher {
-            if let Err(e) = watcher.join() {
-                error!("Error while joining timeline watcher thread: {:?}", e);
-            }
+        if let Some(watcher) = timeline_watcher
+            && let Err(e) = watcher.join()
+        {
+            error!("Error while joining timeline watcher thread: {:?}", e);
         }
 
         if let Err(e) = song_time_tracker.join() {

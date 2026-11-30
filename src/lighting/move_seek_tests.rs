@@ -109,7 +109,9 @@ fn move_seek_move_past_slow_down() {
 }
 
 fn mv(at: &str, extra: &str) -> String {
-    format!("    @{at}\n    m: move from_pan: 0deg, from_tilt: 0deg, pan: 90deg, tilt: 0deg, duration: 2s{extra}\n")
+    format!(
+        "    @{at}\n    m: move from_pan: 0deg, from_tilt: 0deg, pan: 90deg, tilt: 0deg, duration: 2s{extra}\n"
+    )
 }
 
 /// Compares (pan, active count) played through against a seek then play on.
@@ -172,7 +174,10 @@ fn st(at: &str, d: &str) -> String {
 fn move_seek_battery() {
     let mut bad = Vec::new();
     // Move: master then clear in one cue, at its last instant.
-    let s = show(mv("00:02.000", "") + "    @00:04.000\n    master(layer: background, speed: 0.5)\n    clear(layer: background)\n");
+    let s = show(
+        mv("00:02.000", "")
+            + "    @00:04.000\n    master(layer: background, speed: 0.5)\n    clear(layer: background)\n",
+    );
     bad.extend(compare_pan(
         "move master+clear@end",
         &s,
@@ -182,14 +187,20 @@ fn move_seek_battery() {
     let s = show(mv("00:02.000", "") + "    @00:04.000\n    clear(layer: background)\n");
     bad.extend(compare_pan("move clear@end", &s, &[(4500, 4500)]));
     // Move: freeze at its last instant, then slow down later.
-    let s = show(mv("00:02.000", "") + "    @00:04.000\n    freeze(layer: background)\n    @00:05.000\n    master(layer: background, speed: 0.5)\n");
+    let s = show(
+        mv("00:02.000", "")
+            + "    @00:04.000\n    freeze(layer: background)\n    @00:05.000\n    master(layer: background, speed: 0.5)\n",
+    );
     bad.extend(compare_pan(
         "move freeze@end then slow",
         &s,
         &[(4500, 4500), (5000, 5000), (5500, 5500)],
     ));
     // Move: freeze then master in one cue at its last instant.
-    let s = show(mv("00:02.000", "") + "    @00:04.000\n    freeze(layer: background)\n    master(layer: background, speed: 0.5)\n    @00:05.000\n    unfreeze(layer: background)\n");
+    let s = show(
+        mv("00:02.000", "")
+            + "    @00:04.000\n    freeze(layer: background)\n    master(layer: background, speed: 0.5)\n    @00:05.000\n    unfreeze(layer: background)\n",
+    );
     bad.extend(compare_pan(
         "move freeze+master@end",
         &s,
@@ -214,14 +225,20 @@ fn move_seek_battery() {
         &[(3000, 3000), (3500, 3500)],
     ));
     // Move: master 0 (freeze by speed) at its end, then master 0.5.
-    let s = show(mv("00:02.000", "") + "    @00:04.000\n    master(layer: background, speed: 0.0)\n    @00:05.000\n    master(layer: background, speed: 0.5)\n");
+    let s = show(
+        mv("00:02.000", "")
+            + "    @00:04.000\n    master(layer: background, speed: 0.0)\n    @00:05.000\n    master(layer: background, speed: 0.5)\n",
+    );
     bad.extend(compare_pan(
         "move speed0@end then 0.5",
         &s,
         &[(4500, 4500), (5500, 5500)],
     ));
     // Move: master then unfreeze in one cue.
-    let s = show(mv("00:02.000", "") + "    @00:03.000\n    freeze(layer: background)\n    @00:05.000\n    master(layer: background, speed: 0.5)\n    unfreeze(layer: background)\n");
+    let s = show(
+        mv("00:02.000", "")
+            + "    @00:03.000\n    freeze(layer: background)\n    @00:05.000\n    master(layer: background, speed: 0.5)\n    unfreeze(layer: background)\n",
+    );
     bad.extend(compare_pan(
         "move master+unfreeze",
         &s,
@@ -229,7 +246,10 @@ fn move_seek_battery() {
     ));
 
     // Statics.
-    let s = show(st("00:02.000", "2s") + "    @00:04.000\n    freeze(layer: background)\n    master(layer: background, speed: 0.5)\n    @00:05.000\n    unfreeze(layer: background)\n");
+    let s = show(
+        st("00:02.000", "2s")
+            + "    @00:04.000\n    freeze(layer: background)\n    master(layer: background, speed: 0.5)\n    @00:05.000\n    unfreeze(layer: background)\n",
+    );
     bad.extend(compare_blue(
         "static freeze+master@end",
         &s,
@@ -242,25 +262,37 @@ fn move_seek_battery() {
             (7100, 7100),
         ],
     ));
-    let s = show(st("00:02.000", "2s") + "    @00:03.000\n    freeze(layer: background)\n    @00:05.000\n    master(layer: background, speed: 0.5)\n    unfreeze(layer: background)\n");
+    let s = show(
+        st("00:02.000", "2s")
+            + "    @00:03.000\n    freeze(layer: background)\n    @00:05.000\n    master(layer: background, speed: 0.5)\n    unfreeze(layer: background)\n",
+    );
     bad.extend(compare_blue(
         "static master+unfreeze",
         &s,
         &[(5000, 5000), (5500, 5500), (6900, 6900), (7100, 7100)],
     ));
-    let s = show(st("00:02.000", "2s") + "    @00:04.000\n    master(layer: background, speed: 0.5)\n    master(layer: background, speed: 1.0)\n");
+    let s = show(
+        st("00:02.000", "2s")
+            + "    @00:04.000\n    master(layer: background, speed: 0.5)\n    master(layer: background, speed: 1.0)\n",
+    );
     bad.extend(compare_blue(
         "static 0.5 then 1 @end",
         &s,
         &[(4000, 4000), (4500, 4500)],
     ));
-    let s = show(st("00:02.000", "2s") + "    @00:04.000\n    master(layer: background, speed: 0.5)\n    clear(layer: background)\n    @00:04.500\n    master(layer: background, speed: 0.25)\n");
+    let s = show(
+        st("00:02.000", "2s")
+            + "    @00:04.000\n    master(layer: background, speed: 0.5)\n    clear(layer: background)\n    @00:04.500\n    master(layer: background, speed: 0.25)\n",
+    );
     bad.extend(compare_blue(
         "static master+clear",
         &s,
         &[(4000, 4000), (4500, 4500), (5000, 5000)],
     ));
-    let s = show(st("00:02.000", "2s") + "    @00:04.000\n    freeze(layer: background)\n    @00:06.000\n    unfreeze(layer: background)\n    master(layer: background, speed: 0.5)\n");
+    let s = show(
+        st("00:02.000", "2s")
+            + "    @00:04.000\n    freeze(layer: background)\n    @00:06.000\n    unfreeze(layer: background)\n    master(layer: background, speed: 0.5)\n",
+    );
     bad.extend(compare_blue(
         "static freeze@end, later unfreeze+master",
         &s,
@@ -269,7 +301,10 @@ fn move_seek_battery() {
     let s =
         show(st("00:02.000", "2s") + "    @00:04.000\n    master(layer: foreground, speed: 0.5)\n");
     bad.extend(compare_blue("other layer master", &s, &[(4000, 4000)]));
-    let s = show(st("00:02.000", "2s") + "    @00:04.000\n    freeze(layer: background)\n    w: static, color: \"blue\", duration: 1s\n    @00:06.000\n    unfreeze(layer: background)\n");
+    let s = show(
+        st("00:02.000", "2s")
+            + "    @00:04.000\n    freeze(layer: background)\n    w: static, color: \"blue\", duration: 1s\n    @00:06.000\n    unfreeze(layer: background)\n",
+    );
     bad.extend(compare_blue(
         "cued with freeze",
         &s,
@@ -281,7 +316,10 @@ fn move_seek_battery() {
 #[test]
 fn move_seek_battery2() {
     let mut bad = Vec::new();
-    let s = show(mv("00:02.000", "") + "    @00:04.000\n    freeze(layer: background)\n    @00:05.000\n    master(layer: background, speed: 0.5)\n");
+    let s = show(
+        mv("00:02.000", "")
+            + "    @00:04.000\n    freeze(layer: background)\n    @00:05.000\n    master(layer: background, speed: 0.5)\n",
+    );
     bad.extend(compare_pan(
         "move freeze@end seek onto",
         &s,
@@ -292,19 +330,28 @@ fn move_seek_battery2() {
         show \"s\" {\n    @00:02.000\n    sequence \"q\"\n    @00:04.000\n    master(layer: background, speed: 0.5)\n    stop sequence \"q\"\n}\n";
     bad.extend(compare_pan("seq move master+stop@end", s, &[(4500, 4500)]));
     // Statics: seek exactly onto the unfreeze, and onto a freeze+master.
-    let s = show(st("00:02.000", "2s") + "    @00:03.000\n    freeze(layer: background)\n    @00:05.000\n    unfreeze(layer: background)\n");
+    let s = show(
+        st("00:02.000", "2s")
+            + "    @00:03.000\n    freeze(layer: background)\n    @00:05.000\n    unfreeze(layer: background)\n",
+    );
     bad.extend(compare_blue(
         "static seek onto unfreeze",
         &s,
         &[(5000, 5000), (5000, 5990), (5000, 6010)],
     ));
-    let s = show(st("00:02.000", "2s") + "    @00:04.000\n    freeze(layer: background)\n    master(layer: background, speed: 0.5)\n");
+    let s = show(
+        st("00:02.000", "2s")
+            + "    @00:04.000\n    freeze(layer: background)\n    master(layer: background, speed: 0.5)\n",
+    );
     bad.extend(compare_blue(
         "static seek onto freeze+master",
         &s,
         &[(4000, 4000), (4000, 9000)],
     ));
-    let s = show(st("00:02.000", "2s") + "    @00:04.000\n    master(layer: background, speed: 0.5)\n    freeze(layer: background)\n    @00:05.000\n    unfreeze(layer: background)\n");
+    let s = show(
+        st("00:02.000", "2s")
+            + "    @00:04.000\n    master(layer: background, speed: 0.5)\n    freeze(layer: background)\n    @00:05.000\n    unfreeze(layer: background)\n",
+    );
     bad.extend(compare_blue(
         "static master then freeze then unfreeze",
         &s,
@@ -357,13 +404,62 @@ fn live_end(src: &str, fixtures: &[FixtureInfo], horizon_ms: u64) -> Duration {
 fn move_seek_show_end() {
     let mut bad = Vec::new();
     let cases: Vec<(&str, String, bool)> = vec![
-        ("static slowed at end", show(st("00:02.000", "2s") + "    @00:04.000\n    master(layer: background, speed: 0.5)\n"), false),
-        ("static freeze+master at end, unfreeze", show(st("00:02.000", "2s") + "    @00:04.000\n    freeze(layer: background)\n    master(layer: background, speed: 0.5)\n    @00:05.000\n    unfreeze(layer: background)\n"), false),
-        ("move slowed at end", show(mv("00:02.000", "") + "    @00:04.000\n    master(layer: background, speed: 0.5)\n"), true),
-        ("move fast layer ends on master 1", show("    @00:01.500\n    master(layer: background, speed: 2.0)\n".to_string() + &mv("00:02.000", "") + "    @00:03.000\n    master(layer: background, speed: 1.0)\n"), true),
-        ("static 0.5 then clear", show(st("00:02.000", "2s") + "    @00:04.000\n    master(layer: background, speed: 0.5)\n    clear(layer: background)\n"), false),
-        ("static 2x then 0.5 same cue", show(st("00:02.000", "2s") + "    @00:03.000\n    master(layer: background, speed: 2.0)\n    master(layer: background, speed: 0.5)\n"), false),
-        ("static freeze, master, unfreeze at end", show(st("00:02.000", "2s") + "    @00:03.000\n    freeze(layer: background)\n    @00:04.000\n    master(layer: background, speed: 0.5)\n    unfreeze(layer: background)\n"), false),
+        (
+            "static slowed at end",
+            show(
+                st("00:02.000", "2s")
+                    + "    @00:04.000\n    master(layer: background, speed: 0.5)\n",
+            ),
+            false,
+        ),
+        (
+            "static freeze+master at end, unfreeze",
+            show(
+                st("00:02.000", "2s")
+                    + "    @00:04.000\n    freeze(layer: background)\n    master(layer: background, speed: 0.5)\n    @00:05.000\n    unfreeze(layer: background)\n",
+            ),
+            false,
+        ),
+        (
+            "move slowed at end",
+            show(
+                mv("00:02.000", "") + "    @00:04.000\n    master(layer: background, speed: 0.5)\n",
+            ),
+            true,
+        ),
+        (
+            "move fast layer ends on master 1",
+            show(
+                "    @00:01.500\n    master(layer: background, speed: 2.0)\n".to_string()
+                    + &mv("00:02.000", "")
+                    + "    @00:03.000\n    master(layer: background, speed: 1.0)\n",
+            ),
+            true,
+        ),
+        (
+            "static 0.5 then clear",
+            show(
+                st("00:02.000", "2s")
+                    + "    @00:04.000\n    master(layer: background, speed: 0.5)\n    clear(layer: background)\n",
+            ),
+            false,
+        ),
+        (
+            "static 2x then 0.5 same cue",
+            show(
+                st("00:02.000", "2s")
+                    + "    @00:03.000\n    master(layer: background, speed: 2.0)\n    master(layer: background, speed: 0.5)\n",
+            ),
+            false,
+        ),
+        (
+            "static freeze, master, unfreeze at end",
+            show(
+                st("00:02.000", "2s")
+                    + "    @00:03.000\n    freeze(layer: background)\n    @00:04.000\n    master(layer: background, speed: 0.5)\n    unfreeze(layer: background)\n",
+            ),
+            false,
+        ),
     ];
     for (name, src, is_move) in cases {
         let f = if is_move {
@@ -659,7 +755,10 @@ fn a_seek_onto_a_stop_holds_the_head_where_the_sequence_move_had_it() {
 /// from there, not dropped.
 #[test]
 fn a_seek_onto_a_clear_sends_the_held_head_from_its_first_frame() {
-    let src = show(mv("00:02.000", "") + "    @00:03.000\n    clear(layer: background)\n    @00:04.000\n    m: move pan: -90deg, tilt: 0deg, duration: 2s\n");
+    let src = show(
+        mv("00:02.000", "")
+            + "    @00:03.000\n    clear(layer: background)\n    @00:04.000\n    m: move pan: -90deg, tilt: 0deg, duration: 2s\n",
+    );
     let f = [mover("m")];
     let mut bad = Vec::new();
     for (seek, at) in [
@@ -703,8 +802,14 @@ fn a_seek_onto_a_later_move_sweeps_the_head_from_where_it_is() {
 #[test]
 fn a_clear_of_a_frozen_or_slowed_move_holds_the_head_after_a_seek() {
     let f = [mover("m")];
-    let frozen = show(mv("00:02.000", "") + "    @00:02.500\n    freeze(layer: background)\n    @00:03.000\n    clear(layer: background)\n");
-    let slowed = show(mv("00:02.000", "") + "    @00:02.500\n    master(layer: background, speed: 0.5)\n    @00:03.500\n    clear(layer: background)\n");
+    let frozen = show(
+        mv("00:02.000", "")
+            + "    @00:02.500\n    freeze(layer: background)\n    @00:03.000\n    clear(layer: background)\n",
+    );
+    let slowed = show(
+        mv("00:02.000", "")
+            + "    @00:02.500\n    master(layer: background, speed: 0.5)\n    @00:03.500\n    clear(layer: background)\n",
+    );
     let pairs = [
         (2800, 2800),
         (3000, 3000),

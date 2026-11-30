@@ -75,9 +75,9 @@
   {#each slots as slot (slot.name)}
     {@const overridden = overrides[slot.name] !== undefined}
     <div class="slot-row" data-testid={`${idPrefix}-slot-${slot.name}`}>
-      <label class="slot-name" for={`${idPrefix}-${slot.name}`}
-        >{slot.name}</label
-      >
+      <label class="slot-name" for={`${idPrefix}-${slot.name}`}>
+        {slot.name}
+      </label>
       <span
         class="swatch"
         style:background={slot.color}
@@ -106,8 +106,10 @@
           {disabled}
           data-testid={`${idPrefix}-reset-${slot.name}`}
           aria-label={$t("palette.resetSlot", { values: { slot: slot.name } })}
-          onclick={() => clear(slot.name)}>{$t("palette.reset")}</button
+          onclick={() => clear(slot.name)}
         >
+          {$t("palette.reset")}
+        </button>
       {/if}
     </div>
   {/each}
@@ -117,17 +119,19 @@
       data-testid={`${idPrefix}-unknown-${slot}`}
     >
       <span class="slot-name">{slot}</span>
-      <span class="warn-badge" title={$t("palette.unknownSlotHint")}
-        >{$t("palette.unknownSlot")}</span
-      >
+      <span class="warn-badge" title={$t("palette.unknownSlotHint")}>
+        {$t("palette.unknownSlot")}
+      </span>
       <span class="value">{overrides[slot]}</span>
       <button
         class="btn btn-sm"
         type="button"
         {disabled}
         aria-label={$t("palette.removeOverride", { values: { slot } })}
-        onclick={() => clear(slot)}>{$t("common.remove")}</button
+        onclick={() => clear(slot)}
       >
+        {$t("common.remove")}
+      </button>
     </div>
   {/each}
   {#if slots.length === 0 && unknown.length === 0}

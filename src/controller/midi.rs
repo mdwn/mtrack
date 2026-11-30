@@ -15,7 +15,7 @@ use std::{error::Error, io, sync::Arc};
 
 use midly::live::LiveEvent;
 use tokio::{sync::mpsc, task::JoinHandle};
-use tracing::{error, info, span, warn, Level};
+use tracing::{Level, error, info, span, warn};
 
 use super::{TransportAction, TransportBindings};
 use crate::{config, midi, midi::Device, player::Player};
@@ -170,7 +170,7 @@ mod test {
     use std::error::Error;
 
     use crate::{
-        config::{self, midi::ToMidiEvent, MidiController},
+        config::{self, MidiController, midi::ToMidiEvent},
         controller::Controller,
         midi::Device,
         testutil::eventually,
@@ -468,8 +468,8 @@ mod test {
     }
 
     mod classify_midi_event_tests {
-        use super::super::{classify_midi_event, MidiEvents, TransportAction};
-        use crate::config::midi::{note_on, ToMidiEvent};
+        use super::super::{MidiEvents, TransportAction, classify_midi_event};
+        use crate::config::midi::{ToMidiEvent, note_on};
         use midly::live::LiveEvent;
 
         /// Keys 0 to 11 on channel 16, one per action in

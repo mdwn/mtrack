@@ -134,8 +134,10 @@
         stroke="currentColor"
         stroke-width="1.7"
         stroke-linecap="round"
-        stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18" /></svg
+        stroke-linejoin="round"
       >
+        <path d="M6 6l12 12M18 6L6 18" />
+      </svg>
     </button>
   </div>
   <nav class="drawer__nav">
@@ -156,8 +158,10 @@
             stroke="currentColor"
             stroke-width="1.7"
             stroke-linecap="round"
-            stroke-linejoin="round"><path d="M9 6l6 6-6 6" /></svg
+            stroke-linejoin="round"
           >
+            <path d="M9 6l6 6-6 6" />
+          </svg>
         {/if}
       </a>
     {/each}

@@ -14,13 +14,13 @@
 //! `docs/src/lighting/effects.md` against the parser's tables: each
 //! effect's parameters and defaults, and every keyword list.
 
-use super::{stated, Stated};
+use super::{Stated, stated};
 use crate::config::length::UNITS;
 use crate::lighting::effects::{CycleTransition, NAMED_COLORS};
 use crate::lighting::parser::document::EffectKind;
 use crate::lighting::parser::edit::vocabulary;
 use crate::lighting::parser::words::{
-    effect_defaults, CHASE_TRANSITIONS, COMMON_PARAMS, CYCLE_TRANSITIONS, PER_KEYWORDS,
+    CHASE_TRANSITIONS, COMMON_PARAMS, CYCLE_TRANSITIONS, PER_KEYWORDS, effect_defaults,
 };
 
 const EFFECTS_MD: &str = include_str!("../../docs/src/lighting/effects.md");
@@ -120,10 +120,11 @@ fn stated_defaults(bullet: &str) -> Vec<Stated> {
         let inside = &bullet[open..];
         let inside = &inside[..inside.find(')').unwrap_or(inside.len())];
         let before = &bullet[..open];
-        if inside.contains("default") && before.ends_with('`') {
-            if let Some(word) = before.rsplit('`').nth(1) {
-                out.push(stated(word));
-            }
+        if inside.contains("default")
+            && before.ends_with('`')
+            && let Some(word) = before.rsplit('`').nth(1)
+        {
+            out.push(stated(word));
         }
     }
     out

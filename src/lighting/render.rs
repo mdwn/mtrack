@@ -30,7 +30,7 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
-use crate::lighting::evaluate::{evaluate_show_runs, VenueRig};
+use crate::lighting::evaluate::{VenueRig, evaluate_show_runs};
 use crate::lighting::parser::LightShow;
 use crate::lighting::tempo::TempoMap;
 use crate::songs::Song;

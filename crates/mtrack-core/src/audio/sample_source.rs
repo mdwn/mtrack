@@ -26,8 +26,8 @@ mod tests;
 
 // Re-exports for use by other modules
 pub use buffered::{BufferFillPool, BufferedSampleSource};
-pub use channel_mapped::create_channel_mapped_sample_source;
 pub use channel_mapped::ChannelMappedSource;
+pub use channel_mapped::create_channel_mapped_sample_source;
 pub use factory::create_sample_source_from_file;
 #[allow(unused_imports)]
 pub use looping::LoopingSampleSource;

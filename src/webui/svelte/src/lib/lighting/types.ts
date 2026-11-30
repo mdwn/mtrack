@@ -47,10 +47,7 @@ export type {
 
 /** Sub-lane content type for multi-lane show rendering */
 export type SubLaneType =
-  | "effects"
-  | `effects:${string}`
-  | "commands"
-  | "sequences";
+  "effects" | `effects:${string}` | "commands" | "sequences";
 
 /** Creates an empty EffectParams of a given type */
 export function emptyEffect(type: EffectKind): EffectParams {

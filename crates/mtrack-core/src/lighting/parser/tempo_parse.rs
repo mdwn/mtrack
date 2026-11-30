@@ -16,13 +16,13 @@ use std::error::Error;
 use std::time::Duration;
 
 use super::super::tempo::{
-    check_bpm, check_change_bpm, check_transition, parse_signature_in, SignatureRange, TempoChange,
-    TempoChangePosition, TempoMap, TempoTransition, TimeSignature, TransitionCurve,
-    DEFAULT_TIME_SIGNATURE,
+    DEFAULT_TIME_SIGNATURE, SignatureRange, TempoChange, TempoChangePosition, TempoMap,
+    TempoTransition, TimeSignature, TransitionCurve, check_bpm, check_change_bpm, check_transition,
+    parse_signature_in,
 };
 
 use super::grammar::Rule;
-use super::utils::{parse_measure_time, parse_time_string, parse_time_value, TimeValue};
+use super::utils::{TimeValue, parse_measure_time, parse_time_string, parse_time_value};
 use pest::iterators::Pair;
 
 pub(crate) fn parse_tempo_definition(pair: Pair<Rule>) -> Result<TempoMap, Box<dyn Error>> {
@@ -84,15 +84,15 @@ pub(crate) fn parse_tempo_definition(pair: Pair<Rule>) -> Result<TempoMap, Box<d
 
     // Bar 1 is at `start`, so a change timed before it has no bar to fall in.
     for change in &changes {
-        if let TempoChangePosition::Time(t) = change.position {
-            if t < start_offset {
-                return Err(format!(
-                    "Tempo change at @{:.3} is before the tempo's start ({:.3}s)",
-                    t.as_secs_f64(),
-                    start_offset.as_secs_f64()
-                )
-                .into());
-            }
+        if let TempoChangePosition::Time(t) = change.position
+            && t < start_offset
+        {
+            return Err(format!(
+                "Tempo change at @{:.3} is before the tempo's start ({:.3}s)",
+                t.as_secs_f64(),
+                start_offset.as_secs_f64()
+            )
+            .into());
         }
     }
 

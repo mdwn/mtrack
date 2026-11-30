@@ -693,12 +693,13 @@
             <span
               class="save-msg"
               class:save-error={venueMsg !== get(t)("common.saved")}
-              >{venueMsg}</span
             >
+              {venueMsg}
+            </span>
           {/if}
-          <button class="btn" onclick={cancelEditVenue}
-            >{$t("common.cancel")}</button
-          >
+          <button class="btn" onclick={cancelEditVenue}>
+            {$t("common.cancel")}
+          </button>
           <button
             class="btn btn-primary"
             onclick={saveVenueData}
@@ -727,9 +728,9 @@
       <div class="subsection">
         <div class="subsection-header">
           <span class="field-label">{$t("lighting.fixtures")}</span>
-          <button class="btn btn-sm" onclick={addVenueFixture}
-            >{$t("lighting.addFixture")}</button
-          >
+          <button class="btn btn-sm" onclick={addVenueFixture}>
+            {$t("lighting.addFixture")}
+          </button>
         </div>
 
         {#each editVenueFixtures as fix, i (i)}
@@ -776,14 +777,16 @@
               {/if}
               <button
                 class="btn btn-danger btn-sm"
-                onclick={() => removeVenueFixture(i)}>X</button
+                onclick={() => removeVenueFixture(i)}
               >
+                X
+              </button>
             </div>
             <div class="venue-fixture-row">
               <div class="field compact-field">
-                <label for={`fix-universe-${i}`}
-                  >{$t("lighting.universe")}</label
-                >
+                <label for={`fix-universe-${i}`}>
+                  {$t("lighting.universe")}
+                </label>
                 <input
                   id={`fix-universe-${i}`}
                   class="input"
@@ -794,9 +797,9 @@
                 />
               </div>
               <div class="field compact-field">
-                <label for={`fix-channel-${i}`}
-                  >{$t("lighting.channelLabel")}</label
-                >
+                <label for={`fix-channel-${i}`}>
+                  {$t("lighting.channelLabel")}
+                </label>
                 <input
                   id={`fix-channel-${i}`}
                   class="input"
@@ -807,11 +810,11 @@
                 />
               </div>
               <div class="field compact-field" style="flex: 2;">
-                <label for={`fix-tags-${i}`}
-                  >{$t("lighting.tags")}<Tooltip
+                <label for={`fix-tags-${i}`}>
+                  {$t("lighting.tags")}<Tooltip
                     text={$t("tooltips.lighting.fixtureTags")}
-                  /></label
-                >
+                  />
+                </label>
                 <TagInput
                   tags={fix.tags}
                   onchange={(tags) => (editVenueFixtures[i].tags = tags)}
@@ -823,9 +826,9 @@
               {@const modes = modesOf(fix) ?? []}
               <div class="venue-fixture-row">
                 <div class="field compact-field" style="flex: 2;">
-                  <label for={`fix-mode-${i}`}
-                    >{$t("venues.inspector.mode")}</label
-                  >
+                  <label for={`fix-mode-${i}`}>
+                    {$t("venues.inspector.mode")}
+                  </label>
                   <select
                     id={`fix-mode-${i}`}
                     class="input mode-select"
@@ -836,28 +839,29 @@
                     {#if !fix.mode}
                       <!-- A mode is always chosen; this shows only for a
                            line read without one, which blocks the save. -->
-                      <option value="" disabled
-                        >{$t("venues.inspector.modeChoose")}</option
-                      >
+                      <option value="" disabled>
+                        {$t("venues.inspector.modeChoose")}
+                      </option>
                     {/if}
                     {#each modes as m (m.name)}
                       <option
                         value={m.name}
                         disabled={m.refused !== undefined}
                         title={m.refused ?? undefined}
-                        >{$t("venues.inspector.modeOption", {
-                          values: { name: m.name, count: m.footprint },
-                        })}</option
                       >
+                        {$t("venues.inspector.modeOption", {
+                          values: { name: m.name, count: m.footprint },
+                        })}
+                      </option>
                     {/each}
                     {#if fix.mode && !modes.some((m) => m.name === fix.mode)}
                       <!-- Saved, but not a mode of this archive: kept unless
                            changed, and said so. -->
-                      <option value={fix.mode}
-                        >{$t("lighting.venueRow.unknownMode", {
+                      <option value={fix.mode}>
+                        {$t("lighting.venueRow.unknownMode", {
                           values: { mode: fix.mode },
-                        })}</option
-                      >
+                        })}
+                      </option>
                     {/if}
                   </select>
                 </div>
@@ -899,31 +903,33 @@
   {:else}
     <!-- Venue List -->
     <div class="list-header">
-      <span class="field-hint"
-        >{$t("lighting.venueCount", {
+      <span class="field-hint">
+        {$t("lighting.venueCount", {
           values: { count: Object.keys(venues).length },
-        })}</span
-      >
+        })}
+      </span>
       <div class="list-actions">
         {#if venueMsg}
           <span
             class="save-msg"
             class:save-error={venueMsg !== get(t)("common.saved")}
-            >{venueMsg}</span
           >
+            {venueMsg}
+          </span>
         {/if}
-        <button class="btn" onclick={loadVenues} disabled={venueLoading}
-          >{$t("common.refresh")}</button
-        >
-        <a class="btn" href="#/lighting/import" data-testid="venues-import-mvr"
-          >{$t("lighting.mvr.import.button")}</a
-        >
+        <button class="btn" onclick={loadVenues} disabled={venueLoading}>
+          {$t("common.refresh")}
+        </button>
+        <a class="btn" href="#/lighting/import" data-testid="venues-import-mvr">
+          {$t("lighting.mvr.import.button")}
+        </a>
         <button
           class="btn btn-primary"
           onclick={() =>
             go(lightingHref("venues", null, keep({ new: "venue" })))}
-          >{$t("lighting.newVenue")}</button
         >
+          {$t("lighting.newVenue")}
+        </button>
       </div>
     </div>
     {#if venueFileErrors.length > 0}
@@ -946,7 +952,7 @@
       </div>
     {:else}
       <div class="item-grid">
-        {#each Object.entries(venues).sort( ([a], [b]) => a.localeCompare(b), ) as [name, v] (name)}
+        {#each Object.entries(venues).sort( ([a], [b]) => a.localeCompare(b) ) as [name, v] (name)}
           <div
             class="item-card"
             class:item-card--selected={selected === name}
@@ -963,9 +969,9 @@
               <span class="item-name">{name}</span>
               <span class="item-actions">
                 {#if $venueStore?.name === name}
-                  <span class="badge" data-testid="venue-live-{name}"
-                    >{$t("lighting.venueLive")}</span
-                  >
+                  <span class="badge" data-testid="venue-live-{name}">
+                    {$t("lighting.venueLive")}
+                  </span>
                 {/if}
                 <button
                   class="btn btn-sm"
@@ -973,16 +979,20 @@
                   onclick={(e) => {
                     e.stopPropagation();
                     go(lightingHref("venues", name, keep({ edit: "" })));
-                  }}>{$t("lighting.venueEdit")}</button
+                  }}
                 >
+                  {$t("lighting.venueEdit")}
+                </button>
                 <button
                   class="btn btn-sm"
                   data-testid="venue-export-mvr-{name}"
                   onclick={(e) => {
                     e.stopPropagation();
                     exportingVenue = name;
-                  }}>{$t("lighting.mvr.export.button")}</button
+                  }}
                 >
+                  {$t("lighting.mvr.export.button")}
+                </button>
                 <button
                   class="btn btn-danger btn-sm"
                   data-testid="venue-delete-{name}"
@@ -991,8 +1001,10 @@
                   onclick={(e) => {
                     e.stopPropagation();
                     removeVenue(name);
-                  }}>{$t("common.delete")}</button
+                  }}
                 >
+                  {$t("common.delete")}
+                </button>
               </span>
             </div>
             <div class="item-meta">

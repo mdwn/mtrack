@@ -17,8 +17,9 @@
 use std::{
     error::Error,
     sync::{
+        Arc, Mutex,
         atomic::{AtomicBool, Ordering},
-        mpsc, Arc, Mutex,
+        mpsc,
     },
     thread,
     time::Duration,
@@ -1045,10 +1046,10 @@ pub(super) struct Announcing<'a> {
 impl MidiSender for Announcing<'_> {
     fn send(&mut self, bytes: &[u8]) -> Result<(), Box<dyn Error>> {
         let sent = self.inner.send(bytes);
-        if matches!(bytes, [0xFA] | [0xFB]) {
-            if let Some(transport) = self.transport {
-                transport.store(true, Ordering::Release);
-            }
+        if matches!(bytes, [0xFA] | [0xFB])
+            && let Some(transport) = self.transport
+        {
+            transport.store(true, Ordering::Release);
         }
         sent
     }

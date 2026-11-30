@@ -262,10 +262,10 @@ impl Default for MetronomeConfig {
 }
 
 fn validate_subdivision(subdivision: &Subdivision) -> Result<(), String> {
-    if let Subdivision::Even(n) = subdivision {
-        if !(1..=12).contains(n) {
-            return Err(format!("metronome subdivision must be 1-12, got {n}"));
-        }
+    if let Subdivision::Even(n) = subdivision
+        && !(1..=12).contains(n)
+    {
+        return Err(format!("metronome subdivision must be 1-12, got {n}"));
     }
     Ok(())
 }
@@ -358,10 +358,10 @@ impl MetronomeConfig {
             if change.measure < 1 {
                 return Err("metronome change measures are 1-indexed".to_string());
             }
-            if let Some(accents) = &change.accents {
-                if accents.iter().any(|&level| level > 3) {
-                    return Err("metronome accent levels must be 0-3".to_string());
-                }
+            if let Some(accents) = &change.accents
+                && accents.iter().any(|&level| level > 3)
+            {
+                return Err("metronome accent levels must be 0-3".to_string());
             }
             if let Some(subdivision) = &change.subdivision {
                 validate_subdivision(subdivision)?;
@@ -385,24 +385,24 @@ impl MetronomeSounds {
             ("sub", self.sub.as_ref()),
         ] {
             if let Some(sound) = sound {
-                if let Some(freq) = sound.freq {
-                    if !freq.is_finite() || !(20.0..=20_000.0).contains(&freq) {
-                        return Err(format!(
-                            "metronome {label} sound frequency must be 20-20000 Hz, got {freq}"
-                        ));
-                    }
+                if let Some(freq) = sound.freq
+                    && (!freq.is_finite() || !(20.0..=20_000.0).contains(&freq))
+                {
+                    return Err(format!(
+                        "metronome {label} sound frequency must be 20-20000 Hz, got {freq}"
+                    ));
                 }
-                if let Some(volume) = sound.volume {
-                    if !volume.is_finite() || !(0.0..=2.0).contains(&volume) {
-                        return Err(format!(
-                            "metronome {label} sound volume must be within 0.0-2.0, got {volume}"
-                        ));
-                    }
+                if let Some(volume) = sound.volume
+                    && (!volume.is_finite() || !(0.0..=2.0).contains(&volume))
+                {
+                    return Err(format!(
+                        "metronome {label} sound volume must be within 0.0-2.0, got {volume}"
+                    ));
                 }
-                if let Some(file) = &sound.file {
-                    if file.trim().is_empty() {
-                        return Err(format!("metronome {label} sound file must not be empty"));
-                    }
+                if let Some(file) = &sound.file
+                    && file.trim().is_empty()
+                {
+                    return Err(format!("metronome {label} sound file must not be empty"));
                 }
             }
         }
@@ -476,15 +476,21 @@ sounds:
         assert!(deserialize("accents: [4]").validate().is_err());
         assert!(deserialize("subdivision: 0").validate().is_err());
         assert!(deserialize("subdivision: 13").validate().is_err());
-        assert!(deserialize("sounds:\n  accent: { freq: 5 }")
-            .validate()
-            .is_err());
-        assert!(deserialize("sounds:\n  normal: { volume: 3.0 }")
-            .validate()
-            .is_err());
-        assert!(deserialize("sounds:\n  half: { volume: 3.0 }")
-            .validate()
-            .is_err());
+        assert!(
+            deserialize("sounds:\n  accent: { freq: 5 }")
+                .validate()
+                .is_err()
+        );
+        assert!(
+            deserialize("sounds:\n  normal: { volume: 3.0 }")
+                .validate()
+                .is_err()
+        );
+        assert!(
+            deserialize("sounds:\n  half: { volume: 3.0 }")
+                .validate()
+                .is_err()
+        );
         assert!(deserialize("volume: 3.0").validate().is_err());
         assert!(deserialize("volume: -0.5").validate().is_err());
     }
@@ -515,9 +521,11 @@ sounds:
         assert_eq!(deserialize("{}").volume, None);
         let explicit = deserialize("volume: 1.0");
         assert_eq!(explicit.volume, Some(1.0));
-        assert!(crate::util::to_yaml_string(&explicit)
-            .unwrap()
-            .contains("volume"));
+        assert!(
+            crate::util::to_yaml_string(&explicit)
+                .unwrap()
+                .contains("volume")
+        );
     }
 
     #[test]
@@ -568,12 +576,16 @@ changes:
         assert_eq!(deserialize(&serialized), config);
 
         // Invalid nested values are rejected.
-        assert!(deserialize("changes:\n  - measure: 2\n    accents: [5]")
-            .validate()
-            .is_err());
-        assert!(deserialize("changes:\n  - measure: 2\n    subdivision: 0")
-            .validate()
-            .is_err());
+        assert!(
+            deserialize("changes:\n  - measure: 2\n    accents: [5]")
+                .validate()
+                .is_err()
+        );
+        assert!(
+            deserialize("changes:\n  - measure: 2\n    subdivision: 0")
+                .validate()
+                .is_err()
+        );
     }
 
     #[test]

@@ -178,16 +178,16 @@
               if (e.key === "Enter") navigateToInput();
             }}
           />
-          <button class="btn" onclick={navigateToInput}
-            >{$t("common.go")}</button
-          >
+          <button class="btn" onclick={navigateToInput}>
+            {$t("common.go")}
+          </button>
         </div>
         <div class="breadcrumbs">
           {#each crumbs as crumb, i (crumb.path)}
             {#if i > 0}<span class="sep">/</span>{/if}
-            <button class="crumb" onclick={() => navigate(crumb.path)}
-              >{crumb.name}</button
-            >
+            <button class="crumb" onclick={() => navigate(crumb.path)}>
+              {crumb.name}
+            </button>
           {/each}
         </div>
       </div>
@@ -228,21 +228,21 @@
       <div class="browser-footer">
         <div class="footer-info">
           {#if hasAudioFiles}
-            <span
-              >{$t("songs.import.audioFileCount", {
+            <span>
+              {$t("songs.import.audioFileCount", {
                 values: { count: audioFiles.length },
-              })}</span
-            >
+              })}
+            </span>
             {#if midiFiles.length > 0}<span>
                 &middot; {$t("songs.import.midiFileCount", {
                   values: { count: midiFiles.length },
-                })}</span
-              >{/if}
+                })}
+              </span>{/if}
             {#if lightingFilesList.length > 0}<span>
                 &middot; {$t("songs.import.lightingFileCount", {
                   values: { count: lightingFilesList.length },
-                })}</span
-              >{/if}
+                })}
+              </span>{/if}
           {:else}
             <span class="hint">{$t("songs.import.noAudio")}</span>
           {/if}
@@ -303,9 +303,9 @@
     {/if}
 
     <div class="configure-actions">
-      <button class="btn" onclick={() => (step = "browse")}
-        >{$t("common.back")}</button
-      >
+      <button class="btn" onclick={() => (step = "browse")}>
+        {$t("common.back")}
+      </button>
       <button class="btn" onclick={oncancel}>{$t("common.cancel")}</button>
       <button
         class="btn btn-primary"
@@ -324,11 +324,11 @@
     <div class="bulk-result">
       {#if bulkResult.created.length > 0}
         <div class="result-group">
-          <span class="result-label created"
-            >{$t("songs.import.created", {
+          <span class="result-label created">
+            {$t("songs.import.created", {
               values: { count: bulkResult.created.length },
-            })}</span
-          >
+            })}
+          </span>
           <div class="result-list">
             {#each bulkResult.created as name (name)}
               <span class="result-item">{name}</span>
@@ -338,11 +338,11 @@
       {/if}
       {#if bulkResult.skipped.length > 0}
         <div class="result-group">
-          <span class="result-label skipped"
-            >{$t("songs.import.skipped", {
+          <span class="result-label skipped">
+            {$t("songs.import.skipped", {
               values: { count: bulkResult.skipped.length },
-            })}</span
-          >
+            })}
+          </span>
           <div class="result-list">
             {#each bulkResult.skipped as name (name)}
               <span class="result-item dimmed">{name}</span>
@@ -352,11 +352,11 @@
       {/if}
       {#if bulkResult.failed.length > 0}
         <div class="result-group">
-          <span class="result-label failed"
-            >{$t("songs.import.failed", {
+          <span class="result-label failed">
+            {$t("songs.import.failed", {
               values: { count: bulkResult.failed.length },
-            })}</span
-          >
+            })}
+          </span>
           <div class="result-list">
             {#each bulkResult.failed as item (item.name)}
               <span class="result-item error">{item.name}: {item.error}</span>
@@ -371,13 +371,13 @@
       {/if}
     </div>
     <div class="configure-actions">
-      <button class="btn" onclick={() => (step = "browse")}
-        >{$t("common.back")}</button
-      >
+      <button class="btn" onclick={() => (step = "browse")}>
+        {$t("common.back")}
+      </button>
       {#if bulkResult.created.length > 0}
-        <button class="btn btn-primary" onclick={onimported}
-          >{$t("common.done")}</button
-        >
+        <button class="btn btn-primary" onclick={onimported}>
+          {$t("common.done")}
+        </button>
       {:else}
         <button class="btn" onclick={oncancel}>{$t("common.close")}</button>
       {/if}

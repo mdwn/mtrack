@@ -245,8 +245,8 @@
               }}
             />
           </label>
-          <label class="param"
-            ><span class="param-label">{$t("effect.duration")}</span><input
+          <label class="param">
+            <span class="param-label">{$t("effect.duration")}</span><input
               type="text"
               class="param-input"
               placeholder="5s"
@@ -256,11 +256,11 @@
                   "duration",
                   (e.target as HTMLInputElement).value || undefined,
                 )}
-            /></label
-          >
+            />
+          </label>
         {:else if effect.effect.type === "cycle"}
-          <label class="param"
-            ><span class="param-label">{$t("effect.speed")}</span><input
+          <label class="param">
+            <span class="param-label">{$t("effect.speed")}</span><input
               type="text"
               class="param-input"
               placeholder="1.0"
@@ -270,10 +270,10 @@
                   "speed",
                   (e.target as HTMLInputElement).value || undefined,
                 )}
-            /></label
-          >
-          <label class="param"
-            ><span class="param-label">{$t("effect.duration")}</span><input
+            />
+          </label>
+          <label class="param">
+            <span class="param-label">{$t("effect.duration")}</span><input
               type="text"
               class="param-input"
               placeholder="2s"
@@ -283,10 +283,10 @@
                   "duration",
                   (e.target as HTMLInputElement).value || undefined,
                 )}
-            /></label
-          >
-          <label class="param"
-            ><span class="param-label">{$t("effect.direction")}</span>
+            />
+          </label>
+          <label class="param">
+            <span class="param-label">{$t("effect.direction")}</span>
             <select
               class="param-input"
               value={p.direction ?? ""}
@@ -297,14 +297,14 @@
                 )}
             >
               <option value="">--</option>
-              {#each words.cycle_directions as d (d)}<option value={d}
-                  >{d}</option
-                >{/each}
+              {#each words.cycle_directions as d (d)}<option value={d}>
+                  {d}
+                </option>{/each}
             </select>
           </label>
         {:else if effect.effect.type === "strobe"}
-          <label class="param"
-            ><span class="param-label">{$t("effect.frequency")}</span><input
+          <label class="param">
+            <span class="param-label">{$t("effect.frequency")}</span><input
               type="text"
               class="param-input"
               placeholder="8"
@@ -314,10 +314,10 @@
                   "frequency",
                   (e.target as HTMLInputElement).value || undefined,
                 )}
-            /></label
-          >
-          <label class="param"
-            ><span class="param-label">{$t("effect.duration")}</span><input
+            />
+          </label>
+          <label class="param">
+            <span class="param-label">{$t("effect.duration")}</span><input
               type="text"
               class="param-input"
               placeholder="4s"
@@ -327,14 +327,14 @@
                   "duration",
                   (e.target as HTMLInputElement).value || undefined,
                 )}
-            /></label
-          >
+            />
+          </label>
           <!-- No intensity or duty cycle: `EffectType::Strobe` carries only a
                frequency and a duration, so the parser accepted both and dropped
                them. -->
         {:else if effect.effect.type === "pulse"}
-          <label class="param"
-            ><span class="param-label">{$t("effect.frequency")}</span><input
+          <label class="param">
+            <span class="param-label">{$t("effect.frequency")}</span><input
               type="text"
               class="param-input"
               placeholder="4"
@@ -344,10 +344,10 @@
                   "frequency",
                   (e.target as HTMLInputElement).value || undefined,
                 )}
-            /></label
-          >
-          <label class="param"
-            ><span class="param-label">{$t("effect.intensity")}</span><input
+            />
+          </label>
+          <label class="param">
+            <span class="param-label">{$t("effect.intensity")}</span><input
               type="number"
               class="param-input"
               min="0"
@@ -358,10 +358,10 @@
                 const v = (e.target as HTMLInputElement).value;
                 updateParam("intensity", v || undefined);
               }}
-            /></label
-          >
-          <label class="param"
-            ><span class="param-label">{$t("effect.base")}</span><input
+            />
+          </label>
+          <label class="param">
+            <span class="param-label">{$t("effect.base")}</span><input
               type="number"
               class="param-input"
               min="0"
@@ -372,10 +372,10 @@
                 const v = (e.target as HTMLInputElement).value;
                 updateParam("base_level", v || undefined);
               }}
-            /></label
-          >
-          <label class="param"
-            ><span class="param-label">{$t("effect.amplitude")}</span><input
+            />
+          </label>
+          <label class="param">
+            <span class="param-label">{$t("effect.amplitude")}</span><input
               type="number"
               class="param-input"
               min="0"
@@ -386,10 +386,10 @@
                 const v = (e.target as HTMLInputElement).value;
                 updateParam("pulse_amplitude", v || undefined);
               }}
-            /></label
-          >
-          <label class="param"
-            ><span class="param-label">{$t("effect.duration")}</span><input
+            />
+          </label>
+          <label class="param">
+            <span class="param-label">{$t("effect.duration")}</span><input
               type="text"
               class="param-input"
               placeholder="500ms"
@@ -399,11 +399,11 @@
                   "duration",
                   (e.target as HTMLInputElement).value || undefined,
                 )}
-            /></label
-          >
+            />
+          </label>
         {:else if effect.effect.type === "chase"}
-          <label class="param"
-            ><span class="param-label">{$t("effect.speed")}</span><input
+          <label class="param">
+            <span class="param-label">{$t("effect.speed")}</span><input
               type="text"
               class="param-input"
               placeholder="2.0"
@@ -413,10 +413,10 @@
                   "speed",
                   (e.target as HTMLInputElement).value || undefined,
                 )}
-            /></label
-          >
-          <label class="param"
-            ><span class="param-label">{$t("effect.pattern")}</span>
+            />
+          </label>
+          <label class="param">
+            <span class="param-label">{$t("effect.pattern")}</span>
             <select
               class="param-input"
               value={p.pattern ?? ""}
@@ -427,12 +427,13 @@
                 )}
             >
               <option value="">--</option>
-              {#each words.chase_patterns as p (p)}<option value={p}>{p}</option
-                >{/each}
+              {#each words.chase_patterns as p (p)}<option value={p}>
+                  {p}
+                </option>{/each}
             </select>
           </label>
-          <label class="param"
-            ><span class="param-label">{$t("effect.duration")}</span><input
+          <label class="param">
+            <span class="param-label">{$t("effect.duration")}</span><input
               type="text"
               class="param-input"
               placeholder="1s"
@@ -442,10 +443,10 @@
                   "duration",
                   (e.target as HTMLInputElement).value || undefined,
                 )}
-            /></label
-          >
-          <label class="param"
-            ><span class="param-label">{$t("effect.direction")}</span>
+            />
+          </label>
+          <label class="param">
+            <span class="param-label">{$t("effect.direction")}</span>
             <select
               class="param-input"
               value={p.direction ?? ""}
@@ -455,15 +456,16 @@
                   (e.target as HTMLSelectElement).value || undefined,
                 )}
             >
-              <option value="">--</option
-              >{#each words.chase_directions as d (d)}<option value={d}
-                  >{d}</option
-                >{/each}
+              <option value="">
+                --
+              </option>{#each words.chase_directions as d (d)}<option value={d}>
+                  {d}
+                </option>{/each}
             </select>
           </label>
         {:else if effect.effect.type === "dimmer"}
-          <label class="param"
-            ><span class="param-label">{$t("effect.start")}</span><input
+          <label class="param">
+            <span class="param-label">{$t("effect.start")}</span><input
               type="number"
               class="param-input"
               min="0"
@@ -474,10 +476,10 @@
                 const v = (e.target as HTMLInputElement).value;
                 updateParam("start_level", v || undefined);
               }}
-            /></label
-          >
-          <label class="param"
-            ><span class="param-label">{$t("effect.end")}</span><input
+            />
+          </label>
+          <label class="param">
+            <span class="param-label">{$t("effect.end")}</span><input
               type="number"
               class="param-input"
               min="0"
@@ -488,10 +490,10 @@
                 const v = (e.target as HTMLInputElement).value;
                 updateParam("end_level", v || undefined);
               }}
-            /></label
-          >
-          <label class="param"
-            ><span class="param-label">{$t("effect.duration")}</span><input
+            />
+          </label>
+          <label class="param">
+            <span class="param-label">{$t("effect.duration")}</span><input
               type="text"
               class="param-input"
               placeholder="0.5s"
@@ -501,10 +503,10 @@
                   "duration",
                   (e.target as HTMLInputElement).value || undefined,
                 )}
-            /></label
-          >
-          <label class="param"
-            ><span class="param-label">{$t("effect.curve")}</span>
+            />
+          </label>
+          <label class="param">
+            <span class="param-label">{$t("effect.curve")}</span>
             <select
               class="param-input"
               value={p.curve ?? ""}
@@ -515,13 +517,15 @@
                 )}
             >
               <option value="">--</option>{#each words.curves as c (c)}<option
-                  value={c}>{c}</option
-                >{/each}
+                  value={c}
+                >
+                  {c}
+                </option>{/each}
             </select>
           </label>
         {:else if effect.effect.type === "move"}
-          <label class="param"
-            ><span class="param-label">{$t("effect.focus")}</span>
+          <label class="param">
+            <span class="param-label">{$t("effect.focus")}</span>
             <input
               type="text"
               class="param-input"
@@ -540,8 +544,8 @@
               <option value={name}></option>
             {/each}
           </datalist>
-          <label class="param"
-            ><span class="param-label">{$t("effect.from")}</span>
+          <label class="param">
+            <span class="param-label">{$t("effect.from")}</span>
             <input
               type="text"
               class="param-input"
@@ -555,8 +559,8 @@
                 )}
             />
           </label>
-          <label class="param"
-            ><span class="param-label">{$t("effect.pan")}</span><input
+          <label class="param">
+            <span class="param-label">{$t("effect.pan")}</span><input
               type="text"
               class="param-input"
               placeholder="45deg"
@@ -566,10 +570,10 @@
                   "pan",
                   (e.target as HTMLInputElement).value || undefined,
                 )}
-            /></label
-          >
-          <label class="param"
-            ><span class="param-label">{$t("effect.tilt")}</span><input
+            />
+          </label>
+          <label class="param">
+            <span class="param-label">{$t("effect.tilt")}</span><input
               type="text"
               class="param-input"
               placeholder="-20deg"
@@ -579,10 +583,10 @@
                   "tilt",
                   (e.target as HTMLInputElement).value || undefined,
                 )}
-            /></label
-          >
-          <label class="param"
-            ><span class="param-label">{$t("effect.fromPan")}</span><input
+            />
+          </label>
+          <label class="param">
+            <span class="param-label">{$t("effect.fromPan")}</span><input
               type="text"
               class="param-input"
               placeholder="0deg"
@@ -592,10 +596,10 @@
                   "from_pan",
                   (e.target as HTMLInputElement).value || undefined,
                 )}
-            /></label
-          >
-          <label class="param"
-            ><span class="param-label">{$t("effect.fromTilt")}</span><input
+            />
+          </label>
+          <label class="param">
+            <span class="param-label">{$t("effect.fromTilt")}</span><input
               type="text"
               class="param-input"
               placeholder="0deg"
@@ -605,10 +609,10 @@
                   "from_tilt",
                   (e.target as HTMLInputElement).value || undefined,
                 )}
-            /></label
-          >
-          <label class="param"
-            ><span class="param-label">{$t("effect.easing")}</span>
+            />
+          </label>
+          <label class="param">
+            <span class="param-label">{$t("effect.easing")}</span>
             <select
               class="param-input"
               value={p.easing ?? ""}
@@ -619,12 +623,14 @@
                 )}
             >
               <option value="">--</option>{#each words.easings as z (z)}<option
-                  value={z}>{z}</option
-                >{/each}
+                  value={z}
+                >
+                  {z}
+                </option>{/each}
             </select>
           </label>
-          <label class="param"
-            ><span class="param-label">{$t("effect.duration")}</span><input
+          <label class="param">
+            <span class="param-label">{$t("effect.duration")}</span><input
               type="text"
               class="param-input"
               placeholder="2s"
@@ -634,12 +640,12 @@
                   "duration",
                   (e.target as HTMLInputElement).value || undefined,
                 )}
-            /></label
-          >
+            />
+          </label>
           <div class="param-hint">{$t("effect.focusOrAngles")}</div>
         {:else if effect.effect.type === "rainbow"}
-          <label class="param"
-            ><span class="param-label">{$t("effect.speed")}</span><input
+          <label class="param">
+            <span class="param-label">{$t("effect.speed")}</span><input
               type="text"
               class="param-input"
               placeholder="2.0"
@@ -649,10 +655,10 @@
                   "speed",
                   (e.target as HTMLInputElement).value || undefined,
                 )}
-            /></label
-          >
-          <label class="param"
-            ><span class="param-label">{$t("effect.saturation")}</span><input
+            />
+          </label>
+          <label class="param">
+            <span class="param-label">{$t("effect.saturation")}</span><input
               type="number"
               class="param-input"
               min="0"
@@ -663,10 +669,10 @@
                 const v = (e.target as HTMLInputElement).value;
                 updateParam("saturation", v || undefined);
               }}
-            /></label
-          >
-          <label class="param"
-            ><span class="param-label">{$t("effect.brightness")}</span><input
+            />
+          </label>
+          <label class="param">
+            <span class="param-label">{$t("effect.brightness")}</span><input
               type="number"
               class="param-input"
               min="0"
@@ -677,10 +683,10 @@
                 const v = (e.target as HTMLInputElement).value;
                 updateParam("brightness", v || undefined);
               }}
-            /></label
-          >
-          <label class="param"
-            ><span class="param-label">{$t("effect.duration")}</span><input
+            />
+          </label>
+          <label class="param">
+            <span class="param-label">{$t("effect.duration")}</span><input
               type="text"
               class="param-input"
               placeholder="3s"
@@ -690,13 +696,13 @@
                   "duration",
                   (e.target as HTMLInputElement).value || undefined,
                 )}
-            /></label
-          >
+            />
+          </label>
         {/if}
 
         <!-- Layer & blend mode -->
-        <label class="param"
-          ><span class="param-label">{$t("effect.layer")}</span>
+        <label class="param">
+          <span class="param-label">{$t("effect.layer")}</span>
           <select
             class="param-input"
             value={p.layer ?? ""}
@@ -707,12 +713,14 @@
               )}
           >
             <option value="">--</option>{#each layerOptions as l (l)}<option
-                value={l}>{l}</option
-              >{/each}
+                value={l}
+              >
+                {l}
+              </option>{/each}
           </select>
         </label>
-        <label class="param"
-          ><span class="param-label">{$t("effect.blend")}</span>
+        <label class="param">
+          <span class="param-label">{$t("effect.blend")}</span>
           <select
             class="param-input"
             value={p.blend_mode ?? ""}
@@ -722,15 +730,17 @@
                 (e.target as HTMLSelectElement).value || undefined,
               )}
           >
-            <option value="">--</option
-            >{#each words.blend_modes as b (b)}<option value={b}>{b}</option
-              >{/each}
+            <option value="">
+              --
+            </option>{#each words.blend_modes as b (b)}<option value={b}>
+                {b}
+              </option>{/each}
           </select>
         </label>
 
         <!-- Timing -->
-        <label class="param"
-          ><span class="param-label">{$t("effect.up")}</span><input
+        <label class="param">
+          <span class="param-label">{$t("effect.up")}</span><input
             type="text"
             class="param-input"
             placeholder="fade in"
@@ -740,10 +750,10 @@
                 "up_time",
                 (e.target as HTMLInputElement).value || undefined,
               )}
-          /></label
-        >
-        <label class="param"
-          ><span class="param-label">{$t("effect.hold")}</span><input
+          />
+        </label>
+        <label class="param">
+          <span class="param-label">{$t("effect.hold")}</span><input
             type="text"
             class="param-input"
             placeholder="hold"
@@ -753,10 +763,10 @@
                 "hold_time",
                 (e.target as HTMLInputElement).value || undefined,
               )}
-          /></label
-        >
-        <label class="param"
-          ><span class="param-label">{$t("effect.down")}</span><input
+          />
+        </label>
+        <label class="param">
+          <span class="param-label">{$t("effect.down")}</span><input
             type="text"
             class="param-input"
             placeholder="fade out"
@@ -766,8 +776,8 @@
                 "down_time",
                 (e.target as HTMLInputElement).value || undefined,
               )}
-          /></label
-        >
+          />
+        </label>
       </div>
     </div>
   {/if}

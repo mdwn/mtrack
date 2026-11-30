@@ -28,7 +28,7 @@ use prost::Message;
 use sha2::{Digest, Sha256};
 use tonic::Status;
 
-use crate::config::{self, ambient::PlaylistAmbient, AutoPlayConfig, EntryFades, FadeConfig};
+use crate::config::{self, AutoPlayConfig, EntryFades, FadeConfig, ambient::PlaylistAmbient};
 use crate::proto::player::v1::{
     AmbientSetting, AutoPlay, EntrySettings, Fade, PaletteOverrides, SavePlaylistRequest,
     TrackNames,

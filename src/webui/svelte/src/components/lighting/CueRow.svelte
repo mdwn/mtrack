@@ -167,9 +167,9 @@
       <div class="section">
         <div class="section-header">
           <span class="section-label">{$t("cue.effects")}</span>
-          <button class="btn btn-sm" onclick={addEffect}
-            >{$t("cue.addEffect")}</button
-          >
+          <button class="btn btn-sm" onclick={addEffect}>
+            {$t("cue.addEffect")}
+          </button>
         </div>
         {#each cue.effects as eff, i (i)}
           <EffectForm
@@ -185,9 +185,9 @@
       <div class="section">
         <div class="section-header">
           <span class="section-label">{$t("cue.commands")}</span>
-          <button class="btn btn-sm" onclick={addCommand}
-            >{$t("cue.addCommand")}</button
-          >
+          <button class="btn btn-sm" onclick={addCommand}>
+            {$t("cue.addCommand")}
+          </button>
         </div>
         {#each cue.commands as cmd, i (i)}
           <LayerCommandForm
@@ -203,9 +203,9 @@
         <div class="section">
           <div class="section-header">
             <span class="section-label">{$t("cue.sequences")}</span>
-            <button class="btn btn-sm" onclick={addSequenceRef}
-              >{$t("cue.addSequence")}</button
-            >
+            <button class="btn btn-sm" onclick={addSequenceRef}>
+              {$t("cue.addSequence")}
+            </button>
           </div>
           {#each cue.sequences as seqRef, i (i)}
             <SequenceRefForm

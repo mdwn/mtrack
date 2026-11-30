@@ -17,11 +17,11 @@
 //! test that was the REST route's. The answers are read back as the JSON the
 //! routes sent ([`super::json`]), so the assertions are the routes' own.
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tonic::{Code, Request, Status};
 
 use super::types::{brick, par, synthetic_gdtf_bytes};
-use super::{json as read, Project};
+use super::{Project, json as read};
 use crate::lighting;
 use crate::proto::player::v1::{self as proto, lighting_service_server::LightingService};
 
@@ -518,9 +518,11 @@ async fn a_light_venue_that_gains_a_mode_moves_to_venue() {
     let path = dir.join("rig.venue");
     assert!(path.exists());
     assert!(!dir.join("rig.light").exists());
-    assert!(std::fs::read_to_string(&path)
-        .unwrap()
-        .contains("fixture \"B1\" Brick mode \"8: RGBS\" @ 1:1"));
+    assert!(
+        std::fs::read_to_string(&path)
+            .unwrap()
+            .contains("fixture \"B1\" Brick mode \"8: RGBS\" @ 1:1")
+    );
 }
 
 #[tokio::test]
@@ -800,9 +802,11 @@ async fn a_stale_revision_is_aborted_and_the_current_one_saves() {
 
     // The current revision is accepted.
     put_house(&p, Some(&v2), 7.0).await.unwrap();
-    assert!(std::fs::read_to_string(d.join("house.venue"))
-        .unwrap()
-        .contains("position (7, 2, 3)"));
+    assert!(
+        std::fs::read_to_string(d.join("house.venue"))
+            .unwrap()
+            .contains("position (7, 2, 3)")
+    );
 }
 
 #[tokio::test]
@@ -811,9 +815,11 @@ async fn an_empty_expected_revision_is_not_checked() {
     let d = p.make_dir(REL);
     std::fs::write(d.join("house.venue"), HOUSE).unwrap();
     put_house(&p, Some(""), 3.0).await.unwrap();
-    assert!(std::fs::read_to_string(d.join("house.venue"))
-        .unwrap()
-        .contains("position (3, 2, 3)"));
+    assert!(
+        std::fs::read_to_string(d.join("house.venue"))
+            .unwrap()
+            .contains("position (3, 2, 3)")
+    );
 }
 
 #[tokio::test]
@@ -1238,12 +1244,13 @@ async fn the_scene_of_a_venue_comes_from_its_files_with_each_fixture_s_rig() {
     let rig_a = fixtures["A"]["rig"].as_str().expect("a rig for A");
     let rig_b = fixtures["B"]["rig"].as_str().expect("a rig for B");
     assert_ne!(rig_a, rig_b);
-    assert!(p
-        .dir
-        .path()
-        .join("lighting/.cache/assets")
-        .join(rig_a)
-        .is_file());
+    assert!(
+        p.dir
+            .path()
+            .join("lighting/.cache/assets")
+            .join(rig_a)
+            .is_file()
+    );
     // A mode that does not load is drawn generically, not dropped.
     assert!(fixtures["Odd"]["rig"].is_null(), "{parsed}");
 

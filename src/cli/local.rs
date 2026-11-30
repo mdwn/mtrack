@@ -52,7 +52,7 @@ fn resolve_thread_priority(env_value: Option<&str>) -> u8 {
 /// Default is 70 when MTRACK_THREAD_PRIORITY is unset; set to 0-99 to override.
 /// Fails silently if lacking permission. Use high values with care; they can starve other threads.
 fn apply_thread_priority() {
-    use thread_priority::{set_current_thread_priority, ThreadPriority, ThreadPriorityValue};
+    use thread_priority::{ThreadPriority, ThreadPriorityValue, set_current_thread_priority};
 
     let value = resolve_thread_priority(std::env::var("MTRACK_THREAD_PRIORITY").ok().as_deref());
     let priority = ThreadPriorityValue::try_from(value).unwrap();
@@ -815,7 +815,7 @@ pub fn import_mvr(
     fixture_types_dir: Option<String>,
     venues_dir: Option<String>,
 ) -> Result<(), Box<dyn Error>> {
-    use crate::lighting::import::{import_mvr, inspect_mvr, MvrImportOptions, MvrPlan};
+    use crate::lighting::import::{MvrImportOptions, MvrPlan, import_mvr, inspect_mvr};
 
     let (project, dirs) = project_lighting(project, fixture_types_dir, venues_dir)?;
     let options = MvrImportOptions {
@@ -990,7 +990,7 @@ pub fn export_mvr(
     fixture_types_dir: Option<String>,
     venues_dir: Option<String>,
 ) -> Result<(), Box<dyn Error>> {
-    use crate::lighting::export::{export_mvr, MvrExportOptions};
+    use crate::lighting::export::{MvrExportOptions, export_mvr};
 
     let (project, dirs) = project_lighting(project, fixture_types_dir, venues_dir)?;
     let options = MvrExportOptions {
@@ -1299,7 +1299,7 @@ mod tests {
 
     mod render_light_show_tests {
         use super::*;
-        use crate::lighting::render::{Header, FORMAT, UNIVERSE_BYTES};
+        use crate::lighting::render::{FORMAT, Header, UNIVERSE_BYTES};
 
         const BLUE: &str = "show \"s\" {\n  @00:00.000\n  washes: static color: \"blue\", \
                             dimmer: 100%, duration: 2s\n}\n";
@@ -1683,12 +1683,14 @@ mod tests {
             let playlist_path = tmp.path().join("playlist.yaml");
             std::fs::write(&playlist_path, "songs:\n- Cool Song\n").unwrap();
 
-            assert!(playlist(
-                tmp.path().to_str().unwrap(),
-                playlist_path.to_str().unwrap(),
-                None
-            )
-            .is_ok());
+            assert!(
+                playlist(
+                    tmp.path().to_str().unwrap(),
+                    playlist_path.to_str().unwrap(),
+                    None
+                )
+                .is_ok()
+            );
         }
 
         /// A playlist naming a song whose show draws on a configured layer
@@ -1717,12 +1719,14 @@ mod tests {
         #[test]
         fn invalid_playlist_path() {
             let tmp = tempfile::tempdir().unwrap();
-            assert!(playlist(
-                tmp.path().to_str().unwrap(),
-                "/nonexistent/playlist.yaml",
-                None
-            )
-            .is_err());
+            assert!(
+                playlist(
+                    tmp.path().to_str().unwrap(),
+                    "/nonexistent/playlist.yaml",
+                    None
+                )
+                .is_err()
+            );
         }
     }
 
@@ -1893,11 +1897,13 @@ mod tests {
             .unwrap();
 
             // Non-existent config should produce a warning but not fail
-            assert!(verify_light_show(
-                show_path.to_str().unwrap(),
-                Some("/nonexistent/mtrack.yaml")
-            )
-            .is_ok());
+            assert!(
+                verify_light_show(
+                    show_path.to_str().unwrap(),
+                    Some("/nonexistent/mtrack.yaml")
+                )
+                .is_ok()
+            );
         }
 
         #[test]
@@ -1917,11 +1923,13 @@ mod tests {
             let config_path = tmp.path().join("mtrack.yaml");
             std::fs::write(&config_path, "songs: songs\naudio:\n  device: mock\n").unwrap();
 
-            assert!(verify_light_show(
-                show_path.to_str().unwrap(),
-                Some(config_path.to_str().unwrap())
-            )
-            .is_ok());
+            assert!(
+                verify_light_show(
+                    show_path.to_str().unwrap(),
+                    Some(config_path.to_str().unwrap())
+                )
+                .is_ok()
+            );
         }
 
         #[test]
@@ -1965,11 +1973,13 @@ show "show2" {
             )
             .unwrap();
 
-            assert!(verify_light_show(
-                show_path.to_str().unwrap(),
-                Some(config_path.to_str().unwrap())
-            )
-            .is_ok());
+            assert!(
+                verify_light_show(
+                    show_path.to_str().unwrap(),
+                    Some(config_path.to_str().unwrap())
+                )
+                .is_ok()
+            );
         }
 
         #[test]
@@ -2035,11 +2045,13 @@ dmx:
             std::fs::write(&config_path, "{{invalid yaml!!").unwrap();
 
             // Should produce a warning about parsing, but not crash
-            assert!(verify_light_show(
-                show_path.to_str().unwrap(),
-                Some(config_path.to_str().unwrap()),
-            )
-            .is_ok());
+            assert!(
+                verify_light_show(
+                    show_path.to_str().unwrap(),
+                    Some(config_path.to_str().unwrap()),
+                )
+                .is_ok()
+            );
         }
 
         #[test]
@@ -2125,12 +2137,14 @@ dmx:
             )
             .unwrap();
             // Provide a specific check
-            assert!(verify(
-                config_path.to_str().unwrap(),
-                Some(vec![verify::Check::TrackMappings]),
-                None
-            )
-            .is_ok());
+            assert!(
+                verify(
+                    config_path.to_str().unwrap(),
+                    Some(vec![verify::Check::TrackMappings]),
+                    None
+                )
+                .is_ok()
+            );
         }
 
         #[test]
@@ -2182,12 +2196,14 @@ profiles:
             )
             .unwrap();
             // Verify with hostname filter matching one profile
-            assert!(verify(
-                config_path.to_str().unwrap(),
-                None,
-                Some("pi-a".to_string())
-            )
-            .is_ok());
+            assert!(
+                verify(
+                    config_path.to_str().unwrap(),
+                    None,
+                    Some("pi-a".to_string())
+                )
+                .is_ok()
+            );
         }
 
         #[test]
@@ -2253,12 +2269,14 @@ profiles:
             )
             .unwrap();
             // Hostname that doesn't match any profile
-            assert!(verify(
-                config_path.to_str().unwrap(),
-                None,
-                Some("nonexistent-host".to_string())
-            )
-            .is_ok());
+            assert!(
+                verify(
+                    config_path.to_str().unwrap(),
+                    None,
+                    Some("nonexistent-host".to_string())
+                )
+                .is_ok()
+            );
         }
 
         #[test]

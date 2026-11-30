@@ -39,27 +39,30 @@
 </script>
 
 {#if $testOutput}
-  <span
-    >{$t("nav.testOutput", {
+  <span>
+    {$t("nav.testOutput", {
       values: {
         universe: $testOutput.universe,
         from: $testOutput.address,
         to: $testOutput.address + Math.max(1, $testOutput.footprint) - 1,
         fixture: $testOutput.fixture_type,
       },
-    })}</span
-  >
+    })}
+  </span>
   <a
     class="test-output__open"
     href={`#/lighting/fixtures/${encodeURIComponent($testOutput.fixture_type)}`}
-    >{$t("nav.testOutputOpen")}</a
   >
+    {$t("nav.testOutputOpen")}
+  </a>
   <button
     class="btn btn-sm"
     type="button"
     data-testid={stopTestId}
-    onclick={stopTest}>{$t("nav.testOutputStop")}</button
+    onclick={stopTest}
   >
+    {$t("nav.testOutputStop")}
+  </button>
 {/if}
 
 <style>

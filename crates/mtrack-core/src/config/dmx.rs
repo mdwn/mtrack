@@ -148,10 +148,10 @@ impl Dmx {
             errors.push(format!("dmx lighting {e}"));
         }
 
-        if let Some(modifier) = self.dim_speed_modifier {
-            if modifier <= 0.0 {
-                errors.push("dmx dim_speed_modifier must be greater than 0".to_string());
-            }
+        if let Some(modifier) = self.dim_speed_modifier
+            && modifier <= 0.0
+        {
+            errors.push("dmx dim_speed_modifier must be greater than 0".to_string());
         }
         errors.extend(super::playback_delay_problem("dmx", &self.playback_delay));
         for (i, universe) in self.universes.iter().enumerate() {

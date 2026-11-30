@@ -24,23 +24,23 @@ use super::effect_parse::parse_effect_definition;
 use super::error::{analyze_parsing_failure, describe_pest_error};
 use super::grammar::{LightingParser, Rule};
 use super::include::{
-    add_included, Include, IncludeReader, IncludingFile, Sources, SECOND_PALETTE,
+    Include, IncludeReader, IncludingFile, SECOND_PALETTE, Sources, add_included,
 };
 use super::palette::{self, Palette};
-use super::sequences::{line_at, param_refs, SequenceLibrary};
+use super::sequences::{SequenceLibrary, line_at, param_refs};
 use super::tempo_parse::parse_tempo_definition;
 use super::types::{
     Cue, LayerCommand, LayerCommandParam, LayerCommandType, LightShow, LightShows, ParseContext,
-    Sequence, SequenceCall, SequenceLoop, SEQUENCE_LOOPS,
+    SEQUENCE_LOOPS, Sequence, SequenceCall, SequenceLoop,
 };
 use super::utils::{
     items, parse_duration_string, parse_layer_in, parse_measure_time, parse_percentage_to_f64,
     parse_time_string, unknown_layer, unquote,
 };
 use crate::lighting::effects::LayerSet;
-use crate::tempo::{snap_beats, DEFAULT_BPM};
-use pest::iterators::Pair;
+use crate::tempo::{DEFAULT_BPM, snap_beats};
 use pest::Parser;
+use pest::iterators::Pair;
 
 /// What `parse_cue` makes of one cue: what it puts on the timeline of
 /// itself, and the sequences it references, placed by [`CueBlock::place`]
@@ -536,21 +536,21 @@ impl SequenceDefinition {
             // effect. A score-numbered sequence whose first cue is a bar or
             // more past its own @1/1 would rest that long before sounding:
             // almost always a score position copied from the show.
-            if let (Some(tm), Some(first)) = (tempo_map, written_times.iter().min().copied()) {
-                if self.block.all_measured() {
-                    let (measure, _) = tm.time_to_measure_beat(first);
-                    if measure >= 2 {
-                        return Err(format!(
-                            "Sequence '{}': its first cue is at {}, {} bars after its own @1/1. \
+            if let (Some(tm), Some(first)) = (tempo_map, written_times.iter().min().copied())
+                && self.block.all_measured()
+            {
+                let (measure, _) = tm.time_to_measure_beat(first);
+                if measure >= 2 {
+                    return Err(format!(
+                        "Sequence '{}': its first cue is at {}, {} bars after its own @1/1. \
                              A sequence's cues count from its own @1/1, the moment it is used: \
                              number them from @1/1, or declare a length: if the sequence is \
                              meant to rest first.",
-                            self.name,
-                            tm.position_label(first),
-                            measure - 1
-                        )
-                        .into());
-                    }
+                        self.name,
+                        tm.position_label(first),
+                        measure - 1
+                    )
+                    .into());
                 }
             }
             return Ok(None);

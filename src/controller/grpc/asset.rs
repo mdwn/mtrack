@@ -18,11 +18,11 @@
 
 use std::{io::Write, path::PathBuf, sync::Arc};
 
-use flate2::{write::GzEncoder, Compression};
-use futures_util::{stream::BoxStream, StreamExt};
+use flate2::{Compression, write::GzEncoder};
+use futures_util::{StreamExt, stream::BoxStream};
 use tonic::Status;
 
-use crate::lighting::asset_store::{read_asset, AssetError};
+use crate::lighting::asset_store::{AssetError, read_asset};
 use crate::proto::player::v1::AssetChunk;
 
 /// The most data one chunk carries. Small enough that a chunk fits a

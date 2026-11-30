@@ -405,7 +405,7 @@ mod tests {
                 let left = deadline.saturating_duration_since(std::time::Instant::now());
                 match found.recv_timeout(left) {
                     Ok(mdns_sd::ServiceEvent::ServiceResolved(r)) if r.fullname == fullname => {
-                        break r
+                        break r;
                     }
                     Ok(_) => {}
                     Err(e) => panic!("the advert was not found: {e}"),

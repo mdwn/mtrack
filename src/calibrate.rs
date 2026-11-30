@@ -27,8 +27,8 @@ pub use stream::{build_capture_stream, resolve_stream_params};
 pub use crate::device_info::{ChannelCalibration, NoiseFloorStats};
 use std::error::Error;
 use std::io::{self, BufRead};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::audio::format::SampleFormat;
 use cpal::traits::{DeviceTrait, StreamTrait};
@@ -212,7 +212,9 @@ pub fn run(config: CalibrationConfig) -> Result<(), Box<dyn Error>> {
     }
 
     if calibrations.is_empty() {
-        eprintln!("\nNo hits detected on any channel. Make sure your pads are connected and producing signal.");
+        eprintln!(
+            "\nNo hits detected on any channel. Make sure your pads are connected and producing signal."
+        );
         return Ok(());
     }
 

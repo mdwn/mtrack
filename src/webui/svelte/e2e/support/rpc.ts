@@ -141,8 +141,7 @@ export class RpcMock {
   unary(
     method: string,
     answer:
-      | Record<string, unknown>
-      | ((request: unknown) => Record<string, unknown>),
+      Record<string, unknown> | ((request: unknown) => Record<string, unknown>),
   ): void;
   unary(method: MethodRef, answer: unknown): void {
     const desc = resolve(method);

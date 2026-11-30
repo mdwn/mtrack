@@ -145,7 +145,13 @@ jobs:
       - uses: taiki-e/install-action@v2
         if: env.SOURCE_BUILD == 'true'
         with:
-          tool: cargo-deb,wasm-pack@0.15.1,wasm-bindgen@0.2.122
+          tool: cargo-deb,wasm-pack@0.15.1
+      # Not through install-action, which takes the glibc build: that needs a
+      # newer glibc than this runner has. The static one runs here.
+      - name: Install wasm-bindgen (source builds only)
+        if: env.SOURCE_BUILD == 'true'
+        working-directory: mtrack
+        run: ./scripts/install-wasm-bindgen.sh
       - name: Install wasm-opt (source builds only)
         if: env.SOURCE_BUILD == 'true'
         run: ./mtrack/scripts/install-binaryen.sh

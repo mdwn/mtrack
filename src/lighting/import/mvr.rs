@@ -60,14 +60,14 @@ use std::error::Error;
 use std::path::{Path, PathBuf};
 
 use super::{
-    create_dir, place_in_library, record_to_write, LibraryCopies, LibraryEntry, RecordWrite,
+    LibraryCopies, LibraryEntry, RecordWrite, create_dir, place_in_library, record_to_write,
 };
 use crate::lighting::gdtf;
 use crate::lighting::library::library_file;
 use crate::lighting::mvr::{self, MvrFixture, Scene};
 use crate::lighting::parser::parse_venues;
-use crate::lighting::types::{fmt_vec3, Fixture, Vec3, Venue, VenueSource};
-use crate::lighting::venue_patch::{patch_venue_with, PatchNotes};
+use crate::lighting::types::{Fixture, Vec3, Venue, VenueSource, fmt_vec3};
+use crate::lighting::venue_patch::{PatchNotes, patch_venue_with};
 
 impl MvrKeep {
     fn keeps(&self, fixture: &str, field: &str) -> bool {
@@ -553,10 +553,10 @@ fn plan(
                 item.file_name, placed.name
             ));
         }
-        if let Some(notes) = entry_warnings.remove(entry) {
-            if !notes.is_empty() {
-                distillation_warnings.insert(placed.name.clone(), notes);
-            }
+        if let Some(notes) = entry_warnings.remove(entry)
+            && !notes.is_empty()
+        {
+            distillation_warnings.insert(placed.name.clone(), notes);
         }
         type_names.insert(entry.clone(), placed.name.clone());
         fixture_types.push(PlannedFixtureType {
@@ -1163,28 +1163,28 @@ fn describe_change(
     modes: Option<&ModeFacts>,
 ) -> String {
     let mut changes = Vec::new();
-    if let Some(fixture_type) = &planned.fixture_type {
-        if fixture_type != theirs.fixture_type() {
-            changes.push(format!("type {} → {fixture_type}", theirs.fixture_type()));
-        }
+    if let Some(fixture_type) = &planned.fixture_type
+        && fixture_type != theirs.fixture_type()
+    {
+        changes.push(format!("type {} → {fixture_type}", theirs.fixture_type()));
     }
-    if let Some(modes) = modes {
-        if modes.mine.as_deref() != Some(modes.mvr.as_str()) {
-            changes.push(format!(
-                "mode {} → \"{}\"",
-                mode_text(modes.mine.as_deref()),
-                modes.mvr
-            ));
-        }
+    if let Some(modes) = modes
+        && modes.mine.as_deref() != Some(modes.mvr.as_str())
+    {
+        changes.push(format!(
+            "mode {} → \"{}\"",
+            mode_text(modes.mine.as_deref()),
+            modes.mvr
+        ));
     }
-    if let Some((universe, address)) = planned.patch {
-        if (universe, address) != (theirs.universe(), theirs.start_channel()) {
-            changes.push(format!(
-                "patch {}:{} → {universe}:{address}",
-                theirs.universe(),
-                theirs.start_channel()
-            ));
-        }
+    if let Some((universe, address)) = planned.patch
+        && (universe, address) != (theirs.universe(), theirs.start_channel())
+    {
+        changes.push(format!(
+            "patch {}:{} → {universe}:{address}",
+            theirs.universe(),
+            theirs.start_channel()
+        ));
     }
     match (theirs.position(), planned.position) {
         (Some(a), Some(b)) if !close(&a, &b) => {
@@ -1235,42 +1235,39 @@ fn hand_edits(
     let mut edits = Vec::new();
     // Treated the way the patch is: a mode the venue's owner changed is
     // listed, and kept only when asked.
-    if let Some(modes) = modes {
-        if modes.mine.as_deref() != Some(modes.mvr.as_str())
-            && (prior.is_none() || modes.prior != modes.mine)
-        {
-            edits.push(HandEdit {
-                field: "mode".to_string(),
-                mine: mode_text(modes.mine.as_deref()),
-                mvr: mode_text(Some(&modes.mvr)),
-            });
-        }
+    if let Some(modes) = modes
+        && modes.mine.as_deref() != Some(modes.mvr.as_str())
+        && (prior.is_none() || modes.prior != modes.mine)
+    {
+        edits.push(HandEdit {
+            field: "mode".to_string(),
+            mine: mode_text(modes.mine.as_deref()),
+            mvr: mode_text(Some(&modes.mvr)),
+        });
     }
-    if let (Some(mine), Some(mvr)) = (theirs.position(), planned.position) {
-        if !close(&mine, &mvr)
-            && prior
-                .and_then(|p| p.position)
-                .is_none_or(|previous| !close(&mine, &previous))
-        {
-            edits.push(HandEdit {
-                field: "position".to_string(),
-                mine: fmt_vec3(&mine),
-                mvr: fmt_vec3(&mvr),
-            });
-        }
+    if let (Some(mine), Some(mvr)) = (theirs.position(), planned.position)
+        && !close(&mine, &mvr)
+        && prior
+            .and_then(|p| p.position)
+            .is_none_or(|previous| !close(&mine, &previous))
+    {
+        edits.push(HandEdit {
+            field: "position".to_string(),
+            mine: fmt_vec3(&mine),
+            mvr: fmt_vec3(&mvr),
+        });
     }
-    if let (Some(mine), Some(mvr)) = (theirs.rotation(), planned.rotation) {
-        if !close(&mine, &mvr)
-            && prior
-                .and_then(|p| p.rotation)
-                .is_none_or(|previous| !close(&mine, &previous))
-        {
-            edits.push(HandEdit {
-                field: "rotation".to_string(),
-                mine: fmt_vec3(&mine),
-                mvr: fmt_vec3(&mvr),
-            });
-        }
+    if let (Some(mine), Some(mvr)) = (theirs.rotation(), planned.rotation)
+        && !close(&mine, &mvr)
+        && prior
+            .and_then(|p| p.rotation)
+            .is_none_or(|previous| !close(&mine, &previous))
+    {
+        edits.push(HandEdit {
+            field: "rotation".to_string(),
+            mine: fmt_vec3(&mine),
+            mvr: fmt_vec3(&mvr),
+        });
     }
     if let Some(mvr) = planned.patch {
         let mine = (theirs.universe(), theirs.start_channel());
@@ -1286,14 +1283,14 @@ fn hand_edits(
             });
         }
     }
-    if let Some(mvr) = &planned.fixture_type {
-        if mvr != theirs.fixture_type() {
-            edits.push(HandEdit {
-                field: "type".to_string(),
-                mine: theirs.fixture_type().to_string(),
-                mvr: mvr.clone(),
-            });
-        }
+    if let Some(mvr) = &planned.fixture_type
+        && mvr != theirs.fixture_type()
+    {
+        edits.push(HandEdit {
+            field: "type".to_string(),
+            mine: theirs.fixture_type().to_string(),
+            mvr: mvr.clone(),
+        });
     }
     edits
 }
@@ -1504,7 +1501,7 @@ fn render_venue(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::lighting::gdtf::{build_zip, SYNTHETIC_DESCRIPTION};
+    use crate::lighting::gdtf::{SYNTHETIC_DESCRIPTION, build_zip};
     use crate::lighting::mvr::SYNTHETIC_SCENE;
 
     fn gdtf_bytes() -> Vec<u8> {
@@ -1633,9 +1630,11 @@ mod tests {
             .expect("venue loaded");
         assert_eq!(venue.fixtures().len(), 2);
         assert_eq!(venue.focus_points().len(), 1);
-        assert!(system
-            .gdtf_types_iter()
-            .any(|(name, _)| name == "Synth Brick"));
+        assert!(
+            system
+                .gdtf_types_iter()
+                .any(|(name, _)| name == "Synth Brick")
+        );
         system
             .get_current_venue_fixtures()
             .expect("every fixture resolves in its own mode");
@@ -1751,10 +1750,12 @@ mod tests {
         let plan = &report.plan;
         assert!(plan.merge);
         assert!(plan.fixture_types[0].existing, "the .fixture is reused");
-        assert!(report
-            .written
-            .iter()
-            .any(|i| i == "lighting/library/kellys.mvr"));
+        assert!(
+            report
+                .written
+                .iter()
+                .any(|i| i == "lighting/library/kellys.mvr")
+        );
         assert!(!report.written.iter().any(|w| w.ends_with(".fixture")));
 
         let brick1 = plan.fixtures.iter().find(|f| f.name == "Brick 1").unwrap();
@@ -1935,10 +1936,11 @@ mod tests {
             "the record goes with the venue"
         );
         assert!(dir.path().join("lighting/library/k.mvr").is_file());
-        assert!(dir
-            .path()
-            .join("lighting/library/Astera_PB15.gdtf")
-            .is_file());
+        assert!(
+            dir.path()
+                .join("lighting/library/Astera_PB15.gdtf")
+                .is_file()
+        );
         assert_eq!(all_files(&venues), Vec::<String>::new());
     }
 
@@ -2350,9 +2352,11 @@ mod tests {
         assert_eq!(focus.overwrites.len(), 1, "{focus:?}");
         assert_eq!(focus.overwrites[0].mine, "(0.4, 9.8, 1.4)");
         // Planning wrote nothing.
-        assert!(std::fs::read_to_string(&path)
-            .unwrap()
-            .contains("position (-1.5, 7, 4.2)"));
+        assert!(
+            std::fs::read_to_string(&path)
+                .unwrap()
+                .contains("position (-1.5, 7, 4.2)")
+        );
 
         // Without a keep list the MVR's values win.
         import_mvr_bytes(&unchanged_mvr(), "kellys.mvr", &options(), dir.path()).unwrap();
@@ -2436,11 +2440,13 @@ mod tests {
             "{:?}",
             plan.fixtures[0]
         );
-        assert!(plan.fixtures[0]
-            .change
-            .as_deref()
-            .unwrap()
-            .contains("patch"));
+        assert!(
+            plan.fixtures[0]
+                .change
+                .as_deref()
+                .unwrap()
+                .contains("patch")
+        );
     }
 
     /// A brick patched in `mode` rather than "8: RGBS".
@@ -2625,11 +2631,13 @@ mod tests {
         assert_eq!(plan.venue_name, "synthetic");
         assert_eq!(plan.fixtures.len(), 2);
         assert!(plan.fixtures[0].todo.is_none());
-        assert!(plan.fixtures[1]
-            .todo
-            .as_deref()
-            .unwrap()
-            .contains("not embedded"));
+        assert!(
+            plan.fixtures[1]
+                .todo
+                .as_deref()
+                .unwrap()
+                .contains("not embedded")
+        );
         assert!(
             plan.warnings.iter().any(|w| w.contains("2 DMX breaks")),
             "{:?}",
@@ -2677,10 +2685,12 @@ mod tests {
         assert_eq!(plan.venue_file, "lighting/venues/tour/2024.venue");
         let report = import_mvr_bytes(&revised(), "kellys.mvr", &options(), dir.path()).unwrap();
 
-        assert!(report
-            .written
-            .iter()
-            .any(|i| i == "lighting/venues/tour/2024.venue"));
+        assert!(
+            report
+                .written
+                .iter()
+                .any(|i| i == "lighting/venues/tour/2024.venue")
+        );
         assert_eq!(venue_files(dir.path()), ["tour/2024.venue"]);
         let text = std::fs::read_to_string(venues.join("tour/2024.venue")).unwrap();
         assert!(text.contains("@ 1:2"), "{text}");

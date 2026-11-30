@@ -36,9 +36,9 @@ impl<'a> ChannelBufRef<'a> {
     }
 }
 
-unsafe impl<'a> Adapter<'a, f32> for ChannelBufRef<'a> {
+unsafe impl Adapter<f32> for ChannelBufRef<'_> {
     unsafe fn read_sample_unchecked(&self, channel: usize, frame: usize) -> f32 {
-        *self.buf.get_unchecked(channel).get_unchecked(frame)
+        unsafe { *self.buf.get_unchecked(channel).get_unchecked(frame) }
     }
     fn channels(&self) -> usize {
         self.buf.len()
@@ -60,9 +60,9 @@ impl<'a> ChannelBufMut<'a> {
     }
 }
 
-unsafe impl<'a> Adapter<'a, f32> for ChannelBufMut<'a> {
+unsafe impl Adapter<f32> for ChannelBufMut<'_> {
     unsafe fn read_sample_unchecked(&self, channel: usize, frame: usize) -> f32 {
-        *self.buf.get_unchecked(channel).get_unchecked(frame)
+        unsafe { *self.buf.get_unchecked(channel).get_unchecked(frame) }
     }
     fn channels(&self) -> usize {
         self.buf.len()
@@ -72,10 +72,12 @@ unsafe impl<'a> Adapter<'a, f32> for ChannelBufMut<'a> {
     }
 }
 
-unsafe impl<'a> AdapterMut<'a, f32> for ChannelBufMut<'a> {
+unsafe impl AdapterMut<f32> for ChannelBufMut<'_> {
     unsafe fn write_sample_unchecked(&mut self, channel: usize, frame: usize, value: &f32) -> bool {
-        *self.buf.get_unchecked_mut(channel).get_unchecked_mut(frame) = *value;
-        false
+        unsafe {
+            *self.buf.get_unchecked_mut(channel).get_unchecked_mut(frame) = *value;
+            false
+        }
     }
 }
 
@@ -243,7 +245,7 @@ where
                 ResamplerType::Sinc => {
                     let sinc_params = SincInterpolationParameters {
                         sinc_len: 256,
-                        f_cutoff: 0.95,
+                        f_cutoff: Some(0.95),
                         oversampling_factor: 128,
                         interpolation: SincInterpolationType::Linear,
                         window: WindowFunction::BlackmanHarris2,
@@ -266,12 +268,15 @@ where
                     )
                 }
                 ResamplerType::Fft => Box::new(
-                    Fft::<f32>::new(
+                    // Two sub-chunks and BlackmanHarris2, as rubato 3's `Fft::new`
+                    // fixed them; its `new` now picks the sub-chunks itself.
+                    Fft::<f32>::new_custom(
                         source_format.sample_rate as usize,
                         target_format.sample_rate as usize,
                         INPUT_BLOCK_SIZE,
                         2,
                         num_channels,
+                        WindowFunction::BlackmanHarris2,
                         FixedSync::Input,
                     )
                     .map_err(|_e| {
@@ -449,8 +454,8 @@ mod tests {
 
     // ── AudioTranscoder ──────────────────────────────────────────────
 
-    use crate::audio::sample_source::memory::MemorySampleSource;
     use crate::audio::TargetFormat;
+    use crate::audio::sample_source::memory::MemorySampleSource;
     use crate::config::ResamplerType;
 
     #[test]

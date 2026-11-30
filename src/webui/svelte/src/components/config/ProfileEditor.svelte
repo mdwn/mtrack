@@ -169,11 +169,9 @@
 
 <div class="editor">
   <div class="field">
-    <label for="profile-hostname"
-      >{$t("profile.hostname")}<Tooltip
-        text={$t("tooltips.profile.hostname")}
-      /></label
-    >
+    <label for="profile-hostname">
+      {$t("profile.hostname")}<Tooltip text={$t("tooltips.profile.hostname")} />
+    </label>
     <input
       id="profile-hostname"
       class="input"
@@ -319,8 +317,9 @@
             <a
               class="btn btn-sm"
               href={`#/lighting/groups?profile=${encodeURIComponent(profileName)}`}
-              >{$t("profile.lightingSummary.edit")}</a
             >
+              {$t("profile.lightingSummary.edit")}
+            </a>
           {/if}
         </div>
       </div>

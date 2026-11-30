@@ -106,10 +106,10 @@ impl PilotConfig {
                     if *measure < 1 {
                         return Err(format!("pilot hint \"{}\": measures are 1-indexed", label));
                     }
-                    if let Some(beat) = beat {
-                        if *beat < 1 {
-                            return Err(format!("pilot hint \"{}\": beats are 1-indexed", label));
-                        }
+                    if let Some(beat) = beat
+                        && *beat < 1
+                    {
+                        return Err(format!("pilot hint \"{}\": beats are 1-indexed", label));
                     }
                 }
                 HintPosition::Time { time } => {
@@ -121,15 +121,15 @@ impl PilotConfig {
                     }
                 }
             }
-            if let Some(offset) = hint.offset {
-                if !offset.is_finite() {
-                    return Err(format!("pilot hint \"{}\": offset must be finite", label));
-                }
+            if let Some(offset) = hint.offset
+                && !offset.is_finite()
+            {
+                return Err(format!("pilot hint \"{}\": offset must be finite", label));
             }
-            if let Some(file) = &hint.file {
-                if file.trim().is_empty() {
-                    return Err(format!("pilot hint \"{}\": file must not be empty", label));
-                }
+            if let Some(file) = &hint.file
+                && file.trim().is_empty()
+            {
+                return Err(format!("pilot hint \"{}\": file must not be empty", label));
             }
         }
         Ok(())

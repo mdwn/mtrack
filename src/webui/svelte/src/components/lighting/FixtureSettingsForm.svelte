@@ -294,9 +294,9 @@
       {#if saved.strobe}
         {@const steps = saved.strobe.steps}
         <div class="settings__field">
-          <label for="ft-set-strobe"
-            >{$t("lighting.settings.strobeCurve")}</label
-          >
+          <label for="ft-set-strobe">
+            {$t("lighting.settings.strobeCurve")}
+          </label>
           <select
             id="ft-set-strobe"
             class="input"
@@ -304,28 +304,28 @@
             disabled={locked}
             data-testid="ft-set-strobe"
           >
-            <option value=""
-              >{steps > 0
+            <option value="">
+              {steps > 0
                 ? $t("lighting.settings.strobeAutoTable", {
                     values: { steps },
                   })
-                : $t("lighting.settings.strobeAutoLinear")}</option
-            >
+                : $t("lighting.settings.strobeAutoLinear")}
+            </option>
             <!-- `declared` reads the GDTF's own steps, so only a type that
                  declares some can take it. -->
             {#each rules
               .config_choices()
               .strobe_curves.filter((c) => c !== "declared" || steps > 0) as c (c)}
-              <option value={c}
-                >{$t(`lighting.settings.strobeCurves.${c}`, {
+              <option value={c}>
+                {$t(`lighting.settings.strobeCurves.${c}`, {
                   values: { steps },
-                })}</option
-              >
+                })}
+              </option>
             {/each}
           </select>
-          <span class="field-hint" data-testid="ft-set-strobe-hint"
-            >{$t("lighting.settings.strobeHint")}</span
-          >
+          <span class="field-hint" data-testid="ft-set-strobe-hint">
+            {$t("lighting.settings.strobeHint")}
+          </span>
         </div>
       {/if}
     </div>
@@ -345,8 +345,10 @@
           type="button"
           disabled={saving}
           onclick={discard}
-          data-testid="ft-set-discard">{$t("common.discard")}</button
+          data-testid="ft-set-discard"
         >
+          {$t("common.discard")}
+        </button>
       {/if}
       {#if message ?? notice}
         {@const said = (message ?? notice)!}
@@ -354,8 +356,10 @@
           class="settings__msg"
           class:settings__msg--error={!said.ok}
           role="status"
-          data-testid="ft-set-msg">{said.text}</span
+          data-testid="ft-set-msg"
         >
+          {said.text}
+        </span>
       {/if}
     </div>
   {/if}

@@ -20,8 +20,8 @@ use crate::lighting::effects::{LayerSet, NAMED_COLORS};
 use crate::lighting::parser::document::EffectKind;
 use crate::lighting::parser::edit::vocabulary;
 use crate::lighting::parser::words::{
-    effect_defaults, LayerCommandParam, CHASE_TRANSITIONS, COMMON_PARAMS, CYCLE_TRANSITIONS,
-    PER_KEYWORDS,
+    CHASE_TRANSITIONS, COMMON_PARAMS, CYCLE_TRANSITIONS, LayerCommandParam, PER_KEYWORDS,
+    effect_defaults,
 };
 
 /// The reference's prose, with a `{{name}}` slot for each table.

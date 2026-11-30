@@ -29,31 +29,28 @@ use crate::config::store::ConfigSection;
 use std::{error::Error, io, net::SocketAddr, sync::Arc};
 
 use tokio::task::JoinHandle;
-use tonic::{transport::Server, Request, Response, Status};
+use tonic::{Request, Response, Status, transport::Server};
 use tonic_health::pb::health_server::{Health, HealthServer};
-use tracing::{info, span, Level};
+use tracing::{Level, info, span};
 
 use crate::songs::SongProto;
 use crate::util::FaultKind;
 
 use crate::{
     config,
-    player::{Player, PLAY_DECLINED_KEY},
+    player::{PLAY_DECLINED_KEY, Player},
     proto::player::v1::{
-        config_service_server::ConfigServiceServer,
-        lighting_service_server::LightingServiceServer,
-        player_service_server::{PlayerService, PlayerServiceServer},
         AddProfileRequest, AmbientStatus, AudioHealth, AutoPlayStatus, CancelAutoPlayRequest,
         CancelAutoPlayResponse, Cue, DeletePlaylistRequest, DeletePlaylistResponse,
-        GetActiveEffectsRequest, GetActiveEffectsResponse, GetConfigRequest, GetConfigResponse,
-        GetCuesRequest, GetCuesResponse, GetLightingAssetRequest, GetNetworkInfoRequest,
-        GetNetworkInfoResponse, GetPlaylistRequest, GetPlaylistResponse, GetSongRequest,
-        GetSongResponse, GetTrackGainsRequest, GetTrackGainsResponse, ListLightShowsRequest,
-        ListLightShowsResponse, ListPlaylistsRequest, ListPlaylistsResponse, ListSongsRequest,
-        ListSongsResponse, LoopSectionRequest, LoopSectionResponse, NavigateToSongRequest,
-        NavigateToSongResponse, NextRequest, NextResponse, PauseRequest, PauseResponse,
-        PlayFromRequest, PlayRequest, PlayResponse, PlaySongFromRequest, PlaylistEntry,
-        PlaylistSummary, PreviousRequest, PreviousResponse, RemoveProfileRequest,
+        FILE_DESCRIPTOR_SET, GetActiveEffectsRequest, GetActiveEffectsResponse, GetConfigRequest,
+        GetConfigResponse, GetCuesRequest, GetCuesResponse, GetLightingAssetRequest,
+        GetNetworkInfoRequest, GetNetworkInfoResponse, GetPlaylistRequest, GetPlaylistResponse,
+        GetSongRequest, GetSongResponse, GetTrackGainsRequest, GetTrackGainsResponse,
+        ListLightShowsRequest, ListLightShowsResponse, ListPlaylistsRequest, ListPlaylistsResponse,
+        ListSongsRequest, ListSongsResponse, LoopSectionRequest, LoopSectionResponse,
+        NavigateToSongRequest, NavigateToSongResponse, NextRequest, NextResponse, PauseRequest,
+        PauseResponse, PlayFromRequest, PlayRequest, PlayResponse, PlaySongFromRequest,
+        PlaylistEntry, PlaylistSummary, PreviousRequest, PreviousResponse, RemoveProfileRequest,
         SavePlaylistRequest, SectionAckRequest, SectionAckResponse, SeekRequest, SeekResponse,
         SeekToSectionRequest, SetAmbientModeRequest, SetAmbientModeResponse, SetLockRequest,
         SetLockResponse, SetTrackGainRequest, SetTrackGainResponse, SetTrackMuteRequest,
@@ -63,7 +60,9 @@ use crate::{
         SwitchToPlaylistResponse, TrackGain, TrackNames, UpdateAudioRequest, UpdateConfigResponse,
         UpdateControllersRequest, UpdateDmxRequest, UpdateMidiRequest, UpdateProfileRequest,
         UpdateSongSettingsRequest, WatchRequest, WatchStageRequest, WatchStatusRequest,
-        FILE_DESCRIPTOR_SET,
+        config_service_server::ConfigServiceServer,
+        lighting_service_server::LightingServiceServer,
+        player_service_server::{PlayerService, PlayerServiceServer},
     },
 };
 
@@ -1408,12 +1407,12 @@ mod test {
 
     use crate::{
         config,
-        controller::{grpc::Driver, Driver as _},
+        controller::{Driver as _, grpc::Driver},
         playlist,
         proto::player::v1::{
-            player_service_client::PlayerServiceClient, GetPlaylistRequest, ListPlaylistsRequest,
-            LoopSectionRequest, NextRequest, PlayRequest, PreviousRequest, StatusRequest,
-            StopRequest, StopSectionLoopRequest, SwitchToPlaylistRequest,
+            GetPlaylistRequest, ListPlaylistsRequest, LoopSectionRequest, NextRequest, PlayRequest,
+            PreviousRequest, StatusRequest, StopRequest, StopSectionLoopRequest,
+            SwitchToPlaylistRequest, player_service_client::PlayerServiceClient,
         },
         songs,
         testutil::eventually,
@@ -2289,7 +2288,7 @@ mod test {
     /// The config as written and its checksum: the checksum a save presents.
     #[tokio::test(flavor = "multi_thread")]
     async fn get_config_answers_the_yaml_and_its_checksum() -> Result<(), Box<dyn Error>> {
-        use crate::proto::player::v1::{player_service_server::PlayerService, GetConfigRequest};
+        use crate::proto::player::v1::{GetConfigRequest, player_service_server::PlayerService};
 
         let (server, store, _dir) = served_config_store().await?;
         let reply = server
@@ -2308,8 +2307,8 @@ mod test {
     #[tokio::test(flavor = "multi_thread")]
     async fn a_profile_is_added_updated_and_removed_by_index() -> Result<(), Box<dyn Error>> {
         use crate::proto::player::v1::{
-            player_service_server::PlayerService, AddProfileRequest, RemoveProfileRequest,
-            UpdateProfileRequest,
+            AddProfileRequest, RemoveProfileRequest, UpdateProfileRequest,
+            player_service_server::PlayerService,
         };
 
         let (server, store, _dir) = served_config_store().await?;
@@ -2363,8 +2362,8 @@ mod test {
     #[tokio::test(flavor = "multi_thread")]
     async fn a_profile_write_against_a_stale_checksum_is_refused() -> Result<(), Box<dyn Error>> {
         use crate::proto::player::v1::{
-            player_service_server::PlayerService, AddProfileRequest, RemoveProfileRequest,
-            UpdateProfileRequest,
+            AddProfileRequest, RemoveProfileRequest, UpdateProfileRequest,
+            player_service_server::PlayerService,
         };
 
         let (server, store, _dir) = served_config_store().await?;
@@ -2432,8 +2431,8 @@ mod test {
     async fn a_profile_write_that_is_not_valid_is_an_invalid_argument() -> Result<(), Box<dyn Error>>
     {
         use crate::proto::player::v1::{
-            player_service_server::PlayerService, AddProfileRequest, RemoveProfileRequest,
-            UpdateProfileRequest,
+            AddProfileRequest, RemoveProfileRequest, UpdateProfileRequest,
+            player_service_server::PlayerService,
         };
 
         let (server, store, _dir) = served_config_store().await?;
@@ -2530,7 +2529,7 @@ mod test {
     /// reply says whether the hardware reload ran, and why not when not.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_config_update_says_whether_it_was_applied() -> Result<(), Box<dyn Error>> {
-        use crate::proto::player::v1::{player_service_server::PlayerService, UpdateAudioRequest};
+        use crate::proto::player::v1::{UpdateAudioRequest, player_service_server::PlayerService};
 
         let (player, _client, device) = setup_grpc().await?;
         let dir = tempfile::tempdir()?;
@@ -2616,10 +2615,10 @@ mod test {
     /// controller, was saved and applied, and mtrack then failed to start.
     /// It is refused as an invalid argument, and the file is left as it was.
     #[tokio::test(flavor = "multi_thread")]
-    async fn a_config_update_that_would_not_load_is_an_invalid_argument(
-    ) -> Result<(), Box<dyn Error>> {
+    async fn a_config_update_that_would_not_load_is_an_invalid_argument()
+    -> Result<(), Box<dyn Error>> {
         use crate::proto::player::v1::{
-            player_service_server::PlayerService, AddProfileRequest, UpdateControllersRequest,
+            AddProfileRequest, UpdateControllersRequest, player_service_server::PlayerService,
         };
 
         let (player, _client, _device) = setup_grpc().await?;
@@ -3017,9 +3016,8 @@ mod test {
     #[tokio::test(flavor = "multi_thread")]
     async fn reflection_lists_the_health_service() -> Result<(), Box<dyn Error>> {
         use tonic_reflection::pb::v1::{
-            server_reflection_client::ServerReflectionClient,
+            ServerReflectionRequest, server_reflection_client::ServerReflectionClient,
             server_reflection_request::MessageRequest, server_reflection_response::MessageResponse,
-            ServerReflectionRequest,
         };
         let (player, _client, _device) = setup_grpc().await?;
         let driver = Driver::new(config::GrpcController::new(0), player.clone())?;
@@ -3058,7 +3056,7 @@ mod test {
     #[tokio::test(flavor = "multi_thread")]
     async fn the_health_service_is_serving_while_locked() -> Result<(), Box<dyn Error>> {
         use tonic_health::pb::{
-            health_check_response::ServingStatus, health_client::HealthClient, HealthCheckRequest,
+            HealthCheckRequest, health_check_response::ServingStatus, health_client::HealthClient,
         };
         let (player, _client, _device) = setup_grpc().await?;
         player.set_locked(true);
@@ -3476,9 +3474,9 @@ mod test {
     /// Over the wire: the stream is a read, open while the player is locked,
     /// and a client that goes away takes its watch with it.
     #[tokio::test(flavor = "multi_thread")]
-    async fn the_stage_stream_is_open_while_locked_and_ends_with_its_client(
-    ) -> Result<(), Box<dyn Error>> {
-        use crate::proto::player::v1::{stage_update::Update, WatchStageRequest};
+    async fn the_stage_stream_is_open_while_locked_and_ends_with_its_client()
+    -> Result<(), Box<dyn Error>> {
+        use crate::proto::player::v1::{WatchStageRequest, stage_update::Update};
         let (player, mut client, _device) = setup_grpc().await?;
         let (state_tx, state_rx) = tokio::sync::watch::channel(stage_of(&[("par", &[("red", 1)])]));
         player.set_state_tx(state_tx);
@@ -3514,7 +3512,7 @@ mod test {
     /// its watch with it.
     #[tokio::test(flavor = "multi_thread")]
     async fn watch_is_open_while_locked_and_ends_with_its_client() -> Result<(), Box<dyn Error>> {
-        use crate::proto::player::v1::{watch_event::Event, WatchRequest, WatchTopic};
+        use crate::proto::player::v1::{WatchRequest, WatchTopic, watch_event::Event};
         use crate::webui::wire::messages::{ShowReload, SocketMessage};
         let (player, mut client, _device) = setup_grpc().await?;
         player.set_locked(true);
@@ -3594,9 +3592,11 @@ mod test {
             .await
             .expect("the asset");
         assert_eq!(chunks.len(), 3, "20,000 bytes in 8 KiB chunks");
-        assert!(chunks
-            .iter()
-            .all(|c| c.data.len() <= super::asset::CHUNK_SIZE));
+        assert!(
+            chunks
+                .iter()
+                .all(|c| c.data.len() <= super::asset::CHUNK_SIZE)
+        );
         assert_eq!(chunks[0].total_size, 20_000);
         assert!(chunks[1..].iter().all(|c| c.total_size == 0));
         let joined: Vec<u8> = chunks.into_iter().flat_map(|c| c.data).collect();

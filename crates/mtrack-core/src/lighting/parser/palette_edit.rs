@@ -26,7 +26,7 @@ use super::document::{
 };
 use super::edit::quoted;
 use super::grammar::{LightingParser, Rule};
-use super::palette::{slot_of, REFERENCE_PREFIX};
+use super::palette::{REFERENCE_PREFIX, slot_of};
 use super::utils::parse_color_string;
 
 /// An edit of a file's palette, as the editor makes it.
@@ -722,7 +722,9 @@ show "Main" {
         assert_eq!(references_in(text, "a"), vec![20]);
         assert_eq!(
             renamed_reference(text, "a", "z").as_deref(),
-            Some("side: static color: palette.z, duration: 1beat\n other: palette.ab, x: mypalette.a")
+            Some(
+                "side: static color: palette.z, duration: 1beat\n other: palette.ab, x: mypalette.a"
+            )
         );
         assert_eq!(renamed_reference(text, "q", "z"), None);
     }

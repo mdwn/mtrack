@@ -476,8 +476,10 @@
           class="btn btn-primary btn-sm"
           disabled={$playbackStore.locked}
           title={$playbackStore.locked ? $t("common.locked") : null}
-          onclick={handleCreate}>{$t("common.create")}</button
+          onclick={handleCreate}
         >
+          {$t("common.create")}
+        </button>
       </div>
     {/if}
 
@@ -497,14 +499,14 @@
               onclick={() => selectPlaylist(pl.name)}
             >
               <span class="pl-name">{pl.name}</span>
-              <span class="pl-count"
-                >{$t("playlists.songs", {
+              <span class="pl-count">
+                {$t("playlists.songs", {
                   values: {
                     count:
                       selected === pl.name ? editSongs.length : pl.song_count,
                   },
-                })}</span
-              >
+                })}
+              </span>
             </button>
             <div class="pl-actions">
               {#if pl.is_active}
@@ -557,9 +559,9 @@
     {#if error}
       <div class="error-banner">
         {error}
-        <button class="error-dismiss" onclick={() => (error = "")}
-          >&#10005;</button
-        >
+        <button class="error-dismiss" onclick={() => (error = "")}>
+          &#10005;
+        </button>
       </div>
     {/if}
 
@@ -641,14 +643,18 @@
                       class="btn-icon small"
                       aria-label={$t("cue.moveUp")}
                       disabled={i === 0}
-                      onclick={() => moveSong(i, i - 1)}>&#9650;</button
+                      onclick={() => moveSong(i, i - 1)}
                     >
+                      &#9650;
+                    </button>
                     <button
                       class="btn-icon small"
                       aria-label={$t("cue.moveDown")}
                       disabled={i === editSongs.length - 1}
-                      onclick={() => moveSong(i, i + 1)}>&#9660;</button
+                      onclick={() => moveSong(i, i + 1)}
                     >
+                      &#9660;
+                    </button>
                   </div>
                   <span class="song-name">{song}</span>
                   {#if unknownOverrides(detail.song_palettes?.[song], editEntryPalette[i] ?? {}).length > 0}
@@ -656,8 +662,9 @@
                       class="warn-badge"
                       data-testid="entry-palette-warn"
                       title={$t("palette.unknownSlotHint")}
-                      >{$t("palette.unknownSlot")}</span
                     >
+                      {$t("palette.unknownSlot")}
+                    </span>
                   {/if}
                   <label
                     class="auto-play"
@@ -714,9 +721,9 @@
                         <h5>{$t("playlists.beforeThisSong")}</h5>
                         {#if editAutoPlay[i] !== null}
                           <div class="field">
-                            <label for={`transitions-${editSlotIds[i]}-gap`}
-                              >{$t("playlists.autoPlayGap")}</label
-                            >
+                            <label for={`transitions-${editSlotIds[i]}-gap`}>
+                              {$t("playlists.autoPlayGap")}
+                            </label>
                             <input
                               id={`transitions-${editSlotIds[i]}-gap`}
                               class="input auto-play-gap"
@@ -784,9 +791,9 @@
                           data-testid="transitions-palette"
                         >
                           <h5>{$t("palette.entry.title")}</h5>
-                          <span class="field-hint"
-                            >{$t("palette.entry.hint")}</span
-                          >
+                          <span class="field-hint">
+                            {$t("palette.entry.hint")}
+                          </span>
                           <SlotOverrides
                             slots={songColors(detail.song_palettes?.[song])}
                             overrides={editEntryPalette[i] ?? {}}
@@ -824,8 +831,10 @@
                     : $t("common.add")}
                   aria-label={$t("common.add")}
                   disabled={$playbackStore.locked}
-                  onclick={() => addSong(song)}>+</button
+                  onclick={() => addSong(song)}
                 >
+                  +
+                </button>
               </li>
             {/each}
           </ul>

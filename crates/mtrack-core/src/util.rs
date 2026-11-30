@@ -1293,7 +1293,7 @@ pub fn create_dir_within(dir: &Path, project: &Path) -> Result<CreatedDir, Creat
             return Err(CreateWithinError::NotADirectory {
                 path: link,
                 symlink: true,
-            })
+            });
         }
     };
 
@@ -1920,7 +1920,7 @@ mod test {
     /// but for case (`Set.yaml`, `set.YAML`) is refused, not written into.
     #[test]
     fn a_names_file_is_found_by_the_listing() {
-        use super::{file_among, yaml_file_among, CaseClash, NamedFile};
+        use super::{CaseClash, NamedFile, file_among, yaml_file_among};
         let dir = std::path::Path::new("/p");
         let names = |listed: &[&str]| listed.iter().map(|n| dir.join(n)).collect::<Vec<_>>();
         let found = |file: &str| Ok(NamedFile::Found(dir.join(file)));
@@ -2026,7 +2026,7 @@ mod test {
     /// its file, with the other it has.
     #[test]
     fn a_names_yaml_file_on_disk() {
-        use super::{yaml_config_files, yaml_file_at, yaml_files_by_name, NamedFile};
+        use super::{NamedFile, yaml_config_files, yaml_file_at, yaml_files_by_name};
         let dir = tempfile::tempdir().unwrap();
         let dir = dir.path();
         assert_eq!(
@@ -2293,7 +2293,7 @@ mod test {
 
 #[cfg(test)]
 mod write_failure_hint_tests {
-    use super::{write_failure_hint_in, HintEnv, WriteTarget};
+    use super::{HintEnv, WriteTarget, write_failure_hint_in};
     use std::io::{Error, ErrorKind};
     use std::path::Path;
 
@@ -2611,7 +2611,7 @@ mod project_dir_of_tests {
 
 #[cfg(test)]
 mod create_dir_within_tests {
-    use super::{create_dir_within, CreateWithinError};
+    use super::{CreateWithinError, create_dir_within};
     use std::path::Path;
 
     fn is_outside(result: Result<super::CreatedDir, CreateWithinError>) -> bool {

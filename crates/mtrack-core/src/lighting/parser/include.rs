@@ -25,8 +25,8 @@ use std::error::Error;
 use std::io;
 use std::path::{Component, Path, PathBuf};
 
-use pest::iterators::Pair;
 use pest::Parser;
+use pest::iterators::Pair;
 
 use super::error::describe_pest_error;
 use super::grammar::{LightingParser, Rule};
@@ -197,12 +197,12 @@ pub(super) fn add_included(
                 path.display()
             ))
         })?;
-        if let Some(root) = from.root {
-            if !canonical.starts_with(root) {
-                return Err(in_file(format!(
-                    "line {line}: include \"{written}\" is outside the songs folder"
-                )));
-            }
+        if let Some(root) = from.root
+            && !canonical.starts_with(root)
+        {
+            return Err(in_file(format!(
+                "line {line}: include \"{written}\" is outside the songs folder"
+            )));
         }
         if !seen.insert(canonical.clone()) {
             continue;

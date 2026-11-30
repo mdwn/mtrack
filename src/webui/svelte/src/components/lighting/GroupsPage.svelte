@@ -298,8 +298,10 @@
             class="save-msg"
             class:save-notice={saveNotice.kind === "deferred"}
             class:save-error={saveNotice.kind === "failed"}
-            role="status">{saveNotice.text}</span
+            role="status"
           >
+            {saveNotice.text}
+          </span>
         {:else if saveMsg}
           <span class="save-msg save-error">{saveMsg}</span>
         {/if}
@@ -338,8 +340,9 @@
           <a
             class="btn"
             href={`#/config/${encodeURIComponent(selected.name)}/lighting`}
-            >{$t("lighting.groups.enableInConfig")}</a
           >
+            {$t("lighting.groups.enableInConfig")}
+          </a>
         {/if}
       </div>
     {/if}

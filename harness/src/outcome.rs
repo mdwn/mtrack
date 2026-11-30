@@ -320,7 +320,7 @@ impl CheckResult {
 /// unwinding, so the caller keeps control and the run keeps its report.
 #[macro_export]
 macro_rules! check {
-    ($cond:expr, $($arg:tt)+) => {
+    ($cond:expr_2021, $($arg:tt)+) => {
         // Matched rather than negated: call sites routinely pass float
         // comparisons, and `!(a < b)` on a partially ordered type is both a
         // clippy warning and genuinely ambiguous about NaN.
@@ -336,7 +336,7 @@ macro_rules! check {
 /// Reports a defect when two values differ, including both in the message.
 #[macro_export]
 macro_rules! check_eq {
-    ($left:expr, $right:expr, $($arg:tt)+) => {{
+    ($left:expr_2021, $right:expr_2021, $($arg:tt)+) => {{
         let left = &$left;
         let right = &$right;
         if left != right {

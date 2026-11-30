@@ -13,8 +13,8 @@
 //
 //! Crossing two passes of a looping song's lights (`loop_crossfade`).
 
-use crate::lighting::effects::{DmxCommand, FixtureInfo};
 use crate::lighting::EffectEngine;
+use crate::lighting::effects::{DmxCommand, FixtureInfo};
 use std::collections::HashMap;
 
 /// A mover at universe 1, address 1: dimmer 1, red 2, pan 3, strobe 4,

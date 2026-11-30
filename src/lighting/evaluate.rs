@@ -36,12 +36,12 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
+use crate::lighting::EffectEngine;
 use crate::lighting::effects::{EffectInstance, EffectLayer, FixtureInfo};
 use crate::lighting::names::Name;
 use crate::lighting::parser::LightShow;
 use crate::lighting::tempo::TempoMap;
 use crate::lighting::timeline::LightingTimeline;
-use crate::lighting::EffectEngine;
 use crate::state::FixtureSnapshot;
 
 /// An effect running at the evaluated instant.

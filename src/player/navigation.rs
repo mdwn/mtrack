@@ -14,7 +14,7 @@
 use std::{
     collections::HashMap,
     error::Error,
-    sync::{atomic::Ordering, Arc},
+    sync::{Arc, atomic::Ordering},
     time::Duration,
 };
 use tracing::{error, info, warn};
@@ -306,10 +306,10 @@ impl Player {
         // Persist the choice to the config store, unless it's "all_songs" (session-only).
         if name != crate::playlist::ALL_SONGS {
             *self.persisted_playlist.write() = name.to_string();
-            if let Some(store) = self.config_store() {
-                if let Err(e) = store.set_active_playlist(name.to_string()).await {
-                    warn!("Failed to persist active playlist: {}", e);
-                }
+            if let Some(store) = self.config_store()
+                && let Err(e) = store.set_active_playlist(name.to_string()).await
+            {
+                warn!("Failed to persist active playlist: {}", e);
             }
         }
 

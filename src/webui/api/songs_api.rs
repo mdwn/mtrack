@@ -264,14 +264,13 @@ pub(crate) async fn read_song_config(player: &Player, name: &str) -> Result<Song
 /// player. Refused while the song is playing.
 pub(crate) async fn delete_song(player: &Player, name: &str) -> Result<(), SongError> {
     // Reject deletion if the song is currently playing.
-    if player.is_playing().await {
-        if let Some(current) = player.get_playlist().current() {
-            if current.name() == name {
-                return Err(SongError::Precondition(
-                    "Cannot delete a song that is currently playing".to_string(),
-                ));
-            }
-        }
+    if player.is_playing().await
+        && let Some(current) = player.get_playlist().current()
+        && current.name() == name
+    {
+        return Err(SongError::Precondition(
+            "Cannot delete a song that is currently playing".to_string(),
+        ));
     }
 
     // In turn with the song's edits, which would write a deleted song back,
@@ -366,7 +365,7 @@ pub(crate) async fn song_waveform(
 pub(crate) fn song_tempo_guess(player: &Player, name: &str) -> Result<TempoGuess, SongError> {
     let song = player.songs().get(name).map_err(SongError::of_lookup)?;
 
-    use crate::audio::midi_tempo::{guess_for_song, GuessError, GuessSource};
+    use crate::audio::midi_tempo::{GuessError, GuessSource, guess_for_song};
     match guess_for_song(&song) {
         Ok((source, guessed)) => Ok(TempoGuess {
             source: match source {
@@ -778,34 +777,31 @@ pub(crate) fn resolve_song_dir(
     if let Some(song) = player
         .get_all_songs_playlist()
         .and_then(|p| p.get_song(name))
+        && let Ok(safe) = SafePath::resolve(song.base_path(), &root)
+        && safe.is_dir()
     {
-        if let Ok(safe) = SafePath::resolve(song.base_path(), &root) {
-            if safe.is_dir() {
-                return Ok(safe);
-            }
-        }
+        return Ok(safe);
     }
 
     // Check failures list — the song exists on disk but failed to load.
     let all_songs = player.songs();
-    if let Some(failure) = all_songs.failure(name) {
-        if let Ok(safe) = SafePath::resolve(failure.base_path(), &root) {
-            if safe.is_dir() {
-                return Ok(safe);
-            }
-        }
+    if let Some(failure) = all_songs.failure(name)
+        && let Ok(safe) = SafePath::resolve(failure.base_path(), &root)
+        && safe.is_dir()
+    {
+        return Ok(safe);
     }
 
     // Fall back to direct join for songs not yet in registry but on disk:
     // a relative path that stays under the root (no `..`, `\\` or NUL) and
     // names a folder within it, never the songs root itself, which a name
     // such as `.` or `Foo/..` would otherwise resolve to.
-    if SafePath::validate_relative_segments(name).is_ok() {
-        if let Ok(safe) = root.resolve(name) {
-            if safe.is_dir() && safe.as_path() != root.as_path() {
-                return Ok(safe);
-            }
-        }
+    if SafePath::validate_relative_segments(name).is_ok()
+        && let Ok(safe) = root.resolve(name)
+        && safe.is_dir()
+        && safe.as_path() != root.as_path()
+    {
+        return Ok(safe);
     }
 
     Err(SongError::of_lookup(songs::SongLookupError::NotFound(
@@ -837,22 +833,22 @@ fn remove_song_from_playlists(
     let mut files_to_check: Vec<std::path::PathBuf> = Vec::new();
 
     // Each playlist's file, as the loader reads it (`playlist::playlist_files`).
-    if let Some(dir) = playlists_dir {
-        if dir.is_dir() {
-            match crate::playlist::playlist_files(dir) {
-                Ok(files) => files_to_check.extend(files.into_iter().map(|file| file.path)),
-                Err(e) => tracing::warn!(
-                    "{}: the playlists could not be listed, so \"{song_name}\" stays on them: {e}",
-                    dir.display()
-                ),
-            }
+    if let Some(dir) = playlists_dir
+        && dir.is_dir()
+    {
+        match crate::playlist::playlist_files(dir) {
+            Ok(files) => files_to_check.extend(files.into_iter().map(|file| file.path)),
+            Err(e) => tracing::warn!(
+                "{}: the playlists could not be listed, so \"{song_name}\" stays on them: {e}",
+                dir.display()
+            ),
         }
     }
 
-    if let Some(legacy) = legacy_playlist_path {
-        if legacy.is_file() {
-            files_to_check.push(legacy.to_path_buf());
-        }
+    if let Some(legacy) = legacy_playlist_path
+        && legacy.is_file()
+    {
+        files_to_check.push(legacy.to_path_buf());
     }
 
     for path in &files_to_check {

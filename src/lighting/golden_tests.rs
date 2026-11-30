@@ -33,13 +33,13 @@ use std::collections::HashMap;
 use std::time::Duration;
 
 use crate::config::lighting::{Directories, GroupConstraint, Lighting, LogicalGroup};
+use crate::lighting::EffectEngine;
 use crate::lighting::effects::DmxCommand;
-use crate::lighting::evaluate::{apply_timeline_update, evaluate_show, start_from, Evaluation};
-use crate::lighting::gdtf::{build_zip, SYNTHETIC_DESCRIPTION};
+use crate::lighting::evaluate::{Evaluation, apply_timeline_update, evaluate_show, start_from};
+use crate::lighting::gdtf::{SYNTHETIC_DESCRIPTION, build_zip};
 use crate::lighting::parser::parse_light_shows;
 use crate::lighting::system::LightingSystem;
 use crate::lighting::timeline::LightingTimeline;
-use crate::lighting::EffectEngine;
 
 /// A three-cell RGB bar with one dimmer on the body: the pixel-mode shape
 /// the distiller expands from template channels (design §17.2). Cells
@@ -498,7 +498,7 @@ fn the_evaluator_reports_the_same_cells_as_the_wire() {
 /// only the spec's definitions of the axes.
 #[test]
 fn the_rig_kinematics_send_the_beam_where_the_pointing_math_aims() {
-    use crate::lighting::effects::{direction, Pose};
+    use crate::lighting::effects::{Pose, direction};
     use crate::lighting::gdtf::{beam_direction, beam_ray, distill_rig, parse_description};
 
     let description = parse_description(SYNTHETIC_DESCRIPTION).unwrap();
@@ -567,8 +567,7 @@ fn cmy_frames(show: &str, at: &[Duration]) -> Vec<[u8; 513]> {
     frames_for(CMY_SPOT, show, at)
 }
 
-const CMY_SPOT: &str =
-    "fixture_type \"CmySpot\" {\n  channel \"dimmer\" @ 1\n  channel \"cyan\" @ 2\n  \
+const CMY_SPOT: &str = "fixture_type \"CmySpot\" {\n  channel \"dimmer\" @ 1\n  channel \"cyan\" @ 2\n  \
      channel \"magenta\" @ 3\n  channel \"yellow\" @ 4\n}\n";
 
 /// One fixture of `fixture_type` (named `CmySpot`) in a room, run live.
@@ -674,8 +673,7 @@ fn a_cmy_fixture_shows_colour_as_its_complement_on_the_wire() {
 /// rig's mover checks drive; 0.18.0 to 0.18.3 refused the cue outright).
 #[test]
 fn a_red_only_mover_takes_a_red_cue_while_it_moves() {
-    let mover =
-        "fixture_type \"CmySpot\" {\n  channel \"pan\"    @ 1 fine 2 range -270deg..270deg\n  \
+    let mover = "fixture_type \"CmySpot\" {\n  channel \"pan\"    @ 1 fine 2 range -270deg..270deg\n  \
                  channel \"tilt\"   @ 3 fine 4 range -135deg..135deg\n  channel \"dimmer\" @ 5\n  \
                  channel \"red\"    @ 6\n}\n";
     let show = "show \"s\" {\n    @00:00.000\n    spots: static red: 100%, duration: 10s\n    \

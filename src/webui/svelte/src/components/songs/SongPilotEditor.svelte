@@ -136,15 +136,16 @@
         {pilot.hints?.length ?? 0}
         {$t("pilot.hintCount")}
       </span>
-      <button class="btn btn-sm" onclick={addHint}>{$t("pilot.addHint")}</button
-      >
-      <button class="btn btn-sm btn-danger" onclick={disable}
-        >{$t("common.remove")}</button
-      >
+      <button class="btn btn-sm" onclick={addHint}>
+        {$t("pilot.addHint")}
+      </button>
+      <button class="btn btn-sm btn-danger" onclick={disable}>
+        {$t("common.remove")}
+      </button>
     {:else}
-      <button class="btn btn-sm btn-primary" onclick={enable}
-        >{$t("pilot.add")}</button
-      >
+      <button class="btn btn-sm btn-primary" onclick={enable}>
+        {$t("pilot.add")}
+      </button>
     {/if}
   </div>
 

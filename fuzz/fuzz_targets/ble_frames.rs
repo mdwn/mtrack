@@ -20,7 +20,7 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use mtrack::controller::ble::codec::{Reassembler, MAX_FRAME};
+use mtrack::controller::ble::codec::{MAX_FRAME, Reassembler};
 use mtrack::proto::ble::v1::Request;
 use prost::Message;
 

@@ -204,12 +204,12 @@
   <div class="dialog-section">
     <span class="section-label">
       {$t("sections.dialog.name")}
-      <span class="range-note"
-        >m{posLabel(section.start_measure, section.start_beat)}–{posLabel(
+      <span class="range-note">
+        m{posLabel(section.start_measure, section.start_beat)}–{posLabel(
           section.end_measure,
           section.end_beat,
-        )}</span
-      >
+        )}
+      </span>
     </span>
     <input
       type="text"
@@ -273,15 +273,17 @@
             class="btn btn-sm"
             disabled={!canCaptureStart}
             onclick={() => captureBoundary("start")}
-            >{$t("sections.dialog.setStartHere")}</button
           >
+            {$t("sections.dialog.setStartHere")}
+          </button>
           <button
             type="button"
             class="btn btn-sm"
             disabled={!canCaptureEnd}
             onclick={() => captureBoundary("end")}
-            >{$t("sections.dialog.setEndHere")}</button
           >
+            {$t("sections.dialog.setEndHere")}
+          </button>
         {/snippet}
       </PlayheadCapture>
     {/if}
@@ -314,9 +316,9 @@
   </div>
 
   {#snippet actions()}
-    <button type="button" class="btn btn-danger" onclick={ondelete}
-      >{$t("sections.dialog.delete")}</button
-    >
+    <button type="button" class="btn btn-danger" onclick={ondelete}>
+      {$t("sections.dialog.delete")}
+    </button>
   {/snippet}
 </MarkerDialog>
 

@@ -25,7 +25,7 @@ use crate::lighting::parser::effect_parse::{
 };
 use crate::lighting::parser::grammar::{LightingParser, Rule};
 use crate::lighting::parser::types::{
-    LayerCommandParam, EFFECT_KEYWORDS, LAYER_COMMAND_KEYWORDS, SEQUENCE_LOOPS,
+    EFFECT_KEYWORDS, LAYER_COMMAND_KEYWORDS, LayerCommandParam, SEQUENCE_LOOPS,
 };
 use crate::lighting::parser::utils::BLEND_KEYWORDS;
 

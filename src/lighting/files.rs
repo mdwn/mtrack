@@ -29,7 +29,7 @@ use unicode_normalization::UnicodeNormalization;
 
 use super::library::LibraryType;
 use super::parser::{FileItem, ItemKind};
-use super::project_files::{display_in, FIXTURE_TYPE_EXTENSIONS, VENUE_EXTENSIONS};
+use super::project_files::{FIXTURE_TYPE_EXTENSIONS, VENUE_EXTENSIONS, display_in};
 
 /// The two kinds of lighting file this rule is for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -206,7 +206,7 @@ fn file_free(
             return Err(Refusal::Unreadable {
                 dir: folder.to_path_buf(),
                 error,
-            })
+            });
         }
     };
     let taken = entries
@@ -731,16 +731,15 @@ fn name_free_in(
             file: display_in(dir, file),
         });
     }
-    if kind == Kind::FixtureType {
-        if let Some(other) = library
+    if kind == Kind::FixtureType
+        && let Some(other) = library
             .iter()
             .find(|t| same_name(&t.name, name) && Some(t.archive.as_str()) != own_archive)
-        {
-            return Err(Refusal::Library {
-                name: name.to_string(),
-                archive: other.archive.clone(),
-            });
-        }
+    {
+        return Err(Refusal::Library {
+            name: name.to_string(),
+            archive: other.archive.clone(),
+        });
     }
     Ok(())
 }

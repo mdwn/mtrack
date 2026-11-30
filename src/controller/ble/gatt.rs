@@ -42,9 +42,9 @@ use crate::player::Player;
 use super::dispatch::Dispatcher;
 use super::notify::{self, Greeting, Notifier};
 use super::pairing::{
-    AdapterOps, BleHandle, DeviceInfo, Pairing, PairingState, FIRST_WINDOW, UNPAIRED_GRACE,
+    AdapterOps, BleHandle, DeviceInfo, FIRST_WINDOW, Pairing, PairingState, UNPAIRED_GRACE,
 };
-use super::session::{Link, PeerId, PUMP_DEPTH};
+use super::session::{Link, PUMP_DEPTH, PeerId};
 use super::stream::{self, Outbox, STREAM_RATE};
 use super::{REQUEST_UUID, RESPONSE_UUID, SERVICE_UUID, STATUS_UUID, STREAM_UUID};
 

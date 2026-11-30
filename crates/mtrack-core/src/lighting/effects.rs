@@ -28,27 +28,27 @@ mod tests;
 
 // Re-export public items
 pub use color::{Color, NAMED_COLORS};
-pub use composite::{resolve_fixture, Mixing};
+pub use composite::{Mixing, resolve_fixture};
 pub use error::EffectError;
 #[cfg(any(test, feature = "test-util"))]
 pub use fixture::declared_dmx;
 pub use fixture::{
-    cell_fixture_name, cell_name, has_cmy, has_dimmer_channel, FixtureCapabilities, FixtureInfo,
-    FixtureProfile, StrobeMap, StrobeStrategy, WireName,
+    FixtureCapabilities, FixtureInfo, FixtureProfile, StrobeMap, StrobeStrategy, WireName,
+    cell_fixture_name, cell_name, has_cmy, has_dimmer_channel,
 };
-pub use instance::fade_progress;
 pub use instance::EffectInstance;
+pub use instance::fade_progress;
 pub use physical::{
-    coarse_byte, degree_span, degrees_from_bytes, fanout, resolve_degrees, resolve_normalized,
-    resolve_physical, Intent, PhysicalParameter, PhysicalState, Resolved,
+    Intent, PhysicalParameter, PhysicalState, Resolved, coarse_byte, degree_span,
+    degrees_from_bytes, fanout, resolve_degrees, resolve_normalized, resolve_physical,
 };
 pub use pointing::mat_vec;
 pub use pointing::{
-    aim, aim_solutions, direction, lerp, nearest_pan, out_of_frame, rest_beam, AimCalibration, Pose,
+    AimCalibration, Pose, aim, aim_solutions, direction, lerp, nearest_pan, out_of_frame, rest_beam,
 };
 pub use state::{ChannelState, DmxCommand, FixtureState};
 pub use tempo_aware::{TempoAwareFrequency, TempoAwareSpeed, TempoAwareValue};
 pub use types::{
-    BlendMode, ChaseDirection, ChasePattern, CycleDirection, CycleTransition, DimmerCurve, Easing,
-    EffectLayer, EffectType, LayerSet, MoveTarget, DEFAULT_BLEND, DEFAULT_LAYER, MAX_LAYERS,
+    BlendMode, ChaseDirection, ChasePattern, CycleDirection, CycleTransition, DEFAULT_BLEND,
+    DEFAULT_LAYER, DimmerCurve, Easing, EffectLayer, EffectType, LayerSet, MAX_LAYERS, MoveTarget,
 };

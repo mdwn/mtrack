@@ -234,8 +234,9 @@
             stroke-width="1.7"
             stroke-linecap="round"
             stroke-linejoin="round"
-            ><circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3" /></svg
           >
+            <circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3" />
+          </svg>
         </span>
         <input
           type="search"
@@ -247,14 +248,16 @@
           <button
             class="search-clear"
             onclick={() => (searchQuery = "")}
-            aria-label={$t("common.cancel")}>×</button
+            aria-label={$t("common.cancel")}
           >
+            ×
+          </button>
         {/if}
-        <span class="search-count mono"
-          >{$t("songs.searchCount", {
+        <span class="search-count mono">
+          {$t("songs.searchCount", {
             values: { filtered: filteredItems.length, total: totalCount },
-          })}</span
-        >
+          })}
+        </span>
       </div>
     </div>
     <div class="song-list">
@@ -267,8 +270,10 @@
             <span
               class="group-chevron"
               class:collapsed={collapsedGroups.has(group.directory)}
-              aria-hidden="true">▾</span
+              aria-hidden="true"
             >
+              ▾
+            </span>
             <span class="overline group-label">{group.label}</span>
             <span class="mono group-count">{group.items.length}</span>
           </button>
@@ -337,11 +342,11 @@
                   </div>
                   <div class="mono song-row__meta">
                     <span>{item.duration_display}</span>
-                    <span class="song-row__tracks"
-                      >{$t("songs.trackCount", {
+                    <span class="song-row__tracks">
+                      {$t("songs.trackCount", {
                         values: { count: item.track_count },
-                      })}</span
-                    >
+                      })}
+                    </span>
                   </div>
                   <button
                     class="song-row__delete"
@@ -350,8 +355,10 @@
                       : $t("songs.removeFromRegistry")}
                     aria-label={$t("songs.removeFromRegistry")}
                     disabled={$playbackStore.locked}
-                    onclick={(e) => handleDelete(e, item.name)}>×</button
+                    onclick={(e) => handleDelete(e, item.name)}
                   >
+                    ×
+                  </button>
                   <span class="song-row__chevron" aria-hidden="true">
                     <svg
                       width="14"
@@ -361,8 +368,10 @@
                       stroke="currentColor"
                       stroke-width="1.7"
                       stroke-linecap="round"
-                      stroke-linejoin="round"><path d="M9 6l6 6-6 6" /></svg
+                      stroke-linejoin="round"
                     >
+                      <path d="M9 6l6 6-6 6" />
+                    </svg>
                   </span>
                 </div>
               {/if}

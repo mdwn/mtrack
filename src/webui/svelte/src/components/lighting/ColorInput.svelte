@@ -88,14 +88,14 @@
         >
           <option value="">{$t("palette.customColor")}</option>
           {#each slots as s (s.name)}
-            <option value={s.name}
-              >{$t("palette.slotOption", { values: { slot: s.name } })}</option
-            >
+            <option value={s.name}>
+              {$t("palette.slotOption", { values: { slot: s.name } })}
+            </option>
           {/each}
           {#if slot !== null && !slots.some((s) => s.name === slot)}
-            <option value={slot}
-              >{$t("palette.missingSlot", { values: { slot } })}</option
-            >
+            <option value={slot}>
+              {$t("palette.missingSlot", { values: { slot } })}
+            </option>
           {/if}
         </select>
       {/if}
@@ -133,9 +133,9 @@
     </div>
   {/each}
   {#if multi || colors.length === 0}
-    <button class="btn btn-sm add-color" onclick={addColor}
-      >{$t("effect.color.addColor")}</button
-    >
+    <button class="btn btn-sm add-color" onclick={addColor}>
+      {$t("effect.color.addColor")}
+    </button>
   {/if}
 </div>
 

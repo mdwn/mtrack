@@ -29,8 +29,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::config::Player;
 
-use super::yaml::{bring_parts, read_as, set_whole, whole_file, PartError};
 use super::Operation;
+use super::yaml::{PartError, bring_parts, read_as, set_whole, whole_file};
 
 /// The the player's config's operations, by name.
 pub const OPERATIONS: &[Operation] = &[Operation {

@@ -26,8 +26,8 @@
 //! degrade to "absent" with a warning on the scene rather than failing the
 //! whole file — one console's quirk must not hide the rest of the patch.
 
-use quick_xml::events::{BytesStart, Event};
 use quick_xml::Reader;
+use quick_xml::events::{BytesStart, Event};
 
 use super::MvrError;
 
@@ -284,10 +284,17 @@ pub fn parse_scene(xml: &str) -> Result<Scene, MvrError> {
             }
             Event::Text(ref text) => {
                 if walk.text_target.is_some() {
-                    let value = text
-                        .xml_content(quick_xml::XmlVersion::Implicit1_0)
-                        .map_err(|e| MvrError::new(format!("malformed XML text: {e}")))?;
+                    let value = text.xml_content(quick_xml::XmlVersion::Implicit1_0);
                     walk.text_buffer.push_str(&value);
+                }
+            }
+            // `&amp;`, `&#38;` and the like come apart from the text around
+            // them: each is put back in its place, or the name read is not
+            // the one written.
+            Event::GeneralRef(ref reference) => {
+                if walk.text_target.is_some() {
+                    let resolved = resolve_reference(reference)?;
+                    walk.text_buffer.push_str(&resolved);
                 }
             }
             Event::End(_) => {
@@ -335,17 +342,30 @@ pub fn parse_scene(xml: &str) -> Result<Scene, MvrError> {
     Ok(walk.scene)
 }
 
+/// The text a character or predefined entity reference stands for. A scene
+/// declares no entities of its own, so any other name is refused.
+fn resolve_reference(reference: &quick_xml::events::BytesRef<'_>) -> Result<String, MvrError> {
+    if let Some(character) = reference
+        .resolve_char_ref()
+        .map_err(|e| MvrError::new(format!("malformed character reference: {e}")))?
+    {
+        return Ok(character.to_string());
+    }
+    let name: &str = reference.as_ref();
+    quick_xml::escape::resolve_predefined_entity(name)
+        .map(str::to_string)
+        .ok_or_else(|| MvrError::new(format!("unknown entity &{name}; in scene description")))
+}
+
 fn element_name(element: &BytesStart<'_>) -> Result<String, MvrError> {
-    std::str::from_utf8(element.name().as_ref())
-        .map(|s| s.to_string())
-        .map_err(|_| MvrError::new("non-UTF-8 element name in scene description"))
+    Ok(element.name().as_ref().to_string())
 }
 
 fn attr(element: &BytesStart<'_>, name: &str) -> Result<Option<String>, MvrError> {
     for attribute in element.attributes() {
         let attribute =
             attribute.map_err(|e| MvrError::new(format!("malformed XML attribute: {e}")))?;
-        if attribute.key.as_ref() == name.as_bytes() {
+        if attribute.key.as_ref() == name {
             let value = attribute
                 .normalized_value(quick_xml::XmlVersion::Implicit1_0)
                 .map_err(|e| MvrError::new(format!("malformed XML attribute value: {e}")))?;
@@ -729,6 +749,38 @@ pub(super) mod tests {
   </Scene>
 </GeneralSceneDescription>
 "#;
+
+    /// A spec or mode written with an entity or a character reference, as
+    /// a writer escapes `&`, reads back as the name it stands for. The
+    /// references used to be dropped: "8 &amp; RGB" read as "8  RGB",
+    /// which matches no mode of the GDTF.
+    #[test]
+    fn escaped_text_reads_back_whole() {
+        let xml = SYNTHETIC_SCENE
+            .replace(
+                "<GDTFSpec>Astera_PB15.gdtf</GDTFSpec>",
+                "<GDTFSpec>Astera &amp; Co_PB15.gdtf</GDTFSpec>",
+            )
+            .replace(
+                "<GDTFMode>8: RGBS</GDTFMode>",
+                "<GDTFMode>8&#58; RGB&lt;S&gt; &#x26; more</GDTFMode>",
+            );
+        let scene = parse_scene(&xml).unwrap();
+        let brick = &scene.fixtures[0];
+        assert_eq!(brick.gdtf_spec.as_deref(), Some("Astera & Co_PB15.gdtf"));
+        assert_eq!(brick.gdtf_mode.as_deref(), Some("8: RGB<S> & more"));
+    }
+
+    /// A reference to an entity the scene never declares is refused, not
+    /// dropped from the name.
+    #[test]
+    fn an_unknown_entity_is_refused() {
+        let xml = SYNTHETIC_SCENE.replace(
+            "<GDTFMode>8: RGBS</GDTFMode>",
+            "<GDTFMode>8: &bogus; RGBS</GDTFMode>",
+        );
+        assert!(parse_scene(&xml).is_err());
+    }
 
     #[test]
     fn parses_fixtures_layers_addresses_and_transforms() {

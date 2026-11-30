@@ -45,14 +45,14 @@ pub use self::controller::BleController;
 pub use self::controller::Controller;
 pub use self::controller::ControllerKind;
 pub use self::controller::CustomModel;
+pub use self::controller::DEFAULT_GRPC_PORT;
+pub use self::controller::DEFAULT_MCP_PORT;
 pub use self::controller::GrpcController;
 pub use self::controller::McpController;
 pub use self::controller::MidiController;
 pub use self::controller::MorningstarConfig;
 pub use self::controller::MorningstarModel;
 pub use self::controller::OscController;
-pub use self::controller::DEFAULT_GRPC_PORT;
-pub use self::controller::DEFAULT_MCP_PORT;
 pub use self::dmx::Dmx;
 pub use self::dmx::Universe;
 // Re-exported for the hardware harness, which needs the default port to probe
@@ -81,7 +81,7 @@ pub use self::playlist::{
 pub use self::duration::{parse_playback_delay, playback_delay_problem};
 pub use self::hostname::resolve_hostname;
 pub use self::notification::{
-    section_key, NotificationConfig, NotificationKind, SongNotificationConfig,
+    NotificationConfig, NotificationKind, SongNotificationConfig, section_key,
 };
 pub use self::player::{list_profile_files, profile_file};
 pub use self::profile::Profile;
@@ -93,8 +93,8 @@ pub use self::samples::{
 pub use self::section::Section;
 pub use self::song::{LightShow, LightingShow, LoopCrossfade, MidiPlayback, Song};
 pub use self::statusevents::StatusEvents;
-pub use self::tempo::{parse_time_signature, TempoChangeConfig, TempoConfig, TransitionConfig};
+pub use self::tempo::{TempoChangeConfig, TempoConfig, TransitionConfig, parse_time_signature};
 pub use self::track::Track;
 
 mod kind;
-pub use self::kind::{peek_kind, ConfigKind};
+pub use self::kind::{ConfigKind, peek_kind};

@@ -212,10 +212,10 @@ pub fn fixture_types(project: &Path, types_dir: Option<&Path>) -> ProjectTypes {
             continue;
         };
         for fixture_type in types.values() {
-            if let Some(source) = fixture_type.source() {
-                if let Ok(canonical) = project.join(&source.path).canonicalize() {
-                    archives.insert(canonical);
-                }
+            if let Some(source) = fixture_type.source()
+                && let Ok(canonical) = project.join(&source.path).canonicalize()
+            {
+                archives.insert(canonical);
             }
         }
     }
@@ -270,11 +270,12 @@ mod tests {
             read.record.owner("Wash").unwrap().editable,
             Editable::Editable
         );
-        assert!(read
-            .record
-            .files()
-            .iter()
-            .any(|f| f.file == dir.path().join("rig/broken.light") && f.declared.is_err()));
+        assert!(
+            read.record
+                .files()
+                .iter()
+                .any(|f| f.file == dir.path().join("rig/broken.light") && f.declared.is_err())
+        );
     }
 
     #[test]

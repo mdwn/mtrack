@@ -540,14 +540,14 @@ fn parse_effect_line(pair: Pair<Rule>, ctx: &ParseContext<'_>) -> Result<Effect,
     // A move's duration is its travel time, which `hold_time` cannot stand
     // in for: without one the move would be an instant snap held for the
     // hold, which is not what "required" means.
-    if let EffectType::Move { duration, .. } = &final_effect_type {
-        if duration.is_zero() {
-            return Err(
-                "Effect 'move' requires a 'duration' parameter: the travel time \
+    if let EffectType::Move { duration, .. } = &final_effect_type
+        && duration.is_zero()
+    {
+        return Err(
+            "Effect 'move' requires a 'duration' parameter: the travel time \
                         (hold_time does not stand in for it)."
-                    .into(),
-            );
-        }
+                .into(),
+        );
     }
 
     // Validate that every effect has an explicit duration.
@@ -734,10 +734,13 @@ pub(crate) fn apply_parameters_to_effect_type(
                         // float — `gobo: 50%` was dropped silently, and the
                         // warning then blamed the name when the fault was the
                         // `%`.
-                        if let Ok(val) = parse_percentage_to_f64(value) {
-                            static_params.insert(key.clone(), val);
-                        } else {
-                            ignored.push(other.to_string());
+                        match parse_percentage_to_f64(value) {
+                            Ok(val) => {
+                                static_params.insert(key.clone(), val);
+                            }
+                            _ => {
+                                ignored.push(other.to_string());
+                            }
                         }
                     }
                 }

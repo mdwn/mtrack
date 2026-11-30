@@ -20,8 +20,8 @@ use crate::lighting::effects::Color;
 use crate::lighting::engine::StopScope;
 use crate::songs::Song;
 
-use super::pass::{OutgoingPass, PassClock};
 use super::Engine;
+use super::pass::{OutgoingPass, PassClock};
 
 /// What a timeline fired in a tick, by the arming of the timeline it came
 /// from (its epoch): the one key every engine's cues go back to it by.
@@ -661,15 +661,16 @@ impl Engine {
             // will not fire anything for the whole playback, and says
             // nothing about it. That is the shape of #332, so it is worth a
             // line in the log.
-            if let Some(tl) = current.as_ref() {
-                if tl.cue_count() > 0 && tl.cues_remaining() == 0 {
-                    warn!(
-                        cues = tl.cue_count(),
-                        start_time_ms = at.as_millis(),
-                        "lighting timeline armed with no cues ahead of the pointer — \
+            if let Some(tl) = current.as_ref()
+                && tl.cue_count() > 0
+                && tl.cues_remaining() == 0
+            {
+                warn!(
+                    cues = tl.cue_count(),
+                    start_time_ms = at.as_millis(),
+                    "lighting timeline armed with no cues ahead of the pointer — \
                          no cues will fire for this playback"
-                    );
-                }
+                );
             }
             (history, tempo_map)
         };

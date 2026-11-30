@@ -157,7 +157,10 @@ fn test_combined_invalid_changes() {
 }"#;
     let result2 = LightingParser::parse(Rule::tempo, content2);
     // Grammar will parse this successfully, but semantic validation should reject it
-    assert!(result2.is_ok(), "Syntactically valid but semantically invalid time signature should parse (needs runtime validation)");
+    assert!(
+        result2.is_ok(),
+        "Syntactically valid but semantically invalid time signature should parse (needs runtime validation)"
+    );
 
     // These tests document that grammar validation is separate from semantic validation
     println!(

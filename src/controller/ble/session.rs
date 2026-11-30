@@ -40,16 +40,16 @@ use std::time::Instant;
 
 use futures_util::future::BoxFuture;
 use prost::Message;
-use tokio::sync::{mpsc, Notify};
+use tokio::sync::{Notify, mpsc};
 
 use crate::proto::ble::v1::Request;
 use crate::proto::player::v1::RemoteStatus;
 
-use super::codec::{chunks, Reassembler};
-use super::dispatch::{failure, stream_method, Dispatcher};
+use super::codec::{Reassembler, chunks};
+use super::dispatch::{Dispatcher, failure, stream_method};
 use super::notify::Control;
 use super::status::StatusFeed;
-use super::stream::{self, ending, Messages, Outbox, Refused, Replaceable};
+use super::stream::{self, Messages, Outbox, Refused, Replaceable, ending};
 
 /// A central's Bluetooth address, which is all the stack tells us of it.
 pub(crate) type PeerId = [u8; 6];
@@ -191,12 +191,11 @@ impl Peers {
         let index = match self.peers.iter().position(|p| p.id == id) {
             Some(index) => index,
             None => {
-                if self.peers.len() >= MAX_PEERS {
-                    if let Some(oldest) =
+                if self.peers.len() >= MAX_PEERS
+                    && let Some(oldest) =
                         (0..self.peers.len()).min_by_key(|&i| self.peers[i].touched)
-                    {
-                        self.peers.swap_remove(oldest);
-                    }
+                {
+                    self.peers.swap_remove(oldest);
                 }
                 self.peers.push(Peer {
                     id,
@@ -464,10 +463,10 @@ impl<H: Handler> Link<H> {
             }
             entry.queue.clone()
         };
-        if let Some(queue) = queue {
-            if queue.try_send(frame).is_err() {
-                tracing::debug!(peer = %format_address(peer), "Bluetooth request dropped: too many waiting");
-            }
+        if let Some(queue) = queue
+            && queue.try_send(frame).is_err()
+        {
+            tracing::debug!(peer = %format_address(peer), "Bluetooth request dropped: too many waiting");
         }
     }
 

@@ -87,16 +87,16 @@ pub(crate) fn robe_strobe_description() -> String {
     )
 }
 
-pub use archive::{list_model_files, read_assets, read_description_xml, Assets};
+pub use archive::{Assets, list_model_files, read_assets, read_description_xml};
 pub use description::{
-    parse_description, BeamData, Description, GeometryKind, GeometryNode, Matrix4, Model, IDENTITY,
+    BeamData, Description, GeometryKind, GeometryNode, IDENTITY, Matrix4, Model, parse_description,
 };
 pub use distiller::{
-    distill, mode_summaries, strobe_table_steps, strobe_tables, Distilled, ModeSummary, StrobeTable,
+    Distilled, ModeSummary, StrobeTable, distill, mode_summaries, strobe_table_steps, strobe_tables,
 };
 pub use rig::{
-    aim_calibration, beam_direction, beam_ray, distill_rig, RigBeam, RigModel, RigNode, RigRole,
-    RigShape, DEFAULT_BEAM_ANGLE, RIG_VERSION,
+    DEFAULT_BEAM_ANGLE, RIG_VERSION, RigBeam, RigModel, RigNode, RigRole, RigShape,
+    aim_calibration, beam_direction, beam_ray, distill_rig,
 };
 
 use std::error::Error;

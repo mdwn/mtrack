@@ -446,14 +446,14 @@
                           values: { count: group.fixtures.length },
                         })}
                   </span>
-                  <span class="group__needs"
-                    >{needsParts(group).join("; ")}</span
-                  >
-                  <span class="group__songs"
-                    >{$t("lighting.fit.groups.usedBy", {
+                  <span class="group__needs">
+                    {needsParts(group).join("; ")}
+                  </span>
+                  <span class="group__songs">
+                    {$t("lighting.fit.groups.usedBy", {
                       values: { songs: group.songs.join(", ") },
-                    })}</span
-                  >
+                    })}
+                  </span>
                 </button>
               </li>
             {/each}
@@ -577,10 +577,11 @@
                     disabled={tagging}
                     data-testid="fit-apply"
                     onclick={tagSelection}
-                    >{tagging
-                      ? $t("lighting.fit.tagging")
-                      : $t("lighting.fit.apply")}</button
                   >
+                    {tagging
+                      ? $t("lighting.fit.tagging")
+                      : $t("lighting.fit.apply")}
+                  </button>
                 {:else if selection.length > 0}
                   <button
                     type="button"
@@ -588,12 +589,13 @@
                     disabled={tagging}
                     data-testid="fit-tag-selection"
                     onclick={tagSelection}
-                    >{tagging
+                  >
+                    {tagging
                       ? $t("lighting.fit.tagging")
                       : $t("lighting.fit.tagN", {
                           values: { count: selection.length },
-                        })}</button
-                  >
+                        })}
+                  </button>
                 {/if}
                 <button
                   type="button"
@@ -602,10 +604,11 @@
                   aria-controls="fit-picker"
                   data-testid="fit-pick-others"
                   onclick={() => (picking = !picking)}
-                  >{current.suggestion
-                    ? $t("lighting.fit.pickOthers")
-                    : $t("lighting.fit.group.pickTitle")}</button
                 >
+                  {current.suggestion
+                    ? $t("lighting.fit.pickOthers")
+                    : $t("lighting.fit.group.pickTitle")}
+                </button>
               </div>
 
               {#if picking}
@@ -621,8 +624,9 @@
                             aria-pressed={sameSet(selection, cluster.fixtures)}
                             data-testid="fit-cluster-{i}"
                             onclick={() => useCluster(cluster)}
-                            >{clusterLabel(cluster)}</button
                           >
+                            {clusterLabel(cluster)}
+                          </button>
                         </li>
                       {/each}
                     </ul>
@@ -643,18 +647,18 @@
                           data-testid="fit-fixture-{fixture.name}"
                           onchange={() => toggle(fixture.name)}
                         />
-                        <span
-                          >{$t("lighting.fit.plan.fixtureOption", {
+                        <span>
+                          {$t("lighting.fit.plan.fixtureOption", {
                             values: { name: fixture.name, type: fixture.type },
-                          })}</span
-                        >
-                        <span class="fit__quiet"
-                          >{fixture.tags.length
+                          })}
+                        </span>
+                        <span class="fit__quiet">
+                          {fixture.tags.length
                             ? $t("lighting.fit.plan.hasTags", {
                                 values: { tags: fixture.tags.join(", ") },
                               })
-                            : $t("lighting.fit.plan.noTags")}</span
-                        >
+                            : $t("lighting.fit.plan.noTags")}
+                        </span>
                       </label>
                     {/each}
                   </fieldset>
@@ -684,21 +688,22 @@
             <ul class="wanted">
               {#each fit.focus_points_wanted as point (point.name)}
                 <li class="wanted__row" data-testid="fit-focus-{point.name}">
-                  <span
-                    >{$t("lighting.fit.focus.item", {
+                  <span>
+                    {$t("lighting.fit.focus.item", {
                       values: {
                         name: point.name,
                         songs: point.songs.join(", "),
                       },
-                    })}</span
-                  >
+                    })}
+                  </span>
                   {#if placing === point.name}
                     <button
                       type="button"
                       class="btn btn-sm"
                       onclick={() => (placing = null)}
-                      >{$t("lighting.fit.focus.cancel")}</button
                     >
+                      {$t("lighting.fit.focus.cancel")}
+                    </button>
                   {:else}
                     <button
                       type="button"
@@ -707,8 +712,10 @@
                       onclick={() => {
                         placing = point.name;
                         focusMsg = null;
-                      }}>{$t("lighting.fit.focus.place")}</button
+                      }}
                     >
+                      {$t("lighting.fit.focus.place")}
+                    </button>
                   {/if}
                 </li>
               {/each}
@@ -740,18 +747,19 @@
           <ul class="wanted">
             {#each fit.output.unconfigured as universe (universe)}
               <li class="wanted__row" data-testid="fit-universe-{universe}">
-                <span
-                  >{$t("lighting.fit.output.unconfigured", {
+                <span>
+                  {$t("lighting.fit.output.unconfigured", {
                     values: { universe },
-                  })}</span
-                >
+                  })}
+                </span>
                 <button
                   type="button"
                   class="btn btn-sm"
                   data-testid="fit-add-universe-{universe}"
                   onclick={() => addUniverse(universe)}
-                  >{$t("lighting.fit.output.add")}</button
                 >
+                  {$t("lighting.fit.output.add")}
+                </button>
               </li>
             {/each}
           </ul>
@@ -773,10 +781,11 @@
                   type="button"
                   class="btn btn-sm"
                   onclick={() => copyPatch(universe)}
-                  >{copied === universe
-                    ? $t("lighting.fit.output.copied")
-                    : $t("lighting.fit.output.copy")}</button
                 >
+                  {copied === universe
+                    ? $t("lighting.fit.output.copied")
+                    : $t("lighting.fit.output.copy")}
+                </button>
               </div>
             </div>
           {/each}

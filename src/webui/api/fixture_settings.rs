@@ -36,13 +36,12 @@ use axum::http::StatusCode;
 use serde_json::json;
 
 use super::lighting_api::{
-    canonical_project_root, content_version, locate_fixture_type_file, project_root,
-    resolve_lighting_dir, validate_lighting_name, validate_lighting_name_to_write, LightingDir,
-    VENUE_WRITES,
+    LightingDir, VENUE_WRITES, canonical_project_root, content_version, locate_fixture_type_file,
+    project_root, resolve_lighting_dir, validate_lighting_name, validate_lighting_name_to_write,
 };
 use super::lighting_writes::Answer;
 use crate::lighting;
-use crate::lighting::fixture_patch::{current_settings, patch_fixture_type, FixtureSettings};
+use crate::lighting::fixture_patch::{FixtureSettings, current_settings, patch_fixture_type};
 use crate::lighting::types::{Fixture, MovementLimits, StrobeCurve, Venue};
 
 /// A refusal; a 409 carries `conflict` so a client reloads and asks again,

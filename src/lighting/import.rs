@@ -33,9 +33,9 @@ use super::system::LightingSystem;
 
 pub(crate) use mvr::to_stage;
 pub use mvr::{
-    import_mvr, import_mvr_bytes, inspect_mvr, inspect_mvr_bytes, HandEdit, MvrImport,
-    MvrImportOptions, MvrKeep, MvrPlan, PlannedFixture, PlannedFixtureType, PlannedFocusPoint,
-    RemovedFixture, VenueRefused,
+    HandEdit, MvrImport, MvrImportOptions, MvrKeep, MvrPlan, PlannedFixture, PlannedFixtureType,
+    PlannedFocusPoint, RemovedFixture, VenueRefused, import_mvr, import_mvr_bytes, inspect_mvr,
+    inspect_mvr_bytes,
 };
 pub use report::{GdtfImport, RefusedMode};
 
@@ -331,18 +331,18 @@ pub fn place_in_library(
                 .find(|t| t.archive == archive)
                 .map(|t| t.name.clone())
         });
-        if let Some(current) = current {
-            if name.is_none_or(|name| name == current) {
-                claimed.insert(current.clone());
-                return Ok(LibraryEntry {
-                    name: current,
-                    archive,
-                    file_name: file.clone(),
-                    existing: true,
-                    record: None,
-                    renamed_from: None,
-                });
-            }
+        if let Some(current) = current
+            && name.is_none_or(|name| name == current)
+        {
+            claimed.insert(current.clone());
+            return Ok(LibraryEntry {
+                name: current,
+                archive,
+                file_name: file.clone(),
+                existing: true,
+                record: None,
+                renamed_from: None,
+            });
         }
     }
 
@@ -715,9 +715,11 @@ mod tests {
         assert!(report.already_imported);
         assert_eq!(report.type_name, "Synth Brick");
         assert_eq!(report.archive, "lighting/library/synth.gdtf");
-        assert!(!project
-            .join("lighting/library/downloaded-again.gdtf")
-            .exists());
+        assert!(
+            !project
+                .join("lighting/library/downloaded-again.gdtf")
+                .exists()
+        );
 
         // Recorded under another name: that name is what it is called.
         std::fs::create_dir_all(project.join(TYPES)).unwrap();
@@ -912,9 +914,10 @@ mod tests {
         let err = import_gdtf_bytes(&other, "other.gdtf", Some("Synth Brick"), &project, TYPES)
             .unwrap_err();
 
-        assert!(err
-            .downcast_ref::<crate::lighting::files::Refusal>()
-            .is_some());
+        assert!(
+            err.downcast_ref::<crate::lighting::files::Refusal>()
+                .is_some()
+        );
         assert_eq!(
             err.to_string(),
             "\"Synth Brick\" is the GDTF library type in lighting/library/synth.gdtf; choose \

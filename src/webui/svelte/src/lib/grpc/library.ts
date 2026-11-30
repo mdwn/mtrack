@@ -142,12 +142,10 @@ export function mapPlaylistDetail(r: GetPlaylistResponse): PlaylistDetail {
     name: r.name,
     songs: r.entries.map((e) => e.songName),
     auto_play: settings.map((s) => autoPlayConfig(s?.autoPlay)),
-    fades: settings.map(
-      (s): EntryFades => ({
-        fade_out: fadeConfig(s?.fadeOut),
-        fade_in: fadeConfig(s?.fadeIn),
-      }),
-    ),
+    fades: settings.map((s): EntryFades => ({
+      fade_out: fadeConfig(s?.fadeOut),
+      fade_in: fadeConfig(s?.fadeIn),
+    })),
     ambient: r.ambient ? ambientConfig(r.ambient) : null,
     entry_ambient: settings.map((s) =>
       s?.ambient ? ambientConfig(s.ambient) : null,

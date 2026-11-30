@@ -12,7 +12,7 @@
 // this program. If not, see <https://www.gnu.org/licenses/>.
 //
 
-use thread_priority::{set_current_thread_priority, ThreadPriority, ThreadPriorityValue};
+use thread_priority::{ThreadPriority, ThreadPriorityValue, set_current_thread_priority};
 use tracing::info;
 
 /// Default crossplatform thread priority (0-99) when MTRACK_THREAD_PRIORITY is unset.
@@ -76,8 +76,8 @@ pub fn promote_to_realtime(
     #[cfg(unix)]
     if rt_enabled {
         use thread_priority::unix::{
-            set_thread_priority_and_policy, thread_native_id, RealtimeThreadSchedulePolicy,
-            ThreadSchedulePolicy,
+            RealtimeThreadSchedulePolicy, ThreadSchedulePolicy, set_thread_priority_and_policy,
+            thread_native_id,
         };
 
         // On macOS, SCHED_FIFO priorities must be in 15..=47. Clamp the crossplatform
@@ -128,28 +128,33 @@ mod test {
         for val in &[
             "1", "true", "TRUE", "True", "yes", "YES", "Yes", "on", "ON", "On",
         ] {
-            std::env::set_var("MTRACK_TEST_FLAG", val);
+            // FIXME: Audit that the environment access only happens in single-threaded code.
+            unsafe { std::env::set_var("MTRACK_TEST_FLAG", val) };
             assert!(env_flag("MTRACK_TEST_FLAG"), "expected true for {:?}", val);
         }
-        std::env::remove_var("MTRACK_TEST_FLAG");
+        // FIXME: Audit that the environment access only happens in single-threaded code.
+        unsafe { std::env::remove_var("MTRACK_TEST_FLAG") };
     }
 
     #[test]
     fn env_flag_false_values() {
         for val in &["0", "false", "no", "off", "", "maybe"] {
-            std::env::set_var("MTRACK_TEST_FLAG_F", val);
+            // FIXME: Audit that the environment access only happens in single-threaded code.
+            unsafe { std::env::set_var("MTRACK_TEST_FLAG_F", val) };
             assert!(
                 !env_flag("MTRACK_TEST_FLAG_F"),
                 "expected false for {:?}",
                 val
             );
         }
-        std::env::remove_var("MTRACK_TEST_FLAG_F");
+        // FIXME: Audit that the environment access only happens in single-threaded code.
+        unsafe { std::env::remove_var("MTRACK_TEST_FLAG_F") };
     }
 
     #[test]
     fn env_flag_unset() {
-        std::env::remove_var("MTRACK_TEST_FLAG_UNSET");
+        // FIXME: Audit that the environment access only happens in single-threaded code.
+        unsafe { std::env::remove_var("MTRACK_TEST_FLAG_UNSET") };
         assert!(!env_flag("MTRACK_TEST_FLAG_UNSET"));
     }
 
@@ -224,12 +229,15 @@ mod test {
     #[test]
     fn callback_thread_priority_respects_env() {
         // Run sequentially in one test to avoid racing on MTRACK_THREAD_PRIORITY.
-        std::env::remove_var("MTRACK_THREAD_PRIORITY");
+        // FIXME: Audit that the environment access only happens in single-threaded code.
+        unsafe { std::env::remove_var("MTRACK_THREAD_PRIORITY") };
         let _prio = callback_thread_priority(); // Should not panic with default.
 
-        std::env::set_var("MTRACK_THREAD_PRIORITY", "42");
+        // FIXME: Audit that the environment access only happens in single-threaded code.
+        unsafe { std::env::set_var("MTRACK_THREAD_PRIORITY", "42") };
         let prio = callback_thread_priority();
-        std::env::remove_var("MTRACK_THREAD_PRIORITY");
+        // FIXME: Audit that the environment access only happens in single-threaded code.
+        unsafe { std::env::remove_var("MTRACK_THREAD_PRIORITY") };
         assert_eq!(prio, ThreadPriorityValue::try_from(42u8).unwrap());
     }
 
@@ -237,13 +245,16 @@ mod test {
     fn rt_audio_enabled_respects_env() {
         // Run both checks sequentially in one test to avoid racing on
         // MTRACK_DISABLE_RT_AUDIO with parallel test threads.
-        std::env::remove_var("MTRACK_DISABLE_RT_AUDIO");
+        // FIXME: Audit that the environment access only happens in single-threaded code.
+        unsafe { std::env::remove_var("MTRACK_DISABLE_RT_AUDIO") };
         assert!(rt_audio_enabled(), "should be enabled when env var unset");
 
-        std::env::set_var("MTRACK_DISABLE_RT_AUDIO", "1");
+        // FIXME: Audit that the environment access only happens in single-threaded code.
+        unsafe { std::env::set_var("MTRACK_DISABLE_RT_AUDIO", "1") };
         assert!(!rt_audio_enabled(), "should be disabled when env var is 1");
 
-        std::env::remove_var("MTRACK_DISABLE_RT_AUDIO");
+        // FIXME: Audit that the environment access only happens in single-threaded code.
+        unsafe { std::env::remove_var("MTRACK_DISABLE_RT_AUDIO") };
     }
 
     #[test]

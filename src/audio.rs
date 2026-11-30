@@ -342,7 +342,7 @@ pub fn probe_device(config: config::Audio) -> ProbeOutcome {
             Some(health) if health.callbacks > 0 => {
                 return ProbeOutcome::Streaming {
                     callbacks: health.callbacks,
-                }
+                };
             }
             // Nothing to poll — a mock. Opening is all that can be confirmed.
             None => return ProbeOutcome::OpenedCannotReport,
@@ -484,12 +484,16 @@ mod test {
 
     #[test]
     fn probe_outcomes_read_clearly() {
-        assert!(ProbeOutcome::Streaming { callbacks: 12 }
-            .to_string()
-            .contains("12 callbacks"));
-        assert!(ProbeOutcome::OpenedButSilent
-            .to_string()
-            .contains("never ran"));
+        assert!(
+            ProbeOutcome::Streaming { callbacks: 12 }
+                .to_string()
+                .contains("12 callbacks")
+        );
+        assert!(
+            ProbeOutcome::OpenedButSilent
+                .to_string()
+                .contains("never ran")
+        );
         assert!(!ProbeOutcome::OpenedButSilent.is_ok());
     }
 

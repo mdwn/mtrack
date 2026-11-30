@@ -43,7 +43,7 @@ ENV PATH="/root/.cargo/bin:${PATH}"
 # the rules crate's pinned version, and binaryen's wasm-opt.
 RUN rustup target add wasm32-unknown-unknown \
     && cargo install --locked wasm-pack --version 0.15.1 \
-    && cargo install --locked wasm-bindgen-cli --version 0.2.122
+    && cargo install --locked wasm-bindgen-cli --version 0.2.130
 COPY scripts/install-binaryen.sh /tmp/install-binaryen.sh
 RUN /tmp/install-binaryen.sh && rm /tmp/install-binaryen.sh
 

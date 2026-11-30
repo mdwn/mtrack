@@ -27,8 +27,7 @@
 
   /** What the owner keeps: a musical position, or a time in seconds. */
   export type PositionValue =
-    | ({ kind: "beat" } & Position)
-    | { kind: "time"; time: number };
+    ({ kind: "beat" } & Position) | { kind: "time"; time: number };
 
   interface Props {
     /** Names every control, e.g. "Start" → "Start: next beat". */
@@ -472,14 +471,18 @@
       type="button"
       class="pp-btn"
       aria-label={$t("position.prevMeasure", { values: { label } })}
-      use:holdable={() => stepMeasures(-1)}>&#9668;&#9668;</button
+      use:holdable={() => stepMeasures(-1)}
     >
+      &#9668;&#9668;
+    </button>
     <button
       type="button"
       class="pp-btn"
       aria-label={$t("position.prevBeat", { values: { label } })}
-      use:holdable={() => stepBeats(-1)}>&#9668;</button
+      use:holdable={() => stepBeats(-1)}
     >
+      &#9668;
+    </button>
     <div
       class="pp-readout"
       bind:this={readoutEl}
@@ -521,14 +524,18 @@
       type="button"
       class="pp-btn"
       aria-label={$t("position.nextBeat", { values: { label } })}
-      use:holdable={() => stepBeats(1)}>&#9658;</button
+      use:holdable={() => stepBeats(1)}
     >
+      &#9658;
+    </button>
     <button
       type="button"
       class="pp-btn"
       aria-label={$t("position.nextMeasure", { values: { label } })}
-      use:holdable={() => stepMeasures(1)}>&#9658;&#9658;</button
+      use:holdable={() => stepMeasures(1)}
     >
+      &#9658;&#9658;
+    </button>
   </div>
 
   <div class="pp-strip">
@@ -537,8 +544,10 @@
       class="pp-nav"
       class:pp-nav--active={edgeDir < 0}
       aria-label={$t("position.earlier", { values: { label } })}
-      use:holdable={() => shiftWindow(-1)}>&#9668;</button
+      use:holdable={() => shiftWindow(-1)}
     >
+      &#9668;
+    </button>
     <div
       class="pp-lane"
       bind:this={laneEl}
@@ -561,26 +570,27 @@
         <div class="pp-measure" data-measure={m} style:flex={beats}>
           <span class="pp-mlabel">m{m}</span>
           {#if sig}
-            <span class="pp-sig" class:pp-sig--changed={sig !== sigOf?.(m - 1)}
-              >{sig}</span
-            >
+            <span class="pp-sig" class:pp-sig--changed={sig !== sigOf?.(m - 1)}>
+              {sig}
+            </span>
           {/if}
           <!-- Labels ride above the ticks: on a phone the tick row is under
                your fingertip. -->
           <div class="pp-nums">
             {#if mode === "time"}
               {#each secondsByMeasure[m] ?? [] as s (s.time)}
-                <span class="pp-secnum" style:left="{s.pct}%"
-                  >{rules.clock(s.time, 0)}</span
-                >
+                <span class="pp-secnum" style:left="{s.pct}%">
+                  {rules.clock(s.time, 0)}
+                </span>
               {/each}
               <!-- The value itself, above the fingertip, as in beat mode. -->
               {#if measure === m && seconds !== null}
                 <span
                   class="pp-num pp-num--selected"
                   style:left="{((beat - 1) / beats) * 100}%"
-                  >{rules.clock(seconds, 3)}</span
                 >
+                  {rules.clock(seconds, 3)}
+                </span>
               {/if}
             {:else}
               {#each Array.from({ length: beats }, (_, i) => i + 1) as b (b)}
@@ -589,8 +599,9 @@
                   class="pp-num"
                   class:pp-num--selected={selected}
                   style:left="{((b - 1) / beats) * 100}%"
-                  >{selected ? fmtBeat(beat) : b}</span
                 >
+                  {selected ? fmtBeat(beat) : b}
+                </span>
               {/each}
             {/if}
           </div>
@@ -627,8 +638,10 @@
       class="pp-nav"
       class:pp-nav--active={edgeDir > 0}
       aria-label={$t("position.later", { values: { label } })}
-      use:holdable={() => shiftWindow(1)}>&#9658;</button
+      use:holdable={() => shiftWindow(1)}
     >
+      &#9658;
+    </button>
   </div>
 
   {#if decoupled}
@@ -639,8 +652,10 @@
           type="button"
           class="pp-chip"
           class:pp-chip--on={timeStep === s}
-          onclick={() => (timeStep = s)}>{s}s</button
+          onclick={() => (timeStep = s)}
         >
+          {s}s
+        </button>
       {/each}
     </div>
   {:else if step !== 1}
@@ -650,14 +665,18 @@
         type="button"
         class="pp-chip"
         class:pp-chip--on={!halfSteps}
-        onclick={() => (halfSteps = false)}>1</button
+        onclick={() => (halfSteps = false)}
       >
+        1
+      </button>
       <button
         type="button"
         class="pp-chip"
         class:pp-chip--on={halfSteps}
-        onclick={() => (halfSteps = true)}>&frac12;</button
+        onclick={() => (halfSteps = true)}
       >
+        &frac12;
+      </button>
     </div>
   {/if}
 </div>

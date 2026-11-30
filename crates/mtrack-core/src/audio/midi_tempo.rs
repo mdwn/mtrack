@@ -28,7 +28,7 @@ use super::click_analysis::BeatGrid;
 pub use super::guessed_tempo::{GuessedTempo, GuessedTempoChange};
 use crate::config::{TempoChangeConfig, TempoConfig, TransitionConfig};
 use crate::midi::playback::{
-    MidiTiming, SignatureEntry, TempoEntry, TempoWalk, DEFAULT_MICROS_PER_BEAT,
+    DEFAULT_MICROS_PER_BEAT, MidiTiming, SignatureEntry, TempoEntry, TempoWalk,
 };
 use crate::tempo::{TempoChangePosition, TempoMap, TimeSignature};
 
@@ -132,11 +132,10 @@ pub enum GuessError {
 pub fn guess_for_song(
     song: &crate::songs::Song,
 ) -> Result<(GuessSource, GuessedTempo), GuessError> {
-    if let Some(midi_playback) = song.midi_playback() {
-        if let Some(guessed) = extract_tempo_from_midi(midi_playback.file_path(), song.beat_grid())
-        {
-            return Ok((GuessSource::Midi, guessed));
-        }
+    if let Some(midi_playback) = song.midi_playback()
+        && let Some(guessed) = extract_tempo_from_midi(midi_playback.file_path(), song.beat_grid())
+    {
+        return Ok((GuessSource::Midi, guessed));
     }
     let grid = song.beat_grid().ok_or(GuessError::Nothing)?;
     grid.to_tempo_map()

@@ -48,20 +48,20 @@
 //! than the rate, the queue inside BlueZ grows and nothing here can see it.
 
 use std::collections::VecDeque;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use futures_util::future::BoxFuture;
 use prost::Message;
-use tokio::sync::{mpsc, Notify};
+use tokio::sync::{Notify, mpsc};
 use tokio::time::Instant;
 use tonic::{Code, Status};
 
 use crate::proto::ble::v1::Response;
 
-use super::codec::{chunks, MAX_FRAME};
-use super::notify::{send_chunk, Control, Notifier};
+use super::codec::{MAX_FRAME, chunks};
+use super::notify::{Control, Notifier, send_chunk};
 use super::session::PeerId;
 
 /// How many streams one phone may have open at once.

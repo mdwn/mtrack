@@ -12,7 +12,7 @@
 // this program. If not, see <https://www.gnu.org/licenses/>.
 //
 use parking_lot::{Condvar, Mutex};
-use std::sync::{atomic::AtomicBool, atomic::Ordering, Arc};
+use std::sync::{Arc, atomic::AtomicBool, atomic::Ordering};
 use std::time::Duration;
 
 /// Drop guard for the readiness channel.
@@ -656,11 +656,11 @@ mod test {
             60_000,
         ];
         for (i, ask) in asks.into_iter().enumerate() {
-            if let Some(next) = all.get(i / 2) {
-                if i % 2 == 0 {
-                    log.push(next.clone());
-                    pushed.push(next.clone());
-                }
+            if let Some(next) = all.get(i / 2)
+                && i % 2 == 0
+            {
+                log.push(next.clone());
+                pushed.push(next.clone());
             }
             let at = ms(ask);
             let (put_back, due) = walk(&pushed, at);

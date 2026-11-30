@@ -154,8 +154,10 @@
       type="button"
       data-testid={`${idPrefix}-add`}
       disabled={newName.trim() === ""}
-      onclick={add}>{$t("palette.addSlot")}</button
+      onclick={add}
     >
+      {$t("palette.addSlot")}
+    </button>
   </div>
 
   {#if error}

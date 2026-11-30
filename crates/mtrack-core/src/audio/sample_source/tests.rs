@@ -15,6 +15,7 @@
 mod sample_source_tests {
     use std::sync::Arc;
 
+    use crate::audio::TargetFormat;
     use crate::audio::sample_source::audio::AudioSampleSource;
     use crate::audio::sample_source::create_sample_source_from_file;
     use crate::audio::sample_source::memory::MemorySampleSource;
@@ -23,7 +24,6 @@ mod sample_source_tests {
     };
     use crate::audio::sample_source::transcoder::AudioTranscoder;
     use crate::audio::sample_source::{BufferFillPool, BufferedSampleSource, ChannelMappedSource};
-    use crate::audio::TargetFormat;
     use crate::config::ResamplerType;
 
     // ---------------------------------------------------------------------
@@ -2211,7 +2211,8 @@ mod sample_source_tests {
         // Force AudioSampleSource to go through detect_channels_and_prime_buffer so
         // that it decodes some audio at the beginning of the stream and stores it
         // in leftover_samples before we seek.
-        std::env::set_var("MTRACK_FORCE_DETECT_CHANNELS", "1");
+        // FIXME: Audit that the environment access only happens in single-threaded code.
+        unsafe { std::env::set_var("MTRACK_FORCE_DETECT_CHANNELS", "1") };
 
         // Seek to 3 seconds, which lies firmly in the negative region.
         let seek_time = Duration::from_secs(3);
@@ -2233,7 +2234,8 @@ mod sample_source_tests {
         );
 
         // Clean up the env var so it doesn't affect other tests.
-        std::env::remove_var("MTRACK_FORCE_DETECT_CHANNELS");
+        // FIXME: Audit that the environment access only happens in single-threaded code.
+        unsafe { std::env::remove_var("MTRACK_FORCE_DETECT_CHANNELS") };
     }
 
     #[test]
@@ -3377,7 +3379,7 @@ mod sample_source_tests {
     // decode_buffer_to_f32: direct tests for all AudioBufferRef variants
     // -----------------------------------------------------------------
 
-    use symphonia::core::audio::sample::{u24, Sample};
+    use symphonia::core::audio::sample::{Sample, u24};
     use symphonia::core::audio::{
         AsGenericAudioBufferRef, AudioBuffer as SymphAudioBuffer, AudioMut, AudioSpec, Channels,
     };
@@ -3546,9 +3548,11 @@ mod sample_source_tests {
         write_wav(wav_path.clone(), vec![samples], 44100).unwrap();
 
         // Force channel detection by first audio packet instead of metadata
-        std::env::set_var("MTRACK_FORCE_DETECT_CHANNELS", "1");
+        // FIXME: Audit that the environment access only happens in single-threaded code.
+        unsafe { std::env::set_var("MTRACK_FORCE_DETECT_CHANNELS", "1") };
         let mut source = AudioSampleSource::from_file(&wav_path, None, 1024).unwrap();
-        std::env::remove_var("MTRACK_FORCE_DETECT_CHANNELS");
+        // FIXME: Audit that the environment access only happens in single-threaded code.
+        unsafe { std::env::remove_var("MTRACK_FORCE_DETECT_CHANNELS") };
 
         assert_eq!(source.channel_count(), 1);
         // Verify we can still read all samples (initial leftover from detection preserved)

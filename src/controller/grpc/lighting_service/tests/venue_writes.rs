@@ -22,11 +22,11 @@
 
 use std::path::{Path, PathBuf};
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tonic::Code;
 
-use super::venues::{save_dsl, save_form};
 use super::Project;
+use super::venues::{save_dsl, save_form};
 
 /// A project with `files` (path, text) under `rel`.
 fn project(rel: &str, files: &[(&str, &str)]) -> (Project, PathBuf) {
@@ -108,9 +108,11 @@ async fn a_new_venue_is_claimed_at_its_canonical_venue_file() {
     let (p, d) = project(V, &[]);
     put(&p, "Club (Main)", None, None).await.unwrap();
     assert_eq!(snapshot(&d).len(), 1);
-    assert!(std::fs::read_to_string(d.join("club_main.venue"))
-        .unwrap()
-        .contains("venue \"Club (Main)\""));
+    assert!(
+        std::fs::read_to_string(d.join("club_main.venue"))
+            .unwrap()
+            .contains("venue \"Club (Main)\"")
+    );
 }
 
 #[tokio::test]

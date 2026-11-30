@@ -92,16 +92,16 @@
   <legend>
     {kind === "fade_out" ? $t("playlists.fadeOut") : $t("playlists.fadeIn")}
   </legend>
-  <span class="field-hint"
-    >{kind === "fade_out"
+  <span class="field-hint">
+    {kind === "fade_out"
       ? $t("playlists.fadeOutHint")
-      : $t("playlists.fadeInHint")}</span
-  >
+      : $t("playlists.fadeInHint")}
+  </span>
   <div class="fade-row">
     <div class="field">
-      <label for={`${idPrefix}-${kind}-length`}
-        >{$t("playlists.fadeLength")}</label
-      >
+      <label for={`${idPrefix}-${kind}-length`}>
+        {$t("playlists.fadeLength")}
+      </label>
       <input
         id={`${idPrefix}-${kind}-length`}
         class="input"
@@ -114,9 +114,9 @@
       />
     </div>
     <div class="field">
-      <label for={`${idPrefix}-${kind}-curve`}
-        >{$t("playlists.fadeCurve")}</label
-      >
+      <label for={`${idPrefix}-${kind}-curve`}>
+        {$t("playlists.fadeCurve")}
+      </label>
       <select
         id={`${idPrefix}-${kind}-curve`}
         class="input"
@@ -132,9 +132,9 @@
     </div>
     {#if kind === "fade_out"}
       <div class="field">
-        <label for={`${idPrefix}-${kind}-lights`}
-          >{$t("playlists.fadeLights")}</label
-        >
+        <label for={`${idPrefix}-${kind}-lights`}>
+          {$t("playlists.fadeLights")}
+        </label>
         <input
           id={`${idPrefix}-${kind}-lights`}
           class="input"
@@ -166,11 +166,11 @@
           {track}
         </label>
       {/each}
-      <span class="field-hint"
-        >{kind === "fade_out"
+      <span class="field-hint">
+        {kind === "fade_out"
           ? $t("playlists.fadeOutExcludeHint")
-          : $t("playlists.fadeInExcludeHint")}</span
-      >
+          : $t("playlists.fadeInExcludeHint")}
+      </span>
     </div>
   {/if}
 </fieldset>

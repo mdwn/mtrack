@@ -19,8 +19,8 @@
 //! Used by the mixer to fade sources in/out during loop crossfades
 //! and song-to-song transitions.
 
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 /// Default crossfade duration used for loop boundaries and song transitions.

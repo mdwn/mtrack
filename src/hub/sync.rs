@@ -17,11 +17,11 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use mtrack_core::project::{self, hash_file, Manifest, Report};
+use mtrack_core::project::{self, Manifest, Report, hash_file};
 
-use super::apply::{self, changed, file_at, Journal, Source};
+use super::apply::{self, Journal, Source, changed, file_at};
 use super::client::{Client, HubError, Poll};
-use super::protocol::{PairingStarted, Revision, ACCESS_DENIED, EXPIRED_TOKEN};
+use super::protocol::{ACCESS_DENIED, EXPIRED_TOKEN, PairingStarted, Revision};
 use super::state::{Credentials, StateDir, SyncState};
 
 /// What went wrong with an upload or a pull.
@@ -229,12 +229,12 @@ impl Rig {
             .map_err(|e| SyncError::NotUploadable(e.to_string()))?;
 
         let remote = self.client.project().await?;
-        if let Some(current) = &remote.revision {
-            if self.client.manifest(current).await? == local {
-                self.state.record(Some(current.clone()), &local)?;
-                self.report(Some(current)).await;
-                return Ok(Uploaded::UpToDate(current.clone()));
-            }
+        if let Some(current) = &remote.revision
+            && self.client.manifest(current).await? == local
+        {
+            self.state.record(Some(current.clone()), &local)?;
+            self.report(Some(current)).await;
+            return Ok(Uploaded::UpToDate(current.clone()));
         }
 
         let mut hashes: Vec<String> = local.files.values().map(|e| e.sha256.clone()).collect();

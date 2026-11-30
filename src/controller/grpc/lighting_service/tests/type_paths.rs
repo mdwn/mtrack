@@ -20,8 +20,8 @@
 
 use tonic::{Code, Request, Status};
 
-use super::types::{brick, par, save, synthetic_gdtf_bytes};
 use super::Project;
+use super::types::{brick, par, save, synthetic_gdtf_bytes};
 use crate::proto::player::v1::{self as proto, lighting_service_server::LightingService};
 
 /// A project and, outside it, a folder holding a fixture type and a GDTF

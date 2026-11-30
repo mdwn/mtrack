@@ -69,12 +69,10 @@ pub fn scene_view(bytes: &[u8]) -> Result<SceneView, Box<dyn Error>> {
     for object in &scene.objects {
         let is_deck = looks_like_deck(object);
         let bounds_mm = object_bounds(bytes, &entries, object);
-        if is_deck {
-            if let Some(bounds) = &bounds_mm {
-                match &mut deck {
-                    Some(total) => total.union(bounds),
-                    None => deck = Some(*bounds),
-                }
+        if is_deck && let Some(bounds) = &bounds_mm {
+            match &mut deck {
+                Some(total) => total.union(bounds),
+                None => deck = Some(*bounds),
             }
         }
         scenery.push(ViewScenery {
@@ -281,18 +279,18 @@ fn triple(value: &serde_json::Value) -> Option<[f64; 3]> {
 
 /// A glTF node's local transform, row-major.
 fn node_matrix(node: &serde_json::Value) -> Mat4 {
-    if let Some(m) = node.get("matrix").and_then(|m| m.as_array()) {
-        if m.len() == 16 {
-            let v: Vec<f64> = m.iter().map(|x| x.as_f64().unwrap_or(0.0)).collect();
-            // Column-major in the file.
-            let mut out = [[0.0; 4]; 4];
-            for (c, column) in v.chunks(4).enumerate() {
-                for (r, value) in column.iter().enumerate() {
-                    out[r][c] = *value;
-                }
+    if let Some(m) = node.get("matrix").and_then(|m| m.as_array())
+        && m.len() == 16
+    {
+        let v: Vec<f64> = m.iter().map(|x| x.as_f64().unwrap_or(0.0)).collect();
+        // Column-major in the file.
+        let mut out = [[0.0; 4]; 4];
+        for (c, column) in v.chunks(4).enumerate() {
+            for (r, value) in column.iter().enumerate() {
+                out[r][c] = *value;
             }
-            return out;
         }
+        return out;
     }
     let t = node.get("translation").and_then(triple).unwrap_or([0.0; 3]);
     let s = node.get("scale").and_then(triple).unwrap_or([1.0; 3]);

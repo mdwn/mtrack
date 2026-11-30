@@ -269,9 +269,9 @@ impl std::error::Error for SafePathError {}
 impl SafePathError {
     /// Convert to an axum response with appropriate HTTP status code.
     pub fn into_response(self) -> axum::response::Response {
+        use axum::Json;
         use axum::http::StatusCode;
         use axum::response::IntoResponse;
-        use axum::Json;
         let (status, msg) = match &self {
             SafePathError::NotFound => (StatusCode::NOT_FOUND, self.to_string()),
             SafePathError::RootNotFound => (StatusCode::INTERNAL_SERVER_ERROR, self.to_string()),

@@ -76,9 +76,9 @@
     >
       {saving ? $t("common.creating") : $t("common.create")}
     </button>
-    <button class="btn" onclick={oncancel} disabled={saving}
-      >{$t("common.cancel")}</button
-    >
+    <button class="btn" onclick={oncancel} disabled={saving}>
+      {$t("common.cancel")}
+    </button>
   </div>
   {#if error}
     <div class="form-error">{error}</div>

@@ -37,10 +37,11 @@ pub async fn run_once(filter: &Option<String>) -> Report {
 
     let mut results = Vec::new();
     for check in checks::all() {
-        if let Some(needle) = filter {
-            if !check.name.contains(needle.as_str()) && !check.area.contains(needle.as_str()) {
-                continue;
-            }
+        if let Some(needle) = filter
+            && !check.name.contains(needle.as_str())
+            && !check.area.contains(needle.as_str())
+        {
+            continue;
         }
 
         eprint!("  running {:<44}\r", check.name);
@@ -214,10 +215,11 @@ pub fn list_checks(filter: &Option<String>) {
     println!("=== checks selected ===");
     let mut shown = 0;
     for check in checks::all() {
-        if let Some(needle) = filter {
-            if !check.name.contains(needle.as_str()) && !check.area.contains(needle.as_str()) {
-                continue;
-            }
+        if let Some(needle) = filter
+            && !check.name.contains(needle.as_str())
+            && !check.area.contains(needle.as_str())
+        {
+            continue;
         }
         shown += 1;
         let blocked = crate::plan::blocked_reason_for(check.area);
@@ -253,10 +255,11 @@ pub async fn run_self_test(filter: &Option<String>) -> ExitCode {
     let mut unproven: Vec<(&str, &str)> = Vec::new();
 
     for check in checks::all() {
-        if let Some(needle) = filter {
-            if !check.name.contains(needle.as_str()) && !check.area.contains(needle.as_str()) {
-                continue;
-            }
+        if let Some(needle) = filter
+            && !check.name.contains(needle.as_str())
+            && !check.area.contains(needle.as_str())
+        {
+            continue;
         }
 
         // Each control is independent. Several sabotages deliberately stop the

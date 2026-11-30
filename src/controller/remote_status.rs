@@ -302,8 +302,8 @@ mod tests {
     /// A phone's status is what gRPC's `Status` says of the same player.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_phones_status_is_what_grpc_reports() {
-        use crate::proto::player::v1::player_service_server::PlayerService;
         use crate::proto::player::v1::StatusRequest;
+        use crate::proto::player::v1::player_service_server::PlayerService;
 
         let player = crate::testutil::player::assets_player()
             .build()

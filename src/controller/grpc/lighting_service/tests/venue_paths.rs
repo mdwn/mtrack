@@ -21,9 +21,9 @@
 
 use tonic::{Code, Request, Status};
 
+use super::Project;
 use super::types::{brick, par, synthetic_gdtf_bytes};
 use super::venues::{save_dsl, venue_dsl};
-use super::Project;
 use crate::proto::player::v1::{self as proto, lighting_service_server::LightingService};
 
 /// A project and, outside it, a folder holding a venue, a fixture type and a

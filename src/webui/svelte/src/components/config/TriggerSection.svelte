@@ -241,10 +241,10 @@
   </datalist>
 
   <div class="field">
-    <label for="trigger-device"
-      >{$t("trigger.audioInputDevice")}
-      <Tooltip text={$t("tooltips.trigger.audioInputDevice")} /></label
-    >
+    <label for="trigger-device">
+      {$t("trigger.audioInputDevice")}
+      <Tooltip text={$t("tooltips.trigger.audioInputDevice")} />
+    </label>
     <div class="field-row">
       <input
         id="trigger-device"
@@ -290,18 +290,18 @@
           {/each}
         {/if}
         {#if trigger.sample_rate && !sampleRateOptions.includes(trigger.sample_rate) && sampleRateOptions.length > 0}
-          <option value={String(trigger.sample_rate)}
-            >{trigger.sample_rate}</option
-          >
+          <option value={String(trigger.sample_rate)}>
+            {trigger.sample_rate}
+          </option>
         {/if}
       </select>
     </div>
 
     <div class="field">
-      <label for="trigger-buffer-size"
-        >{$t("trigger.bufferSize")}
-        <Tooltip text={$t("tooltips.trigger.bufferSize")} /></label
-      >
+      <label for="trigger-buffer-size">
+        {$t("trigger.bufferSize")}
+        <Tooltip text={$t("tooltips.trigger.bufferSize")} />
+      </label>
       <input
         id="trigger-buffer-size"
         type="number"
@@ -318,10 +318,10 @@
 
   <div class="field-row-2">
     <div class="field">
-      <label for="trigger-crosstalk-window"
-        >{$t("trigger.crosstalkWindow")}
-        <Tooltip text={$t("tooltips.trigger.crosstalkWindow")} /></label
-      >
+      <label for="trigger-crosstalk-window">
+        {$t("trigger.crosstalkWindow")}
+        <Tooltip text={$t("tooltips.trigger.crosstalkWindow")} />
+      </label>
       <input
         id="trigger-crosstalk-window"
         type="number"
@@ -336,10 +336,10 @@
     </div>
 
     <div class="field">
-      <label for="trigger-crosstalk-threshold"
-        >{$t("trigger.crosstalkThreshold")}
-        <Tooltip text={$t("tooltips.trigger.crosstalkThreshold")} /></label
-      >
+      <label for="trigger-crosstalk-threshold">
+        {$t("trigger.crosstalkThreshold")}
+        <Tooltip text={$t("tooltips.trigger.crosstalkThreshold")} />
+      </label>
       <input
         id="trigger-crosstalk-threshold"
         type="number"
@@ -359,40 +359,41 @@
     <div class="field-header">
       <span class="field-label">{$t("trigger.inputs")}</span>
       <div class="btn-group">
-        <button class="btn" onclick={addAudioInput}
-          >{$t("trigger.addAudio")}</button
-        >
-        <button class="btn" onclick={addMidiInput}
-          >{$t("trigger.addMidi")}</button
-        >
+        <button class="btn" onclick={addAudioInput}>
+          {$t("trigger.addAudio")}
+        </button>
+        <button class="btn" onclick={addMidiInput}>
+          {$t("trigger.addMidi")}
+        </button>
       </div>
     </div>
 
     {#each inputs as input, i (i)}
       <div class="input-card" class:midi={input.kind === "midi"}>
         <div class="input-header">
-          <span class="input-kind"
-            >{input.kind === "audio"
+          <span class="input-kind">
+            {input.kind === "audio"
               ? $t("trigger.audioLabel")
-              : $t("trigger.midiLabel")}</span
-          >
+              : $t("trigger.midiLabel")}
+          </span>
           <div class="input-header-controls">
             {#if input.kind === "audio"}
               <button
                 class="btn btn-small btn-accent"
                 onclick={() => openCalibrate(i)}
-                >{$t("trigger.calibrate")}</button
               >
-              <button class="btn btn-small" onclick={() => toggleExpanded(i)}
-                >{expandedInput === i
-                  ? $t("trigger.less")
-                  : $t("trigger.more")}</button
-              >
+                {$t("trigger.calibrate")}
+              </button>
+              <button class="btn btn-small" onclick={() => toggleExpanded(i)}>
+                {expandedInput === i ? $t("trigger.less") : $t("trigger.more")}
+              </button>
             {/if}
             <button
               class="btn btn-danger btn-small"
-              onclick={() => removeInput(i)}>X</button
+              onclick={() => removeInput(i)}
             >
+              X
+            </button>
           </div>
         </div>
 
@@ -418,9 +419,9 @@
                       />
                     </div>
                     <div class="field">
-                      <label for="cal-channel"
-                        >{$t("trigger.cal.channel")}</label
-                      >
+                      <label for="cal-channel">
+                        {$t("trigger.cal.channel")}
+                      </label>
                       <input
                         id="cal-channel"
                         type="number"
@@ -430,9 +431,9 @@
                       />
                     </div>
                     <div class="field">
-                      <label for="cal-duration"
-                        >{$t("trigger.cal.duration")}</label
-                      >
+                      <label for="cal-duration">
+                        {$t("trigger.cal.duration")}
+                      </label>
                       <input
                         id="cal-duration"
                         type="number"
@@ -453,16 +454,18 @@
                       disabled={!calDevice}
                       title={!calDevice
                         ? $t("trigger.cal.selectDevice")
-                        : undefined}>{$t("common.start")}</button
+                        : undefined}
                     >
+                      {$t("common.start")}
+                    </button>
                     {#if !calDevice}
-                      <span class="cal-hint"
-                        >{$t("trigger.cal.selectDeviceHint")}</span
-                      >
+                      <span class="cal-hint">
+                        {$t("trigger.cal.selectDeviceHint")}
+                      </span>
                     {/if}
-                    <button class="btn" onclick={closeCalibrate}
-                      >{$t("common.cancel")}</button
-                    >
+                    <button class="btn" onclick={closeCalibrate}>
+                      {$t("common.cancel")}
+                    </button>
                   </div>
                 </div>
               {:else if calStep === "noise"}
@@ -502,12 +505,12 @@
                     <div class="cal-error">{calError}</div>
                   {/if}
                   <div class="cal-actions">
-                    <button class="btn btn-accent" onclick={doStopCapture}
-                      >{$t("common.stop")}</button
-                    >
-                    <button class="btn" onclick={closeCalibrate}
-                      >{$t("common.cancel")}</button
-                    >
+                    <button class="btn btn-accent" onclick={doStopCapture}>
+                      {$t("common.stop")}
+                    </button>
+                    <button class="btn" onclick={closeCalibrate}>
+                      {$t("common.cancel")}
+                    </button>
                   </div>
                 </div>
               {:else if calStep === "results"}
@@ -515,38 +518,39 @@
                   {#if calResult}
                     <div class="cal-title">{$t("trigger.cal.results")}</div>
                     <div class="cal-results-grid">
-                      <span class="cal-label"
-                        >{$t("trigger.cal.hitsDetected")}</span
-                      >
+                      <span class="cal-label">
+                        {$t("trigger.cal.hitsDetected")}
+                      </span>
                       <span>{calResult.num_hits_detected}</span>
-                      <span class="cal-label"
-                        >{$t("trigger.cal.threshold")}</span
-                      >
+                      <span class="cal-label">
+                        {$t("trigger.cal.threshold")}
+                      </span>
                       <span>{calResult.threshold.toFixed(4)}</span>
                       <span class="cal-label">{$t("trigger.cal.gain")}</span>
                       <span>{calResult.gain.toFixed(2)}</span>
-                      <span class="cal-label">{$t("trigger.cal.scanTime")}</span
-                      >
+                      <span class="cal-label">
+                        {$t("trigger.cal.scanTime")}
+                      </span>
                       <span>{calResult.scan_time_ms} ms</span>
-                      <span class="cal-label"
-                        >{$t("trigger.cal.retriggerTime")}</span
-                      >
+                      <span class="cal-label">
+                        {$t("trigger.cal.retriggerTime")}
+                      </span>
                       <span>{calResult.retrigger_time_ms} ms</span>
                       {#if calResult.highpass_freq != null}
-                        <span class="cal-label"
-                          >{$t("trigger.cal.highpass")}</span
-                        >
+                        <span class="cal-label">
+                          {$t("trigger.cal.highpass")}
+                        </span>
                         <span>{calResult.highpass_freq} Hz</span>
                       {/if}
                       {#if calResult.dynamic_threshold_decay_ms != null}
-                        <span class="cal-label"
-                          >{$t("trigger.cal.dynThreshold")}</span
-                        >
+                        <span class="cal-label">
+                          {$t("trigger.cal.dynThreshold")}
+                        </span>
                         <span>{calResult.dynamic_threshold_decay_ms} ms</span>
                       {/if}
-                      <span class="cal-label"
-                        >{$t("trigger.cal.maxHitAmplitude")}</span
-                      >
+                      <span class="cal-label">
+                        {$t("trigger.cal.maxHitAmplitude")}
+                      </span>
                       <span>{calResult.max_hit_amplitude.toFixed(4)}</span>
                     </div>
                     {#if calResult.num_hits_detected === 0}
@@ -559,11 +563,12 @@
                         class="btn btn-accent"
                         onclick={applyCalibration}
                         disabled={calResult.num_hits_detected === 0}
-                        >{$t("common.apply")}</button
                       >
-                      <button class="btn" onclick={closeCalibrate}
-                        >{$t("common.discard")}</button
-                      >
+                        {$t("common.apply")}
+                      </button>
+                      <button class="btn" onclick={closeCalibrate}>
+                        {$t("common.discard")}
+                      </button>
                     </div>
                   {/if}
                 </div>
@@ -606,10 +611,10 @@
                 />
               </div>
               <div class="field">
-                <label for="trigger-action-{i}"
-                  >{$t("trigger.action")}
-                  <Tooltip text={$t("tooltips.trigger.action")} /></label
-                >
+                <label for="trigger-action-{i}">
+                  {$t("trigger.action")}
+                  <Tooltip text={$t("tooltips.trigger.action")} />
+                </label>
                 <select
                   id="trigger-action-{i}"
                   class="input"
@@ -633,10 +638,10 @@
 
             <div class="field-row-3">
               <div class="field">
-                <label for="trigger-thresh-{i}"
-                  >{$t("trigger.threshold")}
-                  <Tooltip text={$t("tooltips.trigger.threshold")} /></label
-                >
+                <label for="trigger-thresh-{i}">
+                  {$t("trigger.threshold")}
+                  <Tooltip text={$t("tooltips.trigger.threshold")} />
+                </label>
                 <input
                   id="trigger-thresh-{i}"
                   type="number"
@@ -654,10 +659,10 @@
                 />
               </div>
               <div class="field">
-                <label for="trigger-gain-{i}"
-                  >{$t("trigger.gain")}
-                  <Tooltip text={$t("tooltips.trigger.gain")} /></label
-                >
+                <label for="trigger-gain-{i}">
+                  {$t("trigger.gain")}
+                  <Tooltip text={$t("tooltips.trigger.gain")} />
+                </label>
                 <input
                   id="trigger-gain-{i}"
                   type="number"
@@ -672,10 +677,10 @@
                 />
               </div>
               <div class="field">
-                <label for="trigger-rg-{i}"
-                  >{$t("trigger.releaseGroup")}
-                  <Tooltip text={$t("tooltips.trigger.releaseGroup")} /></label
-                >
+                <label for="trigger-rg-{i}">
+                  {$t("trigger.releaseGroup")}
+                  <Tooltip text={$t("tooltips.trigger.releaseGroup")} />
+                </label>
                 <input
                   id="trigger-rg-{i}"
                   class="input"
@@ -694,10 +699,10 @@
             {#if expandedInput === i}
               <div class="field-row-3">
                 <div class="field">
-                  <label for="trigger-retrig-{i}"
-                    >{$t("trigger.retriggerMs")}
-                    <Tooltip text={$t("tooltips.trigger.retriggerMs")} /></label
-                  >
+                  <label for="trigger-retrig-{i}">
+                    {$t("trigger.retriggerMs")}
+                    <Tooltip text={$t("tooltips.trigger.retriggerMs")} />
+                  </label>
                   <input
                     id="trigger-retrig-{i}"
                     type="number"
@@ -715,10 +720,10 @@
                   />
                 </div>
                 <div class="field">
-                  <label for="trigger-scan-{i}"
-                    >{$t("trigger.scanMs")}
-                    <Tooltip text={$t("tooltips.trigger.scanMs")} /></label
-                  >
+                  <label for="trigger-scan-{i}">
+                    {$t("trigger.scanMs")}
+                    <Tooltip text={$t("tooltips.trigger.scanMs")} />
+                  </label>
                   <input
                     id="trigger-scan-{i}"
                     type="number"
@@ -736,12 +741,10 @@
                   />
                 </div>
                 <div class="field">
-                  <label for="trigger-vel-{i}"
-                    >{$t("trigger.velocityCurve")}
-                    <Tooltip
-                      text={$t("tooltips.trigger.velocityCurve")}
-                    /></label
-                  >
+                  <label for="trigger-vel-{i}">
+                    {$t("trigger.velocityCurve")}
+                    <Tooltip text={$t("tooltips.trigger.velocityCurve")} />
+                  </label>
                   <select
                     id="trigger-vel-{i}"
                     class="input"
@@ -765,10 +768,10 @@
 
               <div class="field-row-3">
                 <div class="field">
-                  <label for="trigger-hp-{i}"
-                    >{$t("trigger.highpassHz")}
-                    <Tooltip text={$t("tooltips.trigger.highpassHz")} /></label
-                  >
+                  <label for="trigger-hp-{i}">
+                    {$t("trigger.highpassHz")}
+                    <Tooltip text={$t("tooltips.trigger.highpassHz")} />
+                  </label>
                   <input
                     id="trigger-hp-{i}"
                     type="number"
@@ -787,12 +790,10 @@
                   />
                 </div>
                 <div class="field">
-                  <label for="trigger-dynth-{i}"
-                    >{$t("trigger.dynThresholdMs")}
-                    <Tooltip
-                      text={$t("tooltips.trigger.dynThresholdMs")}
-                    /></label
-                  >
+                  <label for="trigger-dynth-{i}">
+                    {$t("trigger.dynThresholdMs")}
+                    <Tooltip text={$t("tooltips.trigger.dynThresholdMs")} />
+                  </label>
                   <input
                     id="trigger-dynth-{i}"
                     type="number"
@@ -810,12 +811,10 @@
                   />
                 </div>
                 <div class="field">
-                  <label for="trigger-nf-{i}"
-                    >{$t("trigger.noiseFloorSens")}
-                    <Tooltip
-                      text={$t("tooltips.trigger.noiseFloorSens")}
-                    /></label
-                  >
+                  <label for="trigger-nf-{i}">
+                    {$t("trigger.noiseFloorSens")}
+                    <Tooltip text={$t("tooltips.trigger.noiseFloorSens")} />
+                  </label>
                   <input
                     id="trigger-nf-{i}"
                     type="number"
@@ -838,8 +837,8 @@
               {#if input.velocity_curve === "fixed"}
                 <div class="field-row-3">
                   <div class="field">
-                    <label for="trigger-fixvel-{i}"
-                      >{$t("trigger.fixedVelocity")}
+                    <label for="trigger-fixvel-{i}">
+                      {$t("trigger.fixedVelocity")}
                       <Tooltip
                         text={$t("tooltips.trigger.fixedVelocity", {
                           values: {
@@ -847,8 +846,8 @@
                             max: choices.trigger_velocity[1],
                           },
                         })}
-                      /></label
-                    >
+                      />
+                    </label>
                     <input
                       id="trigger-fixvel-{i}"
                       type="number"
@@ -887,9 +886,9 @@
               idPrefix="trigger-midi-{i}"
             />
             <div class="field">
-              <label for="trigger-midi-sample-{i}"
-                >{$t("trigger.midiSample")}</label
-              >
+              <label for="trigger-midi-sample-{i}">
+                {$t("trigger.midiSample")}
+              </label>
               <input
                 id="trigger-midi-sample-{i}"
                 class="input"

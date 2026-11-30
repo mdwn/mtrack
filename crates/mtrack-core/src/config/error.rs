@@ -33,9 +33,7 @@ pub enum ConfigError {
         source: config::ConfigError,
     },
 
-    #[error(
-        "Checksum mismatch: config has changed since last read; re-fetch to get current state"
-    )]
+    #[error("Checksum mismatch: config has changed since last read; re-fetch to get current state")]
     StaleChecksum { expected: String, actual: String },
 
     #[error("Config serialization error: {0}")]

@@ -14,12 +14,7 @@
 
 /** The Lighting area's sub-pages. */
 export type LightingSub =
-  | "overview"
-  | "fixtures"
-  | "venues"
-  | "groups"
-  | "fit"
-  | "import";
+  "overview" | "fixtures" | "venues" | "groups" | "fit" | "import";
 
 export interface LightingRoute {
   sub: LightingSub;

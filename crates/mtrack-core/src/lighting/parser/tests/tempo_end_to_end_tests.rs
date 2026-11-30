@@ -288,7 +288,10 @@ show "Beat Duration Tempo Change Test" {
     let effect2 = &show.cues[1].effects[0];
     let duration2 = effect2.effect_type.duration();
     let actual_duration = duration2.as_secs_f64();
-    println!("Beat duration with tempo change test: cue 0 at @2/1 (time={:?}), cue 1 at @5/1 (time={:?}), duration = {}s (expected 4.0s at 60 BPM)", show.cues[0].time, cue1_time, actual_duration);
+    println!(
+        "Beat duration with tempo change test: cue 0 at @2/1 (time={:?}), cue 1 at @5/1 (time={:?}), duration = {}s (expected 4.0s at 60 BPM)",
+        show.cues[0].time, cue1_time, actual_duration
+    );
     if let Some(tm) = &show.tempo_map {
         let bpm_at_cue0 = tm.bpm_at_time(show.cues[0].time, 0.0);
         let bpm_at_cue1 = tm.bpm_at_time(cue1_time, 0.0);
@@ -837,7 +840,10 @@ show "Absolute Time Tempo Change" {
     // Note: When tempo changes are at absolute time, the calculation becomes more complex
     // because measure positions need to be converted to absolute time first
     let measure8_time = show.cues[2].time.as_secs_f64();
-    println!("Measure 8 time: {}s (expected ~14.0s, but calculation may vary with absolute time tempo changes)", measure8_time);
+    println!(
+        "Measure 8 time: {}s (expected ~14.0s, but calculation may vary with absolute time tempo changes)",
+        measure8_time
+    );
     // The calculation is complex with absolute time tempo changes, so we just verify it's after measure 4
     assert!(
         measure8_time > show.cues[1].time.as_secs_f64(),

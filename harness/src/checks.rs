@@ -37,7 +37,7 @@ pub struct Check {
 }
 
 macro_rules! entry {
-    ($area:expr, $name:expr, $desc:expr, $path:path) => {
+    ($area:expr_2021, $name:expr_2021, $desc:expr_2021, $path:path) => {
         Check {
             area: $area,
             name: $name,

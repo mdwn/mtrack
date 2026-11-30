@@ -131,10 +131,11 @@
         stroke-width="2"
         stroke-linecap="round"
         stroke-linejoin="round"
-        ><rect x="5" y="11" width="14" height="10" rx="2" /><path
-          d="M8 11V8a4 4 0 0 1 8 0v3"
-        /></svg
       >
+        <rect x="5" y="11" width="14" height="10" rx="2" /><path
+          d="M8 11V8a4 4 0 0 1 8 0v3"
+        />
+      </svg>
     {:else}
       <svg
         width="14"
@@ -145,10 +146,11 @@
         stroke-width="2"
         stroke-linecap="round"
         stroke-linejoin="round"
-        ><rect x="5" y="11" width="14" height="10" rx="2" /><path
-          d="M8 11V8a4 4 0 0 1 7.8-1"
-        /></svg
       >
+        <rect x="5" y="11" width="14" height="10" rx="2" /><path
+          d="M8 11V8a4 4 0 0 1 7.8-1"
+        />
+      </svg>
     {/if}
   </button>
   <span
@@ -157,19 +159,19 @@
     aria-hidden="true"
   >
     {#if $playbackStore.is_playing}
-      <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"
-        ><rect x="6" y="5" width="4" height="14" rx="1" /><rect
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+        <rect x="6" y="5" width="4" height="14" rx="1" /><rect
           x="14"
           y="5"
           width="4"
           height="14"
           rx="1"
-        /></svg
-      >
+        />
+      </svg>
     {:else}
-      <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"
-        ><path d="M8 5v14l11-7z" /></svg
-      >
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M8 5v14l11-7z" />
+      </svg>
     {/if}
   </span>
   <button
@@ -186,9 +188,9 @@
     disabled={busy || !canPrev}
     aria-label={$t("playback.prev")}
   >
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"
-      ><path d="M6 5h2v14H6zM20 5L9 12l11 7V5z" /></svg
-    >
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M6 5h2v14H6zM20 5L9 12l11 7V5z" />
+    </svg>
   </button>
   <button
     class="miniplayer__btn miniplayer__btn--play"
@@ -200,19 +202,19 @@
       : $t("playback.play")}
   >
     {#if $playbackStore.is_playing}
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"
-        ><rect x="6" y="5" width="4" height="14" rx="1" /><rect
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+        <rect x="6" y="5" width="4" height="14" rx="1" /><rect
           x="14"
           y="5"
           width="4"
           height="14"
           rx="1"
-        /></svg
-      >
+        />
+      </svg>
     {:else}
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"
-        ><path d="M8 5v14l11-7z" /></svg
-      >
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M8 5v14l11-7z" />
+      </svg>
     {/if}
   </button>
   <button
@@ -221,9 +223,9 @@
     disabled={busy || !canNext}
     aria-label={$t("playback.next")}
   >
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"
-      ><path d="M16 5h2v14h-2zM4 5l11 7L4 19V5z" /></svg
-    >
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M16 5h2v14h-2zM4 5l11 7L4 19V5z" />
+    </svg>
   </button>
 </div>
 

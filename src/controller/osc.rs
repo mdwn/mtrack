@@ -21,19 +21,19 @@ use std::{
 };
 
 use rosc::{
-    address::{Matcher, OscAddress},
     OscMessage, OscPacket, OscType,
+    address::{Matcher, OscAddress},
 };
 use tokio::{
     net::UdpSocket,
     select,
     sync::{
-        mpsc::{self, Receiver, Sender},
         Mutex,
+        mpsc::{self, Receiver, Sender},
     },
     task::JoinHandle,
 };
-use tracing::{error, info, span, Instrument, Level};
+use tracing::{Instrument, Level, error, info, span};
 
 use super::{AbortOnDrop, TransportAction, TransportBindings};
 use crate::{config, player::Player, util};
@@ -264,12 +264,11 @@ impl super::Driver for Driver {
                                     false
                                 }
                             };
-                        if recognized {
-                            if let Err(e) = Self::broadcast(&player, &osc_events, &tx_sender).await
-                            {
-                                error!(err = e, "Error broadcasting player status");
-                            };
-                        }
+                        if recognized
+                            && let Err(e) = Self::broadcast(&player, &osc_events, &tx_sender).await
+                        {
+                            error!(err = e, "Error broadcasting player status");
+                        };
                     }
                 }
             }
@@ -495,8 +494,10 @@ impl Driver {
                     .unwrap_or("");
                 if section_name.is_empty() {
                     error!("loop_section OSC message missing section name argument");
-                } else if let Err(e) = player.loop_section(section_name).await {
-                    error!("Failed to loop section '{}': {}", section_name, e);
+                } else {
+                    if let Err(e) = player.loop_section(section_name).await {
+                        error!("Failed to loop section '{}': {}", section_name, e);
+                    }
                 }
             }
             OscAction::Seek => {
@@ -530,8 +531,10 @@ impl Driver {
                     .unwrap_or("");
                 if section_name.is_empty() {
                     error!("seek_section OSC message missing section name argument");
-                } else if let Err(e) = player.seek_to_section(section_name).await {
-                    error!("Failed to seek to section '{}': {}", section_name, e);
+                } else {
+                    if let Err(e) = player.seek_to_section(section_name).await {
+                        error!("Failed to seek to section '{}': {}", section_name, e);
+                    }
                 }
             }
             OscAction::SetTrackGain => {
@@ -750,8 +753,8 @@ mod test {
 
     use crate::{
         config,
-        controller::osc::{Driver, STATUS_PLAYING, STATUS_STOPPED},
         controller::TransportAction,
+        controller::osc::{Driver, STATUS_PLAYING, STATUS_STOPPED},
         testutil::{eventually, eventually_async},
     };
 
@@ -1175,8 +1178,8 @@ mod test {
     }
 
     use super::{
-        build_broadcast_packets, build_timeline_packet, classify_message, format_playlist_content,
-        OscAction, OscEvents, SectionTiming,
+        OscAction, OscEvents, SectionTiming, build_broadcast_packets, build_timeline_packet,
+        classify_message, format_playlist_content,
     };
 
     fn make_default_osc_events() -> OscEvents {
@@ -1184,7 +1187,7 @@ mod test {
     }
 
     mod classify_message_tests {
-        use super::{classify_message, make_default_osc_events, OscAction};
+        use super::{OscAction, classify_message, make_default_osc_events};
         use crate::controller::TransportAction;
 
         #[test]
@@ -1822,7 +1825,7 @@ mod test {
 
     mod build_broadcast_packets_tests {
         use super::{
-            build_broadcast_packets, build_timeline_packet, make_default_osc_events, SectionTiming,
+            SectionTiming, build_broadcast_packets, build_timeline_packet, make_default_osc_events,
         };
         use crate::controller::osc::{STATUS_PLAYING, STATUS_STOPPED};
         use rosc::{OscMessage, OscPacket, OscType};

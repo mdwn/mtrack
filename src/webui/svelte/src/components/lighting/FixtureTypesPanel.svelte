@@ -654,12 +654,14 @@ fixture_type "Name" {
             <span
               class="save-msg"
               class:save-error={ftMsg !== get(t)("common.saved") &&
-                ftMsg !== ftSavedMsg}>{ftMsg}</span
+                ftMsg !== ftSavedMsg}
             >
+              {ftMsg}
+            </span>
           {/if}
-          <button class="btn" onclick={cancelEditFt}
-            >{showFtDetails ? $t("common.back") : $t("common.cancel")}</button
-          >
+          <button class="btn" onclick={cancelEditFt}>
+            {showFtDetails ? $t("common.back") : $t("common.cancel")}
+          </button>
           {#if !showFtDetails}
             <!-- A GDTF type's page saves its settings and its file each
                  with their own button. -->
@@ -708,9 +710,9 @@ fixture_type "Name" {
               value={editFtDslName}
               readonly
             />
-            <span class="field-hint"
-              >{$t("lighting.fixtureTypeNameFromDsl")}</span
-            >
+            <span class="field-hint">
+              {$t("lighting.fixtureTypeNameFromDsl")}
+            </span>
           {:else}
             <input
               id="ft-name"
@@ -724,11 +726,11 @@ fixture_type "Name" {
 
         {#if ftMode === "text"}
           <div class="field" data-testid="ft-text-editor">
-            <span class="field-label"
-              >{$t("lighting.fixtureTypeTextMode", {
+            <span class="field-label">
+              {$t("lighting.fixtureTypeTextMode", {
                 values: { ext: editFtExt },
-              })}</span
-            >
+              })}
+            </span>
             <p class="field-hint">{$t("lighting.fixtureTypeTextHint")}</p>
             {#if ftExtChoosable}
               <!-- The one way out of v1: a plain type may be saved back as
@@ -754,21 +756,20 @@ fixture_type "Name" {
                 class="raw-textarea"
                 data-testid="ft-dsl"
                 bind:value={editFtDsl}
-                spellcheck="false"
-              ></textarea>
+                spellcheck="false"></textarea>
             {/if}
           </div>
         {:else}
           <div class="subsection">
             <div class="subsection-header">
-              <span class="field-label"
-                >{$t("lighting.channelMap")}<Tooltip
+              <span class="field-label">
+                {$t("lighting.channelMap")}<Tooltip
                   text={$t("tooltips.lighting.channelMap")}
-                /></span
-              >
-              <button class="btn btn-sm" onclick={addFtChannel}
-                >{$t("lighting.addChannel")}</button
-              >
+                />
+              </span>
+              <button class="btn btn-sm" onclick={addFtChannel}>
+                {$t("lighting.addChannel")}
+              </button>
             </div>
             {#each editFtChannels as ch, i (i)}
               {@const issues =
@@ -800,8 +801,10 @@ fixture_type "Name" {
                 />
                 <button
                   class="btn btn-danger btn-sm"
-                  onclick={() => removeFtChannel(i)}>X</button
+                  onclick={() => removeFtChannel(i)}
                 >
+                  X
+                </button>
               </div>
               {#if issues.length > 0}
                 <p
@@ -817,11 +820,11 @@ fixture_type "Name" {
 
           <div class="field-row-3">
             <div class="field">
-              <label for="ft-max-strobe"
-                >{$t("lighting.maxStrobeFreq")}<Tooltip
+              <label for="ft-max-strobe">
+                {$t("lighting.maxStrobeFreq")}<Tooltip
                   text={$t("tooltips.lighting.maxStrobeFreq")}
-                /></label
-              >
+                />
+              </label>
               <input
                 id="ft-max-strobe"
                 class="input"
@@ -832,11 +835,11 @@ fixture_type "Name" {
               />
             </div>
             <div class="field">
-              <label for="ft-min-strobe"
-                >{$t("lighting.minStrobeFreq")}<Tooltip
+              <label for="ft-min-strobe">
+                {$t("lighting.minStrobeFreq")}<Tooltip
                   text={$t("tooltips.lighting.minStrobeFreq")}
-                /></label
-              >
+                />
+              </label>
               <input
                 id="ft-min-strobe"
                 class="input"
@@ -847,11 +850,11 @@ fixture_type "Name" {
               />
             </div>
             <div class="field">
-              <label for="ft-strobe-offset"
-                >{$t("lighting.strobeDmxOffset")}<Tooltip
+              <label for="ft-strobe-offset">
+                {$t("lighting.strobeDmxOffset")}<Tooltip
                   text={$t("tooltips.lighting.strobeDmxOffset")}
-                /></label
-              >
+                />
+              </label>
               <input
                 id="ft-strobe-offset"
                 class="input"
@@ -879,36 +882,40 @@ fixture_type "Name" {
   {:else}
     <!-- Fixture Type List -->
     <div class="list-header">
-      <span class="field-hint"
-        >{$t("lighting.fixtureTypeCount", {
+      <span class="field-hint">
+        {$t("lighting.fixtureTypeCount", {
           values: { count: Object.keys(fixtureTypes).length },
-        })}</span
-      >
+        })}
+      </span>
       <div class="list-actions">
         {#if ftMsg}
           <span
             class="save-msg"
             class:save-error={ftMsg !== get(t)("common.saved") &&
-              ftMsg !== ftSavedMsg}>{ftMsg}</span
+              ftMsg !== ftSavedMsg}
           >
+            {ftMsg}
+          </span>
         {/if}
-        <button class="btn" onclick={loadFixtureTypes} disabled={ftLoading}
-          >{$t("common.refresh")}</button
-        >
+        <button class="btn" onclick={loadFixtureTypes} disabled={ftLoading}>
+          {$t("common.refresh")}
+        </button>
         <button
           class="btn"
           data-testid="import-gdtf"
           disabled={gdtfBusy}
           onclick={() => gdtfFileInput?.click()}
-          >{gdtfBusy
-            ? $t("lighting.gdtfImport.busy")
-            : $t("lighting.importGdtf")}</button
         >
+          {gdtfBusy
+            ? $t("lighting.gdtfImport.busy")
+            : $t("lighting.importGdtf")}
+        </button>
         <button
           class="btn btn-primary"
           onclick={() => (newFtChoice = !newFtChoice)}
-          >{$t("lighting.newFixtureType")}</button
         >
+          {$t("lighting.newFixtureType")}
+        </button>
         <input
           type="file"
           accept=".gdtf"
@@ -925,14 +932,16 @@ fixture_type "Name" {
         <button
           class="btn"
           onclick={() => go(lightingHref("fixtures", null, { new: "light" }))}
-          >{$t("lighting.newFixtureTypeLight")}</button
         >
+          {$t("lighting.newFixtureTypeLight")}
+        </button>
         <button
           class="btn"
           data-testid="new-ft-fixture"
           onclick={() => go(lightingHref("fixtures", null, { new: "fixture" }))}
-          >{$t("lighting.newFixtureTypeFixture")}</button
         >
+          {$t("lighting.newFixtureTypeFixture")}
+        </button>
       </div>
     {/if}
     {#if gdtfError}
@@ -958,7 +967,7 @@ fixture_type "Name" {
       </div>
     {:else}
       <div class="item-grid">
-        {#each Object.entries(fixtureTypes).sort( ([a], [b]) => a.localeCompare(b), ) as [name, entry] (name)}
+        {#each Object.entries(fixtureTypes).sort( ([a], [b]) => a.localeCompare(b) ) as [name, entry] (name)}
           {@const ft = entry.fixture_type}
           <div
             class="item-card"
@@ -992,9 +1001,9 @@ fixture_type "Name" {
                 {#if !entry.referential}
                   <!-- A hand-written type's file is the user's own; a
                        fixture from a GDTF has no file to speak of. -->
-                  <span class="ext-badge" data-testid="ft-ext"
-                    >.{entry.extension}</span
-                  >
+                  <span class="ext-badge" data-testid="ft-ext">
+                    .{entry.extension}
+                  </span>
                 {:else}
                   <span class="card-spacer"></span>
                 {/if}
@@ -1008,8 +1017,10 @@ fixture_type "Name" {
                     onclick={(e) => {
                       e.stopPropagation();
                       go(lightingHref("fixtures", name, { as: "text" }));
-                    }}>{$t("lighting.editAsText")}</button
+                    }}
                   >
+                    {$t("lighting.editAsText")}
+                  </button>
                 {/if}
                 <button
                   class="btn btn-danger btn-sm"
@@ -1019,8 +1030,10 @@ fixture_type "Name" {
                   onclick={(e) => {
                     e.stopPropagation();
                     removeFt(name);
-                  }}>{$t("common.delete")}</button
+                  }}
                 >
+                  {$t("common.delete")}
+                </button>
               </div>
               {#if !entry.referential}
                 <div class="item-meta item-file">{entry.file}</div>
@@ -1035,18 +1048,18 @@ fixture_type "Name" {
                   {#if g.in_use.length > 0}
                     <!-- The modes the venues use, most-used first. -->
                     {#each g.in_use.slice(0, 3) as use (use.mode)}
-                      <span class="mode-pill" data-testid="ft-card-mode"
-                        >{$t("lighting.ftCard.modeUsed", {
+                      <span class="mode-pill" data-testid="ft-card-mode">
+                        {$t("lighting.ftCard.modeUsed", {
                           values: { mode: use.mode, count: use.count },
-                        })}</span
-                      >
+                        })}
+                      </span>
                     {/each}
                     {#if g.in_use.length > 3}
-                      <span class="item-meta" data-testid="ft-card-more"
-                        >{$t("lighting.ftCard.moreModes", {
+                      <span class="item-meta" data-testid="ft-card-more">
+                        {$t("lighting.ftCard.moreModes", {
                           values: { count: g.in_use.length - 3 },
-                        })}</span
-                      >
+                        })}
+                      </span>
                     {/if}
                   {/if}
                 </div>

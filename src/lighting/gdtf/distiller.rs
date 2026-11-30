@@ -26,8 +26,8 @@
 use crate::lighting::names::NameMap;
 use std::collections::HashMap;
 
-use super::description::{Channel, Description};
 use super::GdtfError;
+use super::description::{Channel, Description};
 use crate::lighting::types::{
     Cell, ChannelDef, ChannelFunction, FixtureType, FunctionStep, PhysicalRange, PhysicalUnit,
 };
@@ -812,15 +812,15 @@ fn convert_functions(
     // document-order function wins — kept, loudly; the earlier is dropped.
     let mut deduped: Vec<(u8, &super::description::Function)> = Vec::with_capacity(starts.len());
     for (from, function) in starts {
-        if let Some((last_from, dropped)) = deduped.last().copied() {
-            if last_from == from {
-                warnings.push(format!(
-                    "channel \"{channel_name}\": functions \"{}\" and \"{}\" both start \
+        if let Some((last_from, dropped)) = deduped.last().copied()
+            && last_from == from
+        {
+            warnings.push(format!(
+                "channel \"{channel_name}\": functions \"{}\" and \"{}\" both start \
                      at DMX {from}; keeping the later one",
-                    dropped.name, function.name
-                ));
-                deduped.pop();
-            }
+                dropped.name, function.name
+            ));
+            deduped.pop();
         }
         deduped.push((from, function));
     }
@@ -1261,10 +1261,12 @@ mod tests {
         assert_eq!(defs["dimmer:section_a"].offset, 2);
         assert_eq!(defs["red"].offset, 3);
         assert!(!defs.contains_key("nofeature"), "NoFeature is skipped");
-        assert!(distilled
-            .warnings
-            .iter()
-            .any(|w| w.contains("dimmer → dimmer:section_a")));
+        assert!(
+            distilled
+                .warnings
+                .iter()
+                .any(|w| w.contains("dimmer → dimmer:section_a"))
+        );
         assert!(
             distilled.fixture_type.cells().is_empty(),
             "differing sections are not cells: {:?}",
@@ -1554,7 +1556,9 @@ mod tests {
         let names: Vec<&str> = ft.cells().iter().map(|c| c.name.as_str()).collect();
         assert_eq!(
             names,
-            ["Head1/P1", "Head1/P2", "Head1/P3", "Head2/P1", "Head2/P2", "Head2/P3"],
+            [
+                "Head1/P1", "Head1/P2", "Head1/P3", "Head2/P1", "Head2/P2", "Head2/P3"
+            ],
             "{:?}",
             distilled.warnings
         );
@@ -1605,10 +1609,11 @@ mod tests {
             distilled.warnings
         );
         assert!(ft.footprint() < 512, "{}", ft.footprint());
-        assert!(!ft
-            .channel_defs()
-            .values()
-            .any(|d| d.offset == 512 || d.mirrors.iter().any(|(o, _)| *o == 512)));
+        assert!(
+            !ft.channel_defs()
+                .values()
+                .any(|d| d.offset == 512 || d.mirrors.iter().any(|(o, _)| *o == 512))
+        );
     }
 
     #[test]

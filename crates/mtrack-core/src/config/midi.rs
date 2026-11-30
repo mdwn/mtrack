@@ -19,7 +19,7 @@ pub use super::midi_event::{
 };
 use midly::{
     live::LiveEvent,
-    num::{u14, u4, u7},
+    num::{u4, u7, u14},
 };
 use serde::{Deserialize, Serialize};
 
@@ -269,7 +269,7 @@ mod test {
     use config::{Config, File, FileFormat};
     use midly::{
         live::LiveEvent,
-        num::{u14, u4, u7},
+        num::{u4, u7, u14},
     };
 
     use crate::config::midi::ToMidiEvent;

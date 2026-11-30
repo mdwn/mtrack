@@ -118,8 +118,7 @@ test.describe("Stage card: maximize", () => {
     );
     const camera = async () =>
       JSON.parse((await viewport.getAttribute("data-view")) ?? "{}").camera as
-        | number[]
-        | undefined;
+        number[] | undefined;
     await expect.poll(camera).toBeTruthy();
     const before = (await camera())!;
     const width = (await viewport.boundingBox())!.width;

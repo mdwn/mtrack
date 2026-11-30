@@ -71,12 +71,13 @@
   {#each eventGroups as [key, labelKey, tooltipKey] (key)}
     <div class="event-group">
       <div class="group-header">
-        <span class="group-label"
-          >{$t(labelKey)} <Tooltip text={$t(tooltipKey)} /></span
-        >
-        <button class="btn btn-sm" onclick={() => addEvent(key)}
-          >{$t("common.add")}</button
-        >
+        <span class="group-label">
+          {$t(labelKey)}
+          <Tooltip text={$t(tooltipKey)} />
+        </span>
+        <button class="btn btn-sm" onclick={() => addEvent(key)}>
+          {$t("common.add")}
+        </button>
       </div>
       {#if getEvents(key).length === 0}
         <p class="muted empty-text">{$t("statusEvents.noEvents")}</p>
@@ -91,8 +92,10 @@
           />
           <button
             class="btn btn-danger btn-sm remove-btn"
-            onclick={() => removeEvent(key, i)}>&times;</button
+            onclick={() => removeEvent(key, i)}
           >
+            &times;
+          </button>
         </div>
       {/each}
     </div>

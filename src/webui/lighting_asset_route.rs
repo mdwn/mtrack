@@ -21,11 +21,11 @@
 //! `GetLightingAsset` for a client that cannot fetch over HTTP.
 
 use axum::{
+    Json, Router,
     extract::{Path, State},
     http::StatusCode,
     response::IntoResponse,
     routing::get,
-    Json, Router,
 };
 use serde_json::json;
 
@@ -46,7 +46,7 @@ async fn get_lighting_asset(
     State(state): State<WebUiState>,
     Path(path): Path<String>,
 ) -> impl IntoResponse {
-    use lighting::asset_store::{read_asset, AssetError};
+    use lighting::asset_store::{AssetError, read_asset};
 
     let project = project_root(&state.config_path)?;
     let gone =
@@ -130,10 +130,12 @@ mod tests {
             "application/json",
             "json is served as json"
         );
-        assert!(response.headers()["cache-control"]
-            .to_str()
-            .unwrap()
-            .contains("immutable"));
+        assert!(
+            response.headers()["cache-control"]
+                .to_str()
+                .unwrap()
+                .contains("immutable")
+        );
         assert_eq!(response_body(response).await, "{\"version\":1}");
 
         let response = get("/lighting-assets/abc123/models/yoke.glb".to_string()).await;

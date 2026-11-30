@@ -940,9 +940,11 @@ mod tests {
         write_wav(wav_path.clone(), vec![vec![0.5f32; 200]], 44100).unwrap();
 
         // Set the env var to force channel detection path
-        std::env::set_var("MTRACK_FORCE_DETECT_CHANNELS", "1");
+        // FIXME: Audit that the environment access only happens in single-threaded code.
+        unsafe { std::env::set_var("MTRACK_FORCE_DETECT_CHANNELS", "1") };
         let source = AudioSampleSource::from_file(&wav_path, None, 1024).unwrap();
-        std::env::remove_var("MTRACK_FORCE_DETECT_CHANNELS");
+        // FIXME: Audit that the environment access only happens in single-threaded code.
+        unsafe { std::env::remove_var("MTRACK_FORCE_DETECT_CHANNELS") };
 
         assert_eq!(source.channel_count(), 1);
         // Should still be able to read samples

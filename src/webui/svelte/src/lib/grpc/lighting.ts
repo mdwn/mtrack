@@ -402,14 +402,12 @@ export function mapReadiness(r: LightingReadiness): Readiness {
           }
         : null,
     },
-    checks: r.checks.map(
-      (c): Check => ({
-        key: named(CHECK_KEYS, c.key, "a check"),
-        state: named(CHECK_STATES, c.state, "a check"),
-        summary: c.summary.map(summary),
-        findings: c.findings.map(finding),
-      }),
-    ),
+    checks: r.checks.map((c): Check => ({
+      key: named(CHECK_KEYS, c.key, "a check"),
+      state: named(CHECK_STATES, c.state, "a check"),
+      summary: c.summary.map(summary),
+      findings: c.findings.map(finding),
+    })),
   };
 }
 
@@ -601,16 +599,14 @@ export function mapTestOptions(o: FixtureTestOptions): TestOptions {
   return {
     fixture_type: o.fixtureType,
     gdtf: o.gdtf,
-    modes: o.modes.map(
-      (m): TestMode => ({
-        name: m.name ?? null,
-        drivable: m.drivable,
-        error: m.error ?? null,
-        footprint: m.footprint ?? null,
-        controls: m.controls ? controlSupport(m.controls) : null,
-        channels: m.channels.map((c) => ({ offset: c.offset, name: c.name })),
-      }),
-    ),
+    modes: o.modes.map((m): TestMode => ({
+      name: m.name ?? null,
+      drivable: m.drivable,
+      error: m.error ?? null,
+      footprint: m.footprint ?? null,
+      controls: m.controls ? controlSupport(m.controls) : null,
+      channels: m.channels.map((c) => ({ offset: c.offset, name: c.name })),
+    })),
     default_mode: o.defaultMode ?? null,
     universes: o.universes.map((u) => ({
       universe: u.universe,

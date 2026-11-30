@@ -31,12 +31,12 @@ use std::{
 use http_body_util::BodyExt;
 use parking_lot::Mutex;
 use rmcp::transport::streamable_http_server::{
-    session::{local::LocalSessionManager, SessionManager},
     StreamableHttpServerConfig, StreamableHttpService,
+    session::{SessionManager, local::LocalSessionManager},
 };
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
-use tracing::{info, span, warn, Level};
+use tracing::{Level, info, span, warn};
 
 use crate::{config, player::Player};
 
@@ -276,7 +276,7 @@ async fn sweep_idle_sessions(
     let stale: Vec<Arc<str>> = {
         let map = activity.lock();
         map.iter()
-            .filter(|(_, &last)| now.duration_since(last) >= ttl)
+            .filter(|&(_, &last)| now.duration_since(last) >= ttl)
             .map(|(id, _)| id.clone())
             .collect()
     };

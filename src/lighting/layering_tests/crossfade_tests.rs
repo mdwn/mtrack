@@ -335,7 +335,7 @@ fn test_color_cycle_effect_crossfade() {
 
     // Test that the effect continues running (fade out phase is optional for this test)
     let _commands = engine.update(Duration::from_secs(7), None).unwrap(); // 2s + 7s = 9s
-                                                                          // At this point, the effect may have ended or be in fade out - both are valid
+    // At this point, the effect may have ended or be in fade out - both are valid
 }
 #[test]
 fn test_pulse_effect_crossfade() {
@@ -530,7 +530,7 @@ fn test_dsl_crossfade_integration() {
 
     // Test fade out: at t=8000ms (fade out complete), effect ends (not permanent)
     let commands = engine.update(Duration::from_millis(1000), None).unwrap(); // Add 1s more (7s + 1s = 8s)
-                                                                              // Static effect with timing params is not permanent, so no persistence after completion
+    // Static effect with timing params is not permanent, so no persistence after completion
     assert!(
         commands.is_empty() || commands.iter().all(|cmd| cmd.value == 0),
         "Effect should end with no commands or all zeros (not permanent)"

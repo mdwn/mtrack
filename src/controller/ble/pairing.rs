@@ -40,7 +40,7 @@ use futures_util::future::BoxFuture;
 use parking_lot::Mutex;
 use tokio::task::AbortHandle;
 
-use super::session::{format_address, parse_address, PeerId};
+use super::session::{PeerId, format_address, parse_address};
 
 /// How long the window stays open at start while no phone is paired.
 pub(crate) const FIRST_WINDOW: Duration = Duration::from_secs(5 * 60);

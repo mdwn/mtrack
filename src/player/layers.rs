@@ -221,12 +221,14 @@ mod tests {
             );
         }
         let with_spare = profile("[background, spare, accents, blinders]");
-        assert!(player
-            .layer_losses(
-                Some(&with_spare),
-                &profile("[background, accents, blinders]")
-            )
-            .is_empty());
+        assert!(
+            player
+                .layer_losses(
+                    Some(&with_spare),
+                    &profile("[background, accents, blinders]")
+                )
+                .is_empty()
+        );
         // A new profile has nothing to lose.
         assert!(player.layer_losses(None, &profile("[x]")).is_empty());
     }

@@ -21,10 +21,10 @@
 //! cargo bench --bench mixer -- --baseline pre-gain        # after changes
 //! ```
 use std::collections::HashMap;
-use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 
-use criterion::{criterion_group, criterion_main, BatchSize, Criterion, Throughput};
+use criterion::{BatchSize, Criterion, Throughput, criterion_group, criterion_main};
 
 use mtrack::audio::mixer::{ActiveSource, AudioMixer};
 use mtrack::audio::sample_source::{

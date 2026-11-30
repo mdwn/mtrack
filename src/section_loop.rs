@@ -532,10 +532,12 @@ pub fn publish_jumps(publisher: JumpPublisher) {
         // It stops once this has, its next read having nowhere to go.
         let _ = std::thread::Builder::new()
             .name("mtrack-jump-publisher-reread".into())
-            .spawn(move || loop {
-                std::thread::sleep(REREAD);
-                if reads_tx.send(read_end(song.as_deref())).is_err() {
-                    return;
+            .spawn(move || {
+                loop {
+                    std::thread::sleep(REREAD);
+                    if reads_tx.send(read_end(song.as_deref())).is_err() {
+                        return;
+                    }
                 }
             });
     }
@@ -835,8 +837,8 @@ mod tests {
     /// audio stops without taking them on (it failed at the start), it does.
     #[test]
     fn the_publisher_stands_in_only_for_audio_that_never_plays() {
-        use std::sync::atomic::{AtomicBool, Ordering};
         use std::sync::Arc;
+        use std::sync::atomic::{AtomicBool, Ordering};
         let run = |audio_takes_them: bool| {
             let mut loop_control = crate::playsync::LoopControl::new();
             loop_control.active_section = Arc::new(parking_lot::RwLock::new(Some(SectionBounds {
@@ -907,9 +909,11 @@ mod tests {
     fn a_whole_song_pass_is_a_jump_with_its_overlap() {
         let mut trigger = SectionLoopTrigger::new();
         let effective = effective_section(None, false, whole_song(), false);
-        assert!(effective
-            .as_ref()
-            .is_some_and(EffectiveSection::is_whole_song));
+        assert!(
+            effective
+                .as_ref()
+                .is_some_and(EffectiveSection::is_whole_song)
+        );
         assert_eq!(
             trigger.jump_effective(effective.as_ref(), secs(95), Duration::ZERO),
             None

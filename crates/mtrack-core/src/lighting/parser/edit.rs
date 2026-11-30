@@ -35,8 +35,8 @@ use super::effect_parse::{
 };
 use super::grammar::{LightingParser, Rule};
 use super::show::parse_sequence_loop_param;
-use super::types::{SequenceLoop, EFFECT_KEYWORDS, LAYER_COMMAND_KEYWORDS, SEQUENCE_LOOPS};
-use super::utils::{unquoted, BLEND_KEYWORDS};
+use super::types::{EFFECT_KEYWORDS, LAYER_COMMAND_KEYWORDS, SEQUENCE_LOOPS, SequenceLoop};
+use super::utils::{BLEND_KEYWORDS, unquoted};
 use super::writer::{dropped, length_text, number};
 
 /// An edit of an effect line's parameters, as a form makes it.
@@ -419,10 +419,10 @@ impl EffectParams {
             values.insert(p.name.clone(), p.value.clone());
         }
         for (alias, param) in MOVE_ALIASES {
-            if !values.contains_key(param.name()) {
-                if let Some(value) = values.get(alias).cloned() {
-                    values.insert(param.name().to_string(), value);
-                }
+            if !values.contains_key(param.name())
+                && let Some(value) = values.get(alias).cloned()
+            {
+                values.insert(param.name().to_string(), value);
             }
         }
         for param in MoveParam::points() {
@@ -676,13 +676,16 @@ mod tests {
                     assert!(key.is_ok(), "{} is no MoveParam", param.name);
                 }
                 for value in written(&param.field) {
-                    let source =
-                        format!(
+                    let source = format!(
                         "tempo {{\n    start: 0.0s\n    bpm: 120\n    time_signature: 4/4\n}}\n\
                          show \"S\" {{\n    @0:00.000\n    all: {keyword}, {}: {value}{}{}\n}}\n",
                         param.name,
                         // Every effect lasts; a move goes somewhere.
-                        if param.name == "duration" { "" } else { ", duration: 1s" },
+                        if param.name == "duration" {
+                            ""
+                        } else {
+                            ", duration: 1s"
+                        },
                         match (effect.kind, param.name) {
                             (EffectKind::Move, "focus" | "to" | "pan" | "tilt") => "",
                             (EffectKind::Move, _) => ", pan: 10deg",

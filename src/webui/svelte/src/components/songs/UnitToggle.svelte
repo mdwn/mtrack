@@ -29,15 +29,19 @@
     class="unit"
     class:unit--on={unit === "beat"}
     aria-pressed={unit === "beat"}
-    onclick={() => onchange("beat")}>{$t("position.modeBeat")}</button
+    onclick={() => onchange("beat")}
   >
+    {$t("position.modeBeat")}
+  </button>
   <button
     type="button"
     class="unit"
     class:unit--on={unit === "time"}
     aria-pressed={unit === "time"}
-    onclick={() => onchange("time")}>{$t("position.modeTime")}</button
+    onclick={() => onchange("time")}
   >
+    {$t("position.modeTime")}
+  </button>
 </div>
 
 <style>

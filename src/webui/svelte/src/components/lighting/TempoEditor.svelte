@@ -157,11 +157,10 @@
     </button>
     <span class="section-title">{$t("tempo.title")}</span>
     {#if tempo}
-      <span class="tempo-info"
-        >{tempo.bpm}
-        {$t("tempo.bpm")}, {tempo.time_signature[0]}/{tempo
-          .time_signature[1]}</span
-      >
+      <span class="tempo-info">
+        {tempo.bpm}
+        {$t("tempo.bpm")}, {tempo.time_signature[0]}/{tempo.time_signature[1]}
+      </span>
       {#if guessSource}
         <span class="estimated-badge">
           {guessSource === "midi" ? "from MIDI" : "estimated from beat grid"}
@@ -182,50 +181,53 @@
           class="btn btn-sm btn-accent"
           onclick={guessTempoMap}
           disabled={guessing}
-          >{guessing
+        >
+          {guessing
             ? "Loading..."
             : guessSource
               ? "Re-detect"
               : hasMidi
                 ? "Detect from MIDI"
-                : "Guess from beat grid"}</button
-        >
+                : "Guess from beat grid"}
+        </button>
       {/if}
       {#if songTempo}
         <button
           class="btn btn-sm btn-accent"
           onclick={() => onchange(structuredClone($state.snapshot(songTempo)))}
-          >{$t("tempo.copyFromSong")}</button
         >
+          {$t("tempo.copyFromSong")}
+        </button>
       {/if}
-      <button class="btn btn-sm btn-danger" onclick={disableTempo}
-        >{$t("common.remove")}</button
-      >
+      <button class="btn btn-sm btn-danger" onclick={disableTempo}>
+        {$t("common.remove")}
+      </button>
       {#if onclose}
-        <button class="btn btn-sm" onclick={onclose}
-          >{$t("common.close")}</button
-        >
+        <button class="btn btn-sm" onclick={onclose}>
+          {$t("common.close")}
+        </button>
       {/if}
     {:else}
-      <button class="btn btn-sm btn-primary" onclick={enableTempo}
-        >{$t("tempo.addTempo")}</button
-      >
+      <button class="btn btn-sm btn-primary" onclick={enableTempo}>
+        {$t("tempo.addTempo")}
+      </button>
       {#if (hasBeatGrid || hasMidi) && songName}
-        <button class="btn btn-sm btn-accent" onclick={guessTempoMap}
-          >{hasMidi ? "Detect from MIDI" : "Guess from beat grid"}</button
-        >
+        <button class="btn btn-sm btn-accent" onclick={guessTempoMap}>
+          {hasMidi ? "Detect from MIDI" : "Guess from beat grid"}
+        </button>
       {/if}
       {#if songTempo}
         <button
           class="btn btn-sm btn-accent"
           onclick={() => onchange(structuredClone($state.snapshot(songTempo)))}
-          >{$t("tempo.copyFromSong")}</button
         >
+          {$t("tempo.copyFromSong")}
+        </button>
       {/if}
       {#if onclose}
-        <button class="btn btn-sm" onclick={onclose}
-          >{$t("common.close")}</button
-        >
+        <button class="btn btn-sm" onclick={onclose}>
+          {$t("common.close")}
+        </button>
       {/if}
     {/if}
   </div>
@@ -304,9 +306,9 @@
       <div class="changes-section">
         <div class="changes-header">
           <span class="section-label">{$t("tempo.tempoChanges")}</span>
-          <button class="btn btn-sm" onclick={addChange}
-            >{$t("tempo.addChange")}</button
-          >
+          <button class="btn btn-sm" onclick={addChange}>
+            {$t("tempo.addChange")}
+          </button>
         </div>
         {#each tempo.changes as change, i (i)}
           <div class="change-row">

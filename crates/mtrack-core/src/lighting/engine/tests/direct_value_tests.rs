@@ -13,9 +13,9 @@
 //
 use super::common::create_test_fixture;
 use crate::dmx::midi_dmx_store::MidiDmxStore;
+use crate::lighting::EffectInstance;
 use crate::lighting::effects::{EffectType, FixtureInfo};
 use crate::lighting::engine::EffectEngine;
-use crate::lighting::EffectInstance;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;

@@ -28,7 +28,7 @@
 //! parsed back and must equal the venue asked for, or nothing is returned.
 
 use super::parser::parse_venues;
-use super::types::{fmt_vec3, Venue};
+use super::types::{Venue, fmt_vec3};
 
 /// One entry of a venue block.
 struct Entry {
@@ -188,7 +188,7 @@ pub fn patch_venue_with(
                     return Err(format!(
                         "line {} of the venue is not one the patch understands",
                         i + 1
-                    ))
+                    ));
                 }
             },
         }
@@ -269,17 +269,15 @@ pub fn patch_venue_with(
     if !out.ends_with('\n') && !out.is_empty() {
         out.push('\n');
     }
-    if !had_source {
-        if let Some(source) = &want_source {
-            // Right after the opening line.
-            let head: usize = lines[..=open].iter().map(|l| l.len()).sum();
-            let mut with = String::new();
-            with.push_str(&out[..head]);
-            with.push_str(source);
-            with.push('\n');
-            with.push_str(&out[head..]);
-            out = with;
-        }
+    if !had_source && let Some(source) = &want_source {
+        // Right after the opening line.
+        let head: usize = lines[..=open].iter().map(|l| l.len()).sum();
+        let mut with = String::new();
+        with.push_str(&out[..head]);
+        with.push_str(source);
+        with.push('\n');
+        with.push_str(&out[head..]);
+        out = with;
     }
     for fixture in desired.fixtures_by_patch() {
         if !seen_fixtures.contains(fixture.name()) {

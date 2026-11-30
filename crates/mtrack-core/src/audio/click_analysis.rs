@@ -335,7 +335,7 @@ pub fn analyze_click_track(
     let measure_starts: Vec<usize> = accents
         .iter()
         .enumerate()
-        .filter(|(_, &a)| a)
+        .filter(|&(_, &a)| a)
         .map(|(i, _)| i)
         .collect();
 
@@ -378,11 +378,7 @@ pub fn refine_beat_grid(grid: &mut BeatGrid) {
         .windows(2)
         .map(|w| {
             let interval = w[1] - w[0];
-            if interval > 0.0 {
-                60.0 / interval
-            } else {
-                0.0
-            }
+            if interval > 0.0 { 60.0 / interval } else { 0.0 }
         })
         .collect();
     if let Some(&last) = bpms.last() {
@@ -626,7 +622,7 @@ mod tests {
         let measure_starts: Vec<usize> = accents
             .iter()
             .enumerate()
-            .filter(|(_, &a)| a)
+            .filter(|&(_, &a)| a)
             .map(|(i, _)| i)
             .collect();
 
@@ -667,7 +663,7 @@ mod tests {
         let measure_starts: Vec<usize> = accents
             .iter()
             .enumerate()
-            .filter(|(_, &a)| a)
+            .filter(|&(_, &a)| a)
             .map(|(i, _)| i)
             .collect();
 

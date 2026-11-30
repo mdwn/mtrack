@@ -33,15 +33,15 @@ use std::{
 use tracing::{error, info};
 
 pub use super::ambient_mode::AmbientMode;
-use super::{timeline::Fired, Engine};
+use super::{Engine, timeline::Fired};
 use crate::{
     config::ambient::{PlaylistAmbient, ResolvedAmbient},
     lighting::{
+        EffectEngine,
         effects::{DmxCommand, EffectError},
         engine::StopScope,
         parser::LightShow,
         timeline::LightingTimeline,
-        EffectEngine,
     },
 };
 
@@ -481,15 +481,15 @@ impl Engine {
     pub(super) fn tick_ambient(&self) {
         let mut state = self.ambient.lock();
         let now = Instant::now();
-        if let Phase::Pending { at } = state.phase {
-            if now >= at {
-                match state.ambient.clone() {
-                    Some(ambient) => {
-                        self.raise_overlay(&ambient, now);
-                        state.phase = Phase::Playing;
-                    }
-                    None => state.phase = Phase::Off,
+        if let Phase::Pending { at } = state.phase
+            && now >= at
+        {
+            match state.ambient.clone() {
+                Some(ambient) => {
+                    self.raise_overlay(&ambient, now);
+                    state.phase = Phase::Playing;
                 }
+                None => state.phase = Phase::Off,
             }
         }
         self.advance_overlay(now);
@@ -1390,8 +1390,8 @@ mod tests {
 
     #[test]
 
-    fn a_song_without_lights_under_ambient_stops_the_last_songs_watcher(
-    ) -> Result<(), Box<dyn Error>> {
+    fn a_song_without_lights_under_ambient_stops_the_last_songs_watcher()
+    -> Result<(), Box<dyn Error>> {
         // A song with no lights of its own, ambient still fading in over
         // the last song's frame, left that song's show file watcher running
         // until ambient was all the way in: an edit meanwhile reloaded the
@@ -1470,8 +1470,7 @@ mod tests {
     }
 
     /// Red for a second, then green.
-    const RED_THEN_GREEN: &str =
-        "show \"song\" {\n    @0.000\n    wash: static, color: \"red\", duration: 1s\n    \
+    const RED_THEN_GREEN: &str = "show \"song\" {\n    @0.000\n    wash: static, color: \"red\", duration: 1s\n    \
                                   @1.000\n    wash: static, color: \"green\", duration: 60s\n}\n";
 
     #[test]

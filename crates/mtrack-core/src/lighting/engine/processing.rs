@@ -856,11 +856,7 @@ fn apply_chase(
                     } else {
                         false
                     };
-                    if is_fixture_active {
-                        1.0
-                    } else {
-                        0.0
-                    }
+                    if is_fixture_active { 1.0 } else { 0.0 }
                 }
                 // A chase has no colours to turn through; the parser
                 // accepts `hue` on cycles only.

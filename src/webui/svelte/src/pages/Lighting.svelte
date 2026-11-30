@@ -76,8 +76,9 @@
         class:lighting__tab--active={activeTab === tab.key}
         href={tab.href}
         aria-current={activeTab === tab.key ? "page" : undefined}
-        >{$t(tab.labelKey)}</a
       >
+        {$t(tab.labelKey)}
+      </a>
     {/each}
   </nav>
 

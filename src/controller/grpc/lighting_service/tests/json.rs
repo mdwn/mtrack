@@ -17,7 +17,7 @@
 //! assert on exactly that, through the RPC: a field the proto drops fails
 //! them.
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use crate::proto::player::v1 as proto;
 
@@ -530,11 +530,12 @@ fn gdtf_mode(m: &proto::GdtfModeInfo) -> Value {
             if let Some(range) = &f.strobe_range {
                 mode["strobe_range"] = json!({"min_hz": range.min_hz, "max_hz": range.max_hz});
             }
-            mode["channels"] = json!(f
-                .channels
-                .iter()
-                .map(|c| json!([c.offset, c.name]))
-                .collect::<Vec<_>>());
+            mode["channels"] = json!(
+                f.channels
+                    .iter()
+                    .map(|c| json!([c.offset, c.name]))
+                    .collect::<Vec<_>>()
+            );
         }
     }
     mode

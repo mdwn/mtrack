@@ -32,11 +32,11 @@ use serde::{Deserialize, Serialize};
 use crate::config::ambient::PlaylistAmbient;
 use crate::config::{Playlist, PlaylistEntry};
 
-use super::yaml::{
-    blocks, insert_entry, item_text, list_steps, put_block, read_as, remove_entry, replace_entry,
-    set_part, whole_file, yaml, Kind, PartError, Step,
-};
 use super::Operation;
+use super::yaml::{
+    Kind, PartError, Step, blocks, insert_entry, item_text, list_steps, put_block, read_as,
+    remove_entry, replace_entry, set_part, whole_file, yaml,
+};
 
 /// The playlist's operations, by name.
 pub const OPERATIONS: &[Operation] = &[

@@ -172,19 +172,18 @@ fn names_of(
         format!("cannot read it: {e}")
     })?;
     let stat = (stamp.len, modified_ns(&stamp));
-    if let Some(seen) = index.files.get(file_name) {
-        if (seen.len, seen.modified_ns) == stat {
-            if let Some(names) = index.names.get(&seen.sha256) {
-                return Ok(names.clone());
-            }
-        }
+    if let Some(seen) = index.files.get(file_name)
+        && (seen.len, seen.modified_ns) == stat
+        && let Some(names) = index.names.get(&seen.sha256)
+    {
+        return Ok(names.clone());
     }
     info!(
         archive = file_name,
         "Reading a GDTF in the library for its fixture name"
     );
     let bytes = crate::util::read_file(path).map_err(|e| format!("cannot read it: {e}"))?;
-    let sha256 = format!("{:x}", Sha256::digest(&bytes));
+    let sha256 = mtrack_core::project::hex(&Sha256::digest(&bytes));
     let names = match index.names.get(&sha256) {
         Some(names) => names.clone(),
         None => {

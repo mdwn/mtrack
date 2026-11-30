@@ -22,7 +22,7 @@ use std::sync::Arc;
 use futures_util::future::BoxFuture;
 use http_body_util::{BodyExt, Full};
 use prost::Message;
-use tonic::{codegen::Bytes, Code, Status};
+use tonic::{Code, Status, codegen::Bytes};
 use tower::ServiceExt;
 
 use crate::player::Player;
@@ -31,7 +31,7 @@ use crate::proto::ble::v1::{Request, Response};
 use super::codec::MAX_FRAME;
 use super::stream::{Messages, Replaceable, Step};
 
-use super::super::grpc::{player_service, PlayerServer};
+use super::super::grpc::{PlayerServer, player_service};
 use crate::proto::player::v1::player_service_server::PlayerServiceServer;
 
 /// The `PlayerService` methods a Bluetooth peer may call. Anything else is
@@ -309,7 +309,7 @@ impl Body {
                     None => {
                         return Step::End(self.head.take().unwrap_or_else(|| {
                             Status::internal("response carried no gRPC status")
-                        }))
+                        }));
                     }
                 };
             match frame.into_data() {
@@ -348,10 +348,10 @@ pub(super) fn failure(id: u32, code: Code, message: String) -> Vec<u8> {
 mod tests {
     use std::collections::HashSet;
 
-    use crate::player::lock_policy::{open_on, Surface};
+    use crate::player::lock_policy::{Surface, open_on};
     use crate::proto::player::v1::{
-        player_service_server::PlayerService, GetPlaylistRequest, GetPlaylistResponse,
-        StatusRequest, StatusResponse, FILE_DESCRIPTOR_SET,
+        FILE_DESCRIPTOR_SET, GetPlaylistRequest, GetPlaylistResponse, StatusRequest,
+        StatusResponse, player_service_server::PlayerService,
     };
 
     use super::*;
@@ -987,7 +987,7 @@ mod tests {
     #[test]
     fn a_stage_frame_is_replaceable_and_a_layout_is_not() {
         use crate::proto::player::v1::{
-            stage_update::Update, StageFixture, StageFrame, StageLayout, StageUpdate,
+            StageFixture, StageFrame, StageLayout, StageUpdate, stage_update::Update,
         };
 
         let replaceable = stream_method("WatchStage").expect("a stream").replaceable;
@@ -1044,7 +1044,7 @@ mod tests {
     /// read a message at a time; dropping it is all it takes to end it.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_stream_opens_through_the_service_and_is_read_message_by_message() {
-        use crate::proto::player::v1::{stage_update::Update, StageUpdate, WatchStageRequest};
+        use crate::proto::player::v1::{StageUpdate, WatchStageRequest, stage_update::Update};
 
         let (player, dispatcher, _device) = setup().await;
         let stream = stream_method("WatchStage").expect("a stream");

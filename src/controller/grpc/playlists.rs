@@ -211,11 +211,11 @@ mod tests {
 
     use super::super::PlayerServer;
     use crate::proto::player::v1::{
-        player_service_server::PlayerService, AmbientSetting, AutoPlay, DeletePlaylistRequest,
-        EntrySettings, Fade, GetPlaylistResponse, ListLightShowsRequest, PaletteOverrides,
-        PlaylistEntry, SavePlaylistRequest, TrackNames,
+        AmbientSetting, AutoPlay, DeletePlaylistRequest, EntrySettings, Fade, GetPlaylistResponse,
+        ListLightShowsRequest, PaletteOverrides, PlaylistEntry, SavePlaylistRequest, TrackNames,
+        player_service_server::PlayerService,
     };
-    use crate::testutil::player::{playlist_project, PlaylistProject};
+    use crate::testutil::player::{PlaylistProject, playlist_project};
 
     fn names(list: &[&str]) -> Vec<String> {
         list.iter().map(|s| s.to_string()).collect()
@@ -462,9 +462,11 @@ ambient:
         // A playlist with none has empty settings on each entry, so a
         // phone can tell it from a player that sends none at all.
         let all = get(&project, "all_songs").await;
-        assert!(settings_of(&all)
-            .iter()
-            .all(|s| *s == EntrySettings::default()));
+        assert!(
+            settings_of(&all)
+                .iter()
+                .all(|s| *s == EntrySettings::default())
+        );
         assert_eq!(all.ambient, None);
         assert!(!all.revision.is_empty());
     }

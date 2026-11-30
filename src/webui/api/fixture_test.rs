@@ -32,7 +32,7 @@ use axum::http::StatusCode;
 use serde_json::json;
 
 use super::lighting_api::{
-    canonical_project_root, project_root, resolve_lighting_dir, system_from_files, LightingDir,
+    LightingDir, canonical_project_root, project_root, resolve_lighting_dir, system_from_files,
 };
 use super::lighting_writes::Answer;
 use crate::lighting;
@@ -170,10 +170,11 @@ fn prepare(
         type_name.to_string(),
         mode.map(str::to_string),
     );
-    if let Some((k, at, prepared)) = PREPARED.lock().as_ref() {
-        if *k == key && at.elapsed() < PREPARED_TTL {
-            return Ok(prepared.clone());
-        }
+    if let Some((k, at, prepared)) = PREPARED.lock().as_ref()
+        && *k == key
+        && at.elapsed() < PREPARED_TTL
+    {
+        return Ok(prepared.clone());
     }
     let system = system_from_files(root, types_dir, venues_dir).map_err(TypeInModeError::Mode)?;
     let fixture_type = system.type_in_mode(type_name, mode, root)?;
@@ -460,17 +461,17 @@ pub(crate) async fn start_test(
                 StatusCode::NOT_FOUND,
                 "type",
                 format!("no fixture type named \"{name}\""),
-            ))
+            ));
         }
         Ok(Err(TypeInModeError::Mode(why))) => {
-            return Err(refuse(StatusCode::BAD_REQUEST, "mode", why))
+            return Err(refuse(StatusCode::BAD_REQUEST, "mode", why));
         }
         Err(e) => {
             return Err(refuse(
                 StatusCode::INTERNAL_SERVER_ERROR,
                 "files",
                 e.to_string(),
-            ))
+            ));
         }
     };
 

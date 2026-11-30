@@ -19,8 +19,8 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use futures_util::{stream::BoxStream, StreamExt};
-use tokio::sync::{watch, Notify};
+use futures_util::{StreamExt, stream::BoxStream};
+use tokio::sync::{Notify, watch};
 use tonic::Status;
 
 use crate::controller::remote_status::{poll, should_send_every};

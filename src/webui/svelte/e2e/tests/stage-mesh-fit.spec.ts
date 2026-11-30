@@ -59,9 +59,7 @@ test("the mesh is measured with its own node transforms applied", () => {
 
 test("a Model that states no size leaves the mesh as its file has it", () => {
   for (const size of [[0, 0, 0], [0.1, 0, 0.1], null, undefined] as (
-    | [number, number, number]
-    | null
-    | undefined
+    [number, number, number] | null | undefined
   )[]) {
     const holder = fittedMesh(gltfBox(0.4, 0.2, 0.3), size);
     expect(holder.scale.toArray()).toEqual([1, 1, 1]);

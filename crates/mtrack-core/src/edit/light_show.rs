@@ -1224,7 +1224,7 @@ fn references_mut(document: &mut Document) -> impl Iterator<Item = &mut Sequence
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::lighting::parser::document::{document, TimestampKind};
+    use crate::lighting::parser::document::{TimestampKind, document};
     use crate::lighting::parser::edit::new_effect;
 
     /// Every `.light` file in the repository's examples, by path.
@@ -2243,9 +2243,11 @@ show "S" {
             assert_eq!(serde_json::from_value::<LightShowOp>(json).unwrap(), op);
         }
         assert_eq!(named.len(), 24);
-        assert!(super::super::OPERATIONS
-            .iter()
-            .all(|o| o.name.starts_with(o.area)));
+        assert!(
+            super::super::OPERATIONS
+                .iter()
+                .all(|o| o.name.starts_with(o.area))
+        );
     }
 
     /// Two sequences, one played by the other, and a show that plays both.

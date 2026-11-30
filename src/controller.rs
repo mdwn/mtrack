@@ -1085,10 +1085,12 @@ mod test {
         let statuses = controller.statuses();
         assert_eq!(statuses[0].status, "running");
         assert_eq!(statuses[1].status, "error");
-        assert!(statuses[1]
-            .error
-            .as_deref()
-            .is_some_and(|e| e.contains("only one MIDI controller")));
+        assert!(
+            statuses[1]
+                .error
+                .as_deref()
+                .is_some_and(|e| e.contains("only one MIDI controller"))
+        );
         let first = controller.tasks()[0].clone();
 
         let changed = controller.update(configs(), player.clone(), false);
@@ -1132,8 +1134,8 @@ mod test {
     /// notifiers. A reload of the same MIDI config keeps the device, and
     /// the controllers with it.
     #[tokio::test(flavor = "multi_thread")]
-    async fn a_reload_of_the_same_midi_config_keeps_the_midi_controllers(
-    ) -> Result<(), Box<dyn Error>> {
+    async fn a_reload_of_the_same_midi_config_keeps_the_midi_controllers()
+    -> Result<(), Box<dyn Error>> {
         let midi = "mock-reload-same-midi";
         let player = make_midi_player(vec![midi_controller(0)], midi).await?;
         tokio::time::sleep(std::time::Duration::from_millis(100)).await;
@@ -1153,8 +1155,8 @@ mod test {
     /// restarted the MIDI controllers. The device waits for a round that
     /// gets that far.
     #[tokio::test(flavor = "multi_thread")]
-    async fn two_quick_reloads_of_the_same_midi_config_keep_the_midi_device(
-    ) -> Result<(), Box<dyn Error>> {
+    async fn two_quick_reloads_of_the_same_midi_config_keep_the_midi_device()
+    -> Result<(), Box<dyn Error>> {
         let midi = "mock-reload-twice-midi";
         let player = make_midi_player(vec![midi_controller(0)], midi).await?;
         tokio::time::sleep(std::time::Duration::from_millis(100)).await;
@@ -1185,8 +1187,8 @@ mod test {
     /// A changed MIDI config still opens a new device, and the MIDI
     /// controllers restart to listen on it.
     #[tokio::test(flavor = "multi_thread")]
-    async fn a_reload_of_a_changed_midi_config_restarts_the_midi_controllers(
-    ) -> Result<(), Box<dyn Error>> {
+    async fn a_reload_of_a_changed_midi_config_restarts_the_midi_controllers()
+    -> Result<(), Box<dyn Error>> {
         let player = make_midi_player(vec![midi_controller(0)], "mock-reload-old-midi").await?;
         tokio::time::sleep(std::time::Duration::from_millis(100)).await;
         let (restarted, kept) = reload_midi_player(&player, "mock-reload-new-midi").await?;
@@ -1532,11 +1534,12 @@ mod test {
             "the replacement waited on for good",
         );
         assert!(waited.elapsed() < STUCK_WAIT * 2);
-        assert!(new
-            .failure
-            .lock()
-            .as_deref()
-            .is_some_and(|e| e.contains("had not stopped")));
+        assert!(
+            new.failure
+                .lock()
+                .as_deref()
+                .is_some_and(|e| e.contains("had not stopped"))
+        );
         assert_eq!(starts.load(Ordering::SeqCst), 1, "the replacement started");
     }
 
@@ -1564,11 +1567,13 @@ mod test {
         );
         tokio::time::sleep(std::time::Duration::from_millis(200)).await;
         assert_eq!(controller.statuses()[0].status, "running");
-        assert!(!controller.entries[0]
-            .handle
-            .as_ref()
-            .expect("started")
-            .is_finished());
+        assert!(
+            !controller.entries[0]
+                .handle
+                .as_ref()
+                .expect("started")
+                .is_finished()
+        );
         controller.shutdown();
         Ok(())
     }

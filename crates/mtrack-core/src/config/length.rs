@@ -45,11 +45,7 @@ impl DurationUnit {
     /// The unit `count` of it is written with: `1beat`, `2beats`.
     pub fn keyword(self, count: f64) -> &'static str {
         let (_, plural, one) = UNITS.iter().find(|(u, ..)| *u == self).expect("every unit");
-        if count == 1.0 {
-            one
-        } else {
-            plural
-        }
+        if count == 1.0 { one } else { plural }
     }
 
     /// The unit `text` spells, in the plural or the singular.

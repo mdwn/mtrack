@@ -29,8 +29,8 @@ use crate::lighting::effects::LayerSet;
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use crate::lighting::analyze::{analyze_show, DarkWindow};
-use crate::lighting::effects::{BlendMode, EffectLayer, DEFAULT_BLEND, DEFAULT_LAYER};
+use crate::lighting::analyze::{DarkWindow, analyze_show};
+use crate::lighting::effects::{BlendMode, DEFAULT_BLEND, DEFAULT_LAYER, EffectLayer};
 use crate::lighting::parser::LightShow;
 use crate::lighting::timeline::shows_tempo_map;
 use crate::tempo::TempoMap;

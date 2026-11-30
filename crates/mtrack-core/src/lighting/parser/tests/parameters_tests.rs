@@ -281,14 +281,7 @@ all_wash: cycle, color: "red", color: "green", color: "blue", speed: 1.5, direct
     assert_eq!(second_cue.effects[0].groups, vec!["all_wash"]);
 
     // Verify that the cycle effect has multiple colors
-    if let EffectType::ColorCycle {
-        colors,
-        speed: _,
-        direction: _,
-        transition: _,
-        ..
-    } = &second_cue.effects[0].effect_type
-    {
+    if let EffectType::ColorCycle { colors, .. } = &second_cue.effects[0].effect_type {
         assert_eq!(colors.len(), 3, "Cycle effect should have 3 colors");
         // Check that the colors are correct
         assert_eq!(

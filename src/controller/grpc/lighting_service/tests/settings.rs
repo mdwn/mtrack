@@ -20,10 +20,10 @@
 
 use std::path::Path as FsPath;
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tonic::{Code, Request, Status};
 
-use super::{json as read, Project};
+use super::{Project, json as read};
 use crate::controller::grpc::config_service::CURRENT_VERSION_KEY;
 use crate::proto::player::v1::{self as proto, lighting_service_server::LightingService};
 use crate::webui::api::lighting_api::content_version;
@@ -215,8 +215,10 @@ async fn a_rename_rewrites_every_venue_line_and_keeps_every_comment() {
             .replace("\"B2\" Brick mode", "\"B2\" PixelBrick mode"),
         "only the type changes, comments and layout stay"
     );
-    assert!(text(root, "venues/club.light")
-        .contains("fixture \"C1\" PixelBrick mode \"8: RGBS\" @ 2:1"));
+    assert!(
+        text(root, "venues/club.light")
+            .contains("fixture \"C1\" PixelBrick mode \"8: RGBS\" @ 2:1")
+    );
     assert_eq!(text(root, "venues/other.light"), before_other);
 }
 
@@ -510,8 +512,10 @@ async fn renaming_an_unrecorded_fixture_pins_the_one_that_shares_its_name() {
     .await
     .unwrap();
     assert_eq!(saved["rename"]["lines"], 1, "{saved}");
-    assert!(text(root, "venues/house.venue")
-        .contains("fixture \"B1\" \"House Brick\" mode \"8: RGBS\" @ 1:1"));
+    assert!(
+        text(root, "venues/house.venue")
+            .contains("fixture \"B1\" \"House Brick\" mode \"8: RGBS\" @ 1:1")
+    );
     let record = text(root, "types/house_brick.fixture");
     assert!(
         record

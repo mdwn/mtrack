@@ -16,7 +16,7 @@
 use std::collections::HashMap;
 
 use crate::lighting::effects::{DmxCommand, FixtureInfo};
-use crate::lighting::parser::{parse_light_shows, LightShow};
+use crate::lighting::parser::{LightShow, parse_light_shows};
 
 /// The shows in `source`, in no particular order.
 pub fn shows(source: &str) -> Vec<LightShow> {

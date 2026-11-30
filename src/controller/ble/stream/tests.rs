@@ -23,7 +23,7 @@ use crate::controller::ble::session::{Handler, Link, PUMP_DEPTH};
 use crate::player::Player;
 use crate::proto::ble::v1::Request;
 use crate::proto::player::v1::{
-    stage_update::Update, AssetChunk, GetLightingAssetRequest, StageUpdate, WatchStageRequest,
+    AssetChunk, GetLightingAssetRequest, StageUpdate, WatchStageRequest, stage_update::Update,
 };
 
 const CANCELLED: u32 = Code::Cancelled as u32;
@@ -704,12 +704,16 @@ async fn a_response_and_the_status_go_before_the_rest_of_a_stream_message() {
     let response_chunks = order.iter().filter(|on| **on == On::Response).count();
     assert!(response_chunks > 1);
     assert_eq!(order[0], On::Stream);
-    assert!(order[1..=response_chunks]
-        .iter()
-        .all(|on| *on == On::Response));
-    assert!(order[response_chunks + 1..]
-        .iter()
-        .all(|on| *on == On::Stream));
+    assert!(
+        order[1..=response_chunks]
+            .iter()
+            .all(|on| *on == On::Response)
+    );
+    assert!(
+        order[response_chunks + 1..]
+            .iter()
+            .all(|on| *on == On::Stream)
+    );
     assert!(order.len() > 100);
 }
 

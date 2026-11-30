@@ -19,9 +19,9 @@
 use std::time::Duration;
 
 use crate::lighting::effects::{EffectLayer, LayerSet};
-use crate::lighting::engine::tests::common::{create_test_fixture, on_channel};
 use crate::lighting::engine::EffectEngine;
-use crate::lighting::parser::{parse_light_shows_in, LightShow};
+use crate::lighting::engine::tests::common::{create_test_fixture, on_channel};
+use crate::lighting::parser::{LightShow, parse_light_shows_in};
 use crate::lighting::timeline::LightingTimeline;
 
 fn five() -> LayerSet {
