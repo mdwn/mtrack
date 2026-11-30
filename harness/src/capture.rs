@@ -90,7 +90,7 @@ pub fn tones_present(samples: &[f32], sample_rate: u32, tones: &[f32]) -> Vec<(u
     let floor = peak * 10f32.powf(RELATIVE_FLOOR_DB / 20.0);
     mags.iter()
         .enumerate()
-        .filter(|(_, &m)| m >= floor && m >= ABSOLUTE_FLOOR)
+        .filter(|&(_, &m)| m >= floor && m >= ABSOLUTE_FLOOR)
         .map(|(i, &m)| (i, m))
         .collect()
 }

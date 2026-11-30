@@ -1090,7 +1090,7 @@ impl LineComments<'_> {
     }
 
     /// The remarks of the elements of `rule`, in order.
-    fn of(&mut self, rule: Rule) -> impl Iterator<Item = Remarks> + '_ {
+    fn of(&mut self, rule: Rule) -> impl Iterator<Item = Remarks> + '_ + use<'_> {
         self.elements
             .iter_mut()
             .filter(move |(r, _)| *r == rule)

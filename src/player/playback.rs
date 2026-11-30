@@ -546,7 +546,7 @@ impl Player {
         let audio_outcome: Arc<parking_lot::Mutex<Option<Result<(), String>>>> =
             Arc::new(parking_lot::Mutex::new(None));
 
-        let audio_join_handle = if let (Some(device), Some(mappings)) = (device, mappings) {
+        let audio_join_handle = match (device, mappings) { (Some(device), Some(mappings)) => {
             let song = song.clone();
             let cancel_handle = cancel_handle.clone();
             let audio_outcome = audio_outcome.clone();
@@ -604,9 +604,9 @@ impl Player {
                 let mut guard = audio_outcome.lock();
                 *guard = Some(outcome);
             }))
-        } else {
+        } _ => {
             None
-        };
+        }};
 
         let dmx_join_handle = dmx_engine.map(|dmx_engine| {
             let dmx_engine = dmx_engine.clone();

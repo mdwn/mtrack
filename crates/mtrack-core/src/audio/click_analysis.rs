@@ -335,7 +335,7 @@ pub fn analyze_click_track(
     let measure_starts: Vec<usize> = accents
         .iter()
         .enumerate()
-        .filter(|(_, &a)| a)
+        .filter(|&(_, &a)| a)
         .map(|(i, _)| i)
         .collect();
 
@@ -626,7 +626,7 @@ mod tests {
         let measure_starts: Vec<usize> = accents
             .iter()
             .enumerate()
-            .filter(|(_, &a)| a)
+            .filter(|&(_, &a)| a)
             .map(|(i, _)| i)
             .collect();
 
@@ -667,7 +667,7 @@ mod tests {
         let measure_starts: Vec<usize> = accents
             .iter()
             .enumerate()
-            .filter(|(_, &a)| a)
+            .filter(|&(_, &a)| a)
             .map(|(i, _)| i)
             .collect();
 

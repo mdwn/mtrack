@@ -444,7 +444,7 @@ impl LayerSet {
     }
 
     /// The layers, bottom to top.
-    pub fn layers(&self) -> impl Iterator<Item = EffectLayer> {
+    pub fn layers(&self) -> impl Iterator<Item = EffectLayer> + use<> {
         (0..self.names.len() as u8).map(EffectLayer)
     }
 

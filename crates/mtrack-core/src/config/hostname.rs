@@ -41,13 +41,16 @@ mod tests {
         // Save original value to restore later.
         let original = std::env::var("MTRACK_HOSTNAME").ok();
 
-        std::env::set_var("MTRACK_HOSTNAME", "test-host");
+        // FIXME: Audit that the environment access only happens in single-threaded code.
+        unsafe { std::env::set_var("MTRACK_HOSTNAME", "test-host") };
         assert_eq!(resolve_hostname(), "test-host");
 
         // Restore original.
         match original {
-            Some(val) => std::env::set_var("MTRACK_HOSTNAME", val),
-            None => std::env::remove_var("MTRACK_HOSTNAME"),
+            // FIXME: Audit that the environment access only happens in single-threaded code.
+            Some(val) => unsafe { std::env::set_var("MTRACK_HOSTNAME", val) },
+            // FIXME: Audit that the environment access only happens in single-threaded code.
+            None => unsafe { std::env::remove_var("MTRACK_HOSTNAME") },
         }
     }
 
@@ -56,14 +59,17 @@ mod tests {
     fn test_hostname_empty_env_falls_back() {
         let original = std::env::var("MTRACK_HOSTNAME").ok();
 
-        std::env::set_var("MTRACK_HOSTNAME", "");
+        // FIXME: Audit that the environment access only happens in single-threaded code.
+        unsafe { std::env::set_var("MTRACK_HOSTNAME", "") };
         let hostname = resolve_hostname();
         // Should fall back to system hostname, which should not be empty.
         assert!(!hostname.is_empty());
 
         match original {
-            Some(val) => std::env::set_var("MTRACK_HOSTNAME", val),
-            None => std::env::remove_var("MTRACK_HOSTNAME"),
+            // FIXME: Audit that the environment access only happens in single-threaded code.
+            Some(val) => unsafe { std::env::set_var("MTRACK_HOSTNAME", val) },
+            // FIXME: Audit that the environment access only happens in single-threaded code.
+            None => unsafe { std::env::remove_var("MTRACK_HOSTNAME") },
         }
     }
 }

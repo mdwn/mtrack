@@ -3,7 +3,7 @@ name = "mtrack-rules-wasm"
 description = "mtrack's beat grid, tempo map, metronome, DMX patch and light show rules, compiled to WebAssembly for the web UI."
 license = "GPL-3.0"
 version = "0.1.0"
-edition = "2021"
+edition = "2024"
 publish = false
 
 # A cdylib is what `wasm32-unknown-unknown` turns into a .wasm module; the

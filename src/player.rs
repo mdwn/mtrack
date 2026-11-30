@@ -835,20 +835,20 @@ impl Player {
             if !samples_config.samples().is_empty() || !samples_config.sample_triggers().is_empty()
             {
                 let mut engine = sample_engine.write();
-                if let Err(e) = engine.load_song_config(samples_config, song.base_path()) {
+                match engine.load_song_config(samples_config, song.base_path()) { Err(e) => {
                     warn!(
                         song = song.name(),
                         error = %e,
                         "Failed to load song sample config"
                     );
-                } else {
+                } _ => {
                     info!(
                         song = song.name(),
                         samples = samples_config.samples().len(),
                         triggers = samples_config.sample_triggers().len(),
                         "Loaded song sample config"
                     );
-                }
+                }}
             }
         }
     }

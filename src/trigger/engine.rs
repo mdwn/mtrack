@@ -618,7 +618,7 @@ fn process_frame(
         if fired_channels != 0 {
             for (ch_idx, slot) in detectors.iter_mut().enumerate() {
                 if ch_idx >= 64 || fired_channels & (1u64 << ch_idx) == 0 {
-                    if let Some(ref mut detector) = slot {
+                    if let Some(detector) = slot {
                         detector.apply_crosstalk_suppression(window_samples, multiplier);
                     }
                 }

@@ -3,7 +3,7 @@ name = "mtrack-harness"
 description = "Hardware verification harness for mtrack. Runs the real player against real hardware and reports what it could and could not verify."
 license = "GPL-3.0"
 version = "0.1.0"
-edition = "2021"
+edition = "2024"
 publish = false
 
 [[bin]]

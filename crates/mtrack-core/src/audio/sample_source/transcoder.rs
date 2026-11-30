@@ -37,9 +37,9 @@ impl<'a> ChannelBufRef<'a> {
 }
 
 unsafe impl<'a> Adapter<'a, f32> for ChannelBufRef<'a> {
-    unsafe fn read_sample_unchecked(&self, channel: usize, frame: usize) -> f32 {
+    unsafe fn read_sample_unchecked(&self, channel: usize, frame: usize) -> f32 { unsafe {
         *self.buf.get_unchecked(channel).get_unchecked(frame)
-    }
+    }}
     fn channels(&self) -> usize {
         self.buf.len()
     }
@@ -61,9 +61,9 @@ impl<'a> ChannelBufMut<'a> {
 }
 
 unsafe impl<'a> Adapter<'a, f32> for ChannelBufMut<'a> {
-    unsafe fn read_sample_unchecked(&self, channel: usize, frame: usize) -> f32 {
+    unsafe fn read_sample_unchecked(&self, channel: usize, frame: usize) -> f32 { unsafe {
         *self.buf.get_unchecked(channel).get_unchecked(frame)
-    }
+    }}
     fn channels(&self) -> usize {
         self.buf.len()
     }
@@ -73,10 +73,10 @@ unsafe impl<'a> Adapter<'a, f32> for ChannelBufMut<'a> {
 }
 
 unsafe impl<'a> AdapterMut<'a, f32> for ChannelBufMut<'a> {
-    unsafe fn write_sample_unchecked(&mut self, channel: usize, frame: usize, value: &f32) -> bool {
+    unsafe fn write_sample_unchecked(&mut self, channel: usize, frame: usize, value: &f32) -> bool { unsafe {
         *self.buf.get_unchecked_mut(channel).get_unchecked_mut(frame) = *value;
         false
-    }
+    }}
 }
 
 // Resampling configuration constants

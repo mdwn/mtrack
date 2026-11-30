@@ -495,9 +495,9 @@ impl Driver {
                     .unwrap_or("");
                 if section_name.is_empty() {
                     error!("loop_section OSC message missing section name argument");
-                } else if let Err(e) = player.loop_section(section_name).await {
+                } else { match player.loop_section(section_name).await { Err(e) => {
                     error!("Failed to loop section '{}': {}", section_name, e);
-                }
+                } _ => {}}}
             }
             OscAction::Seek => {
                 // Accept any numeric OSC type as seconds.
@@ -530,9 +530,9 @@ impl Driver {
                     .unwrap_or("");
                 if section_name.is_empty() {
                     error!("seek_section OSC message missing section name argument");
-                } else if let Err(e) = player.seek_to_section(section_name).await {
+                } else { match player.seek_to_section(section_name).await { Err(e) => {
                     error!("Failed to seek to section '{}': {}", section_name, e);
-                }
+                } _ => {}}}
             }
             OscAction::SetTrackGain => {
                 let track = extract_track_name(&osc_events.track_gain_pattern, &msg.addr);

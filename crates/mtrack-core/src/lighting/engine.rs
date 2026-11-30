@@ -1532,8 +1532,8 @@ impl EffectEngine {
 
         // Cache commands and store generation for fast-path short-circuit on
         // subsequent frames where nothing changes.
-        let gen = self.store_generation();
-        self.cache.update(commands, gen);
+        let r#gen = self.store_generation();
+        self.cache.update(commands, r#gen);
 
         self.update_subphase.store(0, Ordering::Relaxed);
         Ok(self.cache.get_cached())

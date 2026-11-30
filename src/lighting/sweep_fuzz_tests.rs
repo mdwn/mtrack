@@ -187,7 +187,7 @@ fn fmt_t(ms: u64) -> String {
 }
 
 /// Returns (source, cue times).
-fn gen(rng: &mut Rng) -> (String, Vec<u64>) {
+fn r#gen(rng: &mut Rng) -> (String, Vec<u64>) {
     let near = flag("NEAR", true);
     let clears = flag("CLEARS", true);
     let moves = flag("MOVES", true);
@@ -310,7 +310,7 @@ fn sweep_random_shows() {
     let mut counts = [0usize; 3];
     let mut failing_cases = [0usize; 3];
     for case in 0..n {
-        let (src, times) = gen(&mut rng);
+        let (src, times) = r#gen(&mut rng);
         // Seek points drawn regardless of the case filter, to keep the
         // stream aligned.
         let mut seeks: Vec<u64> = Vec::new();

@@ -276,7 +276,7 @@ async fn sweep_idle_sessions(
     let stale: Vec<Arc<str>> = {
         let map = activity.lock();
         map.iter()
-            .filter(|(_, &last)| now.duration_since(last) >= ttl)
+            .filter(|&(_, &last)| now.duration_since(last) >= ttl)
             .map(|(id, _)| id.clone())
             .collect()
     };
