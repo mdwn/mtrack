@@ -478,10 +478,10 @@ impl Drop for RecoveryThread {
     fn drop(&mut self) {
         *self.shutdown.0.lock() = true;
         self.shutdown.1.notify_all();
-        if let Some(thread) = self.thread.take() {
-            if thread.join().is_err() {
-                error!("Trigger input recovery thread panicked");
-            }
+        if let Some(thread) = self.thread.take()
+            && thread.join().is_err()
+        {
+            error!("Trigger input recovery thread panicked");
         }
     }
 }
@@ -600,28 +600,28 @@ fn process_frame(
     let mut fired_channels: u64 = 0;
 
     for (ch_idx, &sample) in frame.iter().enumerate() {
-        if let Some(ref mut detector) = detectors[ch_idx] {
-            if let Some(action) = detector.process_sample(sample) {
-                if ch_idx < 64 {
-                    fired_channels |= 1u64 << ch_idx;
-                }
-                if tx.try_send(action).is_err() {
-                    error!("Trigger event dropped (channel full)");
-                }
+        if let Some(ref mut detector) = detectors[ch_idx]
+            && let Some(action) = detector.process_sample(sample)
+        {
+            if ch_idx < 64 {
+                fired_channels |= 1u64 << ch_idx;
+            }
+            if tx.try_send(action).is_err() {
+                error!("Trigger event dropped (channel full)");
             }
         }
     }
 
     // Apply crosstalk suppression to all OTHER detectors when any fired.
     // Crosstalk tracking is limited to the first 64 channels.
-    if let Some((window_samples, multiplier)) = crosstalk {
-        if fired_channels != 0 {
-            for (ch_idx, slot) in detectors.iter_mut().enumerate() {
-                if ch_idx >= 64 || fired_channels & (1u64 << ch_idx) == 0 {
-                    if let Some(detector) = slot {
-                        detector.apply_crosstalk_suppression(window_samples, multiplier);
-                    }
-                }
+    if let Some((window_samples, multiplier)) = crosstalk
+        && fired_channels != 0
+    {
+        for (ch_idx, slot) in detectors.iter_mut().enumerate() {
+            if (ch_idx >= 64 || fired_channels & (1u64 << ch_idx) == 0)
+                && let Some(detector) = slot
+            {
+                detector.apply_crosstalk_suppression(window_samples, multiplier);
             }
         }
     }

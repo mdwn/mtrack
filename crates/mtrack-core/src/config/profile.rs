@@ -371,15 +371,15 @@ impl Profile {
         if let Some(ref audio_config) = self.audio {
             audio_config.validate(&mut errors);
         }
-        if let Some(ref midi) = self.midi {
-            if let Err(midi_errors) = midi.validate() {
-                errors.extend(midi_errors);
-            }
+        if let Some(ref midi) = self.midi
+            && let Err(midi_errors) = midi.validate()
+        {
+            errors.extend(midi_errors);
         }
-        if let Some(ref dmx) = self.dmx {
-            if let Err(dmx_errors) = dmx.validate() {
-                errors.extend(dmx_errors);
-            }
+        if let Some(ref dmx) = self.dmx
+            && let Err(dmx_errors) = dmx.validate()
+        {
+            errors.extend(dmx_errors);
         }
         // A profile has one MIDI device, and a MIDI controller watches it
         // whole: a second could only fail to.

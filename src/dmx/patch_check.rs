@@ -156,10 +156,10 @@ impl OladProbe {
         // Held across the probe on purpose: a second caller for the same rig
         // should wait for this answer, not send its own.
         let mut cache = self.cache.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some((at, report)) = cache.get(&universes) {
-            if at.elapsed() < ttl {
-                return report.clone();
-            }
+        if let Some((at, report)) = cache.get(&universes)
+            && at.elapsed() < ttl
+        {
+            return report.clone();
         }
         let report = probe_universes_at(OLAD_HOST, self.http_port, &universes, self.limits);
         cache.retain(|_, (at, _)| at.elapsed() < ttl);
@@ -421,10 +421,10 @@ fn unpatched_from_universe_info(body: &str) -> Result<bool, String> {
         .ok_or_else(|| "universe_info was not a JSON object".to_string())?;
 
     // Some builds answer 200 with an error field rather than a 500.
-    if let Some(error) = info.get("error").and_then(|error| error.as_str()) {
-        if !error.is_empty() {
-            return Ok(true);
-        }
+    if let Some(error) = info.get("error").and_then(|error| error.as_str())
+        && !error.is_empty()
+    {
+        return Ok(true);
     }
 
     if let Some(ports) = info.get("output_ports").and_then(|ports| ports.as_array()) {

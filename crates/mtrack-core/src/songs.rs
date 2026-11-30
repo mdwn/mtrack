@@ -1468,65 +1468,65 @@ impl Song {
         // Append the virtual metronome track when configured, mapped in the
         // profile, and a beat grid is available. It synthesizes at the device
         // sample rate, so no transcoding is needed beyond format conversion.
-        if let Some(metronome) = &self.metronome {
-            if track_mappings.contains_key(&metronome.track) {
-                if let Some(grid) = &self.beat_grid {
-                    let metronome_source = crate::audio::metronome::MetronomeSource::new(
-                        grid,
-                        metronome,
-                        context.metronome_defaults.as_ref(),
-                        &self.base_path,
-                        context.target_format.sample_rate,
-                        start_time,
-                        self.duration,
-                    )?;
-                    let source = create_channel_mapped_sample_source(
-                        Box::new(metronome_source),
-                        context.target_format.clone(),
-                        vec![vec![metronome.track.clone()]],
-                        context.resampler_type,
-                    )?;
-                    sources.push(source);
-                } else {
-                    warn!(
-                        song = self.name.as_str(),
-                        "Metronome configured but no beat grid available (add a tempo map or click track)"
-                    );
-                }
+        if let Some(metronome) = &self.metronome
+            && track_mappings.contains_key(&metronome.track)
+        {
+            if let Some(grid) = &self.beat_grid {
+                let metronome_source = crate::audio::metronome::MetronomeSource::new(
+                    grid,
+                    metronome,
+                    context.metronome_defaults.as_ref(),
+                    &self.base_path,
+                    context.target_format.sample_rate,
+                    start_time,
+                    self.duration,
+                )?;
+                let source = create_channel_mapped_sample_source(
+                    Box::new(metronome_source),
+                    context.target_format.clone(),
+                    vec![vec![metronome.track.clone()]],
+                    context.resampler_type,
+                )?;
+                sources.push(source);
+            } else {
+                warn!(
+                    song = self.name.as_str(),
+                    "Metronome configured but no beat grid available (add a tempo map or click track)"
+                );
             }
         }
 
         // Append the virtual pilot track when configured, mapped in the
         // profile, and at least one hint carries audio.
-        if let Some(pilot) = &self.pilot {
-            if track_mappings.contains_key(&pilot.track) {
-                let clips: Vec<crate::audio::pilot::PilotClip> = self
-                    .pilot_hints
-                    .iter()
-                    .filter_map(|hint| {
-                        hint.file
-                            .as_ref()
-                            .map(|path| crate::audio::pilot::PilotClip {
-                                start_secs: hint.start_secs,
-                                path: path.clone(),
-                            })
-                    })
-                    .collect();
-                if !clips.is_empty() {
-                    let pilot_source = crate::audio::pilot::PilotSource::new(
-                        &clips,
-                        context.target_format.sample_rate,
-                        start_time,
-                        self.duration,
-                    )?;
-                    let source = create_channel_mapped_sample_source(
-                        Box::new(pilot_source),
-                        context.target_format.clone(),
-                        vec![vec![pilot.track.clone()]],
-                        context.resampler_type,
-                    )?;
-                    sources.push(source);
-                }
+        if let Some(pilot) = &self.pilot
+            && track_mappings.contains_key(&pilot.track)
+        {
+            let clips: Vec<crate::audio::pilot::PilotClip> = self
+                .pilot_hints
+                .iter()
+                .filter_map(|hint| {
+                    hint.file
+                        .as_ref()
+                        .map(|path| crate::audio::pilot::PilotClip {
+                            start_secs: hint.start_secs,
+                            path: path.clone(),
+                        })
+                })
+                .collect();
+            if !clips.is_empty() {
+                let pilot_source = crate::audio::pilot::PilotSource::new(
+                    &clips,
+                    context.target_format.sample_rate,
+                    start_time,
+                    self.duration,
+                )?;
+                let source = create_channel_mapped_sample_source(
+                    Box::new(pilot_source),
+                    context.target_format.clone(),
+                    vec![vec![pilot.track.clone()]],
+                    context.resampler_type,
+                )?;
+                sources.push(source);
             }
         }
         Ok(sources)

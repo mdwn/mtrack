@@ -553,10 +553,10 @@ fn plan(
                 item.file_name, placed.name
             ));
         }
-        if let Some(notes) = entry_warnings.remove(entry) {
-            if !notes.is_empty() {
-                distillation_warnings.insert(placed.name.clone(), notes);
-            }
+        if let Some(notes) = entry_warnings.remove(entry)
+            && !notes.is_empty()
+        {
+            distillation_warnings.insert(placed.name.clone(), notes);
         }
         type_names.insert(entry.clone(), placed.name.clone());
         fixture_types.push(PlannedFixtureType {
@@ -1163,28 +1163,28 @@ fn describe_change(
     modes: Option<&ModeFacts>,
 ) -> String {
     let mut changes = Vec::new();
-    if let Some(fixture_type) = &planned.fixture_type {
-        if fixture_type != theirs.fixture_type() {
-            changes.push(format!("type {} → {fixture_type}", theirs.fixture_type()));
-        }
+    if let Some(fixture_type) = &planned.fixture_type
+        && fixture_type != theirs.fixture_type()
+    {
+        changes.push(format!("type {} → {fixture_type}", theirs.fixture_type()));
     }
-    if let Some(modes) = modes {
-        if modes.mine.as_deref() != Some(modes.mvr.as_str()) {
-            changes.push(format!(
-                "mode {} → \"{}\"",
-                mode_text(modes.mine.as_deref()),
-                modes.mvr
-            ));
-        }
+    if let Some(modes) = modes
+        && modes.mine.as_deref() != Some(modes.mvr.as_str())
+    {
+        changes.push(format!(
+            "mode {} → \"{}\"",
+            mode_text(modes.mine.as_deref()),
+            modes.mvr
+        ));
     }
-    if let Some((universe, address)) = planned.patch {
-        if (universe, address) != (theirs.universe(), theirs.start_channel()) {
-            changes.push(format!(
-                "patch {}:{} → {universe}:{address}",
-                theirs.universe(),
-                theirs.start_channel()
-            ));
-        }
+    if let Some((universe, address)) = planned.patch
+        && (universe, address) != (theirs.universe(), theirs.start_channel())
+    {
+        changes.push(format!(
+            "patch {}:{} → {universe}:{address}",
+            theirs.universe(),
+            theirs.start_channel()
+        ));
     }
     match (theirs.position(), planned.position) {
         (Some(a), Some(b)) if !close(&a, &b) => {
@@ -1235,42 +1235,39 @@ fn hand_edits(
     let mut edits = Vec::new();
     // Treated the way the patch is: a mode the venue's owner changed is
     // listed, and kept only when asked.
-    if let Some(modes) = modes {
-        if modes.mine.as_deref() != Some(modes.mvr.as_str())
-            && (prior.is_none() || modes.prior != modes.mine)
-        {
-            edits.push(HandEdit {
-                field: "mode".to_string(),
-                mine: mode_text(modes.mine.as_deref()),
-                mvr: mode_text(Some(&modes.mvr)),
-            });
-        }
+    if let Some(modes) = modes
+        && modes.mine.as_deref() != Some(modes.mvr.as_str())
+        && (prior.is_none() || modes.prior != modes.mine)
+    {
+        edits.push(HandEdit {
+            field: "mode".to_string(),
+            mine: mode_text(modes.mine.as_deref()),
+            mvr: mode_text(Some(&modes.mvr)),
+        });
     }
-    if let (Some(mine), Some(mvr)) = (theirs.position(), planned.position) {
-        if !close(&mine, &mvr)
-            && prior
-                .and_then(|p| p.position)
-                .is_none_or(|previous| !close(&mine, &previous))
-        {
-            edits.push(HandEdit {
-                field: "position".to_string(),
-                mine: fmt_vec3(&mine),
-                mvr: fmt_vec3(&mvr),
-            });
-        }
+    if let (Some(mine), Some(mvr)) = (theirs.position(), planned.position)
+        && !close(&mine, &mvr)
+        && prior
+            .and_then(|p| p.position)
+            .is_none_or(|previous| !close(&mine, &previous))
+    {
+        edits.push(HandEdit {
+            field: "position".to_string(),
+            mine: fmt_vec3(&mine),
+            mvr: fmt_vec3(&mvr),
+        });
     }
-    if let (Some(mine), Some(mvr)) = (theirs.rotation(), planned.rotation) {
-        if !close(&mine, &mvr)
-            && prior
-                .and_then(|p| p.rotation)
-                .is_none_or(|previous| !close(&mine, &previous))
-        {
-            edits.push(HandEdit {
-                field: "rotation".to_string(),
-                mine: fmt_vec3(&mine),
-                mvr: fmt_vec3(&mvr),
-            });
-        }
+    if let (Some(mine), Some(mvr)) = (theirs.rotation(), planned.rotation)
+        && !close(&mine, &mvr)
+        && prior
+            .and_then(|p| p.rotation)
+            .is_none_or(|previous| !close(&mine, &previous))
+    {
+        edits.push(HandEdit {
+            field: "rotation".to_string(),
+            mine: fmt_vec3(&mine),
+            mvr: fmt_vec3(&mvr),
+        });
     }
     if let Some(mvr) = planned.patch {
         let mine = (theirs.universe(), theirs.start_channel());
@@ -1286,14 +1283,14 @@ fn hand_edits(
             });
         }
     }
-    if let Some(mvr) = &planned.fixture_type {
-        if mvr != theirs.fixture_type() {
-            edits.push(HandEdit {
-                field: "type".to_string(),
-                mine: theirs.fixture_type().to_string(),
-                mvr: mvr.clone(),
-            });
-        }
+    if let Some(mvr) = &planned.fixture_type
+        && mvr != theirs.fixture_type()
+    {
+        edits.push(HandEdit {
+            field: "type".to_string(),
+            mine: theirs.fixture_type().to_string(),
+            mvr: mvr.clone(),
+        });
     }
     edits
 }

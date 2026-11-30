@@ -563,12 +563,12 @@ impl NoteStream {
                 self.held.push((event.channel, key));
             }
         }
-        if let MidiMessage::Controller { controller, value } = event.message {
-            if controller.as_int() == SUSTAIN {
-                self.pedals.retain(|&channel| channel != event.channel);
-                if value.as_int() >= 64 {
-                    self.pedals.push(event.channel);
-                }
+        if let MidiMessage::Controller { controller, value } = event.message
+            && controller.as_int() == SUSTAIN
+        {
+            self.pedals.retain(|&channel| channel != event.channel);
+            if value.as_int() >= 64 {
+                self.pedals.push(event.channel);
             }
         }
     }
@@ -614,10 +614,10 @@ impl NoteStream {
                 message,
             };
             let mut bytes = Vec::with_capacity(3);
-            if off.write_std(&mut bytes).is_ok() {
-                if let Err(e) = sender.send(&bytes) {
-                    debug!("MIDI send failed: {:?}", e);
-                }
+            if off.write_std(&mut bytes).is_ok()
+                && let Err(e) = sender.send(&bytes)
+            {
+                debug!("MIDI send failed: {:?}", e);
             }
         }
     }

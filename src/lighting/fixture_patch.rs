@@ -214,7 +214,7 @@ pub fn patch_fixture_type(
         statement_edit(content, span.end(), statement, wanted, &mut edits)?;
     }
 
-    edits.sort_by(|a, b| b.0.cmp(&a.0));
+    edits.sort_by_key(|b| std::cmp::Reverse(b.0));
     let mut out = content.to_string();
     for (start, end, text) in edits {
         out.replace_range(start..end, &text);

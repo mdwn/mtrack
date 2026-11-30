@@ -197,12 +197,12 @@ pub(super) fn add_included(
                 path.display()
             ))
         })?;
-        if let Some(root) = from.root {
-            if !canonical.starts_with(root) {
-                return Err(in_file(format!(
-                    "line {line}: include \"{written}\" is outside the songs folder"
-                )));
-            }
+        if let Some(root) = from.root
+            && !canonical.starts_with(root)
+        {
+            return Err(in_file(format!(
+                "line {line}: include \"{written}\" is outside the songs folder"
+            )));
         }
         if !seen.insert(canonical.clone()) {
             continue;

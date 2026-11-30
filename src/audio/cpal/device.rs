@@ -1001,10 +1001,10 @@ impl NodeProbe for SystemProbe {
     ) -> Result<Vec<AudioDeviceInfo>, Box<dyn Error>> {
         let mut infos = Vec::new();
         walk_output_devices(|host_id, device, device_id| {
-            if is_card_node(&device_id, name, card) {
-                if let Some(configs) = output_configs(&device) {
-                    infos.push(device_info(host_id, device_id, &configs));
-                }
+            if is_card_node(&device_id, name, card)
+                && let Some(configs) = output_configs(&device)
+            {
+                infos.push(device_info(host_id, device_id, &configs));
             }
             ControlFlow::Continue(())
         })?;
@@ -1061,10 +1061,10 @@ static AVAILABLE_HINT_CACHE: parking_lot::Mutex<Option<(std::time::Instant, Stri
 /// also collapses a herd of simultaneous failures into one walk.
 fn available_hint() -> String {
     let mut cache = AVAILABLE_HINT_CACHE.lock();
-    if let Some((built_at, hint)) = cache.as_ref() {
-        if built_at.elapsed() < AVAILABLE_HINT_TTL {
-            return hint.clone();
-        }
+    if let Some((built_at, hint)) = cache.as_ref()
+        && built_at.elapsed() < AVAILABLE_HINT_TTL
+    {
+        return hint.clone();
     }
 
     let hint = build_available_hint();
@@ -1350,10 +1350,11 @@ impl Device {
         let now_sample = mixer.current_sample();
         // A loop break lets a pass already scheduled start, under its fade:
         // the notes and lights make that jump too.
-        if let Some((start_sample, ids)) = &song_loop.latest_start {
-            if !loop_broken && now_sample < *start_sample {
-                mixer.set_cancel_at_sample(ids, now_sample.max(1));
-            }
+        if let Some((start_sample, ids)) = &song_loop.latest_start
+            && !loop_broken
+            && now_sample < *start_sample
+        {
+            mixer.set_cancel_at_sample(ids, now_sample.max(1));
         }
         if !loop_broken && !song_loop.outgoing_ids.is_empty() {
             mixer.set_gain_envelope(

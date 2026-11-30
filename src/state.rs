@@ -413,7 +413,7 @@ pub(crate) fn fill_dark_fixtures(
         .filter(|(name, info)| info.parent.is_none() && !held.contains(name))
         .collect();
     if missing.is_empty() {
-        fixtures.sort_by(|a, b| a.name.cmp(&b.name));
+        fixtures.sort_by_key(|a| a.name);
         return;
     }
     let mut dark = Vec::new();
@@ -435,7 +435,7 @@ pub(crate) fn fill_dark_fixtures(
         }
     }
     fixtures.extend(dark);
-    fixtures.sort_by(|a, b| a.name.cmp(&b.name));
+    fixtures.sort_by_key(|a| a.name);
 }
 
 /// The farthest a beam footprint is drawn from its fixture, meters: a
@@ -487,7 +487,7 @@ pub(crate) fn compute_pose_snapshots(
             })
         })
         .collect();
-    out.sort_by(|a, b| a.name.cmp(&b.name));
+    out.sort_by_key(|a| a.name);
     out
 }
 
@@ -668,7 +668,7 @@ pub(crate) fn compute_fixture_snapshots(
         })
         .collect();
 
-    snapshots.sort_by(|a, b| a.name.cmp(&b.name));
+    snapshots.sort_by_key(|a| a.name);
     snapshots
 }
 

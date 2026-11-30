@@ -421,10 +421,10 @@ impl AudioMixer {
         let sources = self.active_sources.read();
         for source_arc in sources.iter() {
             let source = source_arc.lock();
-            if source_ids.contains(&source.id) {
-                if let Some(ref cancel_at) = source.cancel_at_sample {
-                    cancel_at.store(sample, Ordering::Relaxed);
-                }
+            if source_ids.contains(&source.id)
+                && let Some(ref cancel_at) = source.cancel_at_sample
+            {
+                cancel_at.store(sample, Ordering::Relaxed);
             }
         }
     }
@@ -1058,15 +1058,15 @@ impl AudioMixer {
         // sources locked: the callback does not wait for it. They are marked
         // finished (or their playback cancelled), so the next callback finds
         // them again and removes them then.
-        if !finished_source_ids.is_empty() {
-            if let Some(mut sources) = self.active_sources.try_write() {
-                let before = sources.len();
-                Self::retain_unlisted(&mut sources, &finished_source_ids);
-                self.log.send(MixerEvent::Removed {
-                    count: before - sources.len(),
-                    before,
-                });
-            }
+        if !finished_source_ids.is_empty()
+            && let Some(mut sources) = self.active_sources.try_write()
+        {
+            let before = sources.len();
+            Self::retain_unlisted(&mut sources, &finished_source_ids);
+            self.log.send(MixerEvent::Removed {
+                count: before - sources.len(),
+                before,
+            });
         }
 
         // Put back the scratch Vecs for reuse (drop Arc refs first)
@@ -1469,8 +1469,8 @@ mod tests {
         let late_finished = {
             let sources = mixer.active_sources.read();
             let s = sources.iter().find(|s| s.lock().id == 6).unwrap().clone();
-            let finished = s.lock().is_finished.load(Ordering::Relaxed);
-            finished
+
+            s.lock().is_finished.load(Ordering::Relaxed)
         };
         assert!(
             late_finished,

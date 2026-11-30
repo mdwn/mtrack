@@ -178,7 +178,7 @@ fn every_embedded_gdtf_distills_a_rig_per_mode() {
                         .channel_defs()
                         .iter()
                         .find(|(_, d)| d.offset == red("P1 Zone1"))
-                        .map(|(n, d)| (n.clone(), d.mirrors.len()))
+                        .map(|(n, d)| (n, d.mirrors.len()))
                         .unwrap();
                     assert_eq!(owner_red.1, 18, "{owner_red:?}");
                     for cell in cells {

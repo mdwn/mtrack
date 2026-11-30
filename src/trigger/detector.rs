@@ -176,10 +176,10 @@ impl TriggerDetector {
         let amplitude = (sample * self.gain).abs();
 
         // Update noise floor EMA during Idle state only.
-        if matches!(self.state, State::Idle) {
-            if let Some(alpha) = self.noise_floor_alpha {
-                self.noise_floor_ema = alpha * self.noise_floor_ema + (1.0 - alpha) * amplitude;
-            }
+        if matches!(self.state, State::Idle)
+            && let Some(alpha) = self.noise_floor_alpha
+        {
+            self.noise_floor_ema = alpha * self.noise_floor_ema + (1.0 - alpha) * amplitude;
         }
 
         let effective_threshold = self.effective_threshold();

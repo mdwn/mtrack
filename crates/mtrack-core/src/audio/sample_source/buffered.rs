@@ -356,10 +356,8 @@ impl BufferedSampleSource {
 
         // If the source ended before we hit the warmup threshold, unblock
         // the constructor anyway.
-        if !warmup_signalled {
-            if let Some(sig) = warmup_signal {
-                sig.signal();
-            }
+        if !warmup_signalled && let Some(sig) = warmup_signal {
+            sig.signal();
         }
     }
 }

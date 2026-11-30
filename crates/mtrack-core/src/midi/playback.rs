@@ -280,7 +280,7 @@ impl PrecomputedMidi {
                     let mut track_events = Self::process_track(track, tpb, tempo).events;
                     all_events.append(&mut track_events);
                 }
-                all_events.sort_by(|a, b| a.time.cmp(&b.time));
+                all_events.sort_by_key(|a| a.time);
                 PrecomputedMidi { events: all_events }
             }
             Format::Sequential => {

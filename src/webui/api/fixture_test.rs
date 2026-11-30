@@ -170,10 +170,11 @@ fn prepare(
         type_name.to_string(),
         mode.map(str::to_string),
     );
-    if let Some((k, at, prepared)) = PREPARED.lock().as_ref() {
-        if *k == key && at.elapsed() < PREPARED_TTL {
-            return Ok(prepared.clone());
-        }
+    if let Some((k, at, prepared)) = PREPARED.lock().as_ref()
+        && *k == key
+        && at.elapsed() < PREPARED_TTL
+    {
+        return Ok(prepared.clone());
     }
     let system = system_from_files(root, types_dir, venues_dir).map_err(TypeInModeError::Mode)?;
     let fixture_type = system.type_in_mode(type_name, mode, root)?;

@@ -212,10 +212,10 @@ pub fn fixture_types(project: &Path, types_dir: Option<&Path>) -> ProjectTypes {
             continue;
         };
         for fixture_type in types.values() {
-            if let Some(source) = fixture_type.source() {
-                if let Ok(canonical) = project.join(&source.path).canonicalize() {
-                    archives.insert(canonical);
-                }
+            if let Some(source) = fixture_type.source()
+                && let Ok(canonical) = project.join(&source.path).canonicalize()
+            {
+                archives.insert(canonical);
             }
         }
     }

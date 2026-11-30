@@ -88,10 +88,10 @@ fn check_fixture_type(fixture: &Node, problems: &mut Vec<String>) {
         Some(name) if !name.is_empty() => check_name("FixtureType Name", name, problems),
         _ => problems.push("FixtureType has no Name".to_string()),
     }
-    if let Some(short) = fixture.attr("ShortName") {
-        if short.is_empty() {
-            problems.push("FixtureType ShortName is empty".to_string());
-        }
+    if let Some(short) = fixture.attr("ShortName")
+        && short.is_empty()
+    {
+        problems.push("FixtureType ShortName is empty".to_string());
     }
     match fixture.attr("FixtureTypeID") {
         Some(id) if is_guid(id) => {}
@@ -183,19 +183,19 @@ fn check_fixture_type(fixture: &Node, problems: &mut Vec<String>) {
                         )),
                         None => problems.push(format!("Attribute {name:?} has no Feature")),
                     }
-                    if let Some(group) = a.attr("ActivationGroup") {
-                        if !activation_groups.contains(group) {
-                            problems.push(format!(
+                    if let Some(group) = a.attr("ActivationGroup")
+                        && !activation_groups.contains(group)
+                    {
+                        problems.push(format!(
                                 "Attribute {name:?} links to ActivationGroup {group:?}, which is not defined"
                             ));
-                        }
                     }
-                    if let Some(main) = a.attr("MainAttribute") {
-                        if !attributes.contains(main) {
-                            problems.push(format!(
+                    if let Some(main) = a.attr("MainAttribute")
+                        && !attributes.contains(main)
+                    {
+                        problems.push(format!(
                                 "Attribute {name:?} links to MainAttribute {main:?}, which is not defined"
                             ));
-                        }
                     }
                 }
             }
@@ -337,12 +337,13 @@ fn check_fixture_type(fixture: &Node, problems: &mut Vec<String>) {
                     }
                 }
             }
-            if let Some(highlight) = channel.attr("Highlight") {
-                if highlight != "None" && parse_dmx_value(highlight).is_none() {
-                    problems.push(format!(
-                        "DMXChannel {channel_name:?} Highlight {highlight:?} is not a DMX value"
-                    ));
-                }
+            if let Some(highlight) = channel.attr("Highlight")
+                && highlight != "None"
+                && parse_dmx_value(highlight).is_none()
+            {
+                problems.push(format!(
+                    "DMXChannel {channel_name:?} Highlight {highlight:?} is not a DMX value"
+                ));
             }
             let mut function_paths: HashSet<String> = HashSet::new();
             for lc in &logical {
@@ -381,22 +382,22 @@ fn check_fixture_type(fixture: &Node, problems: &mut Vec<String>) {
                         )),
                     }
                     for key in ["DMXFrom", "Default"] {
-                        if let Some(value) = f.attr(key) {
-                            if parse_dmx_value(value).is_none() {
-                                problems.push(format!(
-                                    "ChannelFunction {fname:?} {key} {value:?} is not a DMX value"
-                                ));
-                            }
+                        if let Some(value) = f.attr(key)
+                            && parse_dmx_value(value).is_none()
+                        {
+                            problems.push(format!(
+                                "ChannelFunction {fname:?} {key} {value:?} is not a DMX value"
+                            ));
                         }
                     }
                 }
             }
-            if let Some(initial) = channel.attr("InitialFunction") {
-                if !function_paths.contains(initial) {
-                    problems.push(format!(
+            if let Some(initial) = channel.attr("InitialFunction")
+                && !function_paths.contains(initial)
+            {
+                problems.push(format!(
                         "DMXChannel {channel_name:?} InitialFunction {initial:?} names no function of its own"
                     ));
-                }
             }
         }
     }

@@ -244,14 +244,14 @@ pub(crate) fn parse_color_string(value: &str) -> Option<Color> {
         // RGB color
         let rgb = &clean_value[4..clean_value.len() - 1];
         let parts: Vec<&str> = rgb.split(',').collect();
-        if parts.len() == 3 {
-            if let (Ok(r), Ok(g), Ok(b)) = (
+        if parts.len() == 3
+            && let (Ok(r), Ok(g), Ok(b)) = (
                 parts[0].trim().parse::<u8>(),
                 parts[1].trim().parse::<u8>(),
                 parts[2].trim().parse::<u8>(),
-            ) {
-                return Some(Color { r, g, b, w: None });
-            }
+            )
+        {
+            return Some(Color { r, g, b, w: None });
         }
         None
     } else if let Some(inks) = clean_value

@@ -36,10 +36,10 @@ fn stated(text: &str) -> Stated {
         .trim_end_matches(['.', ',', ';', ')'])
         .to_string();
     for unit in ["%", "ms", "s", ""] {
-        if let Some(n) = text.strip_suffix(unit) {
-            if let Ok(n) = n.trim().parse::<f64>() {
-                return Stated::Number(n, unit);
-            }
+        if let Some(n) = text.strip_suffix(unit)
+            && let Ok(n) = n.trim().parse::<f64>()
+        {
+            return Stated::Number(n, unit);
         }
     }
     Stated::Word(text)

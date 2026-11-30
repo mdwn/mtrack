@@ -66,13 +66,13 @@ pub fn resolve_stream_params(
 
     // A requested rate sizes the capture buffers before the device ever sees
     // it, so one it could never run at must stop here.
-    if let Some(requested) = config.sample_rate {
-        if !(MIN_SAMPLE_RATE..=MAX_SAMPLE_RATE).contains(&requested) {
-            return Err(format!(
-                "sample rate {requested} is outside {MIN_SAMPLE_RATE}..={MAX_SAMPLE_RATE}"
-            )
-            .into());
-        }
+    if let Some(requested) = config.sample_rate
+        && !(MIN_SAMPLE_RATE..=MAX_SAMPLE_RATE).contains(&requested)
+    {
+        return Err(format!(
+            "sample rate {requested} is outside {MIN_SAMPLE_RATE}..={MAX_SAMPLE_RATE}"
+        )
+        .into());
     }
     let default_config = device.default_input_config()?;
     let sample_rate = config.sample_rate.unwrap_or(default_config.sample_rate());

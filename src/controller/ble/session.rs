@@ -191,12 +191,11 @@ impl Peers {
         let index = match self.peers.iter().position(|p| p.id == id) {
             Some(index) => index,
             None => {
-                if self.peers.len() >= MAX_PEERS {
-                    if let Some(oldest) =
+                if self.peers.len() >= MAX_PEERS
+                    && let Some(oldest) =
                         (0..self.peers.len()).min_by_key(|&i| self.peers[i].touched)
-                    {
-                        self.peers.swap_remove(oldest);
-                    }
+                {
+                    self.peers.swap_remove(oldest);
                 }
                 self.peers.push(Peer {
                     id,
@@ -464,10 +463,10 @@ impl<H: Handler> Link<H> {
             }
             entry.queue.clone()
         };
-        if let Some(queue) = queue {
-            if queue.try_send(frame).is_err() {
-                tracing::debug!(peer = %format_address(peer), "Bluetooth request dropped: too many waiting");
-            }
+        if let Some(queue) = queue
+            && queue.try_send(frame).is_err()
+        {
+            tracing::debug!(peer = %format_address(peer), "Bluetooth request dropped: too many waiting");
         }
     }
 

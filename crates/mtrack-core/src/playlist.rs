@@ -468,14 +468,14 @@ impl Playlist {
             position: index,
             len: self.songs.len(),
         })?;
-        if let Some(expected) = expected.filter(|e| !e.is_empty()) {
-            if expected != name {
-                return Err(EntryError::Changed {
-                    position: index,
-                    expected: expected.to_string(),
-                    found: name.clone(),
-                });
-            }
+        if let Some(expected) = expected.filter(|e| !e.is_empty())
+            && expected != name
+        {
+            return Err(EntryError::Changed {
+                position: index,
+                expected: expected.to_string(),
+                found: name.clone(),
+            });
         }
         // A playlist is built from songs that loaded, so this guards against
         // a registry that no longer has the entry's song.

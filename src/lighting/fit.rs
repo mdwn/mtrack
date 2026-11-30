@@ -307,7 +307,7 @@ pub fn suggest(needs: &Needs, wants: &BTreeSet<Want>, fixtures: &[FitFixture]) -
         })
         .collect();
     // Largest first; the BTreeMap order already broke ties by type, then place.
-    found.sort_by(|a, b| b.1.fixtures.len().cmp(&a.1.fixtures.len()));
+    found.sort_by_key(|b| std::cmp::Reverse(b.1.fixtures.len()));
 
     let mut clusters = found.into_iter().map(|(_, c)| c);
     let Some(first) = clusters.next() else {

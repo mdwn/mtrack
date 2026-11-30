@@ -214,10 +214,10 @@ impl NotificationEngine {
                 return Some(samples.clone());
             }
             // For section events, try generic fallback in song overrides too.
-            if override_key != fallback_key {
-                if let Some(samples) = song.get(fallback_key) {
-                    return Some(samples.clone());
-                }
+            if override_key != fallback_key
+                && let Some(samples) = song.get(fallback_key)
+            {
+                return Some(samples.clone());
             }
         }
 
@@ -225,10 +225,10 @@ impl NotificationEngine {
         if let Some(samples) = self.global_overrides.get(&override_key) {
             return Some(samples.clone());
         }
-        if override_key != fallback_key {
-            if let Some(samples) = self.global_overrides.get(fallback_key) {
-                return Some(samples.clone());
-            }
+        if override_key != fallback_key
+            && let Some(samples) = self.global_overrides.get(fallback_key)
+        {
+            return Some(samples.clone());
         }
 
         // Fall back to default tones.

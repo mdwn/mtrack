@@ -536,21 +536,21 @@ impl SequenceDefinition {
             // effect. A score-numbered sequence whose first cue is a bar or
             // more past its own @1/1 would rest that long before sounding:
             // almost always a score position copied from the show.
-            if let (Some(tm), Some(first)) = (tempo_map, written_times.iter().min().copied()) {
-                if self.block.all_measured() {
-                    let (measure, _) = tm.time_to_measure_beat(first);
-                    if measure >= 2 {
-                        return Err(format!(
-                            "Sequence '{}': its first cue is at {}, {} bars after its own @1/1. \
+            if let (Some(tm), Some(first)) = (tempo_map, written_times.iter().min().copied())
+                && self.block.all_measured()
+            {
+                let (measure, _) = tm.time_to_measure_beat(first);
+                if measure >= 2 {
+                    return Err(format!(
+                        "Sequence '{}': its first cue is at {}, {} bars after its own @1/1. \
                              A sequence's cues count from its own @1/1, the moment it is used: \
                              number them from @1/1, or declare a length: if the sequence is \
                              meant to rest first.",
-                            self.name,
-                            tm.position_label(first),
-                            measure - 1
-                        )
-                        .into());
-                    }
+                        self.name,
+                        tm.position_label(first),
+                        measure - 1
+                    )
+                    .into());
                 }
             }
             return Ok(None);

@@ -528,13 +528,13 @@ fn edited(
     );
     let mut params: Vec<Listed> = kept.iter().map(param).collect();
     for (name, _) in set {
-        if let Some(v) = value(name) {
-            if last(name).is_none() {
-                params.push(Listed {
-                    text: format!("{name}: {v}"),
-                    remarks: Remarks::default(),
-                });
-            }
+        if let Some(v) = value(name)
+            && last(name).is_none()
+        {
+            params.push(Listed {
+                text: format!("{name}: {v}"),
+                remarks: Remarks::default(),
+            });
         }
     }
     (params, orphans)

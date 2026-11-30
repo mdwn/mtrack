@@ -139,9 +139,7 @@ pub struct Resolved {
 fn spread(def: &ChannelDef, high: u8, low: Option<u8>) -> impl Iterator<Item = (u16, u8)> + '_ {
     std::iter::once((def.offset, def.fine))
         .chain(def.mirrors.iter().copied())
-        .flat_map(move |(coarse, fine)| {
-            std::iter::once((coarse, high)).chain(low.and_then(|low| fine.map(|fine| (fine, low))))
-        })
+        .flat_map(move |(coarse, fine)| std::iter::once((coarse, high)).chain(fine.zip(low)))
 }
 
 /// Fans a 16-bit value out over a channel's bytes: coarse from the high

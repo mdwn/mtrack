@@ -618,12 +618,12 @@ impl Player {
         }) {
             return;
         }
-        if let Some(ref se) = sample_engine {
-            if !install_if_current(&self.hardware, &cancel, |hw| {
+        if let Some(ref se) = sample_engine
+            && !install_if_current(&self.hardware, &cancel, |hw| {
                 hw.sample_engine = Some(se.clone());
-            }) {
-                return;
-            }
+            })
+        {
+            return;
         }
 
         // Phase 3: Trigger engine (needs sample engine) + post-init wiring.
@@ -641,13 +641,13 @@ impl Player {
                 None
             }
         };
-        if let Some(ref te) = trigger_engine {
-            if !install_if_current(&self.hardware, &cancel, |hw| {
+        if let Some(ref te) = trigger_engine
+            && !install_if_current(&self.hardware, &cancel, |hw| {
                 hw.trigger_engine = Some(te.clone());
-            }) {
-                // Dropping it here closes the input stream it just opened.
-                return;
-            }
+            })
+        {
+            // Dropping it here closes the input stream it just opened.
+            return;
         }
 
         // Nothing past here belongs to a round that has been replaced: starting
@@ -1465,7 +1465,7 @@ pub(super) fn init_sample_engine(
 ) -> Option<Arc<RwLock<SampleEngine>>> {
     let (mixer, source_tx) = device
         .as_ref()
-        .and_then(|d| d.mixer().and_then(|m| d.source_sender().map(|s| (m, s))))?;
+        .and_then(|d| d.mixer().zip(d.source_sender()))?;
 
     let max_voices = config.max_sample_voices();
     let buffer_size = resolved_audio.map(|a| a.buffer_size()).unwrap_or(1024);

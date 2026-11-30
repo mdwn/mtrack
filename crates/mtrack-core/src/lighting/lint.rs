@@ -539,9 +539,11 @@ fn movement_checks(show: &LightShow, ctx: &LintContext, out: &mut Vec<Warning>) 
                 continue;
             }
             for name in focus_targets(&effect.effect_type) {
-                if let Some(points) = &ctx.focus_points {
-                    if !points.contains(name) && reported.insert(("focus", name.to_string())) {
-                        out.push(Warning::attention(
+                if let Some(points) = &ctx.focus_points
+                    && !points.contains(name)
+                    && reported.insert(("focus", name.to_string()))
+                {
+                    out.push(Warning::attention(
                             "unbound-focus-point",
                             format!(
                                 "`move` on `{}` at {:.3}s aims at focus point \"{name}\", which \
@@ -551,7 +553,6 @@ fn movement_checks(show: &LightShow, ctx: &LintContext, out: &mut Vec<Warning>) 
                                 cue.time.as_secs_f64(),
                             ),
                         ));
-                    }
                 }
             }
             let aims_at_focus = focus_targets(&effect.effect_type).next().is_some();

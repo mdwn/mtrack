@@ -65,13 +65,12 @@ pub async fn run(
         .spawn(move || {
             loop {
                 // Poll with a timeout so the thread can detect when the receiver is dropped
-                if event::poll(Duration::from_millis(100)).unwrap_or(false) {
-                    if let Ok(evt) = event::read() {
-                        if event_tx.blocking_send(evt).is_err() {
-                            // Receiver dropped, TUI is shutting down
-                            break;
-                        }
-                    }
+                if event::poll(Duration::from_millis(100)).unwrap_or(false)
+                    && let Ok(evt) = event::read()
+                    && event_tx.blocking_send(evt).is_err()
+                {
+                    // Receiver dropped, TUI is shutting down
+                    break;
                 }
             }
         })?;

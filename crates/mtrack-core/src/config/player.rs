@@ -371,20 +371,20 @@ impl Player {
         let mut errors = Vec::new();
 
         // Validate legacy top-level configs.
-        if let Some(ref audio) = self.audio {
-            if let Err(audio_errors) = audio.validate() {
-                errors.extend(audio_errors);
-            }
+        if let Some(ref audio) = self.audio
+            && let Err(audio_errors) = audio.validate()
+        {
+            errors.extend(audio_errors);
         }
-        if let Some(ref midi) = self.midi {
-            if let Err(midi_errors) = midi.validate() {
-                errors.extend(midi_errors);
-            }
+        if let Some(ref midi) = self.midi
+            && let Err(midi_errors) = midi.validate()
+        {
+            errors.extend(midi_errors);
         }
-        if let Some(ref dmx) = self.dmx {
-            if let Err(dmx_errors) = dmx.validate() {
-                errors.extend(dmx_errors);
-            }
+        if let Some(ref dmx) = self.dmx
+            && let Err(dmx_errors) = dmx.validate()
+        {
+            errors.extend(dmx_errors);
         }
 
         // Validate track mappings (legacy top-level).

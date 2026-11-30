@@ -731,16 +731,15 @@ fn name_free_in(
             file: display_in(dir, file),
         });
     }
-    if kind == Kind::FixtureType {
-        if let Some(other) = library
+    if kind == Kind::FixtureType
+        && let Some(other) = library
             .iter()
             .find(|t| same_name(&t.name, name) && Some(t.archive.as_str()) != own_archive)
-        {
-            return Err(Refusal::Library {
-                name: name.to_string(),
-                archive: other.archive.clone(),
-            });
-        }
+    {
+        return Err(Refusal::Library {
+            name: name.to_string(),
+            archive: other.archive.clone(),
+        });
     }
     Ok(())
 }

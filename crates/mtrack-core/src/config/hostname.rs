@@ -18,10 +18,10 @@
 /// 1. MTRACK_HOSTNAME environment variable (allows override for testing/deployment)
 /// 2. System hostname via gethostname()
 pub fn resolve_hostname() -> String {
-    if let Ok(h) = std::env::var("MTRACK_HOSTNAME") {
-        if !h.is_empty() {
-            return h;
-        }
+    if let Ok(h) = std::env::var("MTRACK_HOSTNAME")
+        && !h.is_empty()
+    {
+        return h;
     }
 
     hostname::get()

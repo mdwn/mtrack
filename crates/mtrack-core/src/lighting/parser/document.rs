@@ -886,7 +886,7 @@ fn text_end(pair: &Pair<Rule>, source: &str) -> usize {
     // The last pair's end; after it, only punctuation (a `)`), whitespace
     // and comments, which the `gap` rule tells apart.
     fn last(pair: &Pair<Rule>) -> usize {
-        match pair.clone().into_inner().last() {
+        match pair.clone().into_inner().next_back() {
             Some(child) => last(&child),
             None => pair.as_span().end(),
         }
@@ -1391,10 +1391,11 @@ fn tempo_changes(
                 after_comma: bool,
                 changes: &mut Vec<TempoChange>,
                 comments: &mut Comments| {
-        if inline && !after_comma {
-            if let Some(change) = changes.last_mut().filter(|c| c.comment.is_none()) {
-                change.comment_before_comma = Some(true);
-            }
+        if inline
+            && !after_comma
+            && let Some(change) = changes.last_mut().filter(|c| c.comment.is_none())
+        {
+            change.comment_before_comma = Some(true);
         }
         let slot = changes.last_mut().map(|c| &mut c.comment);
         comments.keep(text, inline, slot);
@@ -2122,8 +2123,7 @@ fn sequence_ref<'i>(pair: Pair<'i, Rule>, whole: &'i str) -> (SequenceRef, Vec<I
     let close = pair
         .clone()
         .into_inner()
-        .filter(|p| matches!(p.as_rule(), Rule::sequence_name | Rule::sequence_args))
-        .last()
+        .rfind(|p| matches!(p.as_rule(), Rule::sequence_name | Rule::sequence_args))
         .map(|p| p.as_span().end());
     let mut found = LineComments::read_closed(&pair, whole, &|r| r == Rule::sequence_arg, close);
     let mut reference = SequenceRef {

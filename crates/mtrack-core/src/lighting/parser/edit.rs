@@ -419,10 +419,10 @@ impl EffectParams {
             values.insert(p.name.clone(), p.value.clone());
         }
         for (alias, param) in MOVE_ALIASES {
-            if !values.contains_key(param.name()) {
-                if let Some(value) = values.get(alias).cloned() {
-                    values.insert(param.name().to_string(), value);
-                }
+            if !values.contains_key(param.name())
+                && let Some(value) = values.get(alias).cloned()
+            {
+                values.insert(param.name().to_string(), value);
             }
         }
         for param in MoveParam::points() {

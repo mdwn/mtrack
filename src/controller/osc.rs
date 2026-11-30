@@ -264,12 +264,11 @@ impl super::Driver for Driver {
                                     false
                                 }
                             };
-                        if recognized {
-                            if let Err(e) = Self::broadcast(&player, &osc_events, &tx_sender).await
-                            {
-                                error!(err = e, "Error broadcasting player status");
-                            };
-                        }
+                        if recognized
+                            && let Err(e) = Self::broadcast(&player, &osc_events, &tx_sender).await
+                        {
+                            error!(err = e, "Error broadcasting player status");
+                        };
                     }
                 }
             }
@@ -496,11 +495,8 @@ impl Driver {
                 if section_name.is_empty() {
                     error!("loop_section OSC message missing section name argument");
                 } else {
-                    match player.loop_section(section_name).await {
-                        Err(e) => {
-                            error!("Failed to loop section '{}': {}", section_name, e);
-                        }
-                        _ => {}
+                    if let Err(e) = player.loop_section(section_name).await {
+                        error!("Failed to loop section '{}': {}", section_name, e);
                     }
                 }
             }
@@ -536,11 +532,8 @@ impl Driver {
                 if section_name.is_empty() {
                     error!("seek_section OSC message missing section name argument");
                 } else {
-                    match player.seek_to_section(section_name).await {
-                        Err(e) => {
-                            error!("Failed to seek to section '{}': {}", section_name, e);
-                        }
-                        _ => {}
+                    if let Err(e) = player.seek_to_section(section_name).await {
+                        error!("Failed to seek to section '{}': {}", section_name, e);
                     }
                 }
             }

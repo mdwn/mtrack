@@ -406,7 +406,7 @@ impl LightingTimeline {
     /// in, their shows' file order and their place in each, and fire in it
     /// the same way at every build of the timeline (#597).
     fn sort_cues(&mut self) {
-        self.cues.sort_by(|a, b| a.time.cmp(&b.time));
+        self.cues.sort_by_key(|a| a.time);
     }
 
     /// Starts the timeline from the top: [`Self::start_at`] zero, whose

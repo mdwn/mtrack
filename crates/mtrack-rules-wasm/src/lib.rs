@@ -318,10 +318,10 @@ pub mod bounds {
     /// `to_tempo_map` is reached, as past these bounds the player's
     /// functions would walk bar by bar for minutes.
     pub fn tempo_config(config: &crate::TempoConfig) -> Option<String> {
-        if let Some(start) = config.start {
-            if !secs(start) {
-                return Some(format!("tempo start {start:e} is beyond any song"));
-            }
+        if let Some(start) = config.start
+            && !secs(start)
+        {
+            return Some(format!("tempo start {start:e} is beyond any song"));
         }
         for change in &config.changes {
             if change.measure > MAX_MEASURES {

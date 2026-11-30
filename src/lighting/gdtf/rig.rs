@@ -416,13 +416,13 @@ impl RigWalk<'_> {
         else {
             return RigShape::Empty;
         };
-        if let Some(file) = model.file.as_deref() {
-            if self.model_files.contains(&file.to_ascii_lowercase()) {
-                return RigShape::Model {
-                    file: format!("models/{}.glb", file.to_ascii_lowercase()),
-                    size: model.size,
-                };
-            }
+        if let Some(file) = model.file.as_deref()
+            && self.model_files.contains(&file.to_ascii_lowercase())
+        {
+            return RigShape::Model {
+                file: format!("models/{}.glb", file.to_ascii_lowercase()),
+                size: model.size,
+            };
         }
         let kind = if model.primitive.eq_ignore_ascii_case("undefined") {
             "Cube".to_string()

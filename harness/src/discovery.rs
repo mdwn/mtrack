@@ -105,25 +105,25 @@ impl Discovery {
             let caps = Capabilities::get();
             let fingerprint = fingerprint(caps);
 
-            if !force_rediscover() {
-                if let Some(mut cached) = load_cache() {
-                    let age = now_secs().saturating_sub(cached.measured_at);
-                    if cached.fingerprint == fingerprint && age <= CACHE_MAX_AGE_SECS {
-                        cached.source = format!("cached, measured {}", describe_age(age));
-                        println!(
-                            "  (using cabling measured {}; --rediscover to re-measure)",
-                            describe_age(age)
-                        );
-                        return cached;
-                    }
-                    if age > CACHE_MAX_AGE_SECS
-                        && !PROBING_FORBIDDEN.load(std::sync::atomic::Ordering::SeqCst)
-                    {
-                        println!(
-                            "  (cached cabling is {} old, re-measuring)",
-                            describe_age(age)
-                        );
-                    }
+            if !force_rediscover()
+                && let Some(mut cached) = load_cache()
+            {
+                let age = now_secs().saturating_sub(cached.measured_at);
+                if cached.fingerprint == fingerprint && age <= CACHE_MAX_AGE_SECS {
+                    cached.source = format!("cached, measured {}", describe_age(age));
+                    println!(
+                        "  (using cabling measured {}; --rediscover to re-measure)",
+                        describe_age(age)
+                    );
+                    return cached;
+                }
+                if age > CACHE_MAX_AGE_SECS
+                    && !PROBING_FORBIDDEN.load(std::sync::atomic::Ordering::SeqCst)
+                {
+                    println!(
+                        "  (cached cabling is {} old, re-measuring)",
+                        describe_age(age)
+                    );
                 }
             }
 

@@ -1030,10 +1030,8 @@ impl EffectEngine {
                 .retain(|name| !effect.target_fixtures.contains(name));
             took |= other.target_fixtures.len() != before;
             let left = !other.target_fixtures.is_empty();
-            if !left {
-                if let Some(ends) = ends.as_mut() {
-                    ends.insert(id.clone(), at);
-                }
+            if !left && let Some(ends) = ends.as_mut() {
+                ends.insert(id.clone(), at);
             }
             left
         });
@@ -1235,31 +1233,31 @@ impl EffectEngine {
                 let store = store.read();
                 for (slot_idx, normalized_value) in store.iter_active() {
                     let (fixture_name, channel_name) = store.fixture_info(slot_idx);
-                    if let Some(fixture_info) = self.fixtures.get(fixture_name) {
-                        if let Some(def) = fixture_info.channel_defs.get(channel_name) {
-                            for (offset, byte) in resolve_normalized(def, normalized_value) {
-                                if let Some(channel) = fixture_info.dmx_channel(offset) {
-                                    commands.push(DmxCommand {
-                                        universe: fixture_info.universe,
-                                        channel,
-                                        value: byte,
-                                    });
-                                }
+                    if let Some(fixture_info) = self.fixtures.get(fixture_name)
+                        && let Some(def) = fixture_info.channel_defs.get(channel_name)
+                    {
+                        for (offset, byte) in resolve_normalized(def, normalized_value) {
+                            if let Some(channel) = fixture_info.dmx_channel(offset) {
+                                commands.push(DmxCommand {
+                                    universe: fixture_info.universe,
+                                    channel,
+                                    value: byte,
+                                });
                             }
-                            // Update merged state for simulator visibility.
-                            self.last_merged_states
-                                .entry(*fixture_name)
-                                .or_default()
-                                .channels
-                                .insert(
-                                    *channel_name,
-                                    ChannelState::new(
-                                        normalized_value,
-                                        EffectLayer::BACKGROUND,
-                                        BlendMode::Replace,
-                                    ),
-                                );
                         }
+                        // Update merged state for simulator visibility.
+                        self.last_merged_states
+                            .entry(*fixture_name)
+                            .or_default()
+                            .channels
+                            .insert(
+                                *channel_name,
+                                ChannelState::new(
+                                    normalized_value,
+                                    EffectLayer::BACKGROUND,
+                                    BlendMode::Replace,
+                                ),
+                            );
                     }
                 }
             }
@@ -1342,7 +1340,7 @@ impl EffectEngine {
         // as strings, `song_effect_10000` sorted before `song_effect_9999`,
         // so same-time cues swapped when the id counter crossed a power of
         // ten (#669).
-        for (_layer, effect_ids) in effects_by_layer.iter_mut() {
+        for effect_ids in effects_by_layer.values_mut() {
             effect_ids.sort_by(|a, b| {
                 let ea = self.active_effects.get(a).unwrap();
                 let eb = self.active_effects.get(b).unwrap();
@@ -1489,12 +1487,11 @@ impl EffectEngine {
         let mut commands = Vec::new();
         let mut parents_with_cell_states: Vec<crate::lighting::names::Name> = Vec::new();
         for name in current_fixture_states.keys() {
-            if let Some(parent) = self.fixtures.get(name).and_then(|f| f.parent) {
-                if !current_fixture_states.contains_key(parent)
-                    && !parents_with_cell_states.contains(&parent)
-                {
-                    parents_with_cell_states.push(parent);
-                }
+            if let Some(parent) = self.fixtures.get(name).and_then(|f| f.parent)
+                && !current_fixture_states.contains_key(parent)
+                && !parents_with_cell_states.contains(&parent)
+            {
+                parents_with_cell_states.push(parent);
             }
         }
         for parent in &parents_with_cell_states {
@@ -1945,14 +1942,13 @@ impl EffectEngine {
             errors,
         } = prepared;
         self.stop_by_scope(scope);
-        if let (Some(reads), Some(history)) = (&pose_reads, again) {
-            if reads
+        if let (Some(reads), Some(history)) = (&pose_reads, again)
+            && reads
                 .read
                 .iter()
                 .any(|name| self.poses.get(name) != reads.initial.get(name))
-            {
-                return self.replay(history);
-            }
+        {
+            return self.replay(history);
         }
         let rebase = |then: Instant| match self.current_time.checked_duration_since(instant) {
             Some(later) => then + later,

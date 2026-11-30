@@ -230,10 +230,10 @@ impl Client {
             .timeout(PATIENCE + Duration::from_secs(size / SLOWEST_UPLOAD))
             .header(reqwest::header::CONTENT_LENGTH, size);
         // The token goes to the hub alone: the URL may be storage's own.
-        if upload.url.starts_with(&format!("{}/", self.base)) {
-            if let Some(token) = &self.token {
-                request = request.bearer_auth(token);
-            }
+        if upload.url.starts_with(&format!("{}/", self.base))
+            && let Some(token) = &self.token
+        {
+            request = request.bearer_auth(token);
         }
         for (name, value) in &upload.headers {
             request = request.header(name, value);

@@ -358,12 +358,12 @@ impl LightingSystem {
                 .map(|stamp| (archive_path.clone(), stamp));
             if let (Some(stamp), Some(prev), Some(rel)) =
                 (&stamp, previous_sources.get(name), previous.get(name))
+                && prev == stamp
+                && cache.assets_dir().join(rel).is_file()
             {
-                if prev == stamp && cache.assets_dir().join(rel).is_file() {
-                    self.scenery.insert(name.clone(), rel.clone());
-                    self.scenery_sources.insert(name.clone(), stamp.clone());
-                    continue;
-                }
+                self.scenery.insert(name.clone(), rel.clone());
+                self.scenery_sources.insert(name.clone(), stamp.clone());
+                continue;
             }
             let result = (|| -> Result<(String, Vec<String>), Box<dyn Error>> {
                 let canonical = archive_path
@@ -763,16 +763,16 @@ impl LightingSystem {
                 // The rig names the mode it matched; a different spelling
                 // here means the match needed normalizing. The archive's
                 // spelling stays out of the message (it is archive text).
-                if let Ok(model) = &model {
-                    if model.mode != mode {
-                        let text = format!(
-                            "mode \"{mode}\" matches a mode of {} only after normalizing case, \
+                if let Ok(model) = &model
+                    && model.mode != mode
+                {
+                    let text = format!(
+                        "mode \"{mode}\" matches a mode of {} only after normalizing case, \
                              whitespace or punctuation; write it exactly as the GDTF names it",
-                            source.path
-                        );
-                        warn!(fixture_type = name, "{text}");
-                        note = Some(text);
-                    }
+                        source.path
+                    );
+                    warn!(fixture_type = name, "{text}");
+                    note = Some(text);
                 }
                 match model.map(|model| gdtf::aim_calibration(&model)) {
                     Ok(Ok(calibration)) => {

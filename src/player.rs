@@ -682,10 +682,10 @@ impl Player {
         // controls work in test/mock-device setups too.
         let track_gains = devices.mappings.as_ref().map(|m| {
             let tg = Arc::new(crate::audio::track_gains::TrackGains::from_config(m, None));
-            if let Some(ref audio_device) = devices.audio {
-                if let Some(mixer) = audio_device.mixer() {
-                    mixer.set_track_gains(tg.clone());
-                }
+            if let Some(ref audio_device) = devices.audio
+                && let Some(mixer) = audio_device.mixer()
+            {
+                mixer.set_track_gains(tg.clone());
             }
             tg
         });
@@ -1260,10 +1260,8 @@ impl Player {
     pub fn set_locked(&self, locked: bool) {
         self.locked.store(locked, Ordering::Relaxed);
         // A fixture test is an edit-time tool: locking for the show ends it.
-        if locked {
-            if let Some(engine) = self.dmx_engine() {
-                engine.release_test_output();
-            }
+        if locked && let Some(engine) = self.dmx_engine() {
+            engine.release_test_output();
         }
     }
 
@@ -1299,10 +1297,10 @@ impl Player {
         let notifiers = hw.song_change_notifiers.clone();
         drop(hw);
 
-        if let Some(ref device) = midi_device {
-            if let Err(e) = device.emit(song.midi_event()) {
-                error!("Error emitting MIDI event: {:?}", e);
-            }
+        if let Some(ref device) = midi_device
+            && let Err(e) = device.emit(song.midi_event())
+        {
+            error!("Error emitting MIDI event: {:?}", e);
         }
         for notifier in &notifiers {
             notifier.notify(song);
@@ -1574,16 +1572,16 @@ impl SongSources {
         std::fs::read_dir(created.as_path())
             .map_err(|e| format!("songs: {}: {e}", created.as_path().display()))?;
         sources.songs = crate::util::resolved_dir(created.as_path());
-        if let Some(dir) = &sources.playlists_dir {
-            if dir.exists() {
-                std::fs::read_dir(dir)
-                    .map_err(|e| format!("playlists_dir: {}: {e}", dir.display()))?;
-            }
+        if let Some(dir) = &sources.playlists_dir
+            && dir.exists()
+        {
+            std::fs::read_dir(dir).map_err(|e| format!("playlists_dir: {}: {e}", dir.display()))?;
         }
-        if let Some(file) = &sources.legacy_playlist {
-            if file.exists() && !file.is_file() {
-                return Err(format!("playlist: {} is not a file", file.display()));
-            }
+        if let Some(file) = &sources.legacy_playlist
+            && file.exists()
+            && !file.is_file()
+        {
+            return Err(format!("playlist: {} is not a file", file.display()));
         }
         let made = made.map(|_| sources.songs.clone());
         Ok((sources, made))

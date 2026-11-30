@@ -481,15 +481,15 @@ impl Engine {
     pub(super) fn tick_ambient(&self) {
         let mut state = self.ambient.lock();
         let now = Instant::now();
-        if let Phase::Pending { at } = state.phase {
-            if now >= at {
-                match state.ambient.clone() {
-                    Some(ambient) => {
-                        self.raise_overlay(&ambient, now);
-                        state.phase = Phase::Playing;
-                    }
-                    None => state.phase = Phase::Off,
+        if let Phase::Pending { at } = state.phase
+            && now >= at
+        {
+            match state.ambient.clone() {
+                Some(ambient) => {
+                    self.raise_overlay(&ambient, now);
+                    state.phase = Phase::Playing;
                 }
+                None => state.phase = Phase::Off,
             }
         }
         self.advance_overlay(now);

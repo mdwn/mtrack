@@ -220,28 +220,26 @@ impl<'a> LoopScheduler<'a> {
         // cross over, each group of tracks its own way.
         if let (true, Some(section), Some(target)) =
             (self.sources.song_loop.is_some(), effective, next_jump)
+            && section.is_whole_song()
         {
-            if section.is_whole_song() {
-                return self.poll_pass(section, effective, elapsed, target);
-            }
+            return self.poll_pass(section, effective, elapsed, target);
         }
 
         // Under a section of a crossfading song that runs into the
         // crossfade, the song's next pass is kept built: broken there, the
         // section hands over to it at once.
-        if let (Some(song_loop), Some(section)) = (self.sources.song_loop.as_mut(), effective) {
-            if !section.is_whole_song()
-                && section.bounds.end_time + PASS_PREBUILD_AHEAD + song_loop.overlap
-                    >= self.ctx.song.duration()
-            {
-                Device::prebuild_pass(
-                    self.ctx.song,
-                    song_loop,
-                    self.ctx.playback_context,
-                    self.ctx.mappings,
-                    Duration::ZERO,
-                );
-            }
+        if let (Some(song_loop), Some(section)) = (self.sources.song_loop.as_mut(), effective)
+            && !section.is_whole_song()
+            && section.bounds.end_time + PASS_PREBUILD_AHEAD + song_loop.overlap
+                >= self.ctx.song.duration()
+        {
+            Device::prebuild_pass(
+                self.ctx.song,
+                song_loop,
+                self.ctx.playback_context,
+                self.ctx.mappings,
+                Duration::ZERO,
+            );
         }
 
         // A section loop, or a song going round as a whole without a
@@ -420,30 +418,31 @@ impl<'a> LoopScheduler<'a> {
         // warmed sources nor a build already in flight. The worker thread
         // absorbs the warmup/I/O block so trigger detection here is never
         // delayed.
-        if let Some(target) = &prewarm_target {
-            if sources.pending.is_none() && sources.build_rx.is_none() {
-                let (tx, rx) = mpsc::channel();
-                let song = self.ctx.song.clone();
-                let ctx = self.ctx.playback_context.clone();
-                let mappings = self.ctx.mappings.clone();
-                let start_time = target.start_time;
-                let cut_tracks = self.ctx.cut_tracks.clone();
-                let _ = thread::Builder::new()
-                    .name("mtrack-section-prebuild".into())
-                    .spawn(move || {
-                        let result = build_pass_sources(
-                            &song,
-                            &ctx,
-                            &mappings,
-                            start_time,
-                            start_time,
-                            &cut_tracks,
-                        );
-                        // Receiver may be gone if the target changed.
-                        let _ = tx.send(result);
-                    });
-                sources.build_rx = Some((target.name.clone(), rx));
-            }
+        if let Some(target) = &prewarm_target
+            && sources.pending.is_none()
+            && sources.build_rx.is_none()
+        {
+            let (tx, rx) = mpsc::channel();
+            let song = self.ctx.song.clone();
+            let ctx = self.ctx.playback_context.clone();
+            let mappings = self.ctx.mappings.clone();
+            let start_time = target.start_time;
+            let cut_tracks = self.ctx.cut_tracks.clone();
+            let _ = thread::Builder::new()
+                .name("mtrack-section-prebuild".into())
+                .spawn(move || {
+                    let result = build_pass_sources(
+                        &song,
+                        &ctx,
+                        &mappings,
+                        start_time,
+                        start_time,
+                        &cut_tracks,
+                    );
+                    // Receiver may be gone if the target changed.
+                    let _ = tx.send(result);
+                });
+            sources.build_rx = Some((target.name.clone(), rx));
         }
     }
 }

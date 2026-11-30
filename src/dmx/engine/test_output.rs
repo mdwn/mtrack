@@ -75,12 +75,11 @@ impl Engine {
             ));
         };
         let mut active = self.test_output.lock();
-        if let Some(previous) = active.as_ref() {
-            if previous.output.universe != output.universe {
-                if let Some(old) = self.universes.get(&previous.output.universe) {
-                    old.set_test_override(None);
-                }
-            }
+        if let Some(previous) = active.as_ref()
+            && previous.output.universe != output.universe
+            && let Some(old) = self.universes.get(&previous.output.universe)
+        {
+            old.set_test_override(None);
         }
         if active.as_ref().map(|a| &a.output.channels) != Some(&output.channels)
             || active.as_ref().map(|a| a.output.universe) != Some(output.universe)

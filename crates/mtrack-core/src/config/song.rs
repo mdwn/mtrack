@@ -188,13 +188,13 @@ impl Song {
             if track.file().trim().is_empty() {
                 errors.push(format!("{}: file must not be empty", label));
             }
-            if let Some(ch) = track.file_channel() {
-                if ch == 0 {
-                    errors.push(format!(
-                        "{}: file_channel must be 1 or greater (channels are 1-indexed)",
-                        label
-                    ));
-                }
+            if let Some(ch) = track.file_channel()
+                && ch == 0
+            {
+                errors.push(format!(
+                    "{}: file_channel must be 1 or greater (channels are 1-indexed)",
+                    label
+                ));
             }
         }
 
@@ -251,13 +251,13 @@ impl Song {
                     .as_ref()
                     .zip(u32::try_from(measure).ok())
                     .and_then(|(tempo, measure)| tempo.beats_in_measure(measure));
-                if let Some(beats) = beats {
-                    if beat >= f64::from(beats) + 1.0 {
-                        errors.push(format!(
+                if let Some(beats) = beats
+                    && beat >= f64::from(beats) + 1.0
+                {
+                    errors.push(format!(
                             "{}: {} {} is past the end of measure {}, which has {} beats — use measure {} beat 1 for the next downbeat",
                             label, field, beat, measure, beats, measure + 1
                         ));
-                    }
                 }
             }
             // The end bound must come after the start; equal measures are
@@ -274,10 +274,10 @@ impl Song {
             }
         }
 
-        if let Some(tempo) = &self.tempo {
-            if let Err(err) = tempo.validate() {
-                errors.push(format!("tempo: {}", err));
-            }
+        if let Some(tempo) = &self.tempo
+            && let Err(err) = tempo.validate()
+        {
+            errors.push(format!("tempo: {}", err));
         }
 
         if let Some(metronome) = &self.metronome {
@@ -306,13 +306,13 @@ impl Song {
                     pilot.track
                 ));
             }
-            if let Some(metronome) = &self.metronome {
-                if metronome.track == pilot.track {
-                    errors.push(format!(
-                        "pilot: track name \"{}\" collides with the metronome track",
-                        pilot.track
-                    ));
-                }
+            if let Some(metronome) = &self.metronome
+                && metronome.track == pilot.track
+            {
+                errors.push(format!(
+                    "pilot: track name \"{}\" collides with the metronome track",
+                    pilot.track
+                ));
             }
         }
 

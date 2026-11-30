@@ -120,10 +120,11 @@ fn stated_defaults(bullet: &str) -> Vec<Stated> {
         let inside = &bullet[open..];
         let inside = &inside[..inside.find(')').unwrap_or(inside.len())];
         let before = &bullet[..open];
-        if inside.contains("default") && before.ends_with('`') {
-            if let Some(word) = before.rsplit('`').nth(1) {
-                out.push(stated(word));
-            }
+        if inside.contains("default")
+            && before.ends_with('`')
+            && let Some(word) = before.rsplit('`').nth(1)
+        {
+            out.push(stated(word));
         }
     }
     out

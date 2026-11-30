@@ -237,7 +237,8 @@ pub fn export_mvr_bytes(
         let entry = match fixture_type.source() {
             Some(source) => {
                 let source_key = format!("archive:{}", source.path);
-                let entry = match entry_of_source.get(&source_key) {
+
+                match entry_of_source.get(&source_key) {
                     Some(entry) => entry.clone(),
                     None => {
                         let bytes = crate::util::read_file(&project.join(&source.path)).map_err(|e| {
@@ -264,12 +265,12 @@ pub fn export_mvr_bytes(
                         embedded.push(entry.clone());
                         entry
                     }
-                };
-                entry
+                }
             }
             None => {
                 let source_key = format!("native:{type_name}");
-                let entry = match entry_of_source.get(&source_key) {
+
+                match entry_of_source.get(&source_key) {
                     Some(entry) => entry.clone(),
                     None => {
                         let wanted = gdtf::archive_name(fixture_type);
@@ -282,8 +283,7 @@ pub fn export_mvr_bytes(
                         ));
                         entry
                     }
-                };
-                entry
+                }
             }
         };
         entry_of_type.insert(type_name, entry.clone());
@@ -536,13 +536,13 @@ fn render_scene(
             escape(entry),
             escape(mode)
         ));
-        if !moving.contains(fixture.name()) {
-            if let Some(focus) = aimed_at(fixture, venue) {
-                xml.push_str(&format!(
-                    "            <Focus>{}</Focus>\n",
-                    uuid(venue.name(), "focus", focus)
-                ));
-            }
+        if !moving.contains(fixture.name())
+            && let Some(focus) = aimed_at(fixture, venue)
+        {
+            xml.push_str(&format!(
+                "            <Focus>{}</Focus>\n",
+                uuid(venue.name(), "focus", focus)
+            ));
         }
         xml.push_str(&format!(
             "            <Addresses>\n              <Address break=\"0\">{}.{}</Address>\n            </Addresses>\n",
@@ -720,10 +720,10 @@ fn fixture_ids(fixtures: &[&Fixture]) -> Vec<u64> {
     let mut ids = vec![0u64; fixtures.len()];
     // Named numbers first (first come, first served), then the rest.
     for (i, id) in named.iter().enumerate() {
-        if let Some(id) = id {
-            if taken.insert(*id) {
-                ids[i] = *id;
-            }
+        if let Some(id) = id
+            && taken.insert(*id)
+        {
+            ids[i] = *id;
         }
     }
     let mut next = 1;

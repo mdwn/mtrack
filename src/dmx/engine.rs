@@ -446,10 +446,10 @@ impl Engine {
         // would fire the @00:00.000 cues at true zero, which is the early
         // firing the delay exists to correct.
         self.effects_loop_phase.store(4, Ordering::Relaxed);
-        if let Some(song_time) = song_time {
-            if let Err(e) = self.update_song_lighting(song_time) {
-                error!("Error updating song lighting: {}", e);
-            }
+        if let Some(song_time) = song_time
+            && let Err(e) = self.update_song_lighting(song_time)
+        {
+            error!("Error updating song lighting: {}", e);
         }
 
         // Update effects engine and apply to universes. Clamped rather than
@@ -619,10 +619,8 @@ impl Engine {
                 }
                 None => self.main_frame(&mut effect_engine, dt, song_time)?,
             };
-        if done {
-            if let Some(pass) = outgoing.take() {
-                self.break_fades.lock().retire(pass);
-            }
+        if done && let Some(pass) = outgoing.take() {
+            self.break_fades.lock().retire(pass);
         }
         drop(outgoing);
 
@@ -1001,10 +999,10 @@ impl Drop for Engine {
         self.cancel_handle.cancel();
 
         // Join the effects loop thread (it will exit since the weak ref can no longer upgrade)
-        if let Some(handle) = self.effects_loop_handle.lock().take() {
-            if handle.join().is_err() {
-                error!("Error joining effects loop handle");
-            }
+        if let Some(handle) = self.effects_loop_handle.lock().take()
+            && handle.join().is_err()
+        {
+            error!("Error joining effects loop handle");
         }
 
         self.join_handles.drain(..).for_each(|join_handle| {

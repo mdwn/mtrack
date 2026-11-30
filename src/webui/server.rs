@@ -360,14 +360,14 @@ async fn static_handler(uri: Uri) -> impl IntoResponse {
 
     // For SPA routing: return index.html for non-file paths
     // (paths without extensions are assumed to be SPA routes)
-    if !path.contains('.') {
-        if let Some(content) = WebUiAssets::get("index.html") {
-            return Response::builder()
-                .header(header::CONTENT_TYPE, "text/html; charset=utf-8")
-                .header(header::CACHE_CONTROL, "no-cache")
-                .body(axum::body::Body::from(content.data.to_vec()))
-                .unwrap();
-        }
+    if !path.contains('.')
+        && let Some(content) = WebUiAssets::get("index.html")
+    {
+        return Response::builder()
+            .header(header::CONTENT_TYPE, "text/html; charset=utf-8")
+            .header(header::CACHE_CONTROL, "no-cache")
+            .body(axum::body::Body::from(content.data.to_vec()))
+            .unwrap();
     }
 
     Response::builder()

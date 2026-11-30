@@ -331,18 +331,18 @@ pub fn place_in_library(
                 .find(|t| t.archive == archive)
                 .map(|t| t.name.clone())
         });
-        if let Some(current) = current {
-            if name.is_none_or(|name| name == current) {
-                claimed.insert(current.clone());
-                return Ok(LibraryEntry {
-                    name: current,
-                    archive,
-                    file_name: file.clone(),
-                    existing: true,
-                    record: None,
-                    renamed_from: None,
-                });
-            }
+        if let Some(current) = current
+            && name.is_none_or(|name| name == current)
+        {
+            claimed.insert(current.clone());
+            return Ok(LibraryEntry {
+                name: current,
+                archive,
+                file_name: file.clone(),
+                existing: true,
+                record: None,
+                renamed_from: None,
+            });
         }
     }
 

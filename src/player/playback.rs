@@ -707,22 +707,22 @@ impl Player {
             }
         }
 
-        if let Some(audio_join_handle) = audio_join_handle {
-            if let Err(e) = audio_join_handle.join() {
-                error!("Error waiting for audio to stop playing: {:?}", e)
-            }
+        if let Some(audio_join_handle) = audio_join_handle
+            && let Err(e) = audio_join_handle.join()
+        {
+            error!("Error waiting for audio to stop playing: {:?}", e)
         }
 
-        if let Some(dmx_join_handle) = dmx_join_handle {
-            if let Err(e) = dmx_join_handle.join() {
-                error!("Error waiting for DMX to stop playing: {:?}", e)
-            }
+        if let Some(dmx_join_handle) = dmx_join_handle
+            && let Err(e) = dmx_join_handle.join()
+        {
+            error!("Error waiting for DMX to stop playing: {:?}", e)
         }
 
-        if let Some(midi_join_handle) = midi_join_handle {
-            if let Err(e) = midi_join_handle.join() {
-                error!("Error waiting for MIDI to stop playing: {:?}", e)
-            }
+        if let Some(midi_join_handle) = midi_join_handle
+            && let Err(e) = midi_join_handle.join()
+        {
+            error!("Error waiting for MIDI to stop playing: {:?}", e)
         }
 
         subsystems_done.store(true, Ordering::Relaxed);
