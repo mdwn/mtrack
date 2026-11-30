@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   guess follows (the song's MIDI tempo events, aligned to its click, else its beat grid), for any
   editor to suggest a song's `tempo:` with. The player re-exports both as before.
 
+- **A playlist's ambient light as an operation**: `edit::playlist`'s `set_ambient` sets a
+  playlist's own `ambient:` (settings over the player's, `false` for none, or none written) and
+  answers its inverse, which puts the part back as it was written and where it was, the comments
+  above it with it. A song's `set_tempo` and it now share how a part of a file is set or taken out.
+
 - **A playlist's entries as operations**: `edit::playlist` edits a playlist's file as text:
   `insert_entry`, `remove_entry` and `replace_entry` put a song in, take one out, or change an
   entry (another song, or its fades, auto play, ambient light and palette in the playlist), and
