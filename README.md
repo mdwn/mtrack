@@ -102,7 +102,7 @@ mtrack uses a Makefile for build tasks. First, install system dependencies:
 
 ```
 $ ./setup.sh          # build dependencies only
-$ ./setup.sh --dev    # include development tools (buf, cargo-tarpaulin, licensure, mdbook)
+$ ./setup.sh --dev    # include development tools (cargo-tarpaulin, licensure, mdbook)
 ```
 
 Then build:

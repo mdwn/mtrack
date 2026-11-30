@@ -39,12 +39,16 @@ build: build-ui build-rust
 ## parser derives from.
 WASM_SOURCES := $(shell grep -ho '\[path = "[^"]*"\]' $(WASM_CRATE_DIR)/src/*.rs $(WASM_CRATE_DIR)/src/lighting/*.rs | sed -e 's|.*"\(\.\./\)*mtrack-core/\(src/[^"]*\)"\]|$(ROOT_DIR)/crates/mtrack-core/\2|' -e 's|.*"\(\.\./\)*\(src/[^"]*\)"\]|$(ROOT_DIR)/\2|') $(ROOT_DIR)/crates/mtrack-core/src/lighting/grammar.pest
 
-## Compute a hash of all frontend inputs (source, proto, lockfile, the rules crate and the
-## player sources it compiles).
+## Compute a hash of all frontend inputs: its sources and the files that say how it is built
+## (the npm manifest and lockfile, the build configs, the pages, public/, the proto generation),
+## the protocol, the rules crate, the player sources it compiles and the lockfile pinning its
+## crates.
 # src/gen is generated from src/proto and the rules crate (hashed here already) and gitignored,
 # so it is left out: a checkout that has never run buf would otherwise never match a stamp
 # built elsewhere.
-FRONTEND_HASH := $(shell find $(SVELTE_DIR)/src $(ROOT_DIR)/src/proto $(WASM_CRATE_DIR) $(WASM_SOURCES) -type f -not -path '$(SVELTE_DIR)/src/gen/*' 2>/dev/null | sort | xargs cat 2>/dev/null | git hash-object --stdin)
+FRONTEND_BUILD_FILES := $(addprefix $(SVELTE_DIR)/,package.json package-lock.json buf.gen.yaml \
+	index.html stage.html svelte.config.js tsconfig.json vite.config.ts vite.stage.config.ts public)
+FRONTEND_HASH := $(shell find $(SVELTE_DIR)/src $(FRONTEND_BUILD_FILES) $(ROOT_DIR)/src/proto $(WASM_CRATE_DIR) $(WASM_SOURCES) $(ROOT_DIR)/Cargo.lock -type f -not -path '$(SVELTE_DIR)/src/gen/*' 2>/dev/null | sort | xargs cat 2>/dev/null | git hash-object --stdin)
 FRONTEND_STAMP := $(SVELTE_DIR)/dist/.build-stamp
 
 ## Install frontend dependencies
@@ -93,9 +97,8 @@ build-ui:
 ## Build the stage-only page (the phone app's Lights tab: the web UI's stage plot, fed the
 ## gRPC stage stream by its host; src/stage-main.ts) into dist-stage/. With MTRACK_STAGE_3D=1
 ## it has its 3D view too (app-stage-assets builds it so). Skips if its inputs are unchanged:
-## the frontend's, the page's own two files outside src/, and whether it has 3D.
-STAGE_INPUTS := $(SVELTE_DIR)/stage.html $(SVELTE_DIR)/vite.stage.config.ts
-STAGE_HASH := $(shell (echo $(FRONTEND_HASH) 3d=$(MTRACK_STAGE_3D); cat $(STAGE_INPUTS) 2>/dev/null) | git hash-object --stdin)
+## the frontend's (its page and config among them), and whether it has 3D.
+STAGE_HASH := $(shell echo $(FRONTEND_HASH) 3d=$(MTRACK_STAGE_3D) | git hash-object --stdin)
 STAGE_STAMP := $(SVELTE_DIR)/dist-stage/.build-stamp
 
 build-stage-ui:
