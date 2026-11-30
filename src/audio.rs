@@ -21,15 +21,13 @@ use crate::songs::Song;
 use std::collections::HashMap;
 
 pub use mtrack_core::audio::{
-    beat_grid, click_analysis, context, crossfade, duration_to_samples, format, metronome,
-    monoclip, peaks, pilot, sample_source, track_gains,
+    beat_grid, click_analysis, context, crossfade, duration_to_samples, format, guessed_tempo,
+    metronome, midi_tempo, monoclip, peaks, pilot, sample_source, track_gains,
 };
 
 pub mod confirmation;
 pub mod cpal;
-pub mod guessed_tempo;
 pub mod health;
-pub mod midi_tempo;
 pub mod mixer;
 pub mod mock;
 pub mod output_status;

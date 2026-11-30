@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A song's tempo guess in mtrack-core**: `audio::midi_tempo` and `audio::guessed_tempo` move from
+  the player into mtrack-core, and `midi_tempo::guess_for_song` is the rule the web UI's tempo
+  guess follows (the song's MIDI tempo events, aligned to its click, else its beat grid), for any
+  editor to suggest a song's `tempo:` with. The player re-exports both as before.
+
 - **A song's tracks and the rest of its settings as operations**: `edit::song`'s `insert_track`,
   `remove_track` and `replace_track` add, take out and change a track among the song's, as a
   section is; `set_part` sets any other part of a `song.yaml` whole (its name, MIDI event, file and

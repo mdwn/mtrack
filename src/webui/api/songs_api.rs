@@ -366,37 +366,20 @@ pub(crate) async fn song_waveform(
 pub(crate) fn song_tempo_guess(player: &Player, name: &str) -> Result<TempoGuess, SongError> {
     let song = player.songs().get(name).map_err(SongError::of_lookup)?;
 
-    // Try MIDI file first — it has authoritative tempo/time-sig events.
-    // Pass the beat grid for cross-correlation alignment.
-    if let Some(midi_playback) = song.midi_playback() {
-        if let Some(guessed) = crate::audio::midi_tempo::extract_tempo_from_midi(
-            midi_playback.file_path(),
-            song.beat_grid(),
-        ) {
-            return Ok(TempoGuess {
-                source: TempoGuessSource::Midi,
-                config: guessed.to_config(),
-                tempo: guessed,
-            });
-        }
-    }
-
-    // Fall back to beat grid analysis
-    let beat_grid = song
-        .beat_grid()
-        .ok_or_else(|| SongError::NotFound("Song has no MIDI file or beat grid".to_string()))?;
-
-    // The grid's tempo map, as lighting derives it, is the suggestion.
-    match beat_grid
-        .to_tempo_map()
-        .map(|map| crate::audio::midi_tempo::GuessedTempo::from_tempo_map(&map))
-    {
-        Some(guessed) => Ok(TempoGuess {
-            source: TempoGuessSource::BeatGrid,
+    use crate::audio::midi_tempo::{guess_for_song, GuessError, GuessSource};
+    match guess_for_song(&song) {
+        Ok((source, guessed)) => Ok(TempoGuess {
+            source: match source {
+                GuessSource::Midi => TempoGuessSource::Midi,
+                GuessSource::BeatGrid => TempoGuessSource::BeatGrid,
+            },
             config: guessed.to_config(),
             tempo: guessed,
         }),
-        None => Err(SongError::Unprocessable(
+        Err(GuessError::Nothing) => Err(SongError::NotFound(
+            "Song has no MIDI file or beat grid".to_string(),
+        )),
+        Err(GuessError::TooFewBeats) => Err(SongError::Unprocessable(
             "Beat grid has too few beats to estimate tempo".to_string(),
         )),
     }

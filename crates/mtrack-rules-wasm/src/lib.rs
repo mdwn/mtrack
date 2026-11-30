@@ -112,8 +112,8 @@ pub mod position;
 #[path = "../../../src/player/play_declined.rs"]
 mod play_declined;
 
-/// A tempo map guessed for a song (`src/audio/guessed_tempo.rs`).
-#[path = "../../../src/audio/guessed_tempo.rs"]
+/// A tempo map guessed for a song (`crates/mtrack-core/src/audio/guessed_tempo.rs`).
+#[path = "../../mtrack-core/src/audio/guessed_tempo.rs"]
 pub mod guessed_tempo;
 
 /// Ambient light's mode (`src/dmx/engine/ambient_mode.rs`).
