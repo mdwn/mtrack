@@ -7179,6 +7179,15 @@ mod test {
         let player = make_midi_controller_player("mock-midi-device").await?;
         player.restart_controllers_forced(vec![midi_controller()]);
         assert_eq!(player.controller_statuses()[0].status, "running");
+        // The restart returns before the old controller has let go of the
+        // device and the new one watches it, and a press in between went to
+        // the old one as it stopped. Pressed once the second watch is on:
+        // the first controller's, then the restarted one's.
+        let midi = player.midi_device().expect("midi device").to_mock()?;
+        eventually(
+            || midi.watches() == 2,
+            "The restarted controller never watched",
+        );
         press_next_on_midi_device(&player)
     }
 }

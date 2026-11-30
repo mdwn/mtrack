@@ -15,30 +15,33 @@ use std::{
     error::Error,
     fmt,
     sync::{
-        atomic::{AtomicBool, Ordering},
-        Arc, Barrier, Mutex,
+        atomic::{AtomicBool, AtomicUsize, Ordering},
+        Arc, Condvar, Mutex,
     },
 };
 
 use midly::live::LiveEvent;
-use tokio::{sync::mpsc::Sender, task::JoinHandle};
+use tokio::sync::mpsc::Sender;
 use tracing::{info, span, Level};
 
 use crate::songs::Song;
+
+/// The watch on a mock device: its sender, if one is on, and the signal
+/// that one has started.
+type Watch = (Mutex<Option<Sender<Vec<u8>>>>, Condvar);
 
 /// A mock device. Doesn't actually play anything.
 #[derive(Clone)]
 pub struct Device {
     name: String,
-    barrier: Arc<Barrier>,
-    /// Whether the current watch has been stopped. Each watch has a flag of
-    /// its own, so a watch started after a stop is not taken for stopped,
-    /// and the stopped one's thread still sees its own flag set.
-    closed: Arc<Mutex<Arc<AtomicBool>>>,
-    event: Arc<Mutex<Vec<u8>>>,
+    /// The watch on now, if any: its sender, which a mock event is handed
+    /// to. A stop drops it, closing the watch. No thread stands between a
+    /// mock event and the watch, so a stopped watch's cannot take one.
+    watch: Arc<Watch>,
+    /// How many watches it has taken, for a test to wait on one.
+    watches: Arc<AtomicUsize>,
     emit_called: Arc<Mutex<Option<Vec<u8>>>>,
     sysex_called: Arc<Mutex<Option<Vec<u8>>>>,
-    event_thread: Arc<Mutex<Option<JoinHandle<()>>>>,
     /// Whether a test has unplugged it, so it cannot be reopened.
     unplugged: Arc<AtomicBool>,
 }
@@ -48,12 +51,10 @@ impl Device {
     pub fn get(name: &str) -> Device {
         Device {
             name: name.to_string(),
-            closed: Arc::new(Mutex::new(Arc::new(AtomicBool::new(false)))),
-            barrier: Arc::new(Barrier::new(2)),
-            event: Arc::new(Mutex::new(Vec::new())),
+            watch: Arc::new((Mutex::new(None), Condvar::new())),
+            watches: Arc::new(AtomicUsize::new(0)),
             emit_called: Arc::new(Mutex::new(None)),
             sysex_called: Arc::new(Mutex::new(None)),
-            event_thread: Arc::new(Mutex::new(None)),
             unplugged: Arc::new(AtomicBool::new(false)),
         }
     }
@@ -65,16 +66,36 @@ impl Device {
     }
 
     #[cfg(test)]
-    /// Sends the mock event through to the sender.
+    /// How many watches it has taken.
+    pub fn watches(&self) -> usize {
+        self.watches.load(Ordering::Relaxed)
+    }
+
+    #[cfg(test)]
+    /// Sends the mock event through to the watch on now.
     pub fn mock_event(&self, event: &[u8]) {
-        {
-            let mut mutex_event = self.event.lock().expect("unable to get event lock");
-            *mutex_event = event.to_vec();
+        // As a watcher would hear it: wait for one, forever if none comes.
+        let (watch, started) = &*self.watch;
+        let sender = started
+            .wait_while(watch.lock().expect("unable to get watch lock"), |w| {
+                w.is_none()
+            })
+            .expect("unable to get watch lock")
+            .clone()
+            .expect("a watch");
+        let mut event = event.to_vec();
+        loop {
+            match sender.try_send(event) {
+                Ok(()) => return,
+                Err(tokio::sync::mpsc::error::TrySendError::Full(back)) => {
+                    event = back;
+                    std::thread::sleep(std::time::Duration::from_millis(1));
+                }
+                Err(tokio::sync::mpsc::error::TrySendError::Closed(_)) => {
+                    panic!("error sending event")
+                }
+            }
         }
-        // Wait until the thread goes to receive the event.
-        self.barrier.wait();
-        // Wait until the thread has locked the mutex.
-        self.barrier.wait();
     }
 
     #[cfg(test)]
@@ -115,47 +136,26 @@ impl Device {
 impl super::Device for Device {
     /// Watches MIDI input for events and sends them to the given sender.
     fn watch_events(&self, sender: Sender<Vec<u8>>) -> Result<(), Box<dyn Error>> {
-        let mut event_thread = self.event_thread.lock().expect("unable to get lock");
-        let mut closed = self.closed.lock().expect("unable to get lock");
-        if event_thread.is_some() {
-            // A stopped watch may be followed by another, as a restarted
-            // MIDI controller watches the device its predecessor did.
-            if !closed.load(Ordering::Relaxed) {
-                return Err("Already watching events.".into());
-            }
-            *closed = Arc::new(AtomicBool::new(false));
+        let (watch, started) = &*self.watch;
+        let mut watch = watch.lock().expect("unable to get watch lock");
+        // A stopped watch may be followed by another, as a restarted MIDI
+        // controller watches the device its predecessor did.
+        if watch.is_some() {
+            return Err("Already watching events.".into());
         }
-
-        let barrier = self.barrier.clone();
-        let event = self.event.clone();
-        let closed = Arc::clone(&*closed);
-        *event_thread = Some(tokio::task::spawn_blocking(move || loop {
-            barrier.wait();
-
-            {
-                if closed.load(Ordering::Relaxed) {
-                    return;
-                }
-                let event = event.lock().expect("unable to get event lock");
-                sender
-                    .blocking_send(event.to_vec())
-                    .expect("error sending event");
-            }
-            barrier.wait();
-        }));
-
+        *watch = Some(sender);
+        self.watches.fetch_add(1, Ordering::Relaxed);
+        started.notify_all();
         Ok(())
     }
 
     /// Stops watching events.
     fn stop_watch_events(&self) {
-        // Only signal the barrier if we're the first caller. A second call
-        // (e.g. from the monitor task after the event thread has exited)
-        // would deadlock because the other barrier party is gone.
-        let closed = self.closed.lock().expect("unable to get lock").clone();
-        if !closed.swap(true, Ordering::Relaxed) {
-            self.barrier.wait();
-        }
+        self.watch
+            .0
+            .lock()
+            .expect("unable to get watch lock")
+            .take();
     }
 
     /// Nothing to open afresh, unless unplugged.
