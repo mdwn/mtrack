@@ -11,7 +11,6 @@
 // You should have received a copy of the GNU General Public License along with
 // this program. If not, see <https://www.gnu.org/licenses/>.
 //
-use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
@@ -150,10 +149,14 @@ impl TempoConfig {
     pub fn to_tempo_map(&self) -> Result<TempoMap, String> {
         check_bpm(self.bpm)?;
         let initial_time_signature = parse_time_signature(&self.time_signature)?;
-        let start = self.start.unwrap_or(0.0);
-        if !start.is_finite() || start < 0.0 {
-            return Err(format!("tempo start must be non-negative, got {start}"));
+        let start_secs = self.start.unwrap_or(0.0);
+        if !start_secs.is_finite() || start_secs < 0.0 {
+            return Err(format!(
+                "tempo start must be non-negative, got {start_secs}"
+            ));
         }
+        let start = crate::position::duration_from_secs(start_secs)
+            .ok_or_else(|| format!("tempo start {start_secs:e} is longer than any song"))?;
 
         let mut changes = Vec::with_capacity(self.changes.len());
         let mut last_position = (0u32, 0.0f64);
@@ -212,7 +215,7 @@ impl TempoConfig {
         }
 
         Ok(TempoMap::new(
-            Duration::from_secs_f64(start),
+            start,
             self.bpm,
             initial_time_signature,
             changes,
@@ -224,6 +227,7 @@ impl TempoConfig {
 mod tests {
     use super::*;
     use config::{Config, File, FileFormat};
+    use std::time::Duration;
 
     fn deserialize(yaml: &str) -> TempoConfig {
         Config::builder()
@@ -242,6 +246,16 @@ mod tests {
         assert_eq!(map.initial_time_signature, TimeSignature::new(7, 8));
         assert_eq!(map.start_offset, Duration::ZERO);
         assert!(map.changes.is_empty());
+    }
+
+    /// A start too large for a time panicked here, and with it the whole
+    /// library's load (one song at a time, no catch): a song file's slip
+    /// took every song down. It is that song's error now.
+    #[test]
+    fn a_start_too_large_for_a_time_is_an_error() {
+        let config = deserialize("bpm: 120\nstart: 100000000000000000000.0\n");
+        let error = config.to_tempo_map().unwrap_err();
+        assert!(error.contains("start"), "{error}");
     }
 
     #[test]

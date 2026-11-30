@@ -14,17 +14,16 @@
 
 //! Hardened access to an MVR archive's contents.
 //!
-//! Two things are ever read: `GeneralSceneDescription.xml`, and — at import
-//! time — embedded `.gdtf` archives, each of which then goes through the
-//! GDTF layer's own caps. Nothing is extracted to disk. MVR archives run
-//! larger than GDTF (several embedded fixtures plus scene assets), so the
-//! whole-archive cap is wider.
-
-use std::io::{Cursor, Read};
-
-use zip::ZipArchive;
+//! Three things are read: `GeneralSceneDescription.xml`; embedded `.gdtf`
+//! archives, each of which then goes through the GDTF layer's own caps, and
+//! all of which together are held to a budget; and the scenery's glTF
+//! meshes. Nothing is extracted by the archive's own names. MVR archives
+//! run larger than GDTF (several embedded fixtures plus scene assets), so
+//! the whole-archive cap is wider.
 
 use super::MvrError;
+use crate::lighting::capped_zip::{self, entry_names};
+use crate::lighting::gdtf;
 
 /// The largest whole archive accepted. Real venue files run tens to a few
 /// hundred MB depending on embedded models.
@@ -36,158 +35,108 @@ const MAX_ARCHIVE_ENTRIES: usize = 8192;
 /// The largest decompressed scene description accepted.
 const MAX_SCENE_BYTES: u64 = 64 * 1024 * 1024;
 
-/// The largest embedded GDTF accepted — the GDTF layer's own whole-archive
+/// The largest embedded GDTF accepted: the GDTF layer's own whole-archive
 /// cap, applied here before the bytes are handed to it.
-const MAX_EMBEDDED_GDTF_BYTES: u64 = 256 * 1024 * 1024;
+const MAX_EMBEDDED_GDTF_BYTES: u64 = gdtf::MAX_ARCHIVE_BYTES as u64;
 
-fn open(bytes: &[u8]) -> Result<ZipArchive<Cursor<&[u8]>>, MvrError> {
-    if bytes.len() > MAX_ARCHIVE_BYTES {
-        return Err(MvrError::new(format!(
-            "archive is {} bytes; refusing more than {MAX_ARCHIVE_BYTES}",
-            bytes.len()
-        )));
-    }
-    let archive = ZipArchive::new(Cursor::new(bytes))
-        .map_err(|e| MvrError::new(format!("not a readable MVR archive: {e}")))?;
-    if archive.len() > MAX_ARCHIVE_ENTRIES {
-        return Err(MvrError::new(format!(
-            "archive has {} entries; refusing more than {MAX_ARCHIVE_ENTRIES}",
-            archive.len()
-        )));
-    }
-    Ok(archive)
-}
-
-/// Reads a named entry with a hard decompression cap, refusing entries that
-/// lie about their size.
-fn read_entry(
-    archive: &mut ZipArchive<Cursor<&[u8]>>,
-    name: &str,
-    cap: u64,
-) -> Result<Vec<u8>, MvrError> {
-    let mut entry = archive
-        .by_name(name)
-        .map_err(|e| MvrError::new(format!("archive has no {name} ({e})")))?;
-    if entry.size() > cap {
-        return Err(MvrError::new(format!(
-            "{name} claims {} bytes; refusing more than {cap}",
-            entry.size()
-        )));
-    }
-    let mut content = Vec::new();
-    entry
-        .by_ref()
-        .take(cap + 1)
-        .read_to_end(&mut content)
-        .map_err(|e| MvrError::new(format!("failed to read {name}: {e}")))?;
-    if content.len() as u64 > cap {
-        return Err(MvrError::new(format!(
-            "{name} decompressed past the {cap}-byte cap"
-        )));
-    }
-    Ok(content)
-}
-
-/// Reads `GeneralSceneDescription.xml` out of an MVR archive held in memory.
-pub fn read_scene_xml(bytes: &[u8]) -> Result<String, MvrError> {
-    let mut archive = open(bytes)?;
-    let content = read_entry(&mut archive, "GeneralSceneDescription.xml", MAX_SCENE_BYTES)
-        .map_err(|e| MvrError::new(format!("{e}; is this an MVR file?")))?;
-    let content = if content.starts_with(&[0xEF, 0xBB, 0xBF]) {
-        content[3..].to_vec()
-    } else {
-        content
-    };
-    String::from_utf8(content)
-        .map_err(|_| MvrError::new("GeneralSceneDescription.xml is not valid UTF-8"))
-}
+/// The most bytes of embedded GDTFs read out of one archive. An honest MVR
+/// stores its GDTFs (zips themselves) close to uncompressed, so together
+/// they fit in the archive's own cap; more than that is decompression
+/// abuse, however small each entry is.
+const MAX_EMBEDDED_GDTF_BYTES_TOTAL: u64 = MAX_ARCHIVE_BYTES as u64;
 
 /// The largest embedded mesh read out — scenery glTF runs KB to a few MB.
 const MAX_MESH_BYTES: u64 = 64 * 1024 * 1024;
 
-/// Every entry name the archive can decode. zip 9 reports a name it cannot
-/// decode as an error per entry; such an entry cannot be looked up by name
-/// either, so it is left out rather than failing the whole listing.
-fn entry_names<R: std::io::Read + std::io::Seek>(archive: &ZipArchive<R>) -> Vec<String> {
-    archive
-        .file_names()
-        .filter_map(Result::ok)
-        .map(|name| name.into_owned())
-        .collect()
+/// An MVR archive opened once, for reading several entries out of it.
+/// Each read opens nothing again, so a scene that references many meshes
+/// parses the central directory once.
+pub struct MvrArchive<'a> {
+    zip: capped_zip::Archive<'a>,
+    entries: Vec<String>,
+    /// Bytes of embedded GDTFs read so far, against `gdtf_budget`.
+    gdtf_read: u64,
+    gdtf_budget: u64,
+}
+
+impl<'a> MvrArchive<'a> {
+    /// Opens an MVR held in memory, under the archive caps.
+    pub fn open(bytes: &'a [u8]) -> Result<MvrArchive<'a>, MvrError> {
+        let zip = capped_zip::open(bytes, "MVR", MAX_ARCHIVE_BYTES, MAX_ARCHIVE_ENTRIES)
+            .map_err(MvrError::new)?;
+        let mut entries = entry_names(&zip);
+        entries.sort();
+        Ok(MvrArchive {
+            zip,
+            entries,
+            gdtf_read: 0,
+            gdtf_budget: MAX_EMBEDDED_GDTF_BYTES_TOTAL,
+        })
+    }
+
+    /// Every entry name in the archive, sorted.
+    pub fn entries(&self) -> &[String] {
+        &self.entries
+    }
+
+    /// Reads `GeneralSceneDescription.xml`.
+    pub fn scene_xml(&mut self) -> Result<String, MvrError> {
+        let name = "GeneralSceneDescription.xml";
+        let content = capped_zip::read_capped(&mut self.zip, name, MAX_SCENE_BYTES)
+            .map_err(|e| MvrError::new(format!("{e}; is this an MVR file?")))?;
+        capped_zip::xml_text(content, name).map_err(MvrError::new)
+    }
+
+    /// Reads one embedded mesh by a name from [`Self::entries`], under the
+    /// mesh cap.
+    pub fn read_mesh(&mut self, name: &str) -> Result<Vec<u8>, MvrError> {
+        capped_zip::read_listed(&mut self.zip, name, MAX_MESH_BYTES).map_err(MvrError::new)
+    }
+
+    /// Reads one embedded GDTF archive by entry name, under the per-entry
+    /// cap and the budget for all of them together. The returned bytes go
+    /// through the GDTF layer, which applies its own caps again.
+    pub fn read_gdtf(&mut self, name: &str) -> Result<Vec<u8>, MvrError> {
+        let content = capped_zip::read_capped(&mut self.zip, name, MAX_EMBEDDED_GDTF_BYTES)
+            .map_err(MvrError::new)?;
+        self.gdtf_read += content.len() as u64;
+        if self.gdtf_read > self.gdtf_budget {
+            return Err(MvrError::new(format!(
+                "the embedded GDTFs come to more than {} bytes together",
+                self.gdtf_budget
+            )));
+        }
+        Ok(content)
+    }
+
+    /// The embedded `.gdtf` entry names, sorted.
+    pub fn gdtf_entries(&self) -> Vec<String> {
+        self.entries
+            .iter()
+            .filter(|name| name.to_ascii_lowercase().ends_with(".gdtf"))
+            .cloned()
+            .collect()
+    }
+}
+
+/// Reads `GeneralSceneDescription.xml` out of an MVR archive held in memory.
+pub fn read_scene_xml(bytes: &[u8]) -> Result<String, MvrError> {
+    MvrArchive::open(bytes)?.scene_xml()
 }
 
 /// Every entry name in the archive, sorted.
 pub fn list_entries(bytes: &[u8]) -> Result<Vec<String>, MvrError> {
-    let archive = open(bytes)?;
-    let mut names = entry_names(&archive);
-    names.sort();
-    Ok(names)
-}
-
-/// Reads one embedded mesh by entry name, under the mesh cap. A name the
-/// archive lists but cannot look up (a non-ASCII name stored without the
-/// UTF-8 flag decodes one way in the listing and another in the lookup)
-/// is found by scanning the entries for the same ASCII skeleton.
-pub fn read_mesh_entry(bytes: &[u8], name: &str) -> Result<Vec<u8>, MvrError> {
-    let mut archive = open(bytes)?;
-    if archive.by_name(name).is_ok() {
-        return read_entry(&mut archive, name, MAX_MESH_BYTES);
-    }
-    let skeleton = |s: &str| -> String {
-        s.chars()
-            .filter(|c| c.is_ascii_alphanumeric())
-            .map(|c| c.to_ascii_lowercase())
-            .collect()
-    };
-    let wanted = skeleton(name);
-    let index = (0..archive.len()).find(|&i| {
-        archive
-            .by_index_raw(i)
-            .and_then(|e| e.name().map(|n| skeleton(&n) == wanted))
-            .unwrap_or(false)
-    });
-    let Some(index) = index else {
-        return Err(MvrError::new(format!("archive has no {name}")));
-    };
-    let mut entry = archive
-        .by_index(index)
-        .map_err(|e| MvrError::new(format!("archive entry {name}: {e}")))?;
-    if entry.size() > MAX_MESH_BYTES {
-        return Err(MvrError::new(format!(
-            "{name} claims {} bytes; refusing more than {MAX_MESH_BYTES}",
-            entry.size()
-        )));
-    }
-    let mut content = Vec::new();
-    entry
-        .by_ref()
-        .take(MAX_MESH_BYTES + 1)
-        .read_to_end(&mut content)
-        .map_err(|e| MvrError::new(format!("failed to read {name}: {e}")))?;
-    if content.len() as u64 > MAX_MESH_BYTES {
-        return Err(MvrError::new(format!(
-            "{name} decompressed past the {MAX_MESH_BYTES}-byte cap"
-        )));
-    }
-    Ok(content)
+    Ok(MvrArchive::open(bytes)?.entries)
 }
 
 /// Lists the embedded `.gdtf` entry names, sorted.
 pub fn list_gdtf_entries(bytes: &[u8]) -> Result<Vec<String>, MvrError> {
-    let archive = open(bytes)?;
-    let mut names: Vec<String> = entry_names(&archive)
-        .into_iter()
-        .filter(|name| name.to_ascii_lowercase().ends_with(".gdtf"))
-        .collect();
-    names.sort();
-    Ok(names)
+    Ok(MvrArchive::open(bytes)?.gdtf_entries())
 }
 
-/// Reads one embedded GDTF archive by entry name. The returned bytes go
-/// through the GDTF layer, which applies its own caps again.
+/// Reads one embedded GDTF archive by entry name.
 pub fn read_gdtf_entry(bytes: &[u8], name: &str) -> Result<Vec<u8>, MvrError> {
-    let mut archive = open(bytes)?;
-    read_entry(&mut archive, name, MAX_EMBEDDED_GDTF_BYTES)
+    MvrArchive::open(bytes)?.read_gdtf(name)
 }
 
 #[cfg(test)]
@@ -219,6 +168,24 @@ pub(super) mod tests {
         assert_eq!(
             read_gdtf_entry(&bytes, "fixtures/PB15.gdtf").unwrap(),
             b"gdtf bytes"
+        );
+    }
+
+    #[test]
+    fn embedded_gdtfs_stop_at_a_budget_for_all_of_them() {
+        let bytes = crate::lighting::gdtf::build_zip(&[
+            ("a.gdtf", [0u8; 600].as_slice()),
+            ("b.gdtf", [0u8; 600].as_slice()),
+        ]);
+        let mut archive = MvrArchive::open(&bytes).unwrap();
+        archive.gdtf_budget = 1000;
+        assert_eq!(archive.read_gdtf("a.gdtf").unwrap().len(), 600);
+        let err = archive.read_gdtf("b.gdtf").unwrap_err().to_string();
+        assert!(err.contains("more than 1000 bytes together"), "{err}");
+        assert_eq!(
+            MAX_EMBEDDED_GDTF_BYTES,
+            crate::lighting::gdtf::MAX_ARCHIVE_BYTES as u64,
+            "an embedded GDTF is held to the GDTF layer's own cap"
         );
     }
 

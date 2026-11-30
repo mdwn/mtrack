@@ -33,9 +33,10 @@
 pub use crate::lighting::mvr_types::{
     BoundsMm, SceneView, ViewFixture, ViewFocusPoint, ViewScenery,
 };
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::error::Error;
 
+use crate::lighting::capped_zip::{EntryIndex, Resolved};
 use crate::lighting::mvr::{self, Matrix, MvrSceneObject};
 
 /// Words that mark a scene object as the stage floor.
@@ -63,12 +64,16 @@ impl BoundsMm {
 /// Reads an MVR's positions and scenery bounds. Writes nothing.
 pub fn scene_view(bytes: &[u8]) -> Result<SceneView, Box<dyn Error>> {
     let scene = mvr::parse_archive(bytes)?;
-    let entries: Vec<String> = mvr::list_entries(bytes)?;
+    let mut archive = mvr::MvrArchive::open(bytes)?;
+    let entries = archive.entries().to_vec();
+    let entries = EntryIndex::new(&entries);
+    // Corners by entry: a mesh many objects share is inflated once.
+    let mut corners_of: HashMap<String, Option<Vec<[f64; 3]>>> = HashMap::new();
     let mut deck: Option<BoundsMm> = None;
     let mut scenery = Vec::new();
     for object in &scene.objects {
         let is_deck = looks_like_deck(object);
-        let bounds_mm = object_bounds(bytes, &entries, object);
+        let bounds_mm = object_bounds(&mut archive, &entries, &mut corners_of, object);
         if is_deck && let Some(bounds) = &bounds_mm {
             match &mut deck {
                 Some(total) => total.union(bounds),
@@ -117,24 +122,34 @@ fn looks_like_deck(object: &MvrSceneObject) -> bool {
 }
 
 /// The union of an object's `.glb` meshes' bounds, in scene millimeters.
-fn object_bounds(bytes: &[u8], entries: &[String], object: &MvrSceneObject) -> Option<BoundsMm> {
+fn object_bounds(
+    archive: &mut mvr::MvrArchive,
+    entries: &EntryIndex,
+    corners_of: &mut HashMap<String, Option<Vec<[f64; 3]>>>,
+    object: &MvrSceneObject,
+) -> Option<BoundsMm> {
     let object_matrix = object.matrix.unwrap_or(mvr::IDENTITY);
     let mut total: Option<BoundsMm> = None;
     for mesh in &object.meshes {
         if !mesh.file.to_ascii_lowercase().ends_with(".glb") {
             continue;
         }
-        let Some(entry) = find_entry(entries, &mesh.file) else {
+        let Resolved::Found(entry) = entries.resolve(&mesh.file) else {
             continue;
         };
-        let Ok(glb) = mvr::read_mesh_entry(bytes, &entry) else {
-            continue;
-        };
-        let Some(corners) = glb_corners(&glb) else {
+        let corners = corners_of
+            .entry(entry.to_string())
+            .or_insert_with_key(|entry| {
+                archive
+                    .read_mesh(entry)
+                    .ok()
+                    .and_then(|glb| glb_corners(&glb))
+            });
+        let Some(corners) = corners else {
             continue;
         };
         let placed = object_matrix.compose(&mesh.matrix.unwrap_or(mvr::IDENTITY));
-        for corner in corners {
+        for &corner in corners.iter() {
             let point = apply_mm(&placed, corner);
             match &mut total {
                 Some(bounds) => bounds.include(point),
@@ -162,15 +177,6 @@ fn apply_mm(matrix: &Matrix, p: [f64; 3]) -> [f64; 3] {
     ]
 }
 
-/// Entry names are matched as written, then case-folded.
-fn find_entry(entries: &[String], file: &str) -> Option<String> {
-    entries
-        .iter()
-        .find(|e| e.as_str() == file)
-        .or_else(|| entries.iter().find(|e| e.eq_ignore_ascii_case(file)))
-        .cloned()
-}
-
 // --- glTF -------------------------------------------------------------------
 
 type Mat4 = [[f64; 4]; 4];
@@ -194,7 +200,7 @@ fn mul(a: &Mat4, b: &Mat4) -> Mat4 {
 
 /// The eight corners of every mesh's position range in a GLB, in the scene's
 /// Z-up meters (node transforms applied, Y-up turned to Z-up).
-fn glb_corners(glb: &[u8]) -> Option<Vec<[f64; 3]>> {
+pub fn glb_corners(glb: &[u8]) -> Option<Vec<[f64; 3]>> {
     if glb.len() < 20 || &glb[0..4] != b"glTF" {
         return None;
     }
@@ -436,5 +442,19 @@ mod tests {
         ))
         .unwrap();
         assert!(view.deck_mm.is_none());
+    }
+
+    #[test]
+    fn a_mesh_named_in_another_encoding_still_gives_bounds() {
+        // The archive stores "Bühne.glb" without the UTF-8 flag, so it
+        // lists as cp437; the scene spells it in UTF-8. The import's
+        // scenery finds it by ASCII skeleton, and so does the view.
+        let glb = test_glb([-1.0, 0.0, -1.0], [1.0, 0.5, 0.0]);
+        let view = scene_view(&mvr_with(
+            r#"<SceneObject name="Deck"><Geometries><Geometry3D fileName="Bühne.glb"/></Geometries></SceneObject>"#,
+            &[("B├╝hne.glb", glb)],
+        ))
+        .unwrap();
+        assert!(view.deck_mm.is_some(), "{:?}", view.scenery);
     }
 }

@@ -87,7 +87,7 @@ pub(crate) fn robe_strobe_description() -> String {
     )
 }
 
-pub use archive::{Assets, list_model_files, read_assets, read_description_xml};
+pub use archive::{Assets, MAX_ARCHIVE_BYTES, list_model_files, read_assets, read_description_xml};
 pub use description::{
     BeamData, Description, GeometryKind, GeometryNode, IDENTITY, Matrix4, Model, parse_description,
 };

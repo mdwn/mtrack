@@ -40,6 +40,13 @@ pub const RIG_VERSION: u32 = 3;
 /// one level (cells in a head); a reference cycle is an attack, not a rig.
 const MAX_REFERENCE_DEPTH: usize = 8;
 
+/// The most nodes a rig draws. Depth alone does not bound it: references
+/// fanning out level on level (ten per level, seven levels: a few kilobytes)
+/// drew ten million nodes and aborted the player. A real fixture has at most
+/// [`MAX_INSTANCES`](super::distiller::MAX_INSTANCES) cells, each a few
+/// nodes.
+const MAX_RIG_NODES: usize = super::distiller::MAX_INSTANCES * 4;
+
 /// Where a rig's first beam points in the mounting frame at a pose, by
 /// forward kinematics through the GDTF geometry: every node's own
 /// transform, the pan node turned about its local Z by `pan`, the tilt
@@ -273,6 +280,7 @@ pub fn distill_rig(
         rig: &mut rig,
         cells: 0,
         chain: Vec::new(),
+        full: false,
     };
     walk.emit(root, None, None);
     Ok(rig)
@@ -287,6 +295,8 @@ struct RigWalk<'a> {
     cells: usize,
     /// The reference chain being expanded, for cycle detection.
     chain: Vec<String>,
+    /// Whether the walk has drawn [`MAX_RIG_NODES`] and stopped.
+    full: bool,
 }
 
 impl RigWalk<'_> {
@@ -294,6 +304,16 @@ impl RigWalk<'_> {
     /// children. `role_override` places a referenced geometry's root onto
     /// the reference's own node instead of a fresh one.
     fn emit(&mut self, index: usize, parent: Option<usize>, cell_node: Option<usize>) {
+        if self.full {
+            return;
+        }
+        if cell_node.is_none() && self.rig.nodes.len() >= MAX_RIG_NODES {
+            self.full = true;
+            self.rig.warnings.push(format!(
+                "the fixture draws more than {MAX_RIG_NODES} nodes; the rest are not drawn"
+            ));
+            return;
+        }
         let node = &self.description.geometries[index];
         let out = match cell_node {
             // A referenced root merges into the reference's node: its
@@ -470,6 +490,50 @@ mod tests {
 
     fn names(rig: &RigModel) -> Vec<&str> {
         rig.nodes.iter().map(|n| n.name.as_str()).collect()
+    }
+
+    /// A description whose top geometry references `fan` copies of a
+    /// level, each referencing `fan` of the next, `depth` levels down: a
+    /// few kilobytes that draw `fan ^ depth` nodes.
+    fn fanning_out(fan: usize, depth: usize) -> String {
+        let refs = |level: usize| {
+            (0..fan)
+                .map(|i| format!(r#"<GeometryReference Name="R{level}-{i}" Geometry="L{level}"/>"#))
+                .collect::<String>()
+        };
+        let mut geometries = format!(r#"<Geometry Name="Base">{}</Geometry>"#, refs(1));
+        for level in 1..=depth {
+            let inner = if level < depth {
+                refs(level + 1)
+            } else {
+                r#"<Beam Name="Lens" BeamAngle="20"/>"#.to_string()
+            };
+            geometries += &format!(r#"<Geometry Name="L{level}">{inner}</Geometry>"#);
+        }
+        format!(
+            r#"<?xml version="1.0" encoding="UTF-8"?><GDTF DataVersion="1.2"><FixtureType Name="Fan" ShortName="Fan" Manufacturer="x"><Geometries>{geometries}</Geometries><DMXModes><DMXMode Name="M" Geometry="Base"><DMXChannels/></DMXMode></DMXModes></FixtureType></GDTF>"#
+        )
+    }
+
+    /// References fanning out level on level drew a node per path: ten per
+    /// level, seven levels (4.8 KB of XML) took ten million nodes and the
+    /// allocation aborted the player. The walk stops at its budget, says so,
+    /// and the rig is what it had drawn.
+    #[test]
+    fn references_fanning_out_stop_at_the_node_budget() {
+        let description = parse_description(&fanning_out(10, 7)).unwrap();
+        let rig = distill_rig(&description, "M", &HashSet::new()).unwrap();
+        assert!(
+            rig.nodes.len() <= MAX_RIG_NODES,
+            "{} nodes",
+            rig.nodes.len()
+        );
+        let stopped: Vec<_> = rig
+            .warnings
+            .iter()
+            .filter(|w| w.contains("nodes"))
+            .collect();
+        assert_eq!(stopped.len(), 1, "{:?}", rig.warnings);
     }
 
     #[test]
