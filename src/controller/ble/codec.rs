@@ -232,6 +232,7 @@ impl Reassembler {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use mtrack_core::project::hex;
 
     /// The smallest chunk size that can carry a frame of `len` bytes.
     fn min_chunk(len: usize) -> usize {
@@ -248,10 +249,6 @@ mod tests {
             .step_by(2)
             .map(|i| u8::from_str_radix(&text[i..i + 2], 16).expect("hex"))
             .collect()
-    }
-
-    fn hex(bytes: &[u8]) -> String {
-        bytes.iter().map(|b| format!("{b:02x}")).collect()
     }
 
     /// Feeds every chunk to a reassembler; the frame its last one completes.

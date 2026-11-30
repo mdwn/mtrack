@@ -144,7 +144,7 @@ fn serialized_profiles(config: &Player) -> Result<Vec<String>, ConfigError> {
 fn compute_checksum(yaml: &str) -> String {
     use sha2::{Digest, Sha256};
     let hash = Sha256::digest(yaml.as_bytes());
-    format!("{:x}", hash)
+    mtrack_core::project::hex(&hash)
 }
 
 impl ConfigStore {

@@ -645,7 +645,7 @@ pub(crate) static VENUE_WRITES: super::write_lock::WriteLock = super::write_lock
 /// profiles.
 pub(crate) fn content_version(bytes: &[u8]) -> String {
     use sha2::{Digest, Sha256};
-    format!("{:x}", Sha256::digest(bytes))
+    mtrack_core::project::hex(&Sha256::digest(bytes))
 }
 
 /// The 409 for a save made against a version that is no longer current.

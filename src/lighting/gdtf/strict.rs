@@ -472,11 +472,11 @@ fn parse(xml: &str) -> Result<Node, String> {
 }
 
 fn node_of(start: &quick_xml::events::BytesStart<'_>) -> Result<Node, String> {
-    let name = String::from_utf8_lossy(start.name().as_ref()).to_string();
+    let name = start.name().as_ref().to_string();
     let mut attrs = Vec::new();
     for attr in start.attributes() {
         let attr = attr.map_err(|e| e.to_string())?;
-        let key = String::from_utf8_lossy(attr.key.as_ref()).to_string();
+        let key = attr.key.as_ref().to_string();
         let value = attr
             .normalized_value(quick_xml::XmlVersion::Implicit1_0)
             .map_err(|e| e.to_string())?

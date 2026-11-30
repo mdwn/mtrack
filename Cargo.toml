@@ -93,14 +93,14 @@ bin-dir = "{ name }-{ version }-{ target }/{ bin }{ binary-ext }"
 # The configuration, song and light show code that needs no hardware.
 # Released with the player, at its version (scripts/check-versions.sh).
 mtrack-core = { path = "crates/mtrack-core", version = "0.18.1" }
-clap = { version = "4.5.60", features = ["cargo", "derive"] }
-config = "0.15.19"
-cpal = "0.18.1"
-rayon = "1.11.0"
+clap = { version = "4.6.10", features = ["cargo", "derive"] }
+config = "0.15.27"
+cpal = "0.18.2"
+rayon = "1.12.0"
 num_cpus = "1.17.0"
 # Every variant of a config enum, for the web UI's selects (`VariantArray`).
 strum = { version = "0.28", features = ["derive"] }
-midir = "0.11.0"
+midir = "0.11.2"
 midly = "0.5.3"
 ola = "0.1.0"
 prost = "0.14"
@@ -108,12 +108,12 @@ prost-types = "0.14"
 rosc = "0.11.4"
 rand = "0.10"
 serde = { version = "1.0", features = ["derive"] }
-yaml-rust2 = "0.11"
+yaml-rust2 = "0.13"
 # One stem for a name typed composed or decomposed (`lighting::files::stem`).
 unicode-normalization = "0.1.26"
 spin_sleep = "1.3.3"
-thiserror = "2.0.18"
-tokio = { version = "1.50.0", features = [
+thiserror = "2.0.21"
+tokio = { version = "1.54.1", features = [
     "fs",
     "io-util",
     "macros",
@@ -128,24 +128,24 @@ tonic-health = "0.14"
 tonic-reflection = "0.14"
 tonic-web = "0.14"
 tracing = "0.1.44"
-tracing-subscriber = { version = "0.3.22", features = ["env-filter"] }
-crossbeam-channel = "0.5.15"
-thread-priority = "3.0"
-parking_lot = "0.12"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+crossbeam-channel = "0.5.17"
+thread-priority = "3.1"
+parking_lot = "0.13"
 tokio-util = "0.7"
-pest = "2.8"
+pest = "2.9"
 indexmap = { version = "2", features = ["serde"] }
 serde_json = "1.0"
 # Only with the `tsify` feature (see [features]).
 tsify = { version = "0.5.8", default-features = false, features = ["js"], optional = true }
 wasm-bindgen = { version = "0.2", optional = true }
-sha2 = "0.10"
+sha2 = "0.11"
 # The hub client's HTTP (the `hub` feature).
 reqwest = { version = "0.13", features = ["json", "stream"], optional = true }
 ratatui = "0.30"
 crossterm = "0.29"
 
-rmcp = { version = "3.9", default-features = false, features = [
+rmcp = { version = "3.12", default-features = false, features = [
     "server",
     "macros",
     "schemars",
@@ -157,18 +157,18 @@ http = "1"
 http-body-util = "0.1"
 tower = { version = "0.5", features = ["util"] }
 rust-embed = "8"
-notify = "8"
-notify-debouncer-mini = "0.7"
+notify = "9"
+notify-debouncer-mini = "0.8"
 futures-util = "0.3"
-tempfile = "3.26.0"
-quick-xml = "0.41.0"
-zip = { version = "9.0.5", default-features = false, features = ["deflate"] }
+tempfile = "3.27.0"
+quick-xml = "0.42.0"
+zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
 flate2 = "1.1"
 if-addrs = "0.15.0"
 # DNS-SD for the gRPC controller's `_mtrack._tcp` advert. No default features:
 # `async` is flume's futures support (read on a thread here) and `logging`
 # goes to the `log` crate, which nothing here listens to.
-mdns-sd = { version = "0.21.7", default-features = false }
+mdns-sd = { version = "0.22.0", default-features = false }
 
 # ALSA's thread-local error handler, to quiet device enumeration (already in
 # the tree through cpal). libc looks up alsa-lib 1.2.15's log API at runtime,
@@ -186,14 +186,14 @@ bluer = { version = "0.17", features = ["bluetoothd"], optional = true }
 [dev-dependencies]
 # The constructors and write faults its modules keep for tests.
 mtrack-core = { path = "crates/mtrack-core", features = ["test-util"] }
-criterion = "0.7"
+criterion = "0.8"
 # Paused time, for the tests of what expires.
-tokio = { version = "1.50.0", features = ["test-util"] }
+tokio = { version = "1.54.1", features = ["test-util"] }
 reqwest = { version = "0.13", features = ["json", "stream"] }
-serial_test = "3.4.0"
+serial_test = "4.0.1"
 
 [build-dependencies]
-jiff = "0.2"
+jiff = "1.0"
 tonic-build = "0.14"
 tonic-prost-build = "0.14"
 

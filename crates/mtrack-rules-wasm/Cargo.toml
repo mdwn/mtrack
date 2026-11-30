@@ -31,12 +31,12 @@ serde = { version = "1.0", features = ["derive"] }
 serde-wasm-bindgen = "0.6"
 # What the included light show parser needs: its grammar and its ordered
 # show map, at the player's versions.
-pest = "2.8"
-pest_derive = "2.8"
+pest = "2.9"
+pest_derive = "2.9"
 indexmap = { version = "2", features = ["serde"] }
 # Pinned exactly: the `wasm-bindgen` CLI the build runs (setup.sh, CI) must
 # be this version, and wasm-pack would otherwise download one.
-wasm-bindgen = "=0.2.122"
+wasm-bindgen = "=0.2.130"
 tsify = { version = "0.5.8", default-features = false, features = ["js"] }
 # The free-form maps a few request types carry (`serde_json::Value`).
 serde_json = "1.0"
@@ -48,7 +48,7 @@ tracing = "0.1.44"
 # `config`: what the included modules' own unit tests use
 # (compiled by `clippy --all-targets`, never run here).
 [dev-dependencies]
-config = "0.15.19"
+config = "0.15.27"
 
 # No download of binaryen: `make gen-wasm` runs the pinned wasm-opt itself.
 [package.metadata.wasm-pack.profile.release]

@@ -57,7 +57,7 @@ jobs:
         targets: wasm32-unknown-unknown
     - uses: taiki-e/install-action@v2
       with:
-        tool: wasm-pack@0.15.1,wasm-bindgen@0.2.122
+        tool: wasm-pack@0.15.1,wasm-bindgen@0.2.130
     - name: Install wasm-opt
       run: ./scripts/install-binaryen.sh
     - uses: Swatinem/rust-cache@v2
@@ -109,7 +109,7 @@ jobs:
         targets: wasm32-unknown-unknown
     - uses: taiki-e/install-action@v2
       with:
-        tool: wasm-pack@0.15.1,wasm-bindgen@0.2.122
+        tool: wasm-pack@0.15.1,wasm-bindgen@0.2.130
     - name: Install wasm-opt
       run: ./scripts/install-binaryen.sh
     - uses: Swatinem/rust-cache@v2
@@ -187,7 +187,7 @@ jobs:
         targets: wasm32-unknown-unknown
     - uses: taiki-e/install-action@v2
       with:
-        tool: wasm-pack@0.15.1,wasm-bindgen@0.2.122
+        tool: wasm-pack@0.15.1,wasm-bindgen@0.2.130
     - name: Install wasm-opt
       run: ./scripts/install-binaryen.sh
     - uses: Swatinem/rust-cache@v2
@@ -235,7 +235,7 @@ jobs:
         targets: wasm32-unknown-unknown
     - uses: taiki-e/install-action@v2
       with:
-        tool: wasm-pack@0.15.1,wasm-bindgen@0.2.122
+        tool: wasm-pack@0.15.1,wasm-bindgen@0.2.130
     - name: Install wasm-opt
       run: ./scripts/install-binaryen.sh
     - uses: Swatinem/rust-cache@v2
@@ -277,7 +277,7 @@ jobs:
         targets: wasm32-unknown-unknown
     - uses: taiki-e/install-action@v2
       with:
-        tool: wasm-pack@0.15.1,wasm-bindgen@0.2.122
+        tool: wasm-pack@0.15.1,wasm-bindgen@0.2.130
     - name: Install wasm-opt
       run: ./scripts/install-binaryen.sh
     - name: Install and generate
@@ -319,7 +319,7 @@ jobs:
         targets: wasm32-unknown-unknown
     - uses: taiki-e/install-action@v2
       with:
-        tool: wasm-pack@0.15.1,wasm-bindgen@0.2.122
+        tool: wasm-pack@0.15.1,wasm-bindgen@0.2.130
     - name: Install wasm-opt
       run: ./scripts/install-binaryen.sh
     - name: Install and generate
@@ -360,7 +360,7 @@ jobs:
         targets: wasm32-unknown-unknown
     - uses: taiki-e/install-action@v2
       with:
-        tool: wasm-pack@0.15.1,wasm-bindgen@0.2.122
+        tool: wasm-pack@0.15.1,wasm-bindgen@0.2.130
     - name: Install wasm-opt
       run: ./scripts/install-binaryen.sh
     - name: Install, generate and build the UI

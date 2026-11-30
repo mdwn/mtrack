@@ -284,9 +284,7 @@ pub fn parse_scene(xml: &str) -> Result<Scene, MvrError> {
             }
             Event::Text(ref text) => {
                 if walk.text_target.is_some() {
-                    let value = text
-                        .xml_content(quick_xml::XmlVersion::Implicit1_0)
-                        .map_err(|e| MvrError::new(format!("malformed XML text: {e}")))?;
+                    let value = text.xml_content(quick_xml::XmlVersion::Implicit1_0);
                     walk.text_buffer.push_str(&value);
                 }
             }
@@ -336,16 +334,14 @@ pub fn parse_scene(xml: &str) -> Result<Scene, MvrError> {
 }
 
 fn element_name(element: &BytesStart<'_>) -> Result<String, MvrError> {
-    std::str::from_utf8(element.name().as_ref())
-        .map(|s| s.to_string())
-        .map_err(|_| MvrError::new("non-UTF-8 element name in scene description"))
+    Ok(element.name().as_ref().to_string())
 }
 
 fn attr(element: &BytesStart<'_>, name: &str) -> Result<Option<String>, MvrError> {
     for attribute in element.attributes() {
         let attribute =
             attribute.map_err(|e| MvrError::new(format!("malformed XML attribute: {e}")))?;
-        if attribute.key.as_ref() == name.as_bytes() {
+        if attribute.key.as_ref() == name {
             let value = attribute
                 .normalized_value(quick_xml::XmlVersion::Implicit1_0)
                 .map_err(|e| MvrError::new(format!("malformed XML attribute value: {e}")))?;

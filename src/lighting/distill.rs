@@ -99,7 +99,7 @@ fn mesh_file_name(entry: &str, taken: &mut std::collections::HashSet<String>) ->
     };
     let mut name = format!("{safe}.{ext}");
     if !taken.insert(name.clone()) {
-        let hash = format!("{:x}", Sha256::digest(entry.as_bytes()));
+        let hash = mtrack_core::project::hex(&Sha256::digest(entry.as_bytes()));
         name = format!("{safe}-{}.{ext}", &hash[..8]);
         taken.insert(name.clone());
     }
@@ -202,7 +202,7 @@ impl DistillCache {
         hasher.update(DISTILLER_VERSION.to_le_bytes());
         hasher.update([0u8]);
         hasher.update(overrides_fingerprint.as_bytes());
-        format!("{:x}", hasher.finalize())
+        mtrack_core::project::hex(&hasher.finalize())
     }
 
     fn entry_path(&self, key: &str) -> PathBuf {
@@ -266,8 +266,8 @@ impl DistillCache {
     /// [`gdtf::match_mode`] folds together get two identical rig files,
     /// which is cheap and keeps the path computable without a parse.
     pub fn rig_path(archive_bytes: &[u8], mode: &str) -> String {
-        let archive = format!("{:x}", Sha256::digest(archive_bytes));
-        let mode = format!("{:x}", Sha256::digest(mode.as_bytes()));
+        let archive = mtrack_core::project::hex(&Sha256::digest(archive_bytes));
+        let mode = mtrack_core::project::hex(&Sha256::digest(mode.as_bytes()));
         format!("{archive}/rig-{}-v{RIG_VERSION}.json", &mode[..16])
     }
 
@@ -326,8 +326,9 @@ impl DistillCache {
     /// The archive hash keys the directory (its meshes); the stage origin,
     /// which the transforms bake in, keys the file.
     pub fn scenery_path(mvr_bytes: &[u8], origin_m: &[f64; 3]) -> String {
-        let archive = format!("{:x}", Sha256::digest(mvr_bytes));
-        let origin = format!("{:x}", Sha256::digest(format!("{:?}", origin_m).as_bytes()));
+        let archive = mtrack_core::project::hex(&Sha256::digest(mvr_bytes));
+        let origin =
+            mtrack_core::project::hex(&Sha256::digest(format!("{:?}", origin_m).as_bytes()));
         format!(
             "scenery/{archive}/scene-{}-v{SCENERY_VERSION}.json",
             &origin[..16]

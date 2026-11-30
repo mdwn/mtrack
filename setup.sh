@@ -217,8 +217,8 @@ check_rust() {
     cargo install wasm-pack --version 0.15.1
   fi
   if ! wasm-bindgen --version 2>/dev/null | grep -q " 0\.2\.122$"; then
-    echo "Installing wasm-bindgen-cli 0.2.122..."
-    cargo install wasm-bindgen-cli --version 0.2.122
+    echo "Installing wasm-bindgen-cli 0.2.130..."
+    cargo install wasm-bindgen-cli --version 0.2.130
   fi
   if ! command -v wasm-opt &>/dev/null; then
     "$(dirname "$0")/scripts/install-binaryen.sh"
