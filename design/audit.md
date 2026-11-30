@@ -12,7 +12,7 @@ Answers given when the audit was presented, which the fixes are held to.
 
 - **The lights on a stop (#840).** When the outputs stop together, after a failure or otherwise, the lights fall back to the ambient look if one is configured, and to nothing (dark) if not. AGENTS.md's On stage lens says the same.
 - **Secrets in GetConfig (#842).** The MCP bearer token is taken out of what GetConfig returns, though that changes what the gRPC protocol carries.
-- **Legacy configs on write (#843).** Leaning towards a write migrating a legacy config properly rather than refusing; not settled. The fix PR proposes the shape and asks before landing it.
+- **Legacy configs on write (#843).** The first save to a legacy `mtrack.yaml` (top-level `audio`, `midi`, `track_mappings` and the rest, no `profiles:`) folds those keys, `status_events` included, into one inline profile and removes them, after backing the file up to `mtrack.yaml.bak`; the save's reply and the log say so. Nothing else moves: `profiles_dir`, playlists and lighting are still `mtrack migrate`'s, on request. Chosen over running all of `mtrack migrate` on a save (a playlist switch would move files), keeping the legacy layout (every editor would know both), and refusing saves until migrated (the web UI's editors would stop working).
 
 ## Themes, in the order they are to be fixed
 
@@ -27,7 +27,7 @@ Foundation first (current dependencies, tests that test, a reproducible build), 
 | 5   | On stage, the outputs stay together or stop together                          | #840  | 7        | 2    | answered        |
 | 6   | The audio and trigger callbacks do not allocate, block or free                | #841  | 3        | 0    |                 |
 | 7   | The network surfaces are hardened                                             | #842  | 3        | 0    | answered        |
-| 8   | Config edits keep what they do not change, and legacy configs migrate cleanly | #843  | 7        | 1    | leaning         |
+| 8   | Config edits keep what they do not change, and legacy configs migrate cleanly | #843  | 7        | 1    | answered        |
 | 9   | The control surfaces share one rule per thing                                 | #844  | 4        | 0    |                 |
 | 10  | The web UI takes its rules from the player and its saves cannot lose edits    | #845  | 9        | 0    |                 |
 | 11  | Docs and comments say what the code does                                      | #846  | 8        | 0    |                 |
