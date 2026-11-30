@@ -3658,16 +3658,11 @@ mod sample_source_tests {
 
     #[test]
     fn test_default_read_frames_error_mid_read() {
-        // Source delivers 3 mono samples then errors.
-        // read_frames should return Ok(3) (frames read before error), not Err.
+        // Source delivers 3 mono samples then errors: the read is the
+        // error, not a short read that would be taken for the track's end.
         let mut source = ErrorAfterN::new(3, 1);
-
         let mut output = [0.0f32; 5];
-        let frames = source.read_frames(&mut output, 5).unwrap();
-        assert_eq!(frames, 3);
-        assert_eq!(output[0], 0.5);
-        assert_eq!(output[1], 0.5);
-        assert_eq!(output[2], 0.5);
+        assert!(source.read_frames(&mut output, 5).is_err());
     }
 
     #[test]

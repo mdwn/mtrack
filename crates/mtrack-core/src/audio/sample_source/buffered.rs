@@ -615,18 +615,22 @@ mod tests {
         let mut output = Vec::new();
         let batch_size = 128;
         let mut batch = vec![0.0f32; batch_size];
+        // Read until the source says it is done: an empty read is only the
+        // fill task behind (under load it can be behind for a while), not
+        // the end. A wait of its own once took a slow refill for the end.
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
         loop {
             let frames = buffered.read_frames(&mut batch, batch_size).unwrap();
+            output.extend_from_slice(&batch[..frames]);
             if frames == 0 {
-                // Wait briefly for the fill task and try once more
-                std::thread::sleep(std::time::Duration::from_millis(20));
-                let frames = buffered.read_frames(&mut batch, batch_size).unwrap();
-                if frames == 0 {
+                if buffered.is_exhausted() == Some(true) {
                     break;
                 }
-                output.extend_from_slice(&batch[..frames]);
-            } else {
-                output.extend_from_slice(&batch[..frames]);
+                assert!(
+                    std::time::Instant::now() < deadline,
+                    "the fill task never caught up"
+                );
+                std::thread::sleep(std::time::Duration::from_millis(1));
             }
             if output.len() >= num_samples + 100 {
                 break;

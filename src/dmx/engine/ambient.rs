@@ -360,7 +360,9 @@ impl Engine {
         self.idle_ambient(playlist, hold);
         let rebuilding = self.rebuilding();
         let mut state = self.ambient.lock();
-        if state.mode == AmbientMode::Auto && state.phase == Phase::Off && state.ambient.is_none() {
+        // Off darkened already, over its own fade; Auto and On with nothing
+        // to play leave the stopped song's look until this.
+        if state.mode != AmbientMode::Off && state.phase == Phase::Off && state.ambient.is_none() {
             self.darken_stage(&rebuilding, &mut state, fade_out(None));
         }
     }
@@ -1011,6 +1013,20 @@ mod tests {
         engine.stop_lighting_timeline();
         engine.stop_ambient(None, false);
         assert_eq!(tick(&engine), (0.0, 0.0, 255.0));
+        Ok(())
+    }
+
+    #[test]
+    fn a_stop_in_on_mode_with_no_ambient_goes_dark() -> Result<(), Box<dyn Error>> {
+        let none = config::ambient::PlaylistAmbient::Off;
+        let (_dir, engine) = ambient_engine(BLUE, ("0s", "0s", "0s"))?;
+        engine.set_ambient_mode(AmbientMode::On);
+        start_song(&engine, RED);
+        song_frame(&engine, 1.0);
+        engine.stop_lighting_timeline();
+        engine.stop_ambient(Some(&none), true);
+        sleep(config::ambient::DEFAULT_AMBIENT_FADE_OUT + Duration::from_millis(200));
+        assert_eq!(tick(&engine), (0.0, 0.0, 0.0), "dark, not the stopped song");
         Ok(())
     }
 

@@ -707,11 +707,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A fixture patched past address 512 no longer stops the lights**: the venue loaded, with the
   warning that its last channels are never sent, and then every frame of the effects loop panicked
   on those channels, so no light changed again. Its channels up to 512 play and the rest are not
-  sent, as the warning says. A fixture test of such a fixture lists only the channels up to 512.
+  sent, as the warning says. A fixture test of such a fixture lists only the channels up to 512. A
+  fixture patched at address 0, which no universe has, is now reported with the venue's other
+  patch problems.
 
 - **The lights come back after olad restarts**: the player only tried to reconnect to olad when
   a light changed, so a held look never brought it back, and once back it sent only the one
-  universe that changed. It now retries every 5 seconds on its own and, once back, sends every
+  universe that changed. It now retries on its own every few seconds and, once back, sends every
   universe's look.
 
 - **A lighting reload cannot panic the effects loop**: when a reload dropped the old lighting
