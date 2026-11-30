@@ -6,6 +6,14 @@ _Audit record, opened 2026-11-30. Each finding below is open until the PR that f
 
 Six areas were audited in parallel against the lenses in `AGENTS.md` (Reviewing), each by one agent reading its area: the playback core, lighting, the control surfaces and servers, `mtrack-core` with the rules crate, the web UI, and build/packaging/CI/harness/docs. The phone app was left out of this round. Every finding had to name a concrete failure and was then checked by a second agent told to refute it. Of 68 findings, 66 were confirmed and 2 left uncertain; none was refuted, and one duplicate across areas was dropped, leaving 67. That nothing was refuted is itself a reason for care: each fix PR reproduces its findings before fixing them, and says so when one does not hold.
 
+## Decisions
+
+Answers given when the audit was presented, which the fixes are held to.
+
+- **The lights on a stop (#840).** When the outputs stop together, after a failure or otherwise, the lights fall back to the ambient look if one is configured, and to nothing (dark) if not. AGENTS.md's On stage lens says the same.
+- **Secrets in GetConfig (#842).** The MCP bearer token is taken out of what GetConfig returns, though that changes what the gRPC protocol carries.
+- **Legacy configs on write (#843).** Leaning towards a write migrating a legacy config properly rather than refusing; not settled. The fix PR proposes the shape and asks before landing it.
+
 ## Themes, in the order they are to be fixed
 
 Foundation first (current dependencies, tests that test, a reproducible build), because refactoring is only cheap on top of them; then the crashes and on-stage failures; then structure.
@@ -16,10 +24,10 @@ Foundation first (current dependencies, tests that test, a reproducible build), 
 | 2   | Tests that cannot fail, or run nothing, are made to test                      | #837  | 5        | 0    |                 |
 | 3   | The build is reproducible, CI compiles what ships, and pins live in one place | #838  | 11       | 0    |                 |
 | 4   | Untrusted lighting files and archives cannot crash or exhaust the player      | #839  | 8        | 2    |                 |
-| 5   | On stage, the outputs stay together or stop together                          | #840  | 7        | 2    | yes             |
+| 5   | On stage, the outputs stay together or stop together                          | #840  | 7        | 2    | answered        |
 | 6   | The audio and trigger callbacks do not allocate, block or free                | #841  | 3        | 0    |                 |
-| 7   | The network surfaces are hardened                                             | #842  | 3        | 0    | yes             |
-| 8   | Config edits keep what they do not change, and legacy configs migrate cleanly | #843  | 7        | 1    | yes             |
+| 7   | The network surfaces are hardened                                             | #842  | 3        | 0    | answered        |
+| 8   | Config edits keep what they do not change, and legacy configs migrate cleanly | #843  | 7        | 1    | leaning         |
 | 9   | The control surfaces share one rule per thing                                 | #844  | 4        | 0    |                 |
 | 10  | The web UI takes its rules from the player and its saves cannot lose edits    | #845  | 9        | 0    |                 |
 | 11  | Docs and comments say what the code does                                      | #846  | 8        | 0    |                 |
@@ -233,7 +241,7 @@ Not findings: nothing shown to fail. Kept so they are not proposed again as new.
 - (playback) BufferFillPool::new is called on every play_from (device.rs:1856), which spawns and tears down a rayon pool per song. One pool per device would avoid thread churn on a Pi between songs.
 - (lighting) src/dmx/engine.rs is about 1030 lines of code followed by about 6400 lines of tests in the same file. The code itself already splits into submodules (ambient, playback, pass, timeline...), so the size is not two jobs. Moving the test module out to engine/tests.rs, as wire_tests.rs already does, would make the file navigable.
 - (lighting) update_effects_at allocates every frame (commands.to_vec(), a fresh HashMap<u16, Vec<..>>, a Vec per universe), and EffectEngine::update clones effect-id Strings into a BTreeMap and sorts them every frame. At 44 Hz with tens of effects this is not a measured problem, but it is the loop a Pi runs continuously. A reused buffer would match how the mixer is written.
-- (lighting) The release profile has no overflow-checks, so a cue time like @<very large minutes>:00.000 wraps silently in parse_time_string (minutes _ 60 _ 1000) rather than erroring. The values involved are absurd, so this is not reported as a finding.
+- (lighting) The release profile has no overflow-checks, so a cue time like @<very large minutes>:00.000 wraps silently in parse*time_string (minutes * 60 \_ 1000) rather than erroring. The values involved are absurd, so this is not reported as a finding.
 - (surfaces) lock_policy::OPEN_WHILE_LOCKED lists each playback control twice, once by MCP tool name and once by gRPC RPC name. A table keyed by operation, with a name per surface, would make adding an open control on one surface and forgetting the other impossible. I found no drift today, so this is only a preference.
 - (surfaces) MCP has no `pause` or `set_track_gain` tool although gRPC, OSC and the web UI have both. This is a feature gap, not a defect.
 - (surfaces) mcp/service.rs mixes 66 tool handlers with roughly 1,300 lines of helpers: path resolution, lighting registration, playlist resolution, status and lighting snapshots. Splitting the helpers into submodules (status, lighting files, playlists) would make the file easier to navigate. Everything in it changes for the same reason (the MCP surface), so this is not a two-jobs finding.
