@@ -284,13 +284,9 @@ async fn read(located: &Located) -> Result<Read, Status> {
     .map_err(|e| Status::internal(format!("reading the song failed: {e}")))?
 }
 
-/// A song file's text as the player reads one.
+/// A song file's text as the player reads one: mtrack-core's read.
 fn parse(text: &str) -> Result<config::Song, String> {
-    ::config::Config::builder()
-        .add_source(::config::File::from_str(text, ::config::FileFormat::Yaml))
-        .build()
-        .and_then(|c| c.try_deserialize::<config::Song>())
-        .map_err(|e| e.to_string())
+    mtrack_core::edit::song::read(text).map_err(|e| e.to_string())
 }
 
 /// The audio files directly in `dir`, as the web UI's file list finds them,

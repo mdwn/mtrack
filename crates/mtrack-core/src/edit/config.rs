@@ -29,7 +29,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::config::Player;
 
-use super::yaml::{read_as, set_whole, PartError};
+use super::yaml::{part_brought, read_as, set_whole, PartError};
 use super::Operation;
 
 /// The the player's config's operations, by name.
@@ -230,18 +230,23 @@ pub fn bring(text: &str, to: &Player) -> Result<String, OpError> {
         if key == "kind" || was.get(key) == wanted.get(key) {
             continue;
         }
+        let value = match wanted.get(key).filter(|v| !v.is_null()).cloned() {
+            // What it reads as unwritten is taken out, not written.
+            Some(value) if value == default_of(&want, key) => None,
+            value => value,
+        };
+        // A map written a key a line keeps the keys it keeps as written.
+        let given = value
+            .as_ref()
+            .and_then(|value| part_brought(&text, key, was.get(key)?, value));
         let part: ConfigPart = serde_json::from_value(serde_json::Value::String(key.clone()))
             .map_err(|_| OpError::NotAsMeant("config"))?;
         apply(
             &mut text,
             &ConfigOp::SetPart {
                 part,
-                value: match wanted.get(key).filter(|v| !v.is_null()).cloned() {
-                    // What it reads as unwritten is taken out, not written.
-                    Some(value) if value == default_of(&want, key) => None,
-                    value => value,
-                },
-                text: None,
+                text: given,
+                value,
                 before: None,
                 gap: None,
             },

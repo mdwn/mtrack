@@ -473,7 +473,8 @@ fn migrate_playlist(
 /// profile can carry them — the top-level `dmx`, each inline profile, and
 /// each file in `profiles_dir` — since the loader now refuses the field
 /// wherever it is. The field is never written back, so rewriting
-/// `mtrack.yaml` drops it; a profile file that had it is rewritten too.
+/// `mtrack.yaml`'s profiles drops it; a profile file that had it has it
+/// taken out by mtrack-core's operation.
 fn migrate_fixtures(
     raw: &config::Player,
     config_path: &Path,
@@ -514,7 +515,17 @@ fn migrate_fixtures(
             if !take(lighting) {
                 continue;
             }
-            match profile_text(&path, &profile) {
+            // Taken out by mtrack-core's profile operation: the field is
+            // never written back, so bringing the file to the profile it
+            // reads as would leave it.
+            let without = crate::util::read_to_string(&path)
+                .map_err(|e| e.to_string())
+                .and_then(|text| {
+                    mtrack_core::edit::profile::without_inline_fixtures(&text)
+                        .map_err(|e| e.to_string())
+                })
+                .and_then(|text| text.ok_or_else(|| "no inline fixtures found".to_string()));
+            match without {
                 Ok(yaml) => {
                     let name = path
                         .file_name()
@@ -609,10 +620,12 @@ fn config_text(
     player: &config::Player,
 ) -> Result<String, Box<dyn std::error::Error>> {
     let old = crate::util::read_to_string(path).ok();
-    Ok(old
-        .as_deref()
-        .and_then(|old| mtrack_core::edit::config::bring(old, player).ok())
-        .map_or_else(|| mtrack_core::edit::config::new_file(player), Ok)?)
+    Ok(crate::config::store::brought_text(
+        path,
+        old.as_deref(),
+        |old| mtrack_core::edit::config::bring(old, player),
+        || mtrack_core::edit::config::new_file(player),
+    )?)
 }
 
 /// A profile's file at `path` brought to `profile`, as [`config_text`]
@@ -622,10 +635,12 @@ fn profile_text(
     profile: &config::Profile,
 ) -> Result<String, Box<dyn std::error::Error>> {
     let old = crate::util::read_to_string(path).ok();
-    Ok(old
-        .as_deref()
-        .and_then(|old| mtrack_core::edit::profile::bring(old, profile).ok())
-        .map_or_else(|| mtrack_core::edit::profile::new_file(profile), Ok)?)
+    Ok(crate::config::store::brought_text(
+        path,
+        old.as_deref(),
+        |old| mtrack_core::edit::profile::bring(old, profile),
+        || mtrack_core::edit::profile::new_file(profile),
+    )?)
 }
 
 #[cfg(test)]

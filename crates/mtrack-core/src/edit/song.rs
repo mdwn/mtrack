@@ -39,8 +39,8 @@ use serde::{Deserialize, Serialize};
 use crate::config::{Section, Song, TempoConfig, Track};
 
 use super::yaml::{
-    blocks, entries, indented, insert_entry, item_text, list_steps, put_block, remove_entry,
-    replace_entry, set_part, top_key, yaml, Kind, Step,
+    blocks, entries, indented, insert_entry, item_text, list_steps, part_brought, put_block,
+    remove_entry, replace_entry, set_part, top_key, yaml, Kind, Step,
 };
 use super::Operation;
 
@@ -481,6 +481,11 @@ pub fn set(
                     .clone();
                 let new = value.as_ref()?.as_array()?.clone();
                 list_written(&text, other, &old, &new)
+            });
+            // A map written a key a line, changed key by key.
+            let written = written.or_else(|| {
+                let old = serde_json::to_value(&from).ok()?.get(other)?.clone();
+                part_brought(&text, other, &old, value.as_ref()?)
             });
             ops.push(SongOp::SetPart {
                 part,

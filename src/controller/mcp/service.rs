@@ -3109,13 +3109,11 @@ pub(crate) fn register_lighting_file(
 
 /// Whether a song's YAML already points at this lighting file.
 fn references_lighting_file(yaml: &str, relative_path: &str) -> bool {
-    serde_yaml_from_str::<crate::config::Song>(yaml)
-        .ok()
-        .and_then(|song| {
-            song.lighting()
-                .map(|shows| shows.iter().any(|s| s.file() == relative_path))
-        })
-        .unwrap_or(false)
+    lighting_entries(yaml).is_some_and(|shows| {
+        shows
+            .iter()
+            .any(|show| show.get("file").and_then(|f| f.as_str()) == Some(relative_path))
+    })
 }
 
 /// A show's cues as resolved times, in cue order.
@@ -3875,7 +3873,10 @@ impl McpServer {
     /// every song it names exists (the player drops a playlist naming one
     /// that does not), and that its ambient show is inside the project.
     async fn validate_playlist(&self, yaml: &str) -> Result<(), McpError> {
-        let config: crate::config::Playlist = serde_yaml_from_str(yaml)?;
+        // The text as mtrack-core's playlist operation puts a whole file: as
+        // the player reads and checks one; then against this player's songs.
+        let config = mtrack_core::edit::playlist::checked(yaml)
+            .map_err(|why| McpError::invalid_params(why.join("; "), None))?;
         web(playlists::check_playlist(&config, &self.player)).await
     }
 
@@ -4049,18 +4050,6 @@ pub(crate) fn snapshot_response(
         response["songs_error"] = json!(songs_error);
     }
     ok_json(response)
-}
-
-/// Parses a YAML string into `T`, returning an MCP `invalid_params` error.
-pub(crate) fn serde_yaml_from_str<T: for<'de> serde::Deserialize<'de>>(
-    yaml: &str,
-) -> Result<T, McpError> {
-    let cfg = ::config::Config::builder()
-        .add_source(::config::File::from_str(yaml, ::config::FileFormat::Yaml))
-        .build()
-        .map_err(|e| McpError::invalid_params(format!("invalid YAML: {e}"), None))?;
-    cfg.try_deserialize()
-        .map_err(|e| McpError::invalid_params(format!("invalid payload: {e}"), None))
 }
 
 /// Wraps a [`crate::util::CreateWithinError`] as an MCP error.
@@ -4582,7 +4571,7 @@ mod unregister_lighting_tests {
         let updated = unregister_lighting_file(&yaml, "lighting/only.light").expect("removes");
         assert!(!updated.contains("lighting:"), "{updated}");
         let song: crate::config::Song =
-            super::serde_yaml_from_str(&updated).expect("must remain valid");
+            mtrack_core::edit::song::read(&updated).expect("must remain valid");
         assert!(song.lighting().is_none());
     }
 
@@ -4611,7 +4600,7 @@ mod unregister_lighting_tests {
         let yaml = format!("{BASE}{block}");
 
         let song: crate::config::Song =
-            super::serde_yaml_from_str(&yaml).expect("precondition: valid song");
+            mtrack_core::edit::song::read(&yaml).expect("precondition: valid song");
         assert_eq!(song.lighting().map(|l| l.len()), Some(2));
 
         let updated =
@@ -4624,7 +4613,7 @@ mod unregister_lighting_tests {
         assert!(updated.contains("main_show.light"), "{updated}");
         assert!(updated.contains("Main Show"), "{updated}");
         let song: crate::config::Song =
-            super::serde_yaml_from_str(&updated).expect("must remain valid");
+            mtrack_core::edit::song::read(&updated).expect("must remain valid");
         assert_eq!(song.lighting().map(|l| l.len()), Some(1));
     }
 
@@ -4653,7 +4642,7 @@ mod unregister_lighting_tests {
         // the first line no deeper than the key finds no items at all, so
         // `delete_song_lighting` would orphan the reference.
         let yaml = format!("{BASE}lighting:\n- file: lighting/a.light\n- file: lighting/b.light\n");
-        let cfg: Result<crate::config::Song, _> = super::serde_yaml_from_str(&yaml);
+        let cfg = mtrack_core::edit::song::read(&yaml);
         assert!(cfg.is_ok(), "precondition: this is valid YAML");
 
         let updated = unregister_lighting_file(&yaml, "lighting/a.light").expect("removes");
@@ -4667,7 +4656,7 @@ mod unregister_lighting_tests {
         let updated = unregister_lighting_file(&yaml, "lighting/only.light").expect("removes");
         assert!(!updated.contains("lighting:"), "{updated}");
         let song: crate::config::Song =
-            super::serde_yaml_from_str(&updated).expect("must remain valid");
+            mtrack_core::edit::song::read(&updated).expect("must remain valid");
         assert!(song.lighting().is_none());
     }
 
@@ -4700,7 +4689,7 @@ mod unregister_lighting_tests {
             .expect("adds");
         let removed = unregister_lighting_file(&added, "lighting/x.light").expect("removes");
         let song: crate::config::Song =
-            super::serde_yaml_from_str(&removed).expect("must remain valid");
+            mtrack_core::edit::song::read(&removed).expect("must remain valid");
         assert!(song.lighting().is_none());
         assert!(removed.contains("file: click.wav"), "{removed}");
     }
@@ -4807,7 +4796,7 @@ mod register_lighting_tests {
             .unwrap()
             .expect("registers");
         let song: crate::config::Song =
-            super::serde_yaml_from_str(&updated).expect("must remain valid YAML");
+            mtrack_core::edit::song::read(&updated).expect("must remain valid YAML");
         assert_eq!(
             song.lighting().map(|l| l.len()),
             Some(1),

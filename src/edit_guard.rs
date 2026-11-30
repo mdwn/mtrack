@@ -52,13 +52,32 @@ const ALLOWED: &[(&str, &str, usize, &str)] = &[
     ),
 ];
 
-/// What a source does outside its tests.
-fn outside_tests(text: &str) -> &str {
-    let cut = ["#[cfg(test)]\nmod tests", "#[cfg(test)]\nmod "]
-        .iter()
-        .filter_map(|marker| text.find(marker))
-        .min();
-    &text[..cut.unwrap_or(text.len())]
+/// What a source does outside its tests: without the bodies of the test
+/// modules written in it (`#[cfg(test)] mod tests { … }`, to the `}` that
+/// closes it at the start of a line). A module declared there and written in
+/// a file of its own (`mod tests;`) cuts nothing: its file is read, or
+/// skipped by its name, on its own.
+fn outside_tests(text: &str) -> String {
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(at) = rest.find("#[cfg(test)]\nmod ") {
+        let line_end = rest[at..]
+            .find('\n')
+            .map(|i| at + i + 1)
+            .and_then(|i| rest[i..].find('\n').map(|j| i + j))
+            .unwrap_or(rest.len());
+        if rest[..line_end].trim_end().ends_with('{') {
+            out.push_str(&rest[..at]);
+            rest = rest[line_end..]
+                .find("\n}\n")
+                .map_or("", |close| &rest[line_end + close + 3..]);
+        } else {
+            out.push_str(&rest[..line_end]);
+            rest = &rest[line_end..];
+        }
+    }
+    out.push_str(rest);
+    out
 }
 
 fn sources(dir: &std::path::Path, into: &mut Vec<std::path::PathBuf>) {
@@ -70,6 +89,15 @@ fn sources(dir: &std::path::Path, into: &mut Vec<std::path::PathBuf>) {
             into.push(path);
         }
     }
+}
+
+#[test]
+fn only_inline_test_modules_are_left_out() {
+    let text = "#[cfg(test)]\nmod tests;\nfn a() {}\n#[cfg(test)]\nmod inline {\n    fn b() {}\n}\nfn c() {}\n";
+    assert_eq!(
+        outside_tests(text),
+        "#[cfg(test)]\nmod tests;\nfn a() {}\nfn c() {}\n"
+    );
 }
 
 #[test]
@@ -93,6 +121,7 @@ fn nothing_but_mtrack_core_writes_a_projects_songs_playlists_or_config() {
         }
         let text = std::fs::read_to_string(&path).unwrap();
         let code = outside_tests(&text);
+        let code = code.as_str();
         for pattern in ["to_yaml_string(", "YamlEmitter::new("] {
             let count = code.matches(pattern).count();
             let allowed = ALLOWED

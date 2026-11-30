@@ -28,7 +28,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::config::Profile;
 
-use super::yaml::{read_as, set_whole, PartError};
+use super::yaml::{part_brought, read_as, set_whole, without, PartError};
 use super::Operation;
 
 /// The a hardware profile's operations, by name.
@@ -190,18 +190,23 @@ pub fn bring(text: &str, to: &Profile) -> Result<String, OpError> {
         if key == "kind" || was.get(key) == wanted.get(key) {
             continue;
         }
+        let value = match wanted.get(key).filter(|v| !v.is_null()).cloned() {
+            // What it reads as unwritten is taken out, not written.
+            Some(value) if value == default_of(&want, key) => None,
+            value => value,
+        };
+        // A map written a key a line keeps the keys it keeps as written.
+        let given = value
+            .as_ref()
+            .and_then(|value| part_brought(&text, key, was.get(key)?, value));
         let part: ProfilePart = serde_json::from_value(serde_json::Value::String(key.clone()))
             .map_err(|_| OpError::NotAsMeant("profile"))?;
         apply(
             &mut text,
             &ProfileOp::SetPart {
                 part,
-                value: match wanted.get(key).filter(|v| !v.is_null()).cloned() {
-                    // What it reads as unwritten is taken out, not written.
-                    Some(value) if value == default_of(&want, key) => None,
-                    value => value,
-                },
-                text: None,
+                text: given,
+                value,
                 before: None,
                 gap: None,
             },
@@ -211,6 +216,34 @@ pub fn bring(text: &str, to: &Profile) -> Result<String, OpError> {
         return Err(OpError::NotAsMeant("profile"));
     }
     Ok(text)
+}
+
+/// `text`, a profile's file, without the retired inline fixture map
+/// (`dmx.lighting.fixtures`), which `mtrack migrate` moves into a venue: the
+/// rest as written. `None` when it has none to take out.
+pub fn without_inline_fixtures(text: &str) -> Result<Option<String>, OpError> {
+    let fixtures = |profile: &Profile| {
+        profile
+            .dmx()
+            .and_then(|dmx| dmx.lighting())
+            .and_then(|lighting| lighting.retired_inline_fixtures())
+            .is_some()
+    };
+    let was = read(text)?;
+    if !fixtures(&was) {
+        return Ok(None);
+    }
+    let edited =
+        without(text, &["dmx", "lighting", "fixtures"]).ok_or(OpError::NotAsMeant("profile"))?;
+    let now = read(&edited)?;
+    let unwritable = |e: serde_json::Error| OpError::Unwritable("profile", e.to_string());
+    if fixtures(&now)
+        || serde_json::to_value(&now).map_err(unwritable)?
+            != serde_json::to_value(&was).map_err(unwritable)?
+    {
+        return Err(OpError::NotAsMeant("profile"));
+    }
+    Ok(Some(edited))
 }
 
 /// What `whole` (as JSON) has for `key` when its file does not write it.
@@ -270,6 +303,30 @@ pub fn checked(text: &str) -> Result<Profile, Vec<String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bring_changes_a_map_key_by_key() {
+        let text = "hostname: host-a\nvenue_notes: front of house\naudio:\n  # the desk\n  device: dev-a\n  house_tweak: 3\n  track_mappings:\n    drums: [1] # kick and all\n";
+        let mut to = read(text).unwrap();
+        let mut json = serde_json::to_value(&to).unwrap();
+        json["audio"]["device"] = "dev-b".into();
+        to = serde_json::from_value(json).unwrap();
+        assert_eq!(
+            bring(text, &to).unwrap(),
+            text.replace("dev-a", "dev-b"),
+            "the keys the editor does not know, and the comments, stay"
+        );
+    }
+
+    #[test]
+    fn inline_fixtures_are_taken_out_and_the_rest_kept() {
+        let text = "hostname: pi-a\ndmx:\n  universes:\n    - universe: 1\n      name: main\n  lighting:\n    current_venue: house\n    # retired\n    fixtures:\n      emergency_light: \"Emergency @ 1:500\"\n# after\n";
+        assert_eq!(
+            without_inline_fixtures(text).unwrap().unwrap(),
+            "hostname: pi-a\ndmx:\n  universes:\n    - universe: 1\n      name: main\n  lighting:\n    current_venue: house\n# after\n"
+        );
+        assert_eq!(without_inline_fixtures("hostname: pi-a\n").unwrap(), None);
+    }
 
     const TEXT: &str = "kind: hardware_profile\n# kept\nhostname: stage\n";
 

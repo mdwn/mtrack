@@ -868,10 +868,13 @@ fn remove_song_from_playlists(
         let updated = playlist_config.with_songs(&filtered);
         // The song's entries taken out by mtrack-core's playlist
         // operations: the rest of the file, comments and all, as written.
-        let Ok(old) = crate::util::read_to_string(path) else {
-            continue;
-        };
-        if let Ok(yaml) = mtrack_core::edit::playlist::bring(&old, &updated) {
+        let old = crate::util::read_to_string(path).ok();
+        if let Ok(yaml) = crate::config::store::brought_text(
+            path,
+            old.as_deref(),
+            |old| mtrack_core::edit::playlist::bring(old, &updated),
+            || mtrack_core::edit::playlist::new_file(&updated),
+        ) {
             let _ = crate::util::write_file(path, yaml.as_bytes());
         }
     }

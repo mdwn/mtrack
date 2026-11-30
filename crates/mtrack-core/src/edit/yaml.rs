@@ -471,6 +471,136 @@ pub(super) fn set_part(
     }
 }
 
+/// The part `key` of `text`, a map written a key a line, as it is with the
+/// keys that differ between `was` and `want` (its value as the file reads,
+/// and as it is meant; JSON) changed, one by one, each the same way: so the
+/// keys it keeps, the comments among them and the keys its type does not
+/// know, which neither value has, stay as written. Its key and all. `None`
+/// when the part is not written so, or either value is not a map: it is
+/// then written anew.
+pub(super) fn part_brought(
+    text: &str,
+    key: &str,
+    was: &serde_json::Value,
+    want: &serde_json::Value,
+) -> Option<String> {
+    let (was, want) = (was.as_object()?, want.as_object()?);
+    within(text, key, |inner| brought(inner, was, want))
+}
+
+/// The part `key` of `text`, a map written a key a line, with what is under
+/// it made `edit`'s answer to it (taken to column 0, and put back at its
+/// indent). Its key and all. `None` when it is not written so, when `edit`
+/// answers none, or when it leaves the part nothing under it.
+fn within(text: &str, key: &str, edit: impl FnOnce(&str) -> Option<String>) -> Option<String> {
+    let block = blocks(text).into_iter().find(|b| b.key == key)?;
+    let head = &text[block.span.start..block.body];
+    let after = head[head.find(':')? + 1..].trim();
+    if !(after.is_empty() || after.starts_with('#')) {
+        return None;
+    }
+    let body = &text[block.body..block.span.end];
+    let by = lines(body)
+        .into_iter()
+        .filter(|(_, line)| !is_blank_or_comment(line))
+        .map(|(_, line)| indent(line))
+        .min()?;
+    if by == 0 {
+        return None;
+    }
+    let mut inner = String::new();
+    for (_, line) in lines(body) {
+        if !is_blank_or_comment(line) && line[by..].starts_with('-') {
+            // A list, not a map.
+            return None;
+        }
+        inner.push_str(&line[indent(line).min(by)..]);
+    }
+    let inner = edit(&inner)?;
+    if lines(&inner)
+        .iter()
+        .all(|(_, line)| is_blank_or_comment(line))
+    {
+        return None;
+    }
+    let head = if head.ends_with('\n') {
+        head.to_string()
+    } else {
+        format!("{head}\n")
+    };
+    Some(format!("{head}{}", indented(&inner, by)))
+}
+
+/// `text` without the key at `path` (`["dmx", "lighting", "fixtures"]`),
+/// each but the last a map written a key a line, with the comments just
+/// above it: the rest as written. `None` when it is not there so.
+pub(super) fn without(text: &str, path: &[&str]) -> Option<String> {
+    let (first, rest) = path.split_first()?;
+    let mut edited = text.to_string();
+    if rest.is_empty() {
+        blocks(text).iter().find(|b| b.key == *first)?;
+        set_part(&mut edited, first, None, None, None);
+    } else {
+        let part = within(text, first, |inner| without(inner, rest))?;
+        set_part(&mut edited, first, Some(part), None, None);
+    }
+    Some(edited)
+}
+
+/// `text`, a map written a key a line at column 0, with each key that
+/// differs between `was` and `want` set to `want`'s value, as
+/// [`part_brought`] sets a part's: a null, or none, takes the key out; a
+/// key neither has is left as written.
+pub(super) fn brought(
+    text: &str,
+    was: &serde_json::Map<String, serde_json::Value>,
+    want: &serde_json::Map<String, serde_json::Value>,
+) -> Option<String> {
+    let mut text = text.to_string();
+    let mut keys: Vec<&String> = was.keys().chain(want.keys()).collect();
+    keys.sort();
+    keys.dedup();
+    for key in keys {
+        let (old, new) = (
+            was.get(key).filter(|v| !v.is_null()),
+            want.get(key).filter(|v| !v.is_null()),
+        );
+        if old == new {
+            continue;
+        }
+        let block = match (old, new) {
+            (_, None) => None,
+            (Some(old), Some(new)) => Some(
+                part_brought(&text, key, old, new).map_or_else(|| written_part(key, new), Some)?,
+            ),
+            (None, Some(new)) => Some(written_part(key, new)?),
+        };
+        set_part(&mut text, key, block, None, None);
+    }
+    Some(text)
+}
+
+/// `key: value` written as mtrack writes YAML, the keys of its maps that are
+/// null left out: an option not set is not written.
+fn written_part(key: &str, value: &serde_json::Value) -> Option<String> {
+    fn pruned(value: &serde_json::Value) -> serde_json::Value {
+        match value {
+            serde_json::Value::Object(fields) => serde_json::Value::Object(
+                fields
+                    .iter()
+                    .filter(|(_, v)| !v.is_null())
+                    .map(|(k, v)| (k.clone(), pruned(v)))
+                    .collect(),
+            ),
+            serde_json::Value::Array(items) => {
+                serde_json::Value::Array(items.iter().map(pruned).collect())
+            }
+            other => other.clone(),
+        }
+    }
+    yaml(&std::collections::BTreeMap::from([(key, pruned(value))])).ok()
+}
+
 /// How many lines start from `from` up to `to`, both line starts.
 fn lines_between(text: &str, from: usize, to: usize) -> usize {
     text[from..to].matches('\n').count()

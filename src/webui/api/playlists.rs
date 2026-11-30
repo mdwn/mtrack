@@ -127,16 +127,19 @@ pub(crate) fn playlist_yaml(
         .exists()
         .then(|| crate::util::read_to_string(file.path()).ok())
         .flatten();
-    old.as_deref()
-        .and_then(|old| mtrack_core::edit::playlist::bring(old, playlist).ok())
-        .map_or_else(|| mtrack_core::edit::playlist::new_file(playlist), Ok)
-        .map_err(|e| {
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(json!({"error": format!("Failed to write the playlist: {}", e)})),
-            )
-                .into_response()
-        })
+    crate::config::store::brought_text(
+        file.path(),
+        old.as_deref(),
+        |old| mtrack_core::edit::playlist::bring(old, playlist),
+        || mtrack_core::edit::playlist::new_file(playlist),
+    )
+    .map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({"error": format!("Failed to write the playlist: {}", e)})),
+        )
+            .into_response()
+    })
 }
 
 /// Refuses (422) a playlist the player would refuse to load, before it is

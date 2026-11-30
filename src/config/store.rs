@@ -894,16 +894,31 @@ fn persist_gains_to_profile_file(
     )))
 }
 
-/// The player's config at `path` brought to `value` by mtrack-core's
-/// operations, so only what differs is changed and the rest of the file, its
-/// comments and all, stays as written (decision 0402 of the hub); written new
-/// when there is no file that reads. Not written when nothing changed.
 fn write_config(path: &std::path::Path, value: &Player) -> Result<(), ConfigError> {
+    write_brought(
+        path,
+        |old| mtrack_core::edit::config::bring(old, value),
+        || mtrack_core::edit::config::new_file(value),
+    )
+}
+
+/// The profile file at `path` brought to `value`, as [`write_config`] brings
+/// the player's config.
+fn write_profile(path: &std::path::Path, value: &Profile) -> Result<(), ConfigError> {
+    write_brought(
+        path,
+        |old| mtrack_core::edit::profile::bring(old, value),
+        || mtrack_core::edit::profile::new_file(value),
+    )
+}
+
+fn write_brought<E: std::fmt::Display>(
+    path: &std::path::Path,
+    bring: impl FnOnce(&str) -> Result<String, E>,
+    new_file: impl FnOnce() -> Result<String, E>,
+) -> Result<(), ConfigError> {
     let old = crate::util::read_to_string(path).ok();
-    let text = old
-        .as_deref()
-        .and_then(|old| mtrack_core::edit::config::bring(old, value).ok())
-        .map_or_else(|| mtrack_core::edit::config::new_file(value), Ok)
+    let text = brought_text(path, old.as_deref(), bring, new_file)
         .map_err(|e| ConfigError::StoreSerialization(e.to_string()))?;
     if old.as_deref() == Some(text.as_str()) {
         return Ok(());
@@ -911,19 +926,28 @@ fn write_config(path: &std::path::Path, value: &Player) -> Result<(), ConfigErro
     staged_write(path, &text).map_err(ConfigError::StoreIo)
 }
 
-/// The profile file at `path` brought to `value`, as [`write_config`] brings
-/// the player's config.
-fn write_profile(path: &std::path::Path, value: &Profile) -> Result<(), ConfigError> {
-    let old = crate::util::read_to_string(path).ok();
-    let text = old
-        .as_deref()
-        .and_then(|old| mtrack_core::edit::profile::bring(old, value).ok())
-        .map_or_else(|| mtrack_core::edit::profile::new_file(value), Ok)
-        .map_err(|e| ConfigError::StoreSerialization(e.to_string()))?;
-    if old.as_deref() == Some(text.as_str()) {
-        return Ok(());
-    }
-    staged_write(path, &text).map_err(ConfigError::StoreIo)
+/// A project's file, `old` as it is at `path` (none when there is none),
+/// brought to its new value by mtrack-core's operations (`bring`), so what
+/// does not change stays as written, comments and all (decision 0402 of the
+/// mtrack hub). Written anew (`new_file`) when there is no file, or when the
+/// operations cannot bring this one, which is said: its comments, and keys
+/// mtrack does not know, are not kept then.
+pub(crate) fn brought_text<E: std::fmt::Display>(
+    path: &std::path::Path,
+    old: Option<&str>,
+    bring: impl FnOnce(&str) -> Result<String, E>,
+    new_file: impl FnOnce() -> Result<String, E>,
+) -> Result<String, E> {
+    let Some(old) = old else {
+        return new_file();
+    };
+    bring(old).or_else(|e| {
+        tracing::warn!(
+            "{}: written anew, its comments and unknown keys not kept, as it could not be edited in place: {e}",
+            path.display()
+        );
+        new_file()
+    })
 }
 
 #[cfg(test)]
