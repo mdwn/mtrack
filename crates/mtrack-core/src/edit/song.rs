@@ -233,8 +233,10 @@ pub fn checked(text: &str) -> Result<Song, Vec<String>> {
     Ok(song)
 }
 
-/// `text` read as a song.
-fn read(text: &str) -> Result<Song, OpError> {
+/// `text` read as a song, as mtrack reads one, unchecked: what an editor
+/// shows of a song, and what its operations' places are places in, even
+/// when [`checked`] would say something is wrong with it.
+pub fn read(text: &str) -> Result<Song, OpError> {
     ::config::Config::builder()
         .add_source(::config::File::from_str(text, ::config::FileFormat::Yaml))
         .build()

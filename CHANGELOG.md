@@ -17,7 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   comments included, as written, and answers its inverse, which gives back the file it was applied
   to: a section or an override taken out comes back where it was, with the comments above it. Each
   checks that the file reads back as the song it meant, and is refused otherwise; `edit::song::checked`
-  says whether mtrack would save the result. `edit::OPERATIONS` lists the song's operations after the
+  says whether mtrack would save the result, and `edit::song::read` reads a song's text as mtrack
+  does, unchecked. `edit::OPERATIONS` lists the song's operations after the
   light show's.
 
 - **A cue's measure numbering as an operation**: `edit::light_show`'s `set_cue_measures` sets what a
