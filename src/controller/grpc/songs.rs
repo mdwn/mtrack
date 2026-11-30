@@ -28,10 +28,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use prost::Message;
+use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use tonic::Status;
-use yaml_rust2::yaml::Hash;
-use yaml_rust2::{Yaml, YamlEmitter, YamlLoader};
 
 use crate::config;
 use crate::player::{Player, SongSources};
@@ -284,13 +283,9 @@ async fn read(located: &Located) -> Result<Read, Status> {
     .map_err(|e| Status::internal(format!("reading the song failed: {e}")))?
 }
 
-/// A song file's text as the player reads one.
+/// A song file's text as the player reads one: mtrack-core's read.
 fn parse(text: &str) -> Result<config::Song, String> {
-    ::config::Config::builder()
-        .add_source(::config::File::from_str(text, ::config::FileFormat::Yaml))
-        .build()
-        .and_then(|c| c.try_deserialize::<config::Song>())
-        .map_err(|e| e.to_string())
+    mtrack_core::edit::song::read(text).map_err(|e| e.to_string())
 }
 
 /// The audio files directly in `dir`, as the web UI's file list finds them,
@@ -626,45 +621,12 @@ impl AllowedFiles {
     }
 }
 
-fn key(name: &str) -> Yaml {
-    Yaml::String(name.to_string())
-}
-
-/// A mapping key as the player reads it into a name: a string, or a
-/// number or a boolean written bare.
-fn key_text(key: &Yaml) -> Option<String> {
-    match key {
-        Yaml::String(s) | Yaml::Real(s) => Some(s.clone()),
-        Yaml::Integer(i) => Some(i.to_string()),
-        Yaml::Boolean(b) => Some(b.to_string()),
-        _ => None,
-    }
-}
-
-/// Sets `name` in `map` to `value`, in its place when it is there; removes
-/// it for `None`.
-fn put(map: &mut Hash, name: &str, value: Option<Yaml>) {
-    match value {
-        Some(value) => match map.get_mut(&key(name)) {
-            Some(slot) => *slot = value,
-            None => {
-                map.insert(key(name), value);
-            }
-        },
-        None => {
-            map.remove(&key(name));
-        }
-    }
-}
-
-fn strings(list: &[String]) -> Yaml {
-    Yaml::Array(list.iter().map(|s| Yaml::String(s.clone())).collect())
-}
-
-/// The song file `text` (read as `config`) with the settings `req` sets.
-/// What it does not set, and what it sets to what the file has, stays as
-/// the file has it. The text unchanged when nothing changed. Not checked
-/// beyond the files named: the save checks the result as the web UI's does.
+/// The song file `text` (read as `config`) with the settings `req` sets,
+/// each part it changes set by mtrack-core's song operations (decision 0402
+/// of the mtrack hub): what it does not set, and what it sets to what the
+/// file has, stays as the file has it, comments and all. The text unchanged
+/// when nothing changed. Not checked beyond the files named: the save checks
+/// the result as the web UI's does.
 #[allow(clippy::result_large_err)]
 fn apply(
     text: &str,
@@ -672,42 +634,33 @@ fn apply(
     req: &UpdateSongSettingsRequest,
     files: &[SongFile],
 ) -> Result<String, Status> {
-    let unreadable = || {
-        Status::failed_precondition(
-            "The song's file is not a YAML mapping, so it is not changed from here; \
-             fix it in the web UI first",
-        )
-    };
-    let mut docs = YamlLoader::load_from_str(text).map_err(|_| unreadable())?;
-    let mut map = match docs.drain(..).next() {
-        Some(Yaml::Hash(map)) => map,
-        _ => return Err(unreadable()),
-    };
-    let before = map.clone();
     let allowed = AllowedFiles::new(config, files);
+    let mut out = text.to_string();
+    let mut set = |key: &str, value: Option<Value>| -> Result<(), Status> {
+        out = mtrack_core::edit::song::set(&out, key, value, None)
+            .map_err(|e| Status::invalid_argument(e.to_string()))?;
+        Ok(())
+    };
 
     if let Some(looping) = &req.looping {
         if looping.loop_playback != config.loop_playback() {
-            put(
-                &mut map,
+            set(
                 "loop_playback",
-                looping.loop_playback.then_some(Yaml::Boolean(true)),
-            );
+                looping.loop_playback.then_some(json!(true)),
+            )?;
         }
         let crossfade = looping.crossfade.trim();
         if crossfade != config.loop_crossfade_text().unwrap_or_default() {
-            put(
-                &mut map,
+            set(
                 "loop_crossfade",
-                (!crossfade.is_empty()).then(|| Yaml::String(crossfade.to_string())),
-            );
+                (!crossfade.is_empty()).then(|| json!(crossfade)),
+            )?;
         }
         if looping.cut != config.loop_crossfade_cut() {
-            put(
-                &mut map,
+            set(
                 "loop_crossfade_cut",
-                (!looping.cut.is_empty()).then(|| strings(&looping.cut)),
-            );
+                (!looping.cut.is_empty()).then(|| json!(looping.cut)),
+            )?;
         }
     }
 
@@ -723,27 +676,20 @@ fn apply(
         let unchanged = tracks.tracks.len() == old.len()
             && tracks.tracks.iter().enumerate().all(|(i, t)| same(i, t));
         if !unchanged {
-            let old_nodes = before
-                .get(&key("tracks"))
-                .and_then(Yaml::as_vec)
-                .cloned()
-                .unwrap_or_default();
             let mut list = Vec::new();
             for (i, track) in tracks.tracks.iter().enumerate() {
-                if let (true, Some(node)) = (same(i, track), old_nodes.get(i)) {
-                    list.push(node.clone());
+                if same(i, track) {
+                    list.push(to_json(&old[i])?);
                     continue;
                 }
                 allowed.check(&track.file)?;
-                let mut node = Hash::new();
-                node.insert(key("name"), Yaml::String(track.name.clone()));
-                node.insert(key("file"), Yaml::String(track.file.clone()));
+                let mut node = json!({ "name": track.name, "file": track.file });
                 if let Some(channel) = track.file_channel {
-                    node.insert(key("file_channel"), Yaml::Integer(i64::from(channel)));
+                    node["file_channel"] = json!(channel);
                 }
-                list.push(Yaml::Hash(node));
+                list.push(node);
             }
-            put(&mut map, "tracks", Some(Yaml::Array(list)));
+            set("tracks", Some(Value::Array(list)))?;
         }
     }
 
@@ -783,131 +729,111 @@ fn apply(
                 )));
             }
         }
-        let old_nodes = before
-            .get(&key("samples"))
-            .and_then(Yaml::as_hash)
-            .cloned()
-            .unwrap_or_default();
-        let mut next = Hash::new();
-        // Those kept, in the file's order, then the new ones.
-        for (written, node) in &old_nodes {
-            let Some(name) = key_text(written) else {
-                continue;
+        let old = to_json(config.samples())?;
+        let mut next = serde_json::Map::new();
+        for sample in wanted {
+            let was = config.samples().get(&sample.original_name);
+            let start = match was {
+                // Under its name, as read: only what changes is set.
+                Some(was) if sample.name == sample.original_name => to_json(was)?,
+                // Under a new name, written anew: what it has, its defaults
+                // left out as a new sample's are.
+                Some(was) => without_defaults(to_json(was)?),
+                None => json!({}),
             };
-            if let Some(sample) = wanted.iter().find(|s| s.original_name == name) {
-                let edited =
-                    edit_sample(node.clone(), config.samples().get(&name), sample, &allowed)?;
-                // A name kept is kept as written (`808:` stays a number).
-                let named = if sample.name == name {
-                    written.clone()
-                } else {
-                    key(&sample.name)
-                };
-                next.insert(named, edited);
-            }
-        }
-        for sample in wanted.iter().filter(|s| s.original_name.is_empty()) {
-            let made = edit_sample(Yaml::Hash(Hash::new()), None, sample, &allowed)?;
-            next.insert(key(&sample.name), made);
-        }
-        if next != old_nodes {
-            put(
-                &mut map,
-                "samples",
-                (!next.is_empty()).then_some(Yaml::Hash(next)),
+            next.insert(
+                sample.name.clone(),
+                edit_sample(start, was, sample, &allowed)?,
             );
         }
+        let next = Value::Object(next);
+        if next != old {
+            let none = next.as_object().is_some_and(serde_json::Map::is_empty);
+            set("samples", (!none).then_some(next))?;
+        }
     }
-
-    if map == before {
-        return Ok(text.to_string());
-    }
-    let mut out = String::new();
-    YamlEmitter::new(&mut out)
-        .dump(&Yaml::Hash(map))
-        .map_err(|e| Status::internal(format!("writing the song failed: {e}")))?;
-    let mut out = out.strip_prefix("---\n").unwrap_or(&out).to_string();
-    out.push('\n');
     Ok(out)
 }
 
-/// A sample's node with what `sample` sets that differs from `was` (its
-/// definition as read; `None` for a new one). Its velocity, and any key an
-/// update does not name, are left as they are.
+/// A sample (as JSON) without the settings that are as a sample has them
+/// when its file does not write them.
+fn without_defaults(mut sample: Value) -> Value {
+    let defaults = serde_json::from_value::<config::SampleDefinition>(json!({}))
+        .ok()
+        .and_then(|d| serde_json::to_value(d).ok());
+    if let (Some(fields), Some(Value::Object(defaults))) = (sample.as_object_mut(), defaults) {
+        fields.retain(|k, v| !v.is_null() && defaults.get(k) != Some(v));
+    }
+    sample
+}
+
+/// `value` as JSON, which mtrack-core's operations take a value as.
+#[allow(clippy::result_large_err)]
+fn to_json(value: &impl serde::Serialize) -> Result<Value, Status> {
+    serde_json::to_value(value).map_err(|e| Status::internal(format!("reading the song: {e}")))
+}
+
+/// A sample (`node`, as JSON) with what `sample` sets that differs from
+/// `was` (its definition as read; `None` for a new one). Its velocity, and
+/// what an update does not name, are left as they are; a setting made its
+/// default is taken out, not written.
 #[allow(clippy::result_large_err)]
 fn edit_sample(
-    node: Yaml,
+    mut node: Value,
     was: Option<&config::SampleDefinition>,
     sample: &SongSample,
     allowed: &AllowedFiles,
-) -> Result<Yaml, Status> {
-    let Yaml::Hash(mut map) = node else {
-        return Err(Status::failed_precondition(format!(
-            "sample {:?} is not a mapping in the song's file, so it is not changed from here",
-            sample.original_name
-        )));
-    };
+) -> Result<Value, Status> {
     let was = SampleFields::of(was);
     let want = SampleFields::asked(sample);
+    let Some(map) = node.as_object_mut() else {
+        return Err(Status::internal("a sample is not a map"));
+    };
+    let mut put = |name: &str, value: Option<Value>| match value {
+        Some(value) => {
+            map.insert(name.to_string(), value);
+        }
+        None => {
+            map.remove(name);
+        }
+    };
     if want.file != was.file {
         if let Some(file) = &want.file {
             allowed.check(file)?;
         }
-        put(&mut map, "file", want.file.clone().map(Yaml::String));
+        put("file", want.file.as_ref().map(|f| json!(f)));
     }
     if want.output_channels != was.output_channels {
         put(
-            &mut map,
             "output_channels",
-            (!want.output_channels.is_empty()).then(|| {
-                Yaml::Array(
-                    want.output_channels
-                        .iter()
-                        .map(|&c| Yaml::Integer(i64::from(c)))
-                        .collect(),
-                )
-            }),
+            (!want.output_channels.is_empty()).then(|| json!(want.output_channels)),
         );
     }
     if want.output_track != was.output_track {
-        put(
-            &mut map,
-            "output_track",
-            want.output_track.clone().map(Yaml::String),
-        );
+        put("output_track", want.output_track.as_ref().map(|t| json!(t)));
     }
     if want.release != was.release {
-        // The old spelling goes with the old value.
-        map.remove(&key("note_off"));
         put(
-            &mut map,
             "release_behavior",
-            (want.release != DEFAULT_RELEASE).then(|| Yaml::String(want.release.clone())),
+            (want.release != DEFAULT_RELEASE).then(|| json!(want.release)),
         );
     }
     if want.retrigger != was.retrigger {
         put(
-            &mut map,
             "retrigger",
-            (want.retrigger != DEFAULT_RETRIGGER).then(|| Yaml::String(want.retrigger.clone())),
+            (want.retrigger != DEFAULT_RETRIGGER).then(|| json!(want.retrigger)),
         );
     }
     if want.max_voices != was.max_voices {
-        put(
-            &mut map,
-            "max_voices",
-            want.max_voices.map(|v| Yaml::Integer(i64::from(v))),
-        );
+        put("max_voices", want.max_voices.map(|v| json!(v)));
     }
     if want.fade_time_ms != was.fade_time_ms {
         put(
-            &mut map,
             "fade_time_ms",
-            (want.fade_time_ms != DEFAULT_FADE_MS)
-                .then(|| Yaml::Integer(i64::from(want.fade_time_ms))),
+            (want.fade_time_ms != DEFAULT_FADE_MS).then(|| json!(want.fade_time_ms)),
         );
     }
-    Ok(Yaml::Hash(map))
+    Ok(node)
 }
 
 /// The refusal of an update made from a file that is no longer the one
@@ -1021,6 +947,8 @@ pub(super) async fn update(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use yaml_rust2::yaml::Hash;
+    use yaml_rust2::{Yaml, YamlLoader};
 
     /// A song with every feature a song file has.
     const FULL: &str = "kind: song
@@ -1113,6 +1041,10 @@ notification_audio:
 
     fn full() -> config::Song {
         parse(FULL).unwrap()
+    }
+
+    fn key(name: &str) -> Yaml {
+        Yaml::String(name.to_string())
     }
 
     fn tree(text: &str) -> Hash {
@@ -1403,8 +1335,20 @@ notification_audio:
         assert!(!kick.contains_key(&key("note_off")));
         assert_eq!(kick[&key("release_behavior")].as_str(), Some("fade"));
         assert_eq!(kick[&key("file")].as_str(), Some("kick2.wav"));
-        let original = tree(FULL)[&key("samples")]["kick"]["velocity"].clone();
-        assert_eq!(kick[&key("velocity")], original);
+        let velocity = |song: &config::Song, name: &str| {
+            serde_json::to_value(song.samples()[name].velocity()).unwrap()
+        };
+        assert_eq!(
+            velocity(&parse(&out).unwrap(), "bass drum"),
+            velocity(&full(), "kick")
+        );
+        // Renamed, it is written anew: what it has, and no defaults.
+        let kick_keys: Vec<_> = kick.keys().map(|k| k.as_str().unwrap()).collect();
+        assert_eq!(
+            kick_keys,
+            ["file", "output_channels", "release_behavior", "velocity"],
+            "{out}"
+        );
         // A new sample has what was set and no defaults written out.
         let clap = samples[&key("clap")].as_hash().unwrap();
         let clap_keys: Vec<_> = clap.keys().map(|k| k.as_str().unwrap()).collect();

@@ -381,9 +381,7 @@ impl ConfigStore {
     /// [`DiskWrite::read_back`], and that forgets.
     fn persist(&self, config: &Player, profiles_before: &[String]) -> Result<(), ConfigError> {
         let Some(dir) = self.directory_profiles(config) else {
-            let yaml = to_yaml_string(config)
-                .map_err(|e| ConfigError::StoreSerialization(e.to_string()))?;
-            return staged_write(&self.path, &yaml).map_err(ConfigError::StoreIo);
+            return write_config(&self.path, config);
         };
 
         let profiles_after = serialized_profiles(config)?;
@@ -426,22 +424,21 @@ impl ConfigStore {
             self.warn_if_dropping_inline_profiles();
         }
         *main.profiles_mut() = None;
-        let yaml =
-            to_yaml_string(&main).map_err(|e| ConfigError::StoreSerialization(e.to_string()))?;
-        if crate::util::read_to_string(&self.path).ok().as_deref() != Some(yaml.as_str()) {
-            staged_write(&self.path, &yaml).map_err(ConfigError::StoreIo)?;
-        }
+        write_config(&self.path, &main)?;
 
         // In turn with the web UI's profile saves, which read a file to keep
         // what their editor does not send (#578).
         let _writing = crate::webui::api::profiles::PROFILE_WRITES
             .lock()
             .unwrap_or_else(|e| e.into_inner());
+        let profiles = config.profile_list().unwrap_or_default();
         for (index, (before, after)) in profiles_before.iter().zip(&profiles_after).enumerate() {
             if before == after {
                 continue;
             }
-            staged_write(&files[index], after).map_err(ConfigError::StoreIo)?;
+            if let Some(profile) = profiles.get(index) {
+                write_profile(&files[index], profile)?;
+            }
         }
 
         Ok(())
@@ -766,9 +763,7 @@ impl ConfigStore {
         let written = if let Some(dir) = self.directory_profiles(&guard) {
             persist_gains_to_profile_file(&dir, hostname, &gains)
         } else {
-            to_yaml_string(&*guard)
-                .map_err(|e| ConfigError::StoreSerialization(e.to_string()))
-                .and_then(|yaml| staged_write(&self.path, &yaml).map_err(ConfigError::StoreIo))
+            write_config(&self.path, &guard)
         };
         if let Err(e) = written {
             *guard = rollback;
@@ -888,9 +883,7 @@ fn persist_gains_to_profile_file(
         })?;
         audio.set_track_gains(gains.clone());
 
-        let yaml =
-            to_yaml_string(&profile).map_err(|e| ConfigError::StoreSerialization(e.to_string()))?;
-        staged_write(path, &yaml).map_err(ConfigError::StoreIo)?;
+        write_profile(path, &profile)?;
         return Ok(());
     }
 
@@ -899,6 +892,62 @@ fn persist_gains_to_profile_file(
         dir.display(),
         hostname
     )))
+}
+
+fn write_config(path: &std::path::Path, value: &Player) -> Result<(), ConfigError> {
+    write_brought(
+        path,
+        |old| mtrack_core::edit::config::bring(old, value),
+        || mtrack_core::edit::config::new_file(value),
+    )
+}
+
+/// The profile file at `path` brought to `value`, as [`write_config`] brings
+/// the player's config.
+fn write_profile(path: &std::path::Path, value: &Profile) -> Result<(), ConfigError> {
+    write_brought(
+        path,
+        |old| mtrack_core::edit::profile::bring(old, value),
+        || mtrack_core::edit::profile::new_file(value),
+    )
+}
+
+fn write_brought<E: std::fmt::Display>(
+    path: &std::path::Path,
+    bring: impl FnOnce(&str) -> Result<String, E>,
+    new_file: impl FnOnce() -> Result<String, E>,
+) -> Result<(), ConfigError> {
+    let old = crate::util::read_to_string(path).ok();
+    let text = brought_text(path, old.as_deref(), bring, new_file)
+        .map_err(|e| ConfigError::StoreSerialization(e.to_string()))?;
+    if old.as_deref() == Some(text.as_str()) {
+        return Ok(());
+    }
+    staged_write(path, &text).map_err(ConfigError::StoreIo)
+}
+
+/// A project's file, `old` as it is at `path` (none when there is none),
+/// brought to its new value by mtrack-core's operations (`bring`), so what
+/// does not change stays as written, comments and all (decision 0402 of the
+/// mtrack hub). Written anew (`new_file`) when there is no file, or when the
+/// operations cannot bring this one, which is said: its comments, and keys
+/// mtrack does not know, are not kept then.
+pub(crate) fn brought_text<E: std::fmt::Display>(
+    path: &std::path::Path,
+    old: Option<&str>,
+    bring: impl FnOnce(&str) -> Result<String, E>,
+    new_file: impl FnOnce() -> Result<String, E>,
+) -> Result<String, E> {
+    let Some(old) = old else {
+        return new_file();
+    };
+    bring(old).or_else(|e| {
+        tracing::warn!(
+            "{}: written anew, its comments and unknown keys not kept, as it could not be edited in place: {e}",
+            path.display()
+        );
+        new_file()
+    })
 }
 
 #[cfg(test)]
@@ -934,6 +983,28 @@ profiles:
             .build()
             .and_then(|c| c.try_deserialize())
             .unwrap()
+    }
+
+    /// A write changes only what it changes: the rest of the file, its
+    /// comments with it, is as it was written, as mtrack-core's operations
+    /// bring it (decision 0402 of the mtrack hub). It was rewritten whole.
+    #[tokio::test]
+    async fn a_write_keeps_the_rest_of_the_file_and_its_comments() {
+        let yaml = "# Where the songs are.\nsongs: songs # beside this file\n\n# The set we open with.\nactive_playlist: playlist\n";
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.yaml");
+        std::fs::write(&path, yaml).unwrap();
+        let player = Player::deserialize(&path).unwrap();
+        let store = ConfigStore::new(player, path.clone());
+        store
+            .set_active_playlist("Brimming Horn".to_string())
+            .await
+            .unwrap();
+        let written = std::fs::read_to_string(&path).unwrap();
+        assert_eq!(
+            written,
+            "# Where the songs are.\nsongs: songs # beside this file\n\n# The set we open with.\nactive_playlist: Brimming Horn\n"
+        );
     }
 
     /// A subsystem update must reach the profile that owns the setting, not the

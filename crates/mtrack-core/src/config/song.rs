@@ -150,7 +150,9 @@ impl Song {
 
     /// Serialize and save a song configuration struct to a file at given path.
     pub fn save(&self, path: &Path) -> Result<(), Box<dyn Error>> {
-        let serialized = crate::util::to_yaml_string(self)?;
+        // Written as mtrack-core's song operations write a new song, and
+        // read back as it (decision 0402 of the hub).
+        let serialized = crate::edit::song::new_file(self)?;
         info!(serialized);
 
         let mut file = match std::fs::File::create(path) {

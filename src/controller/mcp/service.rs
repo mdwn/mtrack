@@ -2632,7 +2632,13 @@ impl McpServer {
         let reference = shown_in(song.base_path(), path);
 
         let original = read_text(&config_path).await?;
-        let Some(updated) = register_lighting_file(&original, &reference) else {
+        let registered = register_lighting_file(&original, &reference).map_err(|why| {
+            McpError::invalid_params(
+                format!("the light show could not be added to the song's config: {why}"),
+                None,
+            )
+        })?;
+        let Some(updated) = registered else {
             return Ok(Registration {
                 registered: false,
                 already_registered: true,
@@ -3041,156 +3047,73 @@ struct Registration {
     reference: String,
 }
 
-/// The `lighting:` block's location in a song's YAML: the key line, the item
-/// spans beneath it, and where the block ends.
-///
-/// YAML lets a sequence sit at the key's own indentation or deeper, and an
-/// entry may run over several lines — hand-written songs often write
-/// `- name: "..."` with `file:` underneath. Both callers need the same understanding of that
-/// shape, so they share this rather than each scanning lines their own way.
-struct LightingBlock {
-    key_index: usize,
-    item_indent: usize,
-    /// Half-open line ranges, one per `- ` entry.
-    spans: Vec<(usize, usize)>,
-    /// One past the block's last line.
-    end: usize,
-}
-
-fn find_lighting_block(lines: &[&str]) -> Option<LightingBlock> {
-    let key_index = lines.iter().position(|line| is_key(line, "lighting"))?;
-    let key_indent = indent_of(lines[key_index]);
-
-    let mut spans: Vec<(usize, usize)> = Vec::new();
-    let mut end = key_index + 1;
-    let mut item_indent = key_indent;
-    for (offset, line) in lines.iter().enumerate().skip(key_index + 1) {
-        if line.trim().is_empty() || line.trim_start().starts_with('#') {
-            continue;
-        }
-        let indent = indent_of(line);
-        let is_item = line.trim_start().starts_with('-');
-        // A sequence may be indented under the key or level with it; anything
-        // shallower, or level but not an item, is the next key.
-        if indent < key_indent || (indent == key_indent && !is_item) {
-            break;
-        }
-        end = offset + 1;
-        if is_item {
-            if spans.is_empty() {
-                item_indent = indent;
-            }
-            spans.push((offset, offset + 1));
-        } else if let Some(last) = spans.last_mut() {
-            last.1 = offset + 1;
-        }
-    }
-
-    Some(LightingBlock {
-        key_index,
-        item_indent,
-        spans,
-        end,
-    })
-}
-
 /// Removes the `lighting:` entry referencing `relative_path`, and the whole
-/// block if that was its last entry.
+/// part if that was its last entry, by mtrack-core's song operations, so the
+/// rest of the hand-written file stays as written (decision 0402 of the hub).
 ///
-/// Returns `None` when nothing referenced it. Edits text rather than
-/// round-tripping through the config types, for the same reason
-/// [`register_lighting_file`] does: song.yaml is hand-written.
+/// Returns `None` when nothing referenced it.
 pub(crate) fn unregister_lighting_file(yaml: &str, relative_path: &str) -> Option<String> {
-    let lines: Vec<&str> = yaml.lines().collect();
-    let block = find_lighting_block(&lines)?;
-
-    // Match on the parsed value rather than a bare substring, so
-    // `lighting/main.light` cannot match `lighting/main.light.bak`.
-    let target = block.spans.iter().position(|(start, end)| {
-        lines[*start..*end]
-            .iter()
-            .any(|line| yaml_value_of(line, "file").as_deref() == Some(relative_path))
-    })?;
-
-    let mut updated: Vec<String> = lines.iter().map(|l| l.to_string()).collect();
-    if block.spans.len() == 1 {
-        // Removing the last entry would leave `lighting:` with no items, which
-        // is not a valid sequence and would stop the song loading.
-        updated.drain(block.key_index..block.end);
-    } else {
-        let (start, end) = block.spans[target];
-        updated.drain(start..end);
-    }
-    Some(with_trailing_newline(updated.join("\n")))
-}
-
-/// The value of `key:` on a line, unquoted. `None` if the line sets a different
-/// key or none at all.
-fn yaml_value_of(line: &str, key: &str) -> Option<String> {
-    let trimmed = line.trim_start().trim_start_matches('-').trim_start();
-    let rest = trimmed.strip_prefix(key)?.trim_start();
-    let value = rest.strip_prefix(':')?.trim();
-    Some(value.trim_matches('"').trim_matches('\'').to_string())
-}
-
-/// Adds a `lighting:` entry for `relative_path` to a song's YAML.
-///
-/// Returns `None` when the file is already referenced, so a rewrite of an
-/// existing show does not accumulate duplicate entries.
-///
-/// Edits the text rather than round-tripping through serde: a song.yaml is a
-/// file someone wrote by hand, and reserialising it would discard their
-/// comments, ordering, and formatting to add one line.
-pub(crate) fn register_lighting_file(yaml: &str, relative_path: &str) -> Option<String> {
-    if references_lighting_file(yaml, relative_path) {
+    let mut shows = lighting_entries(yaml)?;
+    let before = shows.len();
+    shows.retain(|show| show.get("file").and_then(|f| f.as_str()) != Some(relative_path));
+    if shows.len() == before {
         return None;
     }
+    let value = (!shows.is_empty()).then_some(serde_json::Value::Array(shows));
+    mtrack_core::edit::song::set(yaml, "lighting", value, None).ok()
+}
 
-    let lines: Vec<&str> = yaml.lines().collect();
-    let entry = format!("- file: {relative_path}");
+/// A song's `lighting:` entries, as JSON; none when it has none. `None` when
+/// the text does not read as a song.
+fn lighting_entries(yaml: &str) -> Option<Vec<serde_json::Value>> {
+    let song = mtrack_core::edit::song::read(yaml).ok()?;
+    let value = serde_json::to_value(&song).ok()?;
+    Some(
+        value
+            .get("lighting")
+            .and_then(|l| l.as_array())
+            .cloned()
+            .unwrap_or_default(),
+    )
+}
 
-    if let Some(block) = find_lighting_block(&lines) {
-        let mut updated: Vec<String> = lines.iter().map(|l| l.to_string()).collect();
-        updated.insert(
-            block.end,
-            format!("{}{entry}", " ".repeat(block.item_indent)),
-        );
-        return Some(with_trailing_newline(updated.join("\n")));
+/// Adds a `lighting:` entry for `relative_path` to a song's YAML, by
+/// mtrack-core's song operations: a song.yaml is a file someone wrote by
+/// hand, and only the entry is added.
+///
+/// Answers `None` when the file is already referenced, so a rewrite of an
+/// existing show does not accumulate duplicate entries; and why not, when
+/// the song's file does not read as a song or would not with the entry.
+pub(crate) fn register_lighting_file(
+    yaml: &str,
+    relative_path: &str,
+) -> Result<Option<String>, String> {
+    let mut shows = lighting_entries(yaml)
+        .ok_or_else(|| "the song's file does not read as a song".to_string())?;
+    if shows
+        .iter()
+        .any(|show| show.get("file").and_then(|f| f.as_str()) == Some(relative_path))
+    {
+        return Ok(None);
     }
-
-    // No block yet — start one at the end of the file.
-    let mut updated = yaml.trim_end().to_string();
-    updated.push_str(&format!("\nlighting:\n  {entry}"));
-    Some(with_trailing_newline(updated))
+    shows.push(serde_json::json!({ "file": relative_path }));
+    mtrack_core::edit::song::set(
+        yaml,
+        "lighting",
+        Some(serde_json::Value::Array(shows)),
+        None,
+    )
+    .map(Some)
+    .map_err(|e| e.to_string())
 }
 
 /// Whether a song's YAML already points at this lighting file.
 fn references_lighting_file(yaml: &str, relative_path: &str) -> bool {
-    serde_yaml_from_str::<crate::config::Song>(yaml)
-        .ok()
-        .and_then(|song| {
-            song.lighting()
-                .map(|shows| shows.iter().any(|s| s.file() == relative_path))
-        })
-        .unwrap_or(false)
-}
-
-fn is_key(line: &str, key: &str) -> bool {
-    let trimmed = line.trim_start();
-    trimmed
-        .strip_prefix(key)
-        .is_some_and(|rest| rest.trim_start().starts_with(':'))
-}
-
-fn indent_of(line: &str) -> usize {
-    line.len() - line.trim_start().len()
-}
-
-fn with_trailing_newline(mut text: String) -> String {
-    if !text.ends_with('\n') {
-        text.push('\n');
-    }
-    text
+    lighting_entries(yaml).is_some_and(|shows| {
+        shows
+            .iter()
+            .any(|show| show.get("file").and_then(|f| f.as_str()) == Some(relative_path))
+    })
 }
 
 /// A show's cues as resolved times, in cue order.
@@ -3950,7 +3873,10 @@ impl McpServer {
     /// every song it names exists (the player drops a playlist naming one
     /// that does not), and that its ambient show is inside the project.
     async fn validate_playlist(&self, yaml: &str) -> Result<(), McpError> {
-        let config: crate::config::Playlist = serde_yaml_from_str(yaml)?;
+        // The text as mtrack-core's playlist operation puts a whole file: as
+        // the player reads and checks one; then against this player's songs.
+        let config = mtrack_core::edit::playlist::checked(yaml)
+            .map_err(|why| McpError::invalid_params(why.join("; "), None))?;
         web(playlists::check_playlist(&config, &self.player)).await
     }
 
@@ -4124,18 +4050,6 @@ pub(crate) fn snapshot_response(
         response["songs_error"] = json!(songs_error);
     }
     ok_json(response)
-}
-
-/// Parses a YAML string into `T`, returning an MCP `invalid_params` error.
-pub(crate) fn serde_yaml_from_str<T: for<'de> serde::Deserialize<'de>>(
-    yaml: &str,
-) -> Result<T, McpError> {
-    let cfg = ::config::Config::builder()
-        .add_source(::config::File::from_str(yaml, ::config::FileFormat::Yaml))
-        .build()
-        .map_err(|e| McpError::invalid_params(format!("invalid YAML: {e}"), None))?;
-    cfg.try_deserialize()
-        .map_err(|e| McpError::invalid_params(format!("invalid payload: {e}"), None))
 }
 
 /// Wraps a [`crate::util::CreateWithinError`] as an MCP error.
@@ -4657,7 +4571,7 @@ mod unregister_lighting_tests {
         let updated = unregister_lighting_file(&yaml, "lighting/only.light").expect("removes");
         assert!(!updated.contains("lighting:"), "{updated}");
         let song: crate::config::Song =
-            super::serde_yaml_from_str(&updated).expect("must remain valid");
+            mtrack_core::edit::song::read(&updated).expect("must remain valid");
         assert!(song.lighting().is_none());
     }
 
@@ -4686,7 +4600,7 @@ mod unregister_lighting_tests {
         let yaml = format!("{BASE}{block}");
 
         let song: crate::config::Song =
-            super::serde_yaml_from_str(&yaml).expect("precondition: valid song");
+            mtrack_core::edit::song::read(&yaml).expect("precondition: valid song");
         assert_eq!(song.lighting().map(|l| l.len()), Some(2));
 
         let updated =
@@ -4699,7 +4613,7 @@ mod unregister_lighting_tests {
         assert!(updated.contains("main_show.light"), "{updated}");
         assert!(updated.contains("Main Show"), "{updated}");
         let song: crate::config::Song =
-            super::serde_yaml_from_str(&updated).expect("must remain valid");
+            mtrack_core::edit::song::read(&updated).expect("must remain valid");
         assert_eq!(song.lighting().map(|l| l.len()), Some(1));
     }
 
@@ -4728,7 +4642,7 @@ mod unregister_lighting_tests {
         // the first line no deeper than the key finds no items at all, so
         // `delete_song_lighting` would orphan the reference.
         let yaml = format!("{BASE}lighting:\n- file: lighting/a.light\n- file: lighting/b.light\n");
-        let cfg: Result<crate::config::Song, _> = super::serde_yaml_from_str(&yaml);
+        let cfg = mtrack_core::edit::song::read(&yaml);
         assert!(cfg.is_ok(), "precondition: this is valid YAML");
 
         let updated = unregister_lighting_file(&yaml, "lighting/a.light").expect("removes");
@@ -4742,16 +4656,18 @@ mod unregister_lighting_tests {
         let updated = unregister_lighting_file(&yaml, "lighting/only.light").expect("removes");
         assert!(!updated.contains("lighting:"), "{updated}");
         let song: crate::config::Song =
-            super::serde_yaml_from_str(&updated).expect("must remain valid");
+            mtrack_core::edit::song::read(&updated).expect("must remain valid");
         assert!(song.lighting().is_none());
     }
 
     #[test]
-    fn a_flow_sequence_is_declined_rather_than_mangled() {
-        // Not supported by a line-based editor. Returning None is what makes
-        // the delete path refuse instead of orphaning the reference.
+    fn a_flow_sequence_has_its_entry_taken_out_too() {
+        // mtrack-core writes a list written inline anew, so the entry goes,
+        // the reference with it, and the song still reads.
         let yaml = format!("{BASE}lighting: [{{file: \"lighting/a.light\"}}]\n");
-        assert!(unregister_lighting_file(&yaml, "lighting/a.light").is_none());
+        let updated = unregister_lighting_file(&yaml, "lighting/a.light").expect("removes");
+        assert!(!updated.contains("a.light"), "{updated}");
+        assert!(mtrack_core::edit::song::read(&updated).is_ok(), "{updated}");
     }
 
     #[test]
@@ -4768,10 +4684,12 @@ mod unregister_lighting_tests {
     #[test]
     fn round_trips_with_register() {
         // Adding then removing returns a song that still loads and has no block.
-        let added = super::register_lighting_file(BASE, "lighting/x.light").expect("adds");
+        let added = super::register_lighting_file(BASE, "lighting/x.light")
+            .unwrap()
+            .expect("adds");
         let removed = unregister_lighting_file(&added, "lighting/x.light").expect("removes");
         let song: crate::config::Song =
-            super::serde_yaml_from_str(&removed).expect("must remain valid");
+            mtrack_core::edit::song::read(&removed).expect("must remain valid");
         assert!(song.lighting().is_none());
         assert!(removed.contains("file: click.wav"), "{removed}");
     }
@@ -4785,7 +4703,9 @@ mod register_lighting_tests {
 
     #[test]
     fn adds_a_lighting_block_when_there_is_none() {
-        let updated = register_lighting_file(BASE, "lighting/main.light").expect("registers");
+        let updated = register_lighting_file(BASE, "lighting/main.light")
+            .unwrap()
+            .expect("registers");
         assert!(updated.contains("lighting:"), "{updated}");
         assert!(updated.contains("- file: lighting/main.light"), "{updated}");
         // The rest of the file survives untouched.
@@ -4796,8 +4716,10 @@ mod register_lighting_tests {
     #[test]
     fn appends_to_an_existing_block_after_the_last_item() {
         let yaml =
-            "name: Test Song\nlighting:\n  - file: lighting/a.light\n  - file: lighting/b.light\n";
-        let updated = register_lighting_file(yaml, "lighting/c.light").expect("registers");
+            "name: Test Song\ntracks: []\nlighting:\n  - file: lighting/a.light\n  - file: lighting/b.light\n";
+        let updated = register_lighting_file(yaml, "lighting/c.light")
+            .unwrap()
+            .expect("registers");
         let lines: Vec<&str> = updated.lines().collect();
         let positions: Vec<usize> = ["a.light", "b.light", "c.light"]
             .iter()
@@ -4813,8 +4735,10 @@ mod register_lighting_tests {
 
     #[test]
     fn a_block_followed_by_other_keys_keeps_them_below() {
-        let yaml = "name: Test Song\nlighting:\n  - file: lighting/a.light\nmidi_file: song.mid\n";
-        let updated = register_lighting_file(yaml, "lighting/b.light").expect("registers");
+        let yaml = "name: Test Song\ntracks: []\nlighting:\n  - file: lighting/a.light\nmidi_file: song.mid\n";
+        let updated = register_lighting_file(yaml, "lighting/b.light")
+            .unwrap()
+            .expect("registers");
         let lines: Vec<&str> = updated.lines().collect();
         let b = lines.iter().position(|l| l.contains("b.light")).expect("b");
         let midi = lines
@@ -4834,23 +4758,29 @@ mod register_lighting_tests {
         let yaml = format!("{BASE}lighting:\n  - file: lighting/main.light\n");
         let yaml = yaml.as_str();
         assert!(
-            register_lighting_file(yaml, "lighting/main.light").is_none(),
+            register_lighting_file(yaml, "lighting/main.light")
+                .unwrap()
+                .is_none(),
             "rewriting a registered show must not duplicate its entry"
         );
     }
 
     #[test]
     fn comments_and_formatting_survive() {
-        let yaml = "# The song\nname: Test Song\n\n# Lighting shows\nlighting:\n  - file: lighting/a.light\n";
-        let updated = register_lighting_file(yaml, "lighting/b.light").expect("registers");
+        let yaml = "# The song\nname: Test Song\ntracks: []\n\n# Lighting shows\nlighting:\n  - file: lighting/a.light\n";
+        let updated = register_lighting_file(yaml, "lighting/b.light")
+            .unwrap()
+            .expect("registers");
         assert!(updated.contains("# The song"), "{updated}");
         assert!(updated.contains("# Lighting shows"), "{updated}");
     }
 
     #[test]
     fn a_trailing_comment_after_the_block_stays_below_the_entry() {
-        let yaml = "name: Test Song\nlighting:\n  - file: lighting/a.light\n\n# trailing note\n";
-        let updated = register_lighting_file(yaml, "lighting/b.light").expect("registers");
+        let yaml = "name: Test Song\ntracks: []\nlighting:\n  - file: lighting/a.light\n\n# trailing note\n";
+        let updated = register_lighting_file(yaml, "lighting/b.light")
+            .unwrap()
+            .expect("registers");
         let lines: Vec<&str> = updated.lines().collect();
         let b = lines.iter().position(|l| l.contains("b.light")).expect("b");
         let note = lines
@@ -4862,9 +4792,11 @@ mod register_lighting_tests {
 
     #[test]
     fn the_result_still_parses_as_a_song() {
-        let updated = register_lighting_file(BASE, "lighting/main.light").expect("registers");
+        let updated = register_lighting_file(BASE, "lighting/main.light")
+            .unwrap()
+            .expect("registers");
         let song: crate::config::Song =
-            super::serde_yaml_from_str(&updated).expect("must remain valid YAML");
+            mtrack_core::edit::song::read(&updated).expect("must remain valid YAML");
         assert_eq!(
             song.lighting().map(|l| l.len()),
             Some(1),
@@ -4873,9 +4805,25 @@ mod register_lighting_tests {
     }
 
     #[test]
-    fn output_always_ends_with_a_newline() {
-        let updated = register_lighting_file("name: Test Song", "lighting/main.light").unwrap();
-        assert!(updated.ends_with('\n'), "{updated:?}");
+    fn the_files_ending_is_kept_as_written() {
+        // mtrack-core keeps a file's last line as it was: with its line
+        // break, or, as here, without one.
+        let updated = register_lighting_file("name: Test Song\ntracks: []", "lighting/main.light")
+            .unwrap()
+            .expect("registers");
+        assert!(
+            updated.ends_with("- file: lighting/main.light"),
+            "{updated:?}"
+        );
+        let ended = register_lighting_file(BASE, "lighting/main.light")
+            .unwrap()
+            .expect("registers");
+        assert!(ended.ends_with('\n'), "{ended:?}");
+    }
+
+    #[test]
+    fn a_file_that_is_not_a_song_is_refused_not_taken_for_registered() {
+        assert!(register_lighting_file("name: Test Song", "lighting/main.light").is_err());
     }
 }
 

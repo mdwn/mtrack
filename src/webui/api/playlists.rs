@@ -113,21 +113,33 @@ pub(crate) async fn playlist_file_to_write(
     Ok(file)
 }
 
-/// A playlist as the text of its file, which ends with a newline: the web
-/// UI's, MCP's and gRPC's saves.
+/// A playlist as the text of its `file`: the file it is, brought to it by
+/// mtrack-core's playlist operations, so only the entries and the ambient
+/// light that differ change and the rest, its comments and all, stays as
+/// written (decision 0402 of the hub); a new file when there is none that
+/// reads. The web UI's, MCP's and gRPC's saves.
 #[allow(clippy::result_large_err)]
 pub(crate) fn playlist_yaml(
+    file: &crate::util::NamedFile,
     playlist: &config::Playlist,
 ) -> Result<String, axum::response::Response> {
-    match crate::util::to_yaml_string(playlist) {
-        Ok(y) if y.ends_with('\n') => Ok(y),
-        Ok(y) => Ok(y + "\n"),
-        Err(e) => Err((
+    let old = file
+        .exists()
+        .then(|| crate::util::read_to_string(file.path()).ok())
+        .flatten();
+    crate::config::store::brought_text(
+        file.path(),
+        old.as_deref(),
+        |old| mtrack_core::edit::playlist::bring(old, playlist),
+        || mtrack_core::edit::playlist::new_file(playlist),
+    )
+    .map_err(|e| {
+        (
             StatusCode::INTERNAL_SERVER_ERROR,
-            Json(json!({"error": format!("Failed to serialize playlist: {}", e)})),
+            Json(json!({"error": format!("Failed to write the playlist: {}", e)})),
         )
-            .into_response()),
-    }
+            .into_response()
+    })
 }
 
 /// Refuses (422) a playlist the player would refuse to load, before it is

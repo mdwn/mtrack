@@ -734,18 +734,9 @@ pub(crate) async fn add_track_files(
 /// Deserializes and validates a song config YAML body. Returns the parsed
 /// config on success, or every validation problem with it.
 fn validate_song_body(body: &str) -> Result<config::Song, SongError> {
-    let tmp = tempfile::Builder::new()
-        .suffix(".yaml")
-        .tempfile()
-        .map_err(|e| SongError::Internal(format!("Failed to create temp file: {e}")))?;
-    std::fs::write(tmp.path(), body)
-        .map_err(|e| SongError::Internal(format!("Failed to write temp file: {e}")))?;
-    let song_config = config::Song::deserialize(tmp.path())
-        .map_err(|e| SongError::InvalidConfig(vec![format!("{e}")]))?;
-    if let Err(errors) = song_config.validate() {
-        return Err(SongError::InvalidConfig(errors));
-    }
-    Ok(song_config)
+    // Read and checked by mtrack-core, as every song is: the one copy of
+    // what a song may say.
+    mtrack_core::edit::song::checked(body).map_err(SongError::InvalidConfig)
 }
 
 /// Resolves an existing song directory by checking the player's registry first
@@ -875,7 +866,15 @@ fn remove_song_from_playlists(
         // Rebuild without the deleted song
         let filtered: Vec<String> = songs.iter().filter(|s| *s != song_name).cloned().collect();
         let updated = playlist_config.with_songs(&filtered);
-        if let Ok(yaml) = crate::util::to_yaml_string(&updated) {
+        // The song's entries taken out by mtrack-core's playlist
+        // operations: the rest of the file, comments and all, as written.
+        let old = crate::util::read_to_string(path).ok();
+        if let Ok(yaml) = crate::config::store::brought_text(
+            path,
+            old.as_deref(),
+            |old| mtrack_core::edit::playlist::bring(old, &updated),
+            || mtrack_core::edit::playlist::new_file(&updated),
+        ) {
             let _ = crate::util::write_file(path, yaml.as_bytes());
         }
     }

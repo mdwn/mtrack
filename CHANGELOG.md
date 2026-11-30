@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A file brought to a new value through the operations**: `edit::song`, `edit::playlist`,
+  `edit::config` and `edit::profile` each have `bring`, which brings a file's text to a new value
+  through that kind's operations, changing only what differs: a list entry by entry, a map key by
+  key, so the comments, and keys mtrack does not know, are kept. Each also has `put` (a whole
+  file's text, checked) and `new_file`, and `edit::song::set` sets one part of a song by its key.
+  `edit::profile::without_inline_fixtures` takes the retired `dmx.lighting.fixtures` out of a
+  profile's file.
+
 - **The player's config and a hardware profile as operations**: `edit::config` and
   `edit::profile` each have `set_part`, which sets a part of `mtrack.yaml` or of a profile's file
   whole (the player's samples, metronome defaults, active playlist, profiles and folders, and its
@@ -357,6 +365,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   [Effects](docs/src/lighting/effects.md).
 
 ### Changed
+
+- **The player's edits keep what they do not change**: every write of a song, playlist,
+  `mtrack.yaml` or hardware profile by the gRPC services, the web UI, MCP and `mtrack migrate` goes
+  through mtrack-core's operations, so a save changes only what it changes and a file's comments
+  and keys mtrack does not know are kept; they were rewritten whole. A song and a playlist are
+  read and checked by mtrack-core's rules, not a copy of them. The player's own YAML editors (the
+  gRPC song settings' tree of the file, MCP's line editor for a song's light shows) are gone. A
+  test fails when the player serialises YAML anywhere else. A file the operations cannot edit is
+  written anew, and the log says so.
 
 - **An effect made a `move` in the timeline editor is aimed straight ahead**: changing an
   effect's type to `move` gives it `pan: 0deg, tilt: 0deg` when it keeps no target, so the show

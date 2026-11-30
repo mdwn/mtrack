@@ -95,62 +95,6 @@ pub(crate) struct ProfileSaved {
 /// config store's writes of the profiles it loaded from a directory.
 pub(crate) static PROFILE_WRITES: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
-/// A YAML document as JSON, for merging. `None` when it does not parse.
-fn yaml_to_json(text: &str) -> Option<serde_json::Value> {
-    use yaml_rust2::{Yaml, YamlLoader};
-    fn convert(y: &Yaml) -> serde_json::Value {
-        match y {
-            Yaml::Null | Yaml::BadValue | Yaml::Alias(_) => serde_json::Value::Null,
-            Yaml::Boolean(b) => (*b).into(),
-            Yaml::Integer(i) => (*i).into(),
-            Yaml::Real(r) => r
-                .parse::<f64>()
-                .ok()
-                .and_then(serde_json::Number::from_f64)
-                .map_or_else(|| r.clone().into(), serde_json::Value::Number),
-            Yaml::String(s) => s.clone().into(),
-            Yaml::Array(a) => a.iter().map(convert).collect(),
-            Yaml::Hash(h) => h
-                .iter()
-                .filter_map(|(k, v)| {
-                    let key = match k {
-                        Yaml::String(s) => s.clone(),
-                        Yaml::Integer(i) => i.to_string(),
-                        Yaml::Real(r) => r.clone(),
-                        Yaml::Boolean(b) => b.to_string(),
-                        _ => return None,
-                    };
-                    Some((key, convert(v)))
-                })
-                .collect(),
-        }
-    }
-    YamlLoader::load_from_str(text).ok()?.first().map(convert)
-}
-
-/// Copies into `new` the keys of the existing profile file that the typed
-/// profile does not know (a key this version does not model, or one added by
-/// hand), so a save from the UI does not silently drop them. Keys are
-/// compared case-insensitively, as the profile loader reads them. Only
-/// mappings are merged; list items are rewritten as the UI sent them.
-/// Comments are not carried: the YAML crate does not keep them.
-fn carry_unknown_keys(old_bytes: &[u8], new: &mut serde_json::Value) {
-    let Some(text) = std::str::from_utf8(old_bytes).ok() else {
-        return;
-    };
-    let Some(raw) = yaml_to_json(text) else {
-        return;
-    };
-    let typed = Config::builder()
-        .add_source(config::File::from_str(text, config::FileFormat::Yaml))
-        .build()
-        .and_then(|c| c.try_deserialize::<Profile>())
-        .ok()
-        .and_then(|p| serde_json::to_value(&p).ok());
-    let Some(typed) = typed else { return };
-    carry(&raw, &typed, new);
-}
-
 /// A file a test makes at its path between a save's lookup and its write,
 /// as another writer racing the save would.
 #[cfg(test)]
@@ -183,29 +127,6 @@ async fn existing_profile(profiles_dir: &std::path::Path, filename: &str) -> Opt
     .await
     .ok()
     .flatten()
-}
-
-fn carry(raw: &serde_json::Value, typed: &serde_json::Value, new: &mut serde_json::Value) {
-    let (Some(raw), Some(typed), Some(new)) =
-        (raw.as_object(), typed.as_object(), new.as_object_mut())
-    else {
-        return;
-    };
-    for (key, value) in raw {
-        let lower = key.to_lowercase();
-        match typed.iter().find(|(k, _)| k.to_lowercase() == lower) {
-            None => {
-                if !new.keys().any(|k| k.to_lowercase() == lower) {
-                    new.insert(key.clone(), value.clone());
-                }
-            }
-            Some((typed_key, typed_value)) => {
-                if let Some(slot) = new.get_mut(typed_key) {
-                    carry(value, typed_value, slot);
-                }
-            }
-        }
-    }
 }
 
 /// The file in `profiles_dir` that `filename` addresses
@@ -446,9 +367,6 @@ pub(crate) async fn save(
         ));
     }
 
-    let new_json = serde_json::to_value(&profile)
-        .map_err(|e| ProfileFileError::Internal(format!("Failed to serialize profile: {}", e)))?;
-
     // Before `profile_path`, which canonicalizes the directory and fails if
     // it is missing -- a creation after that call can never run.
     let profiles_dir = ensure_dir(profiles_dir, project).await?;
@@ -487,11 +405,15 @@ pub(crate) async fn save(
                 return Ok::<_, String>(Err(current));
             }
         }
-        let mut merged = new_json;
-        if let Some(old) = &old {
-            carry_unknown_keys(old, &mut merged);
+        // The file brought to the profile by mtrack-core's operations: only
+        // the sections that differ change, so what this editor does not know
+        // (a key it has no field for, a comment) stays as written.
+        let yaml = match old.as_deref().and_then(|old| std::str::from_utf8(old).ok()) {
+            Some(old) => mtrack_core::edit::profile::bring(old, &profile)
+                .or_else(|_| mtrack_core::edit::profile::new_file(&profile)),
+            None => mtrack_core::edit::profile::new_file(&profile),
         }
-        let yaml = crate::util::to_yaml_string(&merged).map_err(|e| e.to_string())?;
+        .map_err(|e| e.to_string())?;
         #[cfg(test)]
         race_before_write(&fp);
         let written = config_io::write(&fp, &yaml, new);

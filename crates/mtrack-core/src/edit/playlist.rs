@@ -33,7 +33,8 @@ use crate::config::ambient::PlaylistAmbient;
 use crate::config::{Playlist, PlaylistEntry};
 
 use super::yaml::{
-    blocks, insert_entry, item_text, put_block, remove_entry, replace_entry, set_part, yaml, Kind,
+    blocks, insert_entry, item_text, list_steps, put_block, read_as, remove_entry, replace_entry,
+    set_part, whole_file, yaml, Kind, PartError, Step,
 };
 use super::Operation;
 
@@ -210,13 +211,79 @@ pub fn apply(text: &mut String, op: &PlaylistOp) -> Result<Applied, OpError> {
     Ok(Applied { inverse })
 }
 
+/// `text`, a playlist's file, brought to say `to`, by this module's
+/// operations: its entries changed, put in or taken out among the others
+/// as the two lists differ (those they share kept as written), and its
+/// ambient light set, so the rest of the file stays as written. What a
+/// service that makes a new playlist from an old one writes, so that nothing
+/// but these operations edits a playlist's file. Refused when what it makes
+/// does not read back as `to`.
+pub fn bring(text: &str, to: &Playlist) -> Result<String, OpError> {
+    let mut text = text.to_string();
+    let from = read(&text)?;
+    let (old, new) = (from.entries(), to.entries());
+    for step in list_steps(old, new) {
+        let op = match step {
+            Step::Remove(at) => PlaylistOp::RemoveEntry {
+                entry: at,
+                was: None,
+            },
+            Step::Insert(at, j) => PlaylistOp::InsertEntry {
+                at,
+                entry: new[j].clone(),
+                text: None,
+                was: None,
+            },
+            Step::Replace(at, j) => PlaylistOp::ReplaceEntry {
+                entry: at,
+                with: new[j].clone(),
+                text: None,
+                was: None,
+            },
+        };
+        apply(&mut text, &op)?;
+    }
+    if from.ambient() != to.ambient() {
+        apply(
+            &mut text,
+            &PlaylistOp::SetAmbient {
+                ambient: to.ambient().cloned(),
+                text: None,
+                before: None,
+                gap: None,
+            },
+        )?;
+    }
+    let unwritable = |e: serde_json::Error| OpError::Unwritable(e.to_string());
+    if serde_json::to_value(read(&text)?).map_err(unwritable)?
+        != serde_json::to_value(to).map_err(unwritable)?
+    {
+        return Err(OpError::NotAsMeant);
+    }
+    Ok(text)
+}
+
+/// A new file of a playlist that says `value`, as mtrack writes one: what a
+/// service that makes one where there was none writes. Refused when it does
+/// not read back as `value`.
+pub fn new_file(value: &Playlist) -> Result<String, OpError> {
+    whole_file(value).map_err(|e| match e {
+        PartError::Unreadable(e) => OpError::Unreadable(e),
+        PartError::NotASetting(e) | PartError::Unwritable(e) => OpError::Unwritable(e),
+        PartError::NotAsMeant => OpError::NotAsMeant,
+    })
+}
+
+/// `text` put as a playlist's whole file, as a text editor saves it: the
+/// text, when the player would take it ([`checked`]), else what is wrong
+/// with it.
+pub fn put(text: &str) -> Result<String, Vec<String>> {
+    checked(text).map(|_| text.to_string())
+}
+
 /// `text` read as a playlist, as mtrack reads one, unchecked.
 pub fn read(text: &str) -> Result<Playlist, OpError> {
-    ::config::Config::builder()
-        .add_source(::config::File::from_str(text, ::config::FileFormat::Yaml))
-        .build()
-        .and_then(|c| c.try_deserialize::<Playlist>())
-        .map_err(|e| OpError::Unreadable(e.to_string()))
+    read_as(text).map_err(OpError::Unreadable)
 }
 
 /// The playlist `text` is, when the player would take it: read as mtrack
@@ -527,6 +594,35 @@ songs:
                 }
             }
         }
+    }
+
+    #[test]
+    fn a_playlist_brought_to_another_changes_only_what_differs() {
+        for text in examples() {
+            assert_eq!(bring(&text, &read(&text).unwrap()).unwrap(), text);
+        }
+        // Reordered by the player's own builder, one song's settings kept,
+        // a song added, and the playlist's ambient light turned off.
+        let from = read(SET).unwrap();
+        let to = from
+            .with_songs(&[
+                "Jotunheim".into(),
+                "Sound Check".into(),
+                "Thunar Prelude".into(),
+                "Rime".into(),
+            ])
+            .with_ambient(Some(PlaylistAmbient::Off));
+        let edited = bring(SET, &to).unwrap();
+        assert_eq!(read(&edited).unwrap(), to);
+        assert!(edited.contains("# The opener first."), "{edited}");
+        assert!(edited.contains("auto_play: true # straight in"), "{edited}");
+        assert!(edited.contains("ambient: false"), "{edited}");
+    }
+
+    #[test]
+    fn a_whole_playlist_put_is_checked_as_the_player_reads_one() {
+        assert_eq!(put(SET).unwrap(), SET);
+        assert!(put("kind: playlist\nsongs:\n  - song: A\n    auto_play: soon\n").is_err());
     }
 
     #[test]

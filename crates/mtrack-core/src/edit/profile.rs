@@ -28,7 +28,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::config::Profile;
 
-use super::yaml::{read_as, set_whole, PartError};
+use super::yaml::{bring_parts, read_as, set_whole, whole_file, without, PartError};
 use super::Operation;
 
 /// The a hardware profile's operations, by name.
@@ -168,6 +168,83 @@ pub fn apply(text: &mut String, op: &ProfileOp) -> Result<Applied, OpError> {
     })
 }
 
+/// `text`, a hardware profile's file, brought to say `to`, by this module's operations:
+/// each part that differs set whole, or taken out, so the rest of the file,
+/// its comments and all, stays as written. What a service that makes a new
+/// config from an old one writes, so that nothing but these operations
+/// edits it. Refused when what it makes does not read back as `to`.
+pub fn bring(text: &str, to: &Profile) -> Result<String, OpError> {
+    bring_parts(
+        text,
+        to,
+        |text, key, value, given| {
+            let part: ProfilePart =
+                serde_json::from_value(serde_json::Value::String(key.to_string()))
+                    .map_err(|_| OpError::NotAsMeant("profile"))?;
+            let op = ProfileOp::SetPart {
+                part,
+                value,
+                text: given,
+                before: None,
+                gap: None,
+            };
+            apply(text, &op).map(|_| ())
+        },
+        |e| file_error("profile", e),
+    )
+}
+
+/// `text`, a profile's file, without the retired inline fixture map
+/// (`dmx.lighting.fixtures`), which `mtrack migrate` moves into a venue: the
+/// rest as written. `None` when it has none to take out.
+pub fn without_inline_fixtures(text: &str) -> Result<Option<String>, OpError> {
+    let fixtures = |profile: &Profile| {
+        profile
+            .dmx()
+            .and_then(|dmx| dmx.lighting())
+            .and_then(|lighting| lighting.retired_inline_fixtures())
+            .is_some()
+    };
+    let was = read(text)?;
+    if !fixtures(&was) {
+        return Ok(None);
+    }
+    let edited =
+        without(text, &["dmx", "lighting", "fixtures"]).ok_or(OpError::NotAsMeant("profile"))?;
+    let now = read(&edited)?;
+    let unwritable = |e: serde_json::Error| OpError::Unwritable("profile", e.to_string());
+    if fixtures(&now)
+        || serde_json::to_value(&now).map_err(unwritable)?
+            != serde_json::to_value(&was).map_err(unwritable)?
+    {
+        return Err(OpError::NotAsMeant("profile"));
+    }
+    Ok(Some(edited))
+}
+
+/// A new file of a hardware profile that says `value`, as mtrack writes one: what a
+/// service that makes one where there was none writes. Refused when it does
+/// not read back as `value`.
+pub fn new_file(value: &Profile) -> Result<String, OpError> {
+    whole_file(value).map_err(|e| file_error("profile", e))
+}
+
+/// What a whole file's refusal is, as this kind's.
+fn file_error(kind: &'static str, e: PartError) -> OpError {
+    match e {
+        PartError::Unreadable(e) => OpError::Unreadable(e),
+        PartError::NotASetting(e) => OpError::NotASetting(kind, e),
+        PartError::Unwritable(e) => OpError::Unwritable(kind, e),
+        PartError::NotAsMeant => OpError::NotAsMeant(kind),
+    }
+}
+
+/// `text` put as a hardware profile's whole file, as a text editor saves it: the text,
+/// when mtrack would take it ([`checked`]), else what is wrong with it.
+pub fn put(text: &str) -> Result<String, Vec<String>> {
+    checked(text).map(|_| text.to_string())
+}
+
 /// `text` read as a hardware profile, as mtrack reads one, unchecked.
 pub fn read(text: &str) -> Result<Profile, OpError> {
     read_as(text).map_err(OpError::Unreadable)
@@ -185,6 +262,30 @@ pub fn checked(text: &str) -> Result<Profile, Vec<String>> {
 mod tests {
     use super::*;
 
+    #[test]
+    fn bring_changes_a_map_key_by_key() {
+        let text = "hostname: host-a\nvenue_notes: front of house\naudio:\n  # the desk\n  device: dev-a\n  house_tweak: 3\n  track_mappings:\n    drums: [1] # kick and all\n";
+        let mut to = read(text).unwrap();
+        let mut json = serde_json::to_value(&to).unwrap();
+        json["audio"]["device"] = "dev-b".into();
+        to = serde_json::from_value(json).unwrap();
+        assert_eq!(
+            bring(text, &to).unwrap(),
+            text.replace("dev-a", "dev-b"),
+            "the keys the editor does not know, and the comments, stay"
+        );
+    }
+
+    #[test]
+    fn inline_fixtures_are_taken_out_and_the_rest_kept() {
+        let text = "hostname: pi-a\ndmx:\n  universes:\n    - universe: 1\n      name: main\n  lighting:\n    current_venue: house\n    # retired\n    fixtures:\n      emergency_light: \"Emergency @ 1:500\"\n# after\n";
+        assert_eq!(
+            without_inline_fixtures(text).unwrap().unwrap(),
+            "hostname: pi-a\ndmx:\n  universes:\n    - universe: 1\n      name: main\n  lighting:\n    current_venue: house\n# after\n"
+        );
+        assert_eq!(without_inline_fixtures("hostname: pi-a\n").unwrap(), None);
+    }
+
     const TEXT: &str = "kind: hardware_profile\n# kept\nhostname: stage\n";
 
     fn round_trip(text: &str, op: ProfileOp) -> String {
@@ -194,6 +295,32 @@ mod tests {
         apply(&mut back, &applied.inverse).unwrap_or_else(|e| panic!("{:?}: {e}", applied.inverse));
         assert_eq!(back, text, "{op:?}, taken back by {:?}", applied.inverse);
         edited
+    }
+
+    #[test]
+    fn brought_to_another_it_changes_only_what_differs() {
+        let files: Vec<String> = profiles().to_vec();
+        for path in files {
+            let text = std::fs::read_to_string(&path).unwrap();
+            let read = super::read(&text).unwrap();
+            assert_eq!(bring(&text, &read).unwrap(), text, "{path}");
+            let mut value = serde_json::to_value(&read).unwrap();
+            {
+                let v = &mut value;
+                v["hostname"] = serde_json::json!("another-host");
+            }
+            let to: Profile = serde_json::from_value(value).unwrap();
+            let edited = bring(&text, &to).unwrap();
+            assert_eq!(
+                serde_json::to_value(super::read(&edited).unwrap()).unwrap(),
+                serde_json::to_value(&to).unwrap(),
+                "{path}"
+            );
+            // Every comment it had, it has.
+            for line in text.lines().filter(|l| l.trim_start().starts_with('#')) {
+                assert!(edited.contains(line), "{path}: {line:?}");
+            }
+        }
     }
 
     #[test]

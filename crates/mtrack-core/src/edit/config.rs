@@ -29,7 +29,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::config::Player;
 
-use super::yaml::{read_as, set_whole, PartError};
+use super::yaml::{bring_parts, read_as, set_whole, whole_file, PartError};
 use super::Operation;
 
 /// The the player's config's operations, by name.
@@ -208,6 +208,55 @@ pub fn apply(text: &mut String, op: &ConfigOp) -> Result<Applied, OpError> {
     })
 }
 
+/// `text`, the player's config's file, brought to say `to`, by this module's operations:
+/// each part that differs set whole, or taken out, so the rest of the file,
+/// its comments and all, stays as written. What a service that makes a new
+/// config from an old one writes, so that nothing but these operations
+/// edits it. Refused when what it makes does not read back as `to`.
+pub fn bring(text: &str, to: &Player) -> Result<String, OpError> {
+    bring_parts(
+        text,
+        to,
+        |text, key, value, given| {
+            let part: ConfigPart =
+                serde_json::from_value(serde_json::Value::String(key.to_string()))
+                    .map_err(|_| OpError::NotAsMeant("config"))?;
+            let op = ConfigOp::SetPart {
+                part,
+                value,
+                text: given,
+                before: None,
+                gap: None,
+            };
+            apply(text, &op).map(|_| ())
+        },
+        |e| file_error("config", e),
+    )
+}
+
+/// A new file of the player's config that says `value`, as mtrack writes one: what a
+/// service that makes one where there was none writes. Refused when it does
+/// not read back as `value`.
+pub fn new_file(value: &Player) -> Result<String, OpError> {
+    whole_file(value).map_err(|e| file_error("config", e))
+}
+
+/// What a whole file's refusal is, as this kind's.
+fn file_error(kind: &'static str, e: PartError) -> OpError {
+    match e {
+        PartError::Unreadable(e) => OpError::Unreadable(e),
+        PartError::NotASetting(e) => OpError::NotASetting(kind, e),
+        PartError::Unwritable(e) => OpError::Unwritable(kind, e),
+        PartError::NotAsMeant => OpError::NotAsMeant(kind),
+    }
+}
+
+/// `text` put as the player's config's whole file, as a text editor saves it: the text,
+/// when mtrack would take it ([`checked`]), else what is wrong with it.
+pub fn put(text: &str) -> Result<String, Vec<String>> {
+    checked(text).map(|_| text.to_string())
+}
+
 /// `text` read as the player's config, as mtrack reads one, unchecked.
 pub fn read(text: &str) -> Result<Player, OpError> {
     read_as(text).map_err(OpError::Unreadable)
@@ -236,6 +285,33 @@ mod tests {
         apply(&mut back, &applied.inverse).unwrap_or_else(|e| panic!("{:?}: {e}", applied.inverse));
         assert_eq!(back, text, "{op:?}, taken back by {:?}", applied.inverse);
         edited
+    }
+
+    #[test]
+    fn brought_to_another_it_changes_only_what_differs() {
+        let files: Vec<String> = ["../../examples/mtrack.yaml".to_string()].to_vec();
+        for path in files {
+            let text = std::fs::read_to_string(&path).unwrap();
+            let read = super::read(&text).unwrap();
+            assert_eq!(bring(&text, &read).unwrap(), text, "{path}");
+            let mut value = serde_json::to_value(&read).unwrap();
+            {
+                let v = &mut value;
+                v["max_sample_voices"] = serde_json::json!(8);
+                v["active_playlist"] = serde_json::json!("Another");
+            }
+            let to: Player = serde_json::from_value(value).unwrap();
+            let edited = bring(&text, &to).unwrap();
+            assert_eq!(
+                serde_json::to_value(super::read(&edited).unwrap()).unwrap(),
+                serde_json::to_value(&to).unwrap(),
+                "{path}"
+            );
+            // Every comment it had, it has.
+            for line in text.lines().filter(|l| l.trim_start().starts_with('#')) {
+                assert!(edited.contains(line), "{path}: {line:?}");
+            }
+        }
     }
 
     #[test]

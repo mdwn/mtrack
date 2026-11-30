@@ -471,6 +471,136 @@ pub(super) fn set_part(
     }
 }
 
+/// The part `key` of `text`, a map written a key a line, as it is with the
+/// keys that differ between `was` and `want` (its value as the file reads,
+/// and as it is meant; JSON) changed, one by one, each the same way: so the
+/// keys it keeps, the comments among them and the keys its type does not
+/// know, which neither value has, stay as written. Its key and all. `None`
+/// when the part is not written so, or either value is not a map: it is
+/// then written anew.
+pub(super) fn part_brought(
+    text: &str,
+    key: &str,
+    was: &serde_json::Value,
+    want: &serde_json::Value,
+) -> Option<String> {
+    let (was, want) = (was.as_object()?, want.as_object()?);
+    within(text, key, |inner| brought(inner, was, want))
+}
+
+/// The part `key` of `text`, a map written a key a line, with what is under
+/// it made `edit`'s answer to it (taken to column 0, and put back at its
+/// indent). Its key and all. `None` when it is not written so, when `edit`
+/// answers none, or when it leaves the part nothing under it.
+fn within(text: &str, key: &str, edit: impl FnOnce(&str) -> Option<String>) -> Option<String> {
+    let block = blocks(text).into_iter().find(|b| b.key == key)?;
+    let head = &text[block.span.start..block.body];
+    let after = head[head.find(':')? + 1..].trim();
+    if !(after.is_empty() || after.starts_with('#')) {
+        return None;
+    }
+    let body = &text[block.body..block.span.end];
+    let by = lines(body)
+        .into_iter()
+        .filter(|(_, line)| !is_blank_or_comment(line))
+        .map(|(_, line)| indent(line))
+        .min()?;
+    if by == 0 {
+        return None;
+    }
+    let mut inner = String::new();
+    for (_, line) in lines(body) {
+        if !is_blank_or_comment(line) && line[by..].starts_with('-') {
+            // A list, not a map.
+            return None;
+        }
+        inner.push_str(&line[indent(line).min(by)..]);
+    }
+    let inner = edit(&inner)?;
+    if lines(&inner)
+        .iter()
+        .all(|(_, line)| is_blank_or_comment(line))
+    {
+        return None;
+    }
+    let head = if head.ends_with('\n') {
+        head.to_string()
+    } else {
+        format!("{head}\n")
+    };
+    Some(format!("{head}{}", indented(&inner, by)))
+}
+
+/// `text` without the key at `path` (`["dmx", "lighting", "fixtures"]`),
+/// each but the last a map written a key a line, with the comments just
+/// above it: the rest as written. `None` when it is not there so.
+pub(super) fn without(text: &str, path: &[&str]) -> Option<String> {
+    let (first, rest) = path.split_first()?;
+    let mut edited = text.to_string();
+    if rest.is_empty() {
+        blocks(text).iter().find(|b| b.key == *first)?;
+        set_part(&mut edited, first, None, None, None);
+    } else {
+        let part = within(text, first, |inner| without(inner, rest))?;
+        set_part(&mut edited, first, Some(part), None, None);
+    }
+    Some(edited)
+}
+
+/// `text`, a map written a key a line at column 0, with each key that
+/// differs between `was` and `want` set to `want`'s value, as
+/// [`part_brought`] sets a part's: a null, or none, takes the key out; a
+/// key neither has is left as written.
+pub(super) fn brought(
+    text: &str,
+    was: &serde_json::Map<String, serde_json::Value>,
+    want: &serde_json::Map<String, serde_json::Value>,
+) -> Option<String> {
+    let mut text = text.to_string();
+    let mut keys: Vec<&String> = was.keys().chain(want.keys()).collect();
+    keys.sort();
+    keys.dedup();
+    for key in keys {
+        let (old, new) = (
+            was.get(key).filter(|v| !v.is_null()),
+            want.get(key).filter(|v| !v.is_null()),
+        );
+        if old == new {
+            continue;
+        }
+        let block = match (old, new) {
+            (_, None) => None,
+            (Some(old), Some(new)) => Some(
+                part_brought(&text, key, old, new).map_or_else(|| written_part(key, new), Some)?,
+            ),
+            (None, Some(new)) => Some(written_part(key, new)?),
+        };
+        set_part(&mut text, key, block, None, None);
+    }
+    Some(text)
+}
+
+/// `key: value` written as mtrack writes YAML, the keys of its maps that are
+/// null left out: an option not set is not written.
+fn written_part(key: &str, value: &serde_json::Value) -> Option<String> {
+    fn pruned(value: &serde_json::Value) -> serde_json::Value {
+        match value {
+            serde_json::Value::Object(fields) => serde_json::Value::Object(
+                fields
+                    .iter()
+                    .filter(|(_, v)| !v.is_null())
+                    .map(|(k, v)| (k.clone(), pruned(v)))
+                    .collect(),
+            ),
+            serde_json::Value::Array(items) => {
+                serde_json::Value::Array(items.iter().map(pruned).collect())
+            }
+            other => other.clone(),
+        }
+    }
+    yaml(&std::collections::BTreeMap::from([(key, pruned(value))])).ok()
+}
+
 /// How many lines start from `from` up to `to`, both line starts.
 fn lines_between(text: &str, from: usize, to: usize) -> usize {
     text[from..to].matches('\n').count()
@@ -593,4 +723,191 @@ pub(super) fn set_whole<T: Serialize + serde::de::DeserializeOwned>(
         next,
         gap: next_gap,
     })
+}
+
+/// A new file that says `value`, as mtrack writes one: what a service that
+/// makes one where there was none writes. Refused when it does not read back
+/// as `value`.
+pub(super) fn whole_file<T: Serialize + serde::de::DeserializeOwned>(
+    value: &T,
+) -> Result<String, PartError> {
+    let text =
+        crate::util::to_yaml_string(value).map_err(|e| PartError::Unwritable(e.to_string()))?;
+    let text = text.strip_prefix("---\n").unwrap_or(&text);
+    let text = if text.ends_with('\n') {
+        text.to_string()
+    } else {
+        format!("{text}\n")
+    };
+    let back: T = read_as(&text).map_err(PartError::Unreadable)?;
+    let json = |v: &T| serde_json::to_value(v).map_err(|e| PartError::Unwritable(e.to_string()));
+    if json(&back)? != json(value)? {
+        return Err(PartError::NotAsMeant);
+    }
+    Ok(text)
+}
+
+/// What `whole` (a config of type `T`, as JSON) has for `key` when its file
+/// does not write it.
+pub(super) fn default_of<T: Serialize + serde::de::DeserializeOwned>(
+    whole: &serde_json::Value,
+    key: &str,
+) -> serde_json::Value {
+    let mut without = whole.clone();
+    if let Some(fields) = without.as_object_mut() {
+        fields.remove(key);
+    }
+    serde_json::from_value::<T>(without)
+        .ok()
+        .and_then(|read| serde_json::to_value(read).ok())
+        .and_then(|read| read.get(key).cloned())
+        .unwrap_or(serde_json::Value::Null)
+}
+
+/// `text`, a config of type `T`, brought to say `to` part by part: each
+/// part that differs set by `set` (the text, the part's key, its value, none
+/// to take it out, and, for a map written a key a line, the part as it is
+/// with only its changed keys changed). A part made what it reads as when it
+/// is not written is taken out. Each part is set key by key when that reads
+/// back as meant, and written anew when not (a key the file spells another
+/// way). Refused when the result does not read as `to`.
+pub(super) fn bring_parts<T: Serialize + serde::de::DeserializeOwned, E>(
+    text: &str,
+    to: &T,
+    set: impl Fn(&mut String, &str, Option<serde_json::Value>, Option<String>) -> Result<(), E>,
+    error: impl Fn(PartError) -> E,
+) -> Result<String, E> {
+    let json =
+        |v: &T| serde_json::to_value(v).map_err(|e| error(PartError::Unwritable(e.to_string())));
+    let read = |text: &str| read_as::<T>(text).map_err(|e| error(PartError::Unreadable(e)));
+    let mut text = text.to_string();
+    let was = json(&read(&text)?)?;
+    let want = json(to)?;
+    let none = serde_json::Map::new();
+    let (was, wanted) = (
+        was.as_object().unwrap_or(&none),
+        want.as_object().unwrap_or(&none),
+    );
+    let mut keys: Vec<&String> = was.keys().chain(wanted.keys()).collect();
+    keys.sort();
+    keys.dedup();
+    for key in keys {
+        if key == "kind" || was.get(key) == wanted.get(key) {
+            continue;
+        }
+        let value = match wanted.get(key).filter(|v| !v.is_null()).cloned() {
+            // What it reads as unwritten is taken out, not written.
+            Some(value) if value == default_of::<T>(&want, key) => None,
+            value => value,
+        };
+        let given = value
+            .as_ref()
+            .and_then(|value| part_brought(&text, key, was.get(key)?, value));
+        let mut tried = text.clone();
+        match given.map(|given| set(&mut tried, key, value.clone(), Some(given))) {
+            Some(Ok(())) => text = tried,
+            _ => set(&mut text, key, value, None)?,
+        }
+    }
+    if json(&read(&text)?)? != want {
+        return Err(error(PartError::NotAsMeant));
+    }
+    Ok(text)
+}
+
+/// A step that brings a list towards another ([`list_steps`]): at a place
+/// in the list as it is when the step is taken.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Step {
+    /// The entry at this place taken out.
+    Remove(usize),
+    /// The new list's entry `.1` put in at this place.
+    Insert(usize, usize),
+    /// The entry at this place made the new list's entry `.1`.
+    Replace(usize, usize),
+}
+
+/// The steps that bring the list `from` to `to`, in the order they are
+/// taken: the entries the two have in common, in order, are kept (the
+/// longest such run), and of the rest an entry taken out where another is
+/// put in is changed in place, so that what was written above it stays.
+pub(super) fn list_steps<T: PartialEq>(from: &[T], to: &[T]) -> Vec<Step> {
+    let (n, m) = (from.len(), to.len());
+    // The longest common run from each pair of places onward.
+    let mut common = vec![vec![0usize; m + 1]; n + 1];
+    for i in (0..n).rev() {
+        for j in (0..m).rev() {
+            common[i][j] = if from[i] == to[j] {
+                common[i + 1][j + 1] + 1
+            } else {
+                common[i + 1][j].max(common[i][j + 1])
+            };
+        }
+    }
+    let mut steps = Vec::new();
+    let (mut i, mut j, mut at) = (0, 0, 0);
+    while i < n || j < m {
+        if i < n && j < m && from[i] == to[j] {
+            (i, j, at) = (i + 1, j + 1, at + 1);
+        } else if i < n && j < m && common[i + 1][j + 1] == common[i][j] {
+            // Neither kept: the one changed into the other.
+            steps.push(Step::Replace(at, j));
+            (i, j, at) = (i + 1, j + 1, at + 1);
+        } else if j < m && (i == n || common[i][j + 1] >= common[i + 1][j]) {
+            steps.push(Step::Insert(at, j));
+            (j, at) = (j + 1, at + 1);
+        } else {
+            steps.push(Step::Remove(at));
+            i += 1;
+        }
+    }
+    steps
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `from` with `steps` taken.
+    fn take<T: Clone>(from: &[T], to: &[T], steps: &[Step]) -> Vec<T> {
+        let mut list = from.to_vec();
+        for step in steps {
+            match *step {
+                Step::Remove(at) => {
+                    list.remove(at);
+                }
+                Step::Insert(at, j) => list.insert(at, to[j].clone()),
+                Step::Replace(at, j) => list[at] = to[j].clone(),
+            }
+        }
+        list
+    }
+
+    #[test]
+    fn a_lists_steps_bring_it_to_the_other_keeping_what_they_share() {
+        let cases: [(&[char], &[char]); 8] = [
+            (&[], &[]),
+            (&['a', 'b'], &['a', 'b']),
+            (&[], &['a', 'b']),
+            (&['a', 'b'], &[]),
+            (&['a', 'b', 'c'], &['a', 'x', 'c']),
+            (&['a', 'b', 'c'], &['c', 'a', 'b']),
+            (&['a', 'b', 'c', 'd'], &['b', 'd', 'e']),
+            (&['a', 'b'], &['b', 'a']),
+        ];
+        for (from, to) in cases {
+            let steps = list_steps(from, to);
+            assert_eq!(take(from, to, &steps), to, "{from:?} to {to:?}: {steps:?}");
+        }
+        // One changed in place is a change, not a removal and a putting in.
+        assert_eq!(
+            list_steps(&['a', 'b', 'c'], &['a', 'x', 'c']),
+            [Step::Replace(1, 1)]
+        );
+        // What they share is not touched.
+        assert_eq!(
+            list_steps(&['a', 'b', 'c'], &['c', 'a', 'b']),
+            [Step::Insert(0, 0), Step::Remove(3)]
+        );
+    }
 }

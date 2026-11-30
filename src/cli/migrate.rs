@@ -320,7 +320,7 @@ pub fn migrate(path: &str, apply: bool) -> Result<(), Box<dyn Error>> {
     }
 
     // Serialize the modified config.
-    let yaml = crate::util::to_yaml_string(&player)?;
+    let yaml = config_text(&config_path, &player)?;
     plan.overwrite("Config", config_path.clone(), Content::Text(yaml));
     plan.add_action("Config", format!("Rewrite {}", config_path.display()));
 
@@ -374,7 +374,7 @@ fn migrate_profiles(
             None => "no hostname".to_string(),
         };
 
-        match crate::util::to_yaml_string(profile) {
+        match profile_text(&profile_path, profile) {
             Ok(yaml) => {
                 plan.overwrite("Profiles", profile_path, Content::Text(yaml));
                 plan.add_action(
@@ -473,7 +473,8 @@ fn migrate_playlist(
 /// profile can carry them — the top-level `dmx`, each inline profile, and
 /// each file in `profiles_dir` — since the loader now refuses the field
 /// wherever it is. The field is never written back, so rewriting
-/// `mtrack.yaml` drops it; a profile file that had it is rewritten too.
+/// `mtrack.yaml`'s profiles drops it; a profile file that had it has it
+/// taken out by mtrack-core's operation.
 fn migrate_fixtures(
     raw: &config::Player,
     config_path: &Path,
@@ -514,7 +515,17 @@ fn migrate_fixtures(
             if !take(lighting) {
                 continue;
             }
-            match crate::util::to_yaml_string(&profile) {
+            // Taken out by mtrack-core's profile operation: the field is
+            // never written back, so bringing the file to the profile it
+            // reads as would leave it.
+            let without = crate::util::read_to_string(&path)
+                .map_err(|e| e.to_string())
+                .and_then(|text| {
+                    mtrack_core::edit::profile::without_inline_fixtures(&text)
+                        .map_err(|e| e.to_string())
+                })
+                .and_then(|text| text.ok_or_else(|| "no inline fixtures found".to_string()));
+            match without {
                 Ok(yaml) => {
                     let name = path
                         .file_name()
@@ -598,6 +609,38 @@ fn migrate_legacy_fields(
         "Clear legacy top-level fields (audio, midi, dmx, trigger, track_mappings, controllers, sample_triggers)".to_string(),
     );
     player.clear_legacy_fields();
+}
+
+/// The player's config at `path` brought to `player` by mtrack-core's
+/// operations, so what the migration does not change, comments and all,
+/// stays as written (decision 0402 of the hub); a new file when there is
+/// none that reads.
+fn config_text(
+    path: &std::path::Path,
+    player: &config::Player,
+) -> Result<String, Box<dyn std::error::Error>> {
+    let old = crate::util::read_to_string(path).ok();
+    Ok(crate::config::store::brought_text(
+        path,
+        old.as_deref(),
+        |old| mtrack_core::edit::config::bring(old, player),
+        || mtrack_core::edit::config::new_file(player),
+    )?)
+}
+
+/// A profile's file at `path` brought to `profile`, as [`config_text`]
+/// brings the player's config; a new file when there is none.
+fn profile_text(
+    path: &std::path::Path,
+    profile: &config::Profile,
+) -> Result<String, Box<dyn std::error::Error>> {
+    let old = crate::util::read_to_string(path).ok();
+    Ok(crate::config::store::brought_text(
+        path,
+        old.as_deref(),
+        |old| mtrack_core::edit::profile::bring(old, profile),
+        || mtrack_core::edit::profile::new_file(profile),
+    )?)
 }
 
 #[cfg(test)]
