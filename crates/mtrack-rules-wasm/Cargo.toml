@@ -27,28 +27,28 @@ tsify = []
 test-util = []
 
 [dependencies]
-serde = { version = "1.0", features = ["derive"] }
+serde = { workspace = true, features = ["derive"] }
 serde-wasm-bindgen = "0.6"
 # What the included light show parser needs: its grammar and its ordered
 # show map, at the player's versions.
-pest = "2.9"
-pest_derive = "2.9"
-indexmap = { version = "2", features = ["serde"] }
+pest.workspace = true
+pest_derive.workspace = true
+indexmap = { workspace = true, features = ["serde"] }
 # Pinned exactly: the `wasm-bindgen` CLI the build runs (setup.sh, CI) must
 # be this version, and wasm-pack would otherwise download one.
 wasm-bindgen = "=0.2.130"
-tsify = { version = "0.5.8", default-features = false, features = ["js"] }
+tsify = { workspace = true, features = ["js"] }
 # The free-form maps a few request types carry (`serde_json::Value`).
-serde_json = "1.0"
+serde_json.workspace = true
 # What the included config files read with, at the player's versions.
-strum = { version = "0.28", features = ["derive"] }
-midly = "0.5.3"
-tracing = "0.1.44"
+strum = { workspace = true, features = ["derive"] }
+midly.workspace = true
+tracing.workspace = true
 
 # `config`: what the included modules' own unit tests use
 # (compiled by `clippy --all-targets`, never run here).
 [dev-dependencies]
-config = "0.15.27"
+config.workspace = true
 
 # No download of binaryen: `make gen-wasm` runs the pinned wasm-opt itself.
 [package.metadata.wasm-pack.profile.release]

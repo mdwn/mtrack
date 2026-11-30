@@ -311,7 +311,6 @@ impl SampleEngine {
             event.sample_name.clone(),
             event.release_group.clone(),
             prepared.release_behavior,
-            prepared.source_id,
             source_cancel_handle.clone(),
             source_cancel_at_sample.clone(),
             is_finished.clone(),

@@ -193,11 +193,6 @@ impl Client {
         Ok(subsystem_of(&hardware, subsystem).and_then(|s| s.name.clone()))
     }
 
-    /// The name of the active hardware profile.
-    pub async fn active_profile(&self) -> Result<Option<String>, Box<dyn std::error::Error>> {
-        Ok(self.hardware().await?.profile)
-    }
-
     /// Waits until the player reports it is playing.
     pub async fn wait_until_playing(
         &mut self,

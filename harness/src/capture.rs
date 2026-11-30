@@ -20,7 +20,7 @@
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use cpal::traits::{DeviceTrait, StreamTrait};
 use mtrack::calibrate::CaptureBuffer;
@@ -93,18 +93,6 @@ pub fn tones_present(samples: &[f32], sample_rate: u32, tones: &[f32]) -> Vec<(u
         .filter(|&(_, &m)| m >= floor && m >= ABSOLUTE_FLOOR)
         .map(|(i, &m)| (i, m))
         .collect()
-}
-
-/// De-interleaves a capture into per-channel sample vectors.
-pub fn deinterleave(samples: &[f32], channels: u16) -> Vec<Vec<f32>> {
-    let channels = channels.max(1) as usize;
-    let mut out = vec![Vec::with_capacity(samples.len() / channels); channels];
-    for frame in samples.chunks_exact(channels) {
-        for (ch, &sample) in frame.iter().enumerate() {
-            out[ch].push(sample);
-        }
-    }
-    out
 }
 
 /// Records from the configured input device for a fixed duration.
@@ -424,16 +412,4 @@ where
         |e| eprintln!("loopback probe output error: {e}"),
         None,
     )?)
-}
-
-/// Waits for a condition, polling until a deadline.
-pub fn wait_for(timeout: Duration, mut predicate: impl FnMut() -> bool) -> bool {
-    let deadline = Instant::now() + timeout;
-    while Instant::now() < deadline {
-        if predicate() {
-            return true;
-        }
-        std::thread::sleep(Duration::from_millis(50));
-    }
-    false
 }

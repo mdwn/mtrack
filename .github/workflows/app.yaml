@@ -123,13 +123,12 @@ jobs:
     # the wasm tools for its rules module, as the frontend checks have them.
     - uses: actions/setup-node@v7
       with:
-        node-version: '22'
+        node-version-file: .nvmrc
     - uses: dtolnay/rust-toolchain@stable
       with:
         targets: wasm32-unknown-unknown
-    - uses: taiki-e/install-action@v2
-      with:
-        tool: wasm-pack@0.15.1,wasm-bindgen@0.2.130
+    - name: Install wasm-pack and wasm-bindgen
+      run: ./scripts/install-wasm-tools.sh
     - name: Install wasm-opt
       run: ./scripts/install-binaryen.sh
     # Only the rules crate is built here, for wasm.
@@ -181,18 +180,18 @@ jobs:
     steps:
     - uses: actions/checkout@v7
     - name: Install protoc
-      # The runner's Homebrew protoc is new enough for proto3 optional.
-      run: brew install protobuf
+      # The pinned, digest-checked release, as everywhere else: Homebrew's
+      # is whatever it ships that day.
+      run: ./scripts/install-protoc.sh
     # The stage page's toolchain, as in the Android job.
     - uses: actions/setup-node@v7
       with:
-        node-version: '22'
+        node-version-file: .nvmrc
     - uses: dtolnay/rust-toolchain@stable
       with:
         targets: wasm32-unknown-unknown
-    - uses: taiki-e/install-action@v2
-      with:
-        tool: wasm-pack@0.15.1,wasm-bindgen@0.2.130
+    - name: Install wasm-pack and wasm-bindgen
+      run: ./scripts/install-wasm-tools.sh
     - name: Install wasm-opt
       run: ./scripts/install-binaryen.sh
     - uses: Swatinem/rust-cache@v2

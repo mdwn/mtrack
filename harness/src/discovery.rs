@@ -153,14 +153,6 @@ impl Discovery {
             .collect()
     }
 
-    /// The input channel an output channel is patched to, on one device pair.
-    pub fn input_channel_for(&self, out_device: &str, out_channel: u16) -> Option<(&str, u16)> {
-        self.audio
-            .iter()
-            .find(|l| l.out_device == out_device && l.out_channel == out_channel)
-            .map(|l| (l.in_device.as_str(), l.in_channel))
-    }
-
     /// A MIDI port pair usable as a loopback, preferring one where both
     /// directions are the same port, and hardware over the OS through-port.
     ///

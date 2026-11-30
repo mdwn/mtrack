@@ -1,8 +1,11 @@
 version: v2
 inputs:
   - directory: ../../proto
+# protoc-gen-es from the project's own devDependencies, at the version
+# package-lock.json pins with the @bufbuild/protobuf runtime it generates for:
+# nothing is fetched from buf.build, and the bindings are the same every day.
 plugins:
-  - remote: buf.build/bufbuild/es
+  - local: protoc-gen-es
     out: src/gen
     opt:
       - target=ts

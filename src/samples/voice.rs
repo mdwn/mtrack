@@ -44,9 +44,6 @@ pub(super) struct Voice {
     release_behavior: ReleaseBehavior,
     /// When this voice started playing.
     start_time: Instant,
-    /// The audio source ID in the mixer (used for testing/debugging).
-    #[allow(dead_code)]
-    mixer_source_id: u64,
     /// Cancel handle for stopping this voice without lock contention.
     cancel_handle: CancelHandle,
     /// Scheduled sample at which this voice should stop (for sample-accurate cuts).
@@ -61,7 +58,6 @@ impl Voice {
         sample_name: String,
         release_group: Option<String>,
         release_behavior: ReleaseBehavior,
-        mixer_source_id: u64,
         cancel_handle: CancelHandle,
         cancel_at_sample: Arc<AtomicU64>,
         is_finished: Arc<AtomicBool>,
@@ -72,7 +68,6 @@ impl Voice {
             release_group,
             release_behavior,
             start_time: Instant::now(),
-            mixer_source_id,
             cancel_handle,
             cancel_at_sample,
             is_finished,
@@ -253,21 +248,19 @@ impl std::fmt::Debug for VoiceManager {
 mod tests {
     use super::*;
 
-    fn make_voice(sample: &str, release_group: Option<&str>, id: u64) -> Voice {
-        make_voice_with_behavior(sample, release_group, id, ReleaseBehavior::Stop)
+    fn make_voice(sample: &str, release_group: Option<&str>) -> Voice {
+        make_voice_with_behavior(sample, release_group, ReleaseBehavior::Stop)
     }
 
     fn make_voice_with_behavior(
         sample: &str,
         release_group: Option<&str>,
-        id: u64,
         release_behavior: ReleaseBehavior,
     ) -> Voice {
         Voice::new(
             sample.to_string(),
             release_group.map(|s| s.to_string()),
             release_behavior,
-            id,
             CancelHandle::new(),
             Arc::new(AtomicU64::new(0)),
             Arc::new(AtomicBool::new(false)),
@@ -276,14 +269,14 @@ mod tests {
 
     #[test]
     fn test_voice_release_matching() {
-        let voice = make_voice("test", Some("midi:10:60"), 1);
+        let voice = make_voice("test", Some("midi:10:60"));
 
         assert!(voice.matches_release("midi:10:60"));
         assert!(!voice.matches_release("midi:10:61"));
         assert!(!voice.matches_release("midi:11:60"));
 
         // Voice without release group matches nothing
-        let voice2 = make_voice("test", None, 2);
+        let voice2 = make_voice("test", None);
         assert!(!voice2.matches_release("midi:10:60"));
         assert!(!voice2.matches_release("anything"));
     }
@@ -292,13 +285,13 @@ mod tests {
     fn test_voice_manager_cut_retrigger() {
         let mut manager = VoiceManager::new(32);
 
-        let voice1 = make_voice("kick", Some("midi:10:36"), 1);
+        let voice1 = make_voice("kick", Some("midi:10:36"));
         let stopped = manager.add_voice(voice1, RetriggerBehavior::Cut);
         assert!(stopped.is_empty());
         assert_eq!(manager.active_count(), 1);
 
         // Add another voice for the same sample - should cut the previous
-        let voice2 = make_voice("kick", Some("midi:10:36"), 2);
+        let voice2 = make_voice("kick", Some("midi:10:36"));
         let stopped = manager.add_voice(voice2, RetriggerBehavior::Cut);
         assert_eq!(stopped.len(), 1); // One voice should be stopped
         assert_eq!(manager.active_count(), 1);
@@ -310,15 +303,15 @@ mod tests {
         manager.set_sample_limit("snare", 4);
 
         // Add 4 voices - should all be allowed
-        for i in 1..=4 {
-            let voice = make_voice("snare", Some("midi:10:38"), i);
+        for _ in 1..=4 {
+            let voice = make_voice("snare", Some("midi:10:38"));
             let stopped = manager.add_voice(voice, RetriggerBehavior::Polyphonic);
             assert!(stopped.is_empty());
         }
         assert_eq!(manager.active_count(), 4);
 
         // Add 5th voice - should steal oldest
-        let voice5 = make_voice("snare", Some("midi:10:38"), 5);
+        let voice5 = make_voice("snare", Some("midi:10:38"));
         let stopped = manager.add_voice(voice5, RetriggerBehavior::Polyphonic);
         assert_eq!(stopped.len(), 1); // Voice 1 was oldest
         assert_eq!(manager.active_count(), 4);
@@ -329,13 +322,13 @@ mod tests {
         let mut manager = VoiceManager::new(3);
 
         for i in 1..=3 {
-            let voice = make_voice(&format!("sample{}", i), Some("midi:10:36"), i);
+            let voice = make_voice(&format!("sample{}", i), Some("midi:10:36"));
             let stopped = manager.add_voice(voice, RetriggerBehavior::Polyphonic);
             assert!(stopped.is_empty());
         }
 
         // Add 4th voice - should steal oldest globally
-        let voice4 = make_voice("sample4", Some("midi:10:36"), 4);
+        let voice4 = make_voice("sample4", Some("midi:10:36"));
         let stopped = manager.add_voice(voice4, RetriggerBehavior::Polyphonic);
         assert_eq!(stopped.len(), 1);
         assert_eq!(manager.active_count(), 3);
@@ -345,8 +338,8 @@ mod tests {
     fn test_release_stop() {
         let mut manager = VoiceManager::new(32);
 
-        let voice1 = make_voice("kick", Some("midi:10:36"), 1);
-        let voice2 = make_voice("snare", Some("midi:10:38"), 2);
+        let voice1 = make_voice("kick", Some("midi:10:36"));
+        let voice2 = make_voice("snare", Some("midi:10:38"));
         manager.add_voice(voice1, RetriggerBehavior::Polyphonic);
         manager.add_voice(voice2, RetriggerBehavior::Polyphonic);
 
@@ -363,7 +356,6 @@ mod tests {
         let voice = make_voice_with_behavior(
             "kick",
             Some("midi:10:36"),
-            1,
             ReleaseBehavior::PlayToCompletion,
         );
         manager.add_voice(voice, RetriggerBehavior::Polyphonic);
@@ -378,9 +370,9 @@ mod tests {
     fn test_release_custom_group() {
         let mut manager = VoiceManager::new(32);
 
-        let voice1 = make_voice("cymbal", Some("cymbal"), 1);
-        let voice2 = make_voice("cymbal", Some("cymbal"), 2);
-        let voice3 = make_voice("kick", Some("kick"), 3);
+        let voice1 = make_voice("cymbal", Some("cymbal"));
+        let voice2 = make_voice("cymbal", Some("cymbal"));
+        let voice3 = make_voice("kick", Some("kick"));
         manager.add_voice(voice1, RetriggerBehavior::Polyphonic);
         manager.add_voice(voice2, RetriggerBehavior::Polyphonic);
         manager.add_voice(voice3, RetriggerBehavior::Polyphonic);
@@ -395,8 +387,8 @@ mod tests {
     fn test_voice_manager_clear() {
         let mut manager = VoiceManager::new(32);
 
-        let voice1 = make_voice("kick", Some("midi:10:36"), 1);
-        let voice2 = make_voice("snare", Some("midi:10:38"), 2);
+        let voice1 = make_voice("kick", Some("midi:10:36"));
+        let voice2 = make_voice("snare", Some("midi:10:38"));
         manager.add_voice(voice1, RetriggerBehavior::Polyphonic);
         manager.add_voice(voice2, RetriggerBehavior::Polyphonic);
         assert_eq!(manager.active_count(), 2);
@@ -425,7 +417,6 @@ mod tests {
             "test".to_string(),
             None,
             ReleaseBehavior::Stop,
-            1,
             CancelHandle::new(),
             Arc::new(AtomicU64::new(0)),
             is_finished.clone(),
@@ -435,7 +426,7 @@ mod tests {
 
         // Mark as finished and add another voice (triggers sweep)
         is_finished.store(true, Ordering::Relaxed);
-        let voice2 = make_voice("other", None, 2);
+        let voice2 = make_voice("other", None);
         manager.add_voice(voice2, RetriggerBehavior::Polyphonic);
         // First voice should have been swept, only second remains
         assert_eq!(manager.active_count(), 1);
@@ -444,7 +435,7 @@ mod tests {
     #[test]
     fn test_release_nonexistent_group() {
         let mut manager = VoiceManager::new(32);
-        let voice = make_voice("kick", Some("midi:10:36"), 1);
+        let voice = make_voice("kick", Some("midi:10:36"));
         manager.add_voice(voice, RetriggerBehavior::Polyphonic);
 
         // Release a group that no voice belongs to
@@ -456,7 +447,7 @@ mod tests {
     #[test]
     fn test_voice_without_release_group() {
         let mut manager = VoiceManager::new(32);
-        let voice = make_voice("ambient", None, 1);
+        let voice = make_voice("ambient", None);
         manager.add_voice(voice, RetriggerBehavior::Polyphonic);
 
         // Releasing any group should not affect a voice with no release group
@@ -469,7 +460,7 @@ mod tests {
     fn test_release_fade_behavior_stops_voice() {
         let mut manager = VoiceManager::new(32);
 
-        let voice = make_voice_with_behavior("pad", Some("pad"), 1, ReleaseBehavior::Fade);
+        let voice = make_voice_with_behavior("pad", Some("pad"), ReleaseBehavior::Fade);
         manager.add_voice(voice, RetriggerBehavior::Polyphonic);
 
         // Fade currently behaves like Stop
@@ -484,8 +475,8 @@ mod tests {
         manager.set_sample_limit("snare", 2);
 
         // Add 2 voices — both allowed
-        let voice1 = make_voice("snare", None, 1);
-        let voice2 = make_voice("snare", None, 2);
+        let voice1 = make_voice("snare", None);
+        let voice2 = make_voice("snare", None);
         assert!(
             manager
                 .add_voice(voice1, RetriggerBehavior::Polyphonic)
@@ -498,7 +489,7 @@ mod tests {
         );
 
         // 3rd voice should steal oldest
-        let voice3 = make_voice("snare", None, 3);
+        let voice3 = make_voice("snare", None);
         let stopped = manager.add_voice(voice3, RetriggerBehavior::Polyphonic);
         assert_eq!(stopped.len(), 1);
         assert_eq!(manager.active_count(), 2);
@@ -509,8 +500,8 @@ mod tests {
         let mut manager = VoiceManager::new(2);
         // No per-sample limit set
 
-        let voice1 = make_voice("a", None, 1);
-        let voice2 = make_voice("b", None, 2);
+        let voice1 = make_voice("a", None);
+        let voice2 = make_voice("b", None);
         assert!(
             manager
                 .add_voice(voice1, RetriggerBehavior::Polyphonic)
@@ -523,7 +514,7 @@ mod tests {
         );
 
         // 3rd voice hits global limit
-        let voice3 = make_voice("c", None, 3);
+        let voice3 = make_voice("c", None);
         let stopped = manager.add_voice(voice3, RetriggerBehavior::Polyphonic);
         assert_eq!(stopped.len(), 1);
         assert_eq!(manager.active_count(), 2);
@@ -533,11 +524,11 @@ mod tests {
     fn test_cut_retrigger_different_sample_no_cut() {
         let mut manager = VoiceManager::new(32);
 
-        let voice1 = make_voice("kick", None, 1);
+        let voice1 = make_voice("kick", None);
         manager.add_voice(voice1, RetriggerBehavior::Cut);
 
         // Different sample name — should not cut the kick
-        let voice2 = make_voice("snare", None, 2);
+        let voice2 = make_voice("snare", None);
         let stopped = manager.add_voice(voice2, RetriggerBehavior::Cut);
         assert!(stopped.is_empty());
         assert_eq!(manager.active_count(), 2);
@@ -553,7 +544,6 @@ mod tests {
             "a".to_string(),
             None,
             ReleaseBehavior::Stop,
-            1,
             CancelHandle::new(),
             Arc::new(AtomicU64::new(0)),
             finished1.clone(),
@@ -562,12 +552,11 @@ mod tests {
             "b".to_string(),
             None,
             ReleaseBehavior::Stop,
-            2,
             CancelHandle::new(),
             Arc::new(AtomicU64::new(0)),
             finished2.clone(),
         );
-        let voice3 = make_voice("c", None, 3);
+        let voice3 = make_voice("c", None);
 
         manager.add_voice(voice1, RetriggerBehavior::Polyphonic);
         manager.add_voice(voice2, RetriggerBehavior::Polyphonic);
@@ -579,7 +568,7 @@ mod tests {
         finished2.store(true, Ordering::Relaxed);
 
         // Adding a new voice triggers sweep
-        let voice4 = make_voice("d", None, 4);
+        let voice4 = make_voice("d", None);
         manager.add_voice(voice4, RetriggerBehavior::Polyphonic);
         // Only voice3 and voice4 should remain
         assert_eq!(manager.active_count(), 2);
@@ -591,8 +580,8 @@ mod tests {
 
         // Two voices in the same group with different ReleaseBehaviors
         let voice1 =
-            make_voice_with_behavior("ride", Some("cymbal"), 1, ReleaseBehavior::PlayToCompletion);
-        let voice2 = make_voice_with_behavior("hi-hat", Some("cymbal"), 2, ReleaseBehavior::Stop);
+            make_voice_with_behavior("ride", Some("cymbal"), ReleaseBehavior::PlayToCompletion);
+        let voice2 = make_voice_with_behavior("hi-hat", Some("cymbal"), ReleaseBehavior::Stop);
         manager.add_voice(voice1, RetriggerBehavior::Polyphonic);
         manager.add_voice(voice2, RetriggerBehavior::Polyphonic);
 

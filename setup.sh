@@ -31,7 +31,7 @@ for arg in "$@"; do
     --help|-h)
       echo "Usage: $0 [--dev] [--yes]"
       echo ""
-      echo "  --dev   Install development tools (buf, cargo-tarpaulin, licensure, mdbook)"
+      echo "  --dev   Install development tools (cargo-tarpaulin, licensure, mdbook)"
       echo "  --yes   Skip confirmation prompts"
       exit 0
       ;;
@@ -150,19 +150,12 @@ install_dev_deps() {
   echo ""
   echo "Installing development tools..."
 
-  # Node.js (needed for frontend + buf)
+  # Node.js (needed for the frontend; buf and its plugin come with its npm
+  # dependencies)
   if ! command -v node &>/dev/null; then
-    echo "Node.js not found. Please install Node.js 22+ (https://nodejs.org or via your package manager)."
+    echo "Node.js not found. Please install Node.js $(cat "$(dirname "$0")/.nvmrc")+ (https://nodejs.org or via your package manager)."
   else
     echo "Node.js $(node --version) found."
-  fi
-
-  # buf (protobuf code generation for frontend)
-  if ! command -v buf &>/dev/null; then
-    confirm "Will install buf via npm (global)"
-    npm install -g @bufbuild/buf
-  else
-    echo "buf $(buf --version) found."
   fi
 
   # Cargo tools
@@ -212,14 +205,7 @@ check_rust() {
   # binaryen's wasm-opt -- all pinned, so a build never fetches a binary of
   # its own choosing.
   rustup target add wasm32-unknown-unknown
-  if ! command -v wasm-pack &>/dev/null; then
-    echo "Installing wasm-pack..."
-    cargo install wasm-pack --version 0.15.1
-  fi
-  if ! wasm-bindgen --version 2>/dev/null | grep -q " 0\.2\.122$"; then
-    echo "Installing wasm-bindgen-cli 0.2.130..."
-    cargo install wasm-bindgen-cli --version 0.2.130
-  fi
+  (cd "$(dirname "$0")" && scripts/install-wasm-tools.sh)
   if ! command -v wasm-opt &>/dev/null; then
     "$(dirname "$0")/scripts/install-binaryen.sh"
   fi

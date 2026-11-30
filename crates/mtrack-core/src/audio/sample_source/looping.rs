@@ -18,7 +18,6 @@ use super::traits::SampleSource;
 
 /// A sample source that loops its sample data indefinitely.
 /// Used for stress testing and continuous audio generation.
-#[allow(dead_code)]
 pub struct LoopingSampleSource {
     /// The samples stored in an Arc for efficient cloning.
     samples: Arc<Vec<f32>>,
@@ -36,7 +35,6 @@ impl LoopingSampleSource {
     /// Creates a new looping sample source from shared sample data.
     /// The source will loop indefinitely, wrapping back to the beginning
     /// when the end of the sample data is reached.
-    #[allow(dead_code)]
     pub fn from_shared(
         samples: Arc<Vec<f32>>,
         channel_count: u16,

@@ -55,9 +55,8 @@ jobs:
     - uses: dtolnay/rust-toolchain@stable
       with:
         targets: wasm32-unknown-unknown
-    - uses: taiki-e/install-action@v2
-      with:
-        tool: wasm-pack@0.15.1,wasm-bindgen@0.2.130
+    - name: Install wasm-pack and wasm-bindgen
+      run: ./scripts/install-wasm-tools.sh
     - name: Install wasm-opt
       run: ./scripts/install-binaryen.sh
     - uses: Swatinem/rust-cache@v2
@@ -65,7 +64,7 @@ jobs:
         shared-key: "cargo"
     - uses: actions/setup-node@v7
       with:
-        node-version: '22'
+        node-version-file: .nvmrc
     - uses: actions/cache@v6
       with:
         path: src/webui/svelte/node_modules
@@ -107,9 +106,8 @@ jobs:
       with:
         components: clippy
         targets: wasm32-unknown-unknown
-    - uses: taiki-e/install-action@v2
-      with:
-        tool: wasm-pack@0.15.1,wasm-bindgen@0.2.130
+    - name: Install wasm-pack and wasm-bindgen
+      run: ./scripts/install-wasm-tools.sh
     - name: Install wasm-opt
       run: ./scripts/install-binaryen.sh
     - uses: Swatinem/rust-cache@v2
@@ -117,7 +115,7 @@ jobs:
         shared-key: "cargo"
     - uses: actions/setup-node@v7
       with:
-        node-version: '22'
+        node-version-file: .nvmrc
     - uses: actions/cache@v6
       with:
         path: src/webui/svelte/node_modules
@@ -156,6 +154,59 @@ jobs:
     - name: Check mtrack-core links no hardware library
       run: scripts/check-core-deps.sh
 
+  # What the other jobs, all Linux with every feature on, never compile: the
+  # build without Bluetooth (a supported build, `--no-default-features`, whose
+  # own tests only it runs) and the fuzz targets, which build on stable.
+  other-builds:
+    name: Build without Bluetooth, and the fuzz targets
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v7
+    - name: Install system dependencies
+      # D-Bus for the fuzz targets, which build the player with its defaults
+      # (Bluetooth among them).
+      run: sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev libdbus-1-dev pkg-config libssl-dev protobuf-compiler
+    - uses: dtolnay/rust-toolchain@stable
+    - uses: Swatinem/rust-cache@v2
+      with:
+        shared-key: "cargo-other-builds"
+        workspaces: |
+          .
+          fuzz
+    - name: Test the controllers without Bluetooth
+      run: "cargo test --locked --no-default-features --lib controller::"
+    - name: Check the fuzz targets
+      run: cargo check --locked --manifest-path fuzz/Cargo.toml --bins
+
+  # The platforms the release builds for besides this one: macOS, and the
+  # ubuntu-22.04 the Linux binaries are built on for their glibc floor. Only
+  # the tag-triggered publish workflow built them, after the crates were
+  # published; a break in a platform's own code (a cfg(not(linux)) branch)
+  # surfaced there, too late to fix without a new version.
+  platforms:
+    name: Check on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+    - uses: actions/checkout@v7
+    - name: Install Linux system dependencies
+      if: runner.os == 'Linux'
+      run: sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev libdbus-1-dev pkg-config libssl-dev
+    - name: Install macOS system dependencies
+      if: runner.os == 'macOS'
+      run: brew install pkg-config
+    - name: Install protoc
+      run: ./scripts/install-protoc.sh
+    - uses: dtolnay/rust-toolchain@stable
+    - uses: Swatinem/rust-cache@v2
+      with:
+        shared-key: "cargo-check-${{ matrix.os }}"
+    - name: Check the workspace
+      run: cargo check --locked --workspace --all-targets
+
   # Lints every shell script in the repo, the Debian maintainer scripts
   # included. Those run as root on a user's machine at install time, which is
   # the least forgiving place to leave a quoting mistake.
@@ -185,9 +236,8 @@ jobs:
     - uses: dtolnay/rust-toolchain@stable
       with:
         targets: wasm32-unknown-unknown
-    - uses: taiki-e/install-action@v2
-      with:
-        tool: wasm-pack@0.15.1,wasm-bindgen@0.2.130
+    - name: Install wasm-pack and wasm-bindgen
+      run: ./scripts/install-wasm-tools.sh
     - name: Install wasm-opt
       run: ./scripts/install-binaryen.sh
     - uses: Swatinem/rust-cache@v2
@@ -195,7 +245,7 @@ jobs:
         shared-key: "cargo-tarpaulin"
     - uses: actions/setup-node@v7
       with:
-        node-version: '22'
+        node-version-file: .nvmrc
     - uses: actions/cache@v6
       with:
         path: src/webui/svelte/node_modules
@@ -233,9 +283,8 @@ jobs:
     - uses: dtolnay/rust-toolchain@stable
       with:
         targets: wasm32-unknown-unknown
-    - uses: taiki-e/install-action@v2
-      with:
-        tool: wasm-pack@0.15.1,wasm-bindgen@0.2.130
+    - name: Install wasm-pack and wasm-bindgen
+      run: ./scripts/install-wasm-tools.sh
     - name: Install wasm-opt
       run: ./scripts/install-binaryen.sh
     - uses: Swatinem/rust-cache@v2
@@ -243,7 +292,7 @@ jobs:
         shared-key: "cargo"
     - uses: actions/setup-node@v7
       with:
-        node-version: '22'
+        node-version-file: .nvmrc
     - name: Cache node modules
       uses: actions/cache@v6
       with:
@@ -266,7 +315,7 @@ jobs:
     - uses: actions/checkout@v7
     - uses: actions/setup-node@v7
       with:
-        node-version: '22'
+        node-version-file: .nvmrc
     - uses: actions/cache@v6
       with:
         path: src/webui/svelte/node_modules
@@ -275,9 +324,8 @@ jobs:
     - uses: dtolnay/rust-toolchain@stable
       with:
         targets: wasm32-unknown-unknown
-    - uses: taiki-e/install-action@v2
-      with:
-        tool: wasm-pack@0.15.1,wasm-bindgen@0.2.130
+    - name: Install wasm-pack and wasm-bindgen
+      run: ./scripts/install-wasm-tools.sh
     - name: Install wasm-opt
       run: ./scripts/install-binaryen.sh
     - name: Install and generate
@@ -308,7 +356,7 @@ jobs:
     - uses: actions/checkout@v7
     - uses: actions/setup-node@v7
       with:
-        node-version: '22'
+        node-version-file: .nvmrc
     - uses: actions/cache@v6
       with:
         path: src/webui/svelte/node_modules
@@ -317,9 +365,8 @@ jobs:
     - uses: dtolnay/rust-toolchain@stable
       with:
         targets: wasm32-unknown-unknown
-    - uses: taiki-e/install-action@v2
-      with:
-        tool: wasm-pack@0.15.1,wasm-bindgen@0.2.130
+    - name: Install wasm-pack and wasm-bindgen
+      run: ./scripts/install-wasm-tools.sh
     - name: Install wasm-opt
       run: ./scripts/install-binaryen.sh
     - name: Install and generate
@@ -349,7 +396,7 @@ jobs:
     - uses: actions/checkout@v7
     - uses: actions/setup-node@v7
       with:
-        node-version: '22'
+        node-version-file: .nvmrc
     - uses: actions/cache@v6
       with:
         path: src/webui/svelte/node_modules
@@ -358,9 +405,8 @@ jobs:
     - uses: dtolnay/rust-toolchain@stable
       with:
         targets: wasm32-unknown-unknown
-    - uses: taiki-e/install-action@v2
-      with:
-        tool: wasm-pack@0.15.1,wasm-bindgen@0.2.130
+    - name: Install wasm-pack and wasm-bindgen
+      run: ./scripts/install-wasm-tools.sh
     - name: Install wasm-opt
       run: ./scripts/install-binaryen.sh
     - name: Install, generate and build the UI

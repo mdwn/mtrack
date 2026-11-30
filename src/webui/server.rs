@@ -126,13 +126,11 @@ pub struct WebUiHandle {
     _shutdown_tx: tokio::sync::oneshot::Sender<()>,
     server_handle: tokio::task::JoinHandle<()>,
     /// The local address the server is bound to.
-    #[allow(dead_code)]
     local_addr: std::net::SocketAddr,
 }
 
 impl WebUiHandle {
     /// Returns the local address the server is listening on.
-    #[allow(dead_code)]
     pub fn local_addr(&self) -> std::net::SocketAddr {
         self.local_addr
     }

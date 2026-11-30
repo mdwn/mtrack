@@ -159,7 +159,7 @@ impl ConfigStore {
     }
 
     /// Returns a snapshot of the current config with its checksum.
-    #[allow(dead_code)]
+    #[cfg(test)]
     pub async fn read(&self) -> Result<ConfigSnapshot, ConfigError> {
         let guard = self.inner.read().await;
         let yaml =
@@ -238,7 +238,6 @@ impl ConfigStore {
     }
 
     /// Subscribes to change notifications.
-    #[allow(dead_code)]
     pub fn subscribe(&self) -> broadcast::Receiver<()> {
         self.change_tx.subscribe()
     }

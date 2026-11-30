@@ -29,9 +29,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Ubuntu 24.04 ships Node.js 18, which is too old for Vite 8 (requires
-# Node 20.19+/22.12+). Install Node.js 22.x from NodeSource; this package
-# bundles npm.
-RUN curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
+# Node 20.19+/22.12+). Install the Node.js .nvmrc names from NodeSource; this
+# package bundles npm.
+COPY .nvmrc /tmp/.nvmrc
+RUN curl -fsSL "https://deb.nodesource.com/setup_$(cat /tmp/.nvmrc).x" | bash - \
     && apt-get install -y --no-install-recommends nodejs \
     && rm -rf /var/lib/apt/lists/*
 
@@ -41,9 +42,11 @@ ENV PATH="/root/.cargo/bin:${PATH}"
 # The web UI compiles the player's rules to WebAssembly (make gen-wasm), with
 # the same pinned tools as CI and setup.sh: wasm-pack, the wasm-bindgen CLI at
 # the rules crate's pinned version, and binaryen's wasm-opt.
-RUN rustup target add wasm32-unknown-unknown \
-    && cargo install --locked wasm-pack --version 0.15.1 \
-    && cargo install --locked wasm-bindgen-cli --version 0.2.130
+RUN rustup target add wasm32-unknown-unknown
+# The installer reads the wasm-bindgen pin from the rules crate's manifest.
+COPY scripts/install-wasm-tools.sh /tmp/wasm-tools/scripts/
+COPY crates/mtrack-rules-wasm/Cargo.toml /tmp/wasm-tools/crates/mtrack-rules-wasm/
+RUN cd /tmp/wasm-tools && scripts/install-wasm-tools.sh && rm -rf /tmp/wasm-tools
 COPY scripts/install-binaryen.sh /tmp/install-binaryen.sh
 RUN /tmp/install-binaryen.sh && rm /tmp/install-binaryen.sh
 

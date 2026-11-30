@@ -1464,14 +1464,6 @@ impl Player {
         }
     }
 
-    /// Well-known track name for the section loop confirmation tone.
-    /// Users route this in their audio track mappings, e.g.:
-    /// ```yaml
-    /// track_mappings:
-    ///   mtrack:looping: [9]
-    /// ```
-    pub const LOOP_CONFIRMATION_TRACK: &'static str = "mtrack:looping";
-
     /// Plays a notification sound through the mixer via the notification engine.
     pub(super) fn play_notification(&self, event: crate::notification::NotificationEvent) {
         let hw = self.hardware.read();

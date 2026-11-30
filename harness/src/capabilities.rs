@@ -19,7 +19,6 @@
 //! unavailable is recorded as a [`Skip`] and printed in the end-of-run report
 //! rather than silently passing.
 
-use std::collections::BTreeMap;
 use std::net::{SocketAddr, TcpStream};
 use std::sync::OnceLock;
 use std::time::Duration;
@@ -245,73 +244,6 @@ impl Capabilities {
     /// Skips discovered during the probe itself.
     pub fn probe_skips(&self) -> &[Skip] {
         &self.skips
-    }
-
-    /// Whether the chosen output device has enough channels to prove that
-    /// distinct tracks land on distinct physical outputs.
-    pub fn has_multichannel_output(&self) -> bool {
-        self.audio_out.as_ref().is_some_and(|d| d.max_channels >= 4)
-    }
-
-    /// Whether both MIDI directions are available, which is what byte-exact
-    /// assertions (beat clock, note timing) require.
-    pub fn has_midi_loopback(&self) -> bool {
-        self.midi_out.is_some() && self.midi_in.is_some()
-    }
-
-    /// Prints what the suite is about to exercise. Called once at startup so a
-    /// human watching the run knows the coverage before it begins.
-    pub fn print_banner(&self) {
-        println!("\n=== mtrack hardware e2e: detected hardware ===");
-
-        match &self.audio_out {
-            Some(d) => println!(
-                "  audio out : {} ({} ch, {}) {}",
-                d.name,
-                d.max_channels,
-                d.host,
-                if self.has_multichannel_output() {
-                    "[multichannel routing checks ON]"
-                } else {
-                    "[<4 ch: routing checks limited]"
-                }
-            ),
-            None => println!("  audio out : NONE"),
-        }
-        match &self.audio_in {
-            Some(d) => println!(
-                "  audio in  : {} ({} ch, {}) [loopback capture available]",
-                d.name, d.max_channels, d.host
-            ),
-            None => println!("  audio in  : NONE [no loopback capture]"),
-        }
-        match (&self.midi_out, &self.midi_in) {
-            (Some(o), Some(i)) => {
-                println!("  midi out  : {}", o.name);
-                println!("  midi in   : {} [byte-level MIDI checks ON]", i.name);
-            }
-            (Some(o), None) => println!("  midi out  : {} [send only, no verification]", o.name),
-            (None, _) => println!("  midi      : NONE"),
-        }
-        match (self.ola_port, self.ola_http) {
-            (Some(p), Some(h)) => {
-                println!(
-                    "  dmx       : olad on port {p}, read back via web server on {h} [DMX output checks ON]"
-                )
-            }
-            (Some(p), None) => {
-                println!("  dmx       : olad on port {p} [frames sent, not read back]")
-            }
-            (None, _) => println!("  dmx       : no olad [null client only]"),
-        }
-
-        if !self.skips.is_empty() {
-            println!("\n  Cannot exercise:");
-            for skip in &self.skips {
-                println!("    - {}: {}", skip.area, skip.reason);
-            }
-        }
-        println!("=============================================\n");
     }
 }
 
@@ -606,14 +538,4 @@ fn probe_ola_http(skips: &mut Vec<Skip>) -> Option<u16> {
             None
         }
     }
-}
-
-/// Groups devices by host for readable diagnostics.
-#[allow(dead_code)]
-pub fn by_host(devices: &[AudioOutput]) -> BTreeMap<String, Vec<&AudioOutput>> {
-    let mut map: BTreeMap<String, Vec<&AudioOutput>> = BTreeMap::new();
-    for d in devices {
-        map.entry(d.host.clone()).or_default().push(d);
-    }
-    map
 }

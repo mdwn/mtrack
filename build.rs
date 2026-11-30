@@ -78,9 +78,29 @@ fn main() -> Result<(), Box<dyn Error>> {
     println!("cargo:rerun-if-changed=src/proto/player/v1/player.proto");
     println!("cargo:rerun-if-changed=src/proto/ble/v1/ble.proto");
 
-    // Re-run when git HEAD changes.
-    println!("cargo:rerun-if-changed=.git/HEAD");
-    println!("cargo:rerun-if-changed=.git/refs");
+    // Re-run when the commit changes: HEAD (which branch) and the refs (where
+    // it points), wherever git keeps them; a worktree's HEAD is its own, its
+    // refs the main repository's. Only paths that exist: cargo reruns a build
+    // script on every build for one that does not, and this one stamps the
+    // time, so the player was rebuilt every time outside a plain checkout (a
+    // worktree, a source tarball, a crates.io build).
+    let git = |args: &[&str]| {
+        Command::new("git")
+            .args(args)
+            .output()
+            .ok()
+            .filter(|o| o.status.success())
+            .map(|o| PathBuf::from(String::from_utf8_lossy(&o.stdout).trim()))
+    };
+    let common = git(&["rev-parse", "--git-common-dir"]);
+    let watched = [
+        git(&["rev-parse", "--git-path", "HEAD"]),
+        common.as_ref().map(|dir| dir.join("refs")),
+        common.as_ref().map(|dir| dir.join("packed-refs")),
+    ];
+    for path in watched.into_iter().flatten().filter(|path| path.exists()) {
+        println!("cargo:rerun-if-changed={}", path.display());
+    }
 
     Ok(())
 }
