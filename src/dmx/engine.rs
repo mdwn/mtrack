@@ -998,36 +998,62 @@ impl Drop for Engine {
         // We still cancel the handle for any other consumers.
         self.cancel_handle.cancel();
 
-        // Join the effects loop thread (it will exit since the weak ref can no longer upgrade)
-        if let Some(handle) = self.effects_loop_handle.lock().take()
-            && handle.join().is_err()
-        {
-            error!("Error joining effects loop handle");
+        // Join the effects loop thread (it will exit since the weak ref can
+        // no longer upgrade). It may be the thread dropping the engine: one
+        // frame holds the upgraded Arc, and a reload can drop the old
+        // engine's last other reference meanwhile.
+        if let Some(handle) = self.effects_loop_handle.lock().take() {
+            join_unless_current(handle, "effects loop");
         }
 
-        self.join_handles.drain(..).for_each(|join_handle| {
-            if join_handle.join().is_err() {
-                error!("Error joining handle");
-            }
-        });
+        self.join_handles
+            .drain(..)
+            .for_each(|join_handle| join_unless_current(join_handle, "engine"));
 
         self.universes.drain();
 
-        if self
-            .client_handle
-            .take()
-            .expect("Expected client handle")
-            .join()
-            .is_err()
-        {
-            error!("Error joining handle");
-        }
+        join_unless_current(
+            self.client_handle.take().expect("Expected client handle"),
+            "OLA client",
+        );
+    }
+}
+
+/// Joins a thread of the engine's, unless it is the thread running this:
+/// a thread joining itself panics (the OS refuses it as a deadlock). That
+/// thread is on its way out once the engine is gone, so it is left to end.
+fn join_unless_current(handle: JoinHandle<()>, what: &str) {
+    if handle.thread().id() == thread::current().id() {
+        return;
+    }
+    if handle.join().is_err() {
+        error!(thread = what, "Error joining handle");
     }
 }
 
 #[cfg(test)]
 mod test {
     use std::{collections::HashSet, error::Error, sync::Arc, time::Duration};
+
+    #[test]
+    fn a_thread_dropping_the_engine_does_not_join_itself() {
+        // A thread handed its own handle, as the effects loop is when its
+        // frame holds the engine's last reference and drops it.
+        let (give, take) = std::sync::mpsc::channel::<std::thread::JoinHandle<()>>();
+        let (report, outcome) = std::sync::mpsc::channel::<bool>();
+        let own = std::thread::spawn(move || {
+            let handle = take.recv().unwrap();
+            let joined = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                super::join_unless_current(handle, "itself")
+            }));
+            report.send(joined.is_ok()).unwrap();
+        });
+        give.send(own).unwrap();
+        assert!(
+            outcome.recv().unwrap(),
+            "joining its own handle panicked the thread"
+        );
+    }
 
     use midly::num::u7;
 
