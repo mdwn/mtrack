@@ -15,6 +15,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { LightingService } from "../../src/gen/player/v1/player_pb";
 import {
+  fixtureTypeGdtfReply,
   fixtureTypeListReply,
   savedVenueRequest,
   typeEntry,
@@ -126,6 +127,65 @@ test("Add Fixture three times continues the patch from the last row", async ({
   // Changing an earlier row renumbers nothing.
   await rows(page).nth(0).locator("#fix-channel-0").fill("100");
   expect(await patchOf(page, 2)).toMatchObject({ address: 8 });
+});
+
+test("rows added before a GDTF's modes are read are placed by them", async ({
+  page,
+}) => {
+  const rpc = await mockRpc(page);
+  rpc.unary(
+    LightingService.method.listFixtureTypes,
+    fixtureTypeListReply({
+      fixture_types: {
+        brick: typeEntry("brick", {
+          extension: "fixture",
+          referential: true,
+          footprint: null,
+          gdtf: null,
+        }),
+      },
+      errors: [],
+    }),
+  );
+  rpc.unary(
+    LightingService.method.getFixtureTypeGdtfDetails,
+    fixtureTypeGdtfReply({
+      archive: "library/brick.gdtf",
+      rig: null,
+      thumbnail: null,
+      beam: null,
+      about: null,
+      venues: [],
+      inspection: {
+        modes: [
+          { name: "Broken", footprint: 1, refused: "no" },
+          { name: "RGB", footprint: 3, capabilities: ["color"], wants: [] },
+        ],
+      },
+    }),
+  );
+  // The archive's modes come only once three rows have been asked for, as
+  // from a Pi slow to read it: placed before then, the rows sat one
+  // address apart, 1, 2 and 3.
+  let release!: () => void;
+  const read = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/GetFixtureTypeGdtfDetails", async (route) => {
+    await read;
+    await route.fallback();
+  });
+  await page.goto("/#/lighting/venues");
+  await page.getByRole("button", { name: "New Venue" }).click();
+  await page.locator("#venue-name").fill("test");
+  await addFixture(page);
+  await addFixture(page);
+  await addFixture(page);
+  release();
+  // Each in the first mode mtrack drives (3 addresses), after the last.
+  await expect(rows(page)).toHaveCount(3);
+  for (const [i, address] of [1, 4, 7].entries())
+    await expect(rows(page).nth(i).locator(`#fix-channel-${i}`)).toHaveValue(
+      String(address),
+    );
 });
 
 test("a blanked name blocks the save, marks the row and PUTs nothing", async ({

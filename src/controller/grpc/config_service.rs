@@ -1010,16 +1010,11 @@ mod tests {
     async fn a_save_while_a_song_is_paused_is_saved_and_applied_once_stopped() -> Fallible {
         let served = served_with_audio(None).await?;
         let device = served.player.audio_device().expect("device").to_mock()?;
-        // Held paused, which counts as playing: the test song is short, and a
-        // slow runner reached the save after it had ended. A pause landing
-        // after the end finds nothing; start again.
-        loop {
-            served.player.play().await?;
-            eventually(|| device.is_playing(), "Song never started playing");
-            if served.player.pause().await?.is_some() {
-                break;
-            }
-        }
+        // Held paused, which counts as playing.
+        crate::testutil::player::to_a_long_song(&served.player).await?;
+        served.player.play().await?;
+        eventually(|| device.is_playing(), "Song never started playing");
+        assert!(served.player.pause().await?.is_some(), "paused");
 
         let saved = served.update_samples("{}", served.checksum().await).await?;
         assert!(!saved.applied, "{saved:?}");

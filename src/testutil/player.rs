@@ -325,3 +325,20 @@ impl MemoryPlayer {
         Arc::new(Player::new_with_devices(devices, playlists, self.playlist, None).unwrap())
     }
 }
+
+/// Makes the assets' Song 5 current on `player`, for a test that acts
+/// while a song plays. A playlist of the assets starts on Song 1 and Song
+/// 3, half a second each: on a loaded machine (CI under coverage) one ends
+/// before the test's next call, which then finds nothing playing. Song 5
+/// is 20 seconds.
+pub async fn to_a_long_song(player: &Player) -> Result<(), Box<dyn Error>> {
+    const LONG: &str = "Song 5";
+    let position = player
+        .get_playlist()
+        .songs()
+        .iter()
+        .position(|song| song == LONG)
+        .ok_or("the playlist has no Song 5")?;
+    player.navigate_to_song(position, Some(LONG)).await?;
+    Ok(())
+}

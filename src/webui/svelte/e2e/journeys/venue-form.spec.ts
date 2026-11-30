@@ -96,6 +96,7 @@ test.describe("A mode per fixture in the form", () => {
     for (let i = 0; i < 3; i++)
       await page.getByRole("button", { name: "Add Fixture" }).click();
     const mode = (i: number) => rows(page).nth(i).getByTestId("venue-row-mode");
+    await expect(rows(page)).toHaveCount(3);
     await expect(mode(1)).toBeVisible();
     await mode(1).selectOption("Mover 16bit");
     // Row 3 was added before row 2 changed mode: nothing is renumbered.

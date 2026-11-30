@@ -1622,6 +1622,20 @@ mod test {
         Ok((player, client, device))
     }
 
+    /// Plays a song long enough to act on while it plays
+    /// ([`to_a_long_song`](crate::testutil::player::to_a_long_song)).
+    async fn play_a_long_song(
+        player: &Player,
+        client: &mut PlayerServiceClient<Channel>,
+        device: &crate::audio::mock::Device,
+    ) -> Result<(), Box<dyn Error>> {
+        crate::testutil::player::to_a_long_song(player).await?;
+        let played = client.play(PlayRequest {}).await?.into_inner().song;
+        assert_eq!(played.map(|song| song.name), Some("Song 5".to_string()));
+        eventually(|| device.is_playing(), "Song never started playing");
+        Ok(())
+    }
+
     /// Serves `player` over gRPC on a port the OS picks; a client for it.
     async fn serve_grpc(
         player: Arc<Player>,
@@ -1801,12 +1815,10 @@ mod test {
 
     #[tokio::test(flavor = "multi_thread")]
     async fn test_grpc_play_already_playing() -> Result<(), Box<dyn Error>> {
-        let (_player, mut client, device) = setup_grpc().await?;
+        let (player, mut client, device) = setup_grpc().await?;
 
         // First play should succeed.
-        let resp = client.play(PlayRequest {}).await?;
-        assert!(resp.into_inner().song.is_some());
-        eventually(|| device.is_playing(), "Song never started playing");
+        play_a_long_song(&player, &mut client, &device).await?;
 
         // Second play while already playing should fail, naming why by key.
         let status = client.play(PlayRequest {}).await.unwrap_err();
@@ -2039,8 +2051,7 @@ mod test {
     async fn test_grpc_navigate_to_song_while_playing() -> Result<(), Box<dyn Error>> {
         let (player, mut client, device) = setup_grpc().await?;
 
-        client.play(PlayRequest {}).await?;
-        eventually(|| device.is_playing(), "Song never started playing");
+        play_a_long_song(&player, &mut client, &device).await?;
 
         let current = player.get_playlist().current().unwrap().name().to_string();
         let other = player.get_playlist().songs()[1].clone();
@@ -2060,11 +2071,8 @@ mod test {
     async fn test_grpc_previous_while_playing() -> Result<(), Box<dyn Error>> {
         let (player, mut client, device) = setup_grpc().await?;
 
-        // Move to Song 3 first so previous has somewhere to go.
-        client.next(NextRequest {}).await?;
-
-        client.play(PlayRequest {}).await?;
-        eventually(|| device.is_playing(), "Song never started playing");
+        // Song 5 is the third: previous has somewhere to go.
+        play_a_long_song(&player, &mut client, &device).await?;
 
         let current = player.get_playlist().current().unwrap().name().to_string();
         let result = client.previous(PreviousRequest {}).await?.into_inner();
@@ -2108,10 +2116,9 @@ mod test {
 
     #[tokio::test(flavor = "multi_thread")]
     async fn test_grpc_status_while_playing() -> Result<(), Box<dyn Error>> {
-        let (_player, mut client, device) = setup_grpc().await?;
+        let (player, mut client, device) = setup_grpc().await?;
 
-        client.play(PlayRequest {}).await?;
-        eventually(|| device.is_playing(), "Song never started playing");
+        play_a_long_song(&player, &mut client, &device).await?;
 
         // play_start_time is set asynchronously after clock.start(), so
         // elapsed may briefly be None even though playing is true. Poll.
@@ -2188,8 +2195,7 @@ mod test {
         assert_eq!(player.get_playlist().name(), "all_songs");
         player.set_locked(false);
 
-        client.play(PlayRequest {}).await?;
-        eventually(|| device.is_playing(), "Song never started playing");
+        play_a_long_song(&player, &mut client, &device).await?;
         let err = client
             .switch_to_playlist(SwitchToPlaylistRequest {
                 playlist_name: "playlist".to_string(),
@@ -2714,11 +2720,10 @@ mod test {
 
     #[tokio::test(flavor = "multi_thread")]
     async fn test_grpc_loop_section_not_found() -> Result<(), Box<dyn Error>> {
-        let (_player, mut client, device) = setup_grpc().await?;
+        let (player, mut client, device) = setup_grpc().await?;
 
         // Start playing first.
-        client.play(PlayRequest {}).await?;
-        eventually(|| device.is_playing(), "Song never started playing");
+        play_a_long_song(&player, &mut client, &device).await?;
 
         // Test songs have no sections, so any name should fail.
         let result = client
@@ -3201,8 +3206,7 @@ mod test {
         // Reads and playback controls stay open.
         client.get_config(GetConfigRequest {}).await?;
         client.status(StatusRequest {}).await?;
-        client.play(PlayRequest {}).await?;
-        eventually(|| device.is_playing(), "Song never started playing");
+        play_a_long_song(&player, &mut client, &device).await?;
         client.stop(StopRequest {}).await?;
         eventually(|| !device.is_playing(), "Song never stopped playing");
         client.next(NextRequest {}).await?;
