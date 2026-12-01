@@ -12,8 +12,7 @@
 // this program. If not, see <https://www.gnu.org/licenses/>.
 //
 
-//! `ConfigService`'s song calls, called as the service: the behaviour of the
-//! REST routes they replaced, each held by a test here.
+//! `ConfigService`'s song calls, called as the service.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -397,8 +396,8 @@ async fn create_refuses_a_name_another_song_holds() {
     assert!(!p.songs().join("Dup").exists());
 }
 
-/// #578: the song directory was made by any safe name, the new-name rules
-/// unchecked, and the song loader then skipped a hidden one.
+/// A song directory is made only by a name new songs may have: the song loader
+/// skips a hidden one.
 #[tokio::test]
 async fn create_refuses_a_song_dir_name_new_songs_may_not_have() {
     for (name, first) in [
@@ -604,7 +603,7 @@ async fn a_songs_palette_round_trips_through_the_save() {
     );
 }
 
-/// #689: a save that renames a song onto a name another song holds is
+/// A save that renames a song onto a name another song holds is
 /// refused (naming it), the file left as it is; one that keeps the name, or
 /// renames onto a free one, is saved.
 #[tokio::test]
@@ -642,7 +641,7 @@ async fn a_rename_onto_another_songs_name_is_refused() {
     }
 }
 
-/// #680: a folder named as the song whose `song.yaml` declares another song
+/// A folder named as the song whose `song.yaml` declares another song
 /// is that song's: saving or deleting the folder's name is refused, naming
 /// the song, and the file is left as it is.
 #[tokio::test]
@@ -1019,7 +1018,7 @@ async fn import_copies_a_project_file_into_a_new_song() {
     assert!(p.state.player.songs().get("TestSong").is_ok());
 }
 
-/// A new song's name is the folder's unless a song has it already (#674).
+/// A new song's name is the folder's unless a song has it already.
 #[tokio::test]
 async fn import_into_a_name_another_song_holds_names_the_new_song_past_it() {
     let p = project();
@@ -1357,7 +1356,7 @@ async fn create_in_directory_takes_a_name() {
     assert!(config.contains("Custom Name"), "{config}");
 }
 
-/// #674: a name given that a song has already, loaded or configured under
+/// A name given that a song has already, loaded or configured under
 /// the songs root, is refused naming it, and nothing is written.
 #[tokio::test]
 async fn create_in_directory_refuses_a_name_taken() {
@@ -1385,7 +1384,7 @@ async fn create_in_directory_refuses_a_name_taken() {
     );
 }
 
-/// #674: with no name given, the folder's, by the bulk import's rule: past a
+/// With no name given, the folder's, by the bulk import's rule: past a
 /// name taken, the first free suffix.
 #[tokio::test]
 async fn create_in_directory_with_no_name_is_named_past_the_names_taken() {
@@ -1425,7 +1424,7 @@ async fn create_in_directory_refuses_a_folder_that_has_a_config() {
 }
 
 /// Beside a `song.yaml` of another kind the folder is refused and the file
-/// left (`songs::song_config_to_write`); it was written over on main.
+/// left (`songs::song_config_to_write`), not written over.
 #[tokio::test]
 async fn create_in_directory_keeps_a_song_yaml_of_another_kind() {
     let p = project();

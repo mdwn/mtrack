@@ -12,7 +12,7 @@
 // this program. If not, see <https://www.gnu.org/licenses/>.
 //
 
-// Light/dark contrast regressions.
+// Light/dark contrast.
 //
 // The web UI ships two themes off one set of CSS custom properties, so a
 // colour written as a literal — or as `var(--token, #fallback)` where the
@@ -312,8 +312,8 @@ for (const theme of THEMES) {
       expect(live.text).toBeGreaterThanOrEqual(TEXT_MIN);
 
       // The highlight has to beat the un-highlighted state, not just clear
-      // the floor: amber-400 on a white card scored 1.83 against a 5.15
-      // grey sibling, which read as the live cue being *de*-emphasised.
+      // the floor: amber-400 on a white card would score 1.83 against a 5.15
+      // grey sibling, which reads as the live cue being *de*-emphasised.
       const idle = await probe(
         page,
         ".playback-card__hint-label:not(.playback-card__hint-label--live)",
@@ -394,8 +394,8 @@ for (const theme of THEMES) {
 
       const ghost = page.locator(".section-block.creating");
       await expect(ghost).toBeVisible();
-      // `toBeVisible` passed on white-on-white too — the ghost was in the
-      // DOM at full opacity and simply the same colour as the bar behind it.
+      // `toBeVisible` passes on white-on-white too: a ghost in the DOM at
+      // full opacity in the same colour as the bar behind it is invisible.
       const measured = await probe(page, ".section-block.creating");
       expect(measured.border).toBeGreaterThanOrEqual(MARK_MIN);
       expect(measured.fill).toBeGreaterThan(1);
@@ -407,10 +407,9 @@ for (const theme of THEMES) {
 
 test("every custom property referenced with a fallback is defined", () => {
   // `var(--token, #literal)` on a token that was never defined resolves to
-  // the literal in *both* themes, so the theme switch cannot reach it. That
-  // is how the amber, warning and error colours above came to be pinned to
-  // one theme, and nothing in the toolchain says a word about it: it is
-  // valid CSS that renders.
+  // the literal in *both* themes, so the theme switch cannot reach it, and
+  // nothing in the toolchain says a word about it: it is valid CSS that
+  // renders.
   //
   // This walks the source rather than the rendered page, because the page
   // only proves the tokens on screen at that moment; a component nobody
@@ -450,10 +449,10 @@ test("every custom property referenced with a fallback is defined", () => {
     }
   }
 
-  // Pre-existing offenders in the calibration wizard, which this change does
-  // not touch. `--bg-base` pins that panel to a dark navy in both themes and
-  // wants fixing on its own; listing them here keeps this test a guard
-  // against new ones rather than a permanently red check.
+  // Known offenders in the calibration wizard. `--bg-base` pins that panel
+  // to a dark navy in both themes and wants fixing on its own; listing them
+  // here keeps this test a guard against new ones rather than a permanently
+  // red check.
   const known = new Set(["--bg-base", "--danger"]);
 
   const undefinedTokens = [...referenced.entries()]

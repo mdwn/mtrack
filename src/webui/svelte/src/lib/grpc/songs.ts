@@ -84,8 +84,7 @@ function decodeBase64(value: string): string {
 }
 
 /** A song's config as the editor holds it: the file as written. A song that
- *  is loaded but has no config file now is its summary, as JSON, which is
- *  what the page has always shown for it. */
+ *  is loaded but has no config file now is its summary, as JSON. */
 export function mapSongConfig(r: GetSongConfigResponse): string {
   const s = r.summary;
   if (!s) return r.yaml;

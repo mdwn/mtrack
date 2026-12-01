@@ -60,16 +60,16 @@ struct Crossing {
     clock: PassClock,
     /// How long the crossfade lasts.
     overlap: Duration,
-    /// A loop break's fade cut short by a stop (#572).
+    /// A loop break's fade cut short by a stop.
     hurry: Option<Hurry>,
     /// A loop break's fade begun during a crossfade between passes: that
     /// crossfade's older pass, still crossing into this one's engine on this
-    /// one's time, as it was before the break (#560). It goes when its own
+    /// one's time, as it was before the break. It goes when its own
     /// crossfade does.
     inner: Option<Box<OutgoingPass>>,
     /// Channels the rig holds lit that no engine writes any more, from
     /// effects that ended: rendered where this pass's engine does not drive
-    /// them, so they fade out with it rather than staying on (#573).
+    /// them, so they fade out with it rather than staying on.
     floor: Vec<DmxCommand>,
 }
 
@@ -101,8 +101,8 @@ pub(crate) enum PassClock {
 /// as `older_engine` shows it, to `newer`'s just rendered, `frame`: the
 /// frame that goes out, channel by channel as a console crosses cues (see
 /// [`EffectEngine::crossfade_commands`]). What goes out is the blend, so
-/// that is what the rig shows too -- the web UI and `get_fixture_state`
-/// (#555) -- left on `newer`. The one blend every layer of light crosses
+/// that is what the rig shows too -- the web UI and `get_fixture_state` --
+/// left on `newer`. The one blend every layer of light crosses
 /// by: a loop pass into the next, the next into a break's fade, ambient
 /// over all of it.
 pub(super) fn cross(

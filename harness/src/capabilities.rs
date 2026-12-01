@@ -67,9 +67,9 @@ pub struct Capabilities {
     /// The MIDI device the suite will listen on. May be the same physical
     /// device as `midi_out` when it is bidirectional.
     pub midi_in: Option<MidiPort>,
-    /// Whether an OLA daemon answered on the DMX port.
+    /// The port an OLA daemon answered on, if one did.
     pub ola_port: Option<u16>,
-    /// Whether olad's web server answered, so DMX can be read back.
+    /// The port olad's web server answered on, so DMX can be read back.
     pub ola_http: Option<u16>,
 
     /// Every output device found, for diagnostics.
@@ -106,8 +106,8 @@ fn is_real_hardware(name: &str) -> bool {
 /// Naming a card matters more than channel count. A box with a real interface
 /// also exposes generic `default` and `pulse` nodes that report the same
 /// (fictional) 32 channels, so ranking on channels alone ties and picks
-/// whichever came last -- which on a production rig meant testing through
-/// PulseAudio instead of the console sitting right there.
+/// whichever came last, which can mean testing through PulseAudio instead of
+/// the console sitting right there.
 ///
 /// Tiers, highest first:
 ///   2. a raw hardware device for a named card
@@ -317,8 +317,9 @@ fn probe_midi(skips: &mut Vec<Skip>) -> Vec<MidiPort> {
     }
 }
 
-/// Picks the output device with the most channels, since channel count is what
-/// gates the routing checks. Honours `MTRACK_E2E_AUDIO_DEVICE`.
+/// Picks the output device [`device_rank`] ranks highest: a named card's raw
+/// hardware first, then the most channels, since channel count is what gates
+/// the routing checks. Honours `MTRACK_E2E_AUDIO_DEVICE`.
 fn select_audio_output(all: &[AudioOutput], skips: &mut Vec<Skip>) -> Option<AudioOutput> {
     if let Some(name) = env_override("MTRACK_E2E_AUDIO_DEVICE") {
         return match all.iter().find(|d| d.name == name) {

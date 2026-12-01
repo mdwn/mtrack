@@ -112,10 +112,11 @@ export function layoutMetadata(layout: StageLayout): StageMetadata {
 }
 
 /**
- * The stage's state for this frame, read against `layout` and nothing else; null for a frame of another layout, which is dropped: its
- * bytes and indexes are in that layout's order. Throws on a frame that
- * names its layout and does not fit it (a wrong number of bytes, a fixture
- * index past the end), which the player never sends.
+ * The stage's state for this frame, read against `layout` and nothing else;
+ * null for a frame of another layout, which is dropped: its bytes and
+ * indexes are in that layout's order. Throws on a frame that names its
+ * layout and does not fit it (a wrong number of bytes, a fixture index past
+ * the end), which the player never sends.
  */
 export function frameState(
   layout: StageLayout,

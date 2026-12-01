@@ -92,8 +92,8 @@ impl Written {
 /// The state the MIDI DMX events a frame before the one at `until`
 /// dispatched leave each DMX channel in, replayed without their timing: a
 /// playback starting part way through a song skips them, and since nothing
-/// holds a channel no frame writes (#581), a look a MIDI show set once and
-/// held stayed dark after a seek (#583). Notes and CCs land with their
+/// holds a channel no frame writes, a look a MIDI show set once and held
+/// would stay dark after a seek. Notes and CCs land with their
 /// values, a dim at the level it has reached and still on its way if it
 /// has not finished; what is due in the frame at `until` itself is left to
 /// that frame to dispatch (see [`midi_dmx_cursor`]), as the live run's did.
@@ -102,8 +102,8 @@ impl Written {
 /// before `until` left it: each frame ticks the store, then dispatches, so
 /// the first frame's tick takes it on to the level the live run's frame at
 /// `until` sent, and a dim keeps the live run's steps from there.
-/// Restored at that frame's level, as before, the tick took every dim a
-/// step past the live run's. One straight on a universe is dimmed by the
+/// Restored at that frame's level, the tick would take every dim a step
+/// past the live run's. One straight on a universe is dimmed by the
 /// universe's own thread on its own clock, which the frame does not tick:
 /// it is put at the level of the frame at `until`.
 ///
@@ -210,7 +210,7 @@ impl Engine {
     /// playback started, for a section loop back to before the first
     /// dimming change. Run under the engine's lock, once a start has cleared
     /// the store: no frame renders the store empty in between (a black flash
-    /// at every seek, #581), and the live loop dispatches nothing ahead of
+    /// at every seek), and the live loop dispatches nothing ahead of
     /// the clear for it to wipe.
     pub(super) fn seek_midi_dmx_playbacks(&self, from: Duration) {
         self.move_midi_dmx_playbacks(from, true);
@@ -309,7 +309,6 @@ impl Engine {
         }
     }
 
-    /// Returns true if all MIDI DMX playbacks have finished.
     pub(super) fn midi_dmx_playbacks_finished(&self) -> bool {
         let playbacks = self.midi_dmx_playbacks.lock();
         playbacks.iter().all(|p| p.cursor >= p.precomputed.len())

@@ -112,7 +112,7 @@ function channels(ch: Record<string, number>) {
 }
 
 /** Serves the venue file, remembering each save so a second operation reads
- *  the first. Every PUT is collected. */
+ *  the first. Every save is collected. */
 async function routeVenue(page: Page, name: string, initial: VenueBody) {
   let current = structuredClone(initial);
   const puts: VenueBody[] = [];

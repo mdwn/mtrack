@@ -78,10 +78,8 @@ if (typeof window !== "undefined" && window.matchMedia) {
 }
 
 /**
- * Cycle: system → light → dark → system. Used by the topnav toggle so
- * three clicks bring the user back to default. We expose this as a
- * helper so the keyboard shortcut and the UI both go through the same
- * code path.
+ * Cycle: system → light → dark → system, as the topnav toggle steps it, so
+ * three clicks bring the user back to default.
  */
 export function cycleTheme() {
   const current = get(themeChoice);

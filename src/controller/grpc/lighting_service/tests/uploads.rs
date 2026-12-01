@@ -14,9 +14,8 @@
 
 //! The GDTF and MVR import and export calls (`ImportGdtf`, `InspectMvr`,
 //! `ImportMvr`, `ExportMvr`), called as the service, with the bytes sent as
-//! the web server stages them: each held by a test that was the REST route's
-//! (the GDTF import, the MVR inspector and import, the MVR export download).
-//! The answers are read back as the JSON the routes sent ([`super::json`]).
+//! the web server stages them. The answers are read back as the web UI's
+//! wire JSON ([`super::json`]).
 
 use serde_json::{Value, json};
 use tonic::{Code, Request, Status};
@@ -264,7 +263,7 @@ async fn a_gdtf_is_imported_through_the_shared_importer() {
     );
 }
 
-/// #673: the import's name check and its pinned record go to the fixture
+/// The import's name check and its pinned record go to the fixture
 /// types directory this host's profile sets, as the CLI and MCP put them,
 /// not the default one the player does not read; and the other calls that
 /// default a directory read it there too.

@@ -12,13 +12,13 @@
 // this program. If not, see <https://www.gnu.org/licenses/>.
 //
 // The dashboard reads the player's gRPC stream `Watch` over gRPC-Web: one
-// stream per tab, which says what the websocket and the status poll once
-// did (playback, log lines, the waveform, reloads, and the build, hardware
-// and controllers). Each event is mapped here into the shapes the stores
-// hold (`Playback`, `LogLine`, `Waveform`, `ShowReload`, `Status`), so
-// nothing above this module knows the wire is protobuf. The mapping is the
-// mirror of the player's src/controller/grpc/watch.rs: a field the player
-// leaves absent is absent here (or `null`, where the shape says so).
+// stream per tab, carrying the playback, log lines, the waveform, reloads,
+// and the build, hardware and controllers. Each event is mapped here into
+// the shapes the stores hold (`Playback`, `LogLine`, `Waveform`,
+// `ShowReload`, `Status`), so nothing above this module knows the wire is
+// protobuf. The mapping is the mirror of the player's
+// src/controller/grpc/watch.rs: a field the player leaves absent is absent
+// here (or `null`, where the shape says so).
 
 import type { Duration } from "@bufbuild/protobuf/wkt";
 import {

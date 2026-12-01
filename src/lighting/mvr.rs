@@ -18,8 +18,9 @@
 //! `GeneralSceneDescription.xml` lists the patched fixtures — name, GDTF
 //! reference and mode, universe/address, 3D transform — with the referenced
 //! GDTF archives embedded beside it. This module reads the subset mtrack
-//! consumes (venue-exchange design §6); scenery, trusses, and everything
-//! else in the scene graph is passed over.
+//! consumes (venue-exchange design §6): the patched fixtures, the focus
+//! points and the scenery (scene objects, trusses, supports, screens); the
+//! rest of the scene graph is passed over.
 //!
 //! Coordinate facts, verified against the MVR specification: the scene is
 //! right-handed Z-up in **millimeters**, and the origin is wherever the
@@ -31,8 +32,7 @@
 //! the archive layer enforces hard caps and never extracts to disk, and the
 //! XML layer caps nesting depth with no DTD or entity expansion.
 //!
-//! Nothing in the player runtime calls this module yet: the import surface
-//! and the `.venue` syntax arrive together in the next phase slice.
+//! The importer and the scenery distiller (`super::distill`) call it.
 
 mod archive;
 mod scene;

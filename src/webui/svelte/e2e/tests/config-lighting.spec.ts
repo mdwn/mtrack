@@ -19,7 +19,6 @@ test.describe("Profile Editor - Lighting/DMX Section", () => {
     await page.goto("/#/config");
     await page.locator(".profile-row", { hasText: "test-host" }).click();
     await expect(page.getByRole("button", { name: "Back" })).toBeVisible();
-    // Click the Lighting tab, then enable the section
     await page.locator(".tab", { hasText: "Lighting" }).click();
     await expect(page.locator(".tab.active")).toContainText("Lighting");
     await page.getByRole("button", { name: "Enable Lighting" }).click();

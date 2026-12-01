@@ -116,7 +116,6 @@ pub async fn playback_poller(player: Arc<Player>, tx: broadcast::Sender<wire::So
     loop {
         interval.tick().await;
 
-        // Skip if no subscribers
         if tx.receiver_count() == 0 {
             continue;
         }
@@ -130,15 +129,15 @@ pub async fn playback_poller(player: Arc<Player>, tx: broadcast::Sender<wire::So
 /// What the player is doing now: what the playback poller sends, and what
 /// a new reader of the feeds is sent at once.
 pub async fn current_playback(player: &Player) -> wire::Playback {
-    // The player's one status, its DMX reads bounded: the ambient
-    // light was read here on a runtime worker, unbounded, and a wedged
-    // effects loop stalled the dashboard's every update with it.
+    // The player's one status, its DMX reads bounded: read unbounded on a
+    // runtime worker, a wedged effects loop would stall the dashboard's
+    // every update with it.
     let status = player.playback_status().await;
     let is_playing = status.playing;
     let playlist = status.playlist.clone();
 
     // The player's position is the song's: every loop jump, a section's
-    // or a looping song's pass, has put it back as it fell due, so a
+    // or a looping song's pass, puts it back as it falls due, so a
     // position in an armed section is already inside it.
     let elapsed_ms = status
         .elapsed
@@ -310,7 +309,7 @@ fn next_up(playlist: &crate::playlist::Playlist, is_playing: bool) -> Option<wir
     let Some(position) = playlist.next_entry() else {
         // A looping song playing at the end of the list: Next (or Previous
         // on the first entry) ends it over its entry's `fade_out`, which the
-        // dashboard offers and names (#579).
+        // dashboard offers and names.
         if is_playing && current.loop_playback() {
             return Some(wire::NextUp {
                 ends_loop: Some(true),
@@ -494,7 +493,6 @@ pub async fn waveform_poller(
         }
         last_song_name = song_name.clone();
 
-        // Check cache first
         let cached = cache.lock().get(&song_name).cloned();
         let track_peaks = if let Some(cached) = cached {
             cached
@@ -671,7 +669,6 @@ pub async fn waveform_prewarmer(player: Arc<Player>, cache: WaveformCache) {
     .await
     .unwrap_or_default();
 
-    // Insert all results into cache
     let mut cache_guard = cache.lock();
     for (name, peaks) in results {
         cache_guard.insert(name, peaks);
@@ -1043,8 +1040,8 @@ metronome: {}
 
     #[test]
     fn next_says_a_looping_song_at_the_end_ends_over_its_fade() {
-        // #579: "End of playlist" alone, though Next there ends the song
-        // over its fade out, and the dashboard turned Next off.
+        // Not "End of playlist" alone: Next there ends the song over its
+        // fade out, and the dashboard offers it.
         let mut map = std::collections::HashMap::new();
         map.insert(
             "Opener".to_string(),
@@ -1253,8 +1250,7 @@ metronome: {}
             .expect("timed out waiting for the first line")
             .expect("recv error");
 
-        // Don't push any new lines — next tick should skip (line 167)
-        // Wait for another tick — it should produce no message
+        // No new lines: the next tick sends nothing.
         let result = tokio::time::timeout(Duration::from_millis(800), rx.recv()).await;
         // Either timeout (no message sent) or lagged — both are fine
         if let Ok(Ok(msg)) = result {

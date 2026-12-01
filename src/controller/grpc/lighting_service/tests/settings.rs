@@ -13,8 +13,8 @@
 //
 
 //! A GDTF fixture's settings (`GetFixtureTypeSettings`,
-//! `SaveFixtureTypeSettings`), called as the service: the tests of the
-//! routes they replaced. A save is posted as the page posted it, a JSON
+//! `SaveFixtureTypeSettings`), called as the service. A save is posted as
+//! the page posts it, a JSON
 //! object of `name` (the name the type holds after), `write`, `movement`,
 //! `strobe_curve` and `venue_versions`, and its revision as `if_match`.
 
@@ -103,7 +103,7 @@ fn curve(name: &Value) -> i32 {
     }
 }
 
-/// The request a page makes for `name`, from the JSON it used to post.
+/// The request a page makes for `name`, from a JSON form of it.
 fn request(
     name: &str,
     body: &Value,
@@ -292,8 +292,7 @@ async fn a_rename_onto_another_type_is_refused() {
     let status = post(&p, "Brick", json!({"name": "Other", "write": false}), None)
         .await
         .unwrap_err();
-    // Every conflict is `ABORTED`, as every one was a `conflict` that
-    // reloaded the form.
+    // Every conflict is `ABORTED`: each one reloads the form.
     assert_eq!(status.code(), Code::Aborted, "{status:?}");
     assert_eq!(
         status.message(),

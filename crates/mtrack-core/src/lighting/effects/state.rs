@@ -37,7 +37,7 @@ pub struct ChannelState {
     pub blend_mode: BlendMode,
     /// How far a `Replace` moves from the value beneath toward `value`, 0.0
     /// to 1.0. A replace fading in or out is a crossfade with the layers
-    /// below it, not its own colour scaled toward black (#521). Always 1.0
+    /// below it, not its own colour scaled toward black. Always 1.0
     /// for every other blend mode, and once blended.
     pub mix: f64,
 }
@@ -261,7 +261,6 @@ impl FixtureState {
 
                 self.channels.insert(channel_name, blended_state);
             } else {
-                // Add new channel
                 self.channels.insert(channel_name, other_state.resolved());
             }
         }

@@ -44,7 +44,6 @@ use super::stream::{OutputDescription, OutputStreamFactory};
 
 /// Manages the continuous output stream and mixing of multiple audio sources.
 pub(super) struct OutputManager {
-    /// The core audio mixer
     pub(super) mixer: AudioMixer,
     /// Channel for receiving new audio sources to play.
     pub(super) source_tx: crossbeam_channel::Sender<PreparedSource>,
@@ -91,7 +90,6 @@ impl Drop for OutputManager {
 }
 
 impl OutputManager {
-    /// Creates a new output manager.
     pub(super) fn new(num_channels: u16, sample_rate: u32) -> Result<Self, Box<dyn Error>> {
         // Bounded channel with capacity for typical use cases:
         // - Songs with many tracks (8-16)
@@ -135,7 +133,7 @@ impl OutputManager {
     ///
     /// Returning `Ok(())` means a live stream exists. A first-build failure is
     /// reported to the caller rather than swallowed, so `get_device` returns `Err`
-    /// and the perpetual `retry_until_ready` loop in `player::hardware` covers it —
+    /// and the `retry_until_ready` loop in `player::hardware` covers it —
     /// that loop re-runs the whole device lookup, which is what a device that is not
     /// present yet actually needs.
     ///
@@ -160,7 +158,7 @@ impl OutputManager {
 
         // Carries the first build's outcome back to the caller. A channel rather than
         // a barrier, so "the thread got as far as returning to us" and "the thread has
-        // a live stream" can no longer be confused for each other.
+        // a live stream" cannot be confused for each other.
         let (first_result_tx, first_result_rx) = std::sync::mpsc::sync_channel::<Option<String>>(1);
 
         // Streams are timed on the spawning thread's wall clock: a test's,
@@ -185,18 +183,17 @@ impl OutputManager {
                 // A notify handle per stream, so no stream can report a fault
                 // against its own replacement.
                 //
-                // Sharing one handle meant an error latched by a dead stream was
-                // still set when the new one came up, and the keep-alive loop
-                // below tore the new one straight back down. cpal can raise the
-                // same fault twice — one USB unplug on the test rig produced two
-                // POLLERR callbacks 0.2ms apart — so the second outlived the
-                // rebuild it triggered and cost a further audio gap 39ms after
-                // recovery, counting one unplug as two recoveries. Clearing the
-                // flag before each build fixed that instance and not the class:
-                // `build_stream` can construct a stream, have `play()` fail, drop
-                // it, and rebuild on a re-resolved handle, and the discarded one
-                // still held the shared handle. A fresh handle has nobody to
-                // inherit from.
+                // With one handle shared, an error latched by a dead stream would
+                // still be set when the new one came up, and the keep-alive loop
+                // below would tear the new one straight back down. cpal can raise
+                // the same fault twice — one USB unplug can produce two POLLERR
+                // callbacks 0.2ms apart — so the second would outlive the rebuild
+                // it triggered, costing a further audio gap and counting one
+                // unplug as two recoveries. Clearing a shared flag before each
+                // build is not enough: `build_stream` can construct a stream,
+                // have `play()` fail, drop it, and rebuild on a re-resolved
+                // handle, the discarded one still holding the shared handle. A
+                // fresh handle has nobody to inherit from.
                 let stream_error_notify: CondvarNotify =
                     Arc::new((Mutex::new(false), Condvar::new()));
 
@@ -268,13 +265,11 @@ impl OutputManager {
                         // operator staring at broken audio has no other way to
                         // learn it.
                         //
-                        // Deliberately does not throttle the rebuild. Measured on
-                        // the rig: cpal reports POLLERR without ever calling
-                        // `prepare()`, so the PCM stays in XRUN and rebuilding is
-                        // the *only* thing that recovers it. Audio delivered is
-                        // then a duty cycle of stream lifetime over rebuild
-                        // interval — backing off traded 77% choppy audio for 2%
-                        // silence. The storm is ugly, and it is also the recovery.
+                        // Deliberately does not throttle the rebuild: a stream
+                        // that keeps failing delivers audio only while it lives, a
+                        // duty cycle of stream lifetime over rebuild interval, so
+                        // backing off only lengthens the silence between streams.
+                        // The storm is ugly, and it is also the recovery.
                         if lifetime < STREAM_FLAPPING_UNDER {
                             flaps += 1;
                             let now = crate::clock::wall_now();
@@ -463,10 +458,10 @@ mod test {
             );
         }
 
-        /// A first-build failure must reach the caller. Returning Ok here left the
-        /// device reported as connected with a dead output thread behind it, and the
-        /// perpetual retry in player::hardware never re-ran because it only retries
-        /// on Err. See #350.
+        /// A first-build failure must reach the caller. Returning Ok here would
+        /// leave the device reported as connected with a dead output thread behind
+        /// it, and the retry in player::hardware would never re-run, as it only
+        /// retries on Err.
         #[test]
         fn first_build_failure_is_reported_to_the_caller() {
             let mut manager = OutputManager::new(2, 44100).unwrap();
@@ -484,8 +479,8 @@ mod test {
 
         /// The case that strands a rig mid-set: a USB interface is power-cycled, the
         /// backend errors immediately, but the card takes seconds to re-enumerate so
-        /// the first rebuild attempts fail. The thread has to keep trying — it used to
-        /// return on the first failed rebuild, killing audio until mtrack restarted.
+        /// the first rebuild attempts fail. The thread has to keep trying: returning
+        /// on the first failed rebuild would kill audio until mtrack restarted.
         #[test]
         fn rebuild_retries_while_the_device_is_away() {
             let (factory, handle) = ErrorCapturingFactory::new();
@@ -520,11 +515,10 @@ mod test {
 
         /// A flapping stream must still be rebuilt at full speed.
         ///
-        /// This is the behaviour guarantee behind the warning: the rebuild is
-        /// the only thing that clears an XRUN once cpal has reported it as
-        /// POLLERR, so audio delivered is a duty cycle of stream lifetime over
-        /// rebuild interval. Throttling was tried and measured — it turned 77%
-        /// choppy audio into 2% silence.
+        /// This is the behaviour guarantee behind the warning: audio delivered
+        /// by a stream that keeps failing is a duty cycle of stream lifetime
+        /// over rebuild interval, so throttling the rebuild only lengthens the
+        /// silence between streams.
         ///
         /// On a clock standing still every stream dies as fast as it started,
         /// so each one flaps, however slowly the runner gets round to it, and

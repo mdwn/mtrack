@@ -118,7 +118,7 @@ impl Color {
     /// turns the short way from `self` to `other` while saturation and
     /// brightness blend linearly, so the midpoint keeps its colour where a
     /// straight [`Color::lerp`] goes dull: yellow to blue is grey halfway
-    /// in RGB (#541). Colours opposite each other turn through red. A grey
+    /// in RGB. Colours opposite each other turn through red. A grey
     /// has no hue of its own and takes the other colour's, so white to red
     /// only gains saturation. The white channel blends as in `lerp`.
     pub fn lerp_hue(&self, other: &Color, t: f64) -> Self {

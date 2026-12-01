@@ -98,7 +98,6 @@ show "Test" {
 
 #[test]
 fn test_reset_measures() {
-    // Test that reset_measures resets the offset back to 0
     let content = r#"tempo {
     start: 0.0s
     bpm: 120
@@ -163,7 +162,6 @@ show "Test" {
 
 #[test]
 fn test_measure_offset_accumulation() {
-    // Test that multiple offset commands accumulate
     let content = r#"tempo {
     start: 0.0s
     bpm: 120
@@ -221,7 +219,6 @@ show "Test" {
 
 #[test]
 fn test_measure_offset_in_sequence() {
-    // Test that offset works correctly in sequences
     let content = r#"tempo {
     start: 0.0s
     bpm: 120
@@ -285,7 +282,6 @@ show "Test" {
 
 #[test]
 fn test_measure_offset_with_fractional_beats() {
-    // Test that offset works with fractional beats
     let content = r#"tempo {
     start: 0.0s
     bpm: 120
@@ -332,7 +328,6 @@ show "Test" {
 
 #[test]
 fn test_measure_offset_with_tempo_changes() {
-    // Test that offset works correctly with tempo changes
     let content = r#"tempo {
     start: 0.0s
     bpm: 120
@@ -653,7 +648,6 @@ show "Test" {
 
 #[test]
 fn test_measure_offset_at_start() {
-    // Test that offset can be in the first cue
     let content = r#"tempo {
         start: 0.0s
     bpm: 120
@@ -852,9 +846,8 @@ show "Test" {
 
 #[test]
 fn test_esaweg_strobe_cue_generation() {
-    // Verify that the Esaweg show's @236/1 strobe cue is generated with
-    // the correct time and effect parameters. Uses the same tempo structure
-    // and offset as the real show, but only the cues near the strobe.
+    // A strobe cue at @236/1, after a tempo structure with an offset, is
+    // generated with the correct time and effect parameters.
     let content = r##"tempo {
     bpm: 110
     time_signature: 4/4
@@ -963,8 +956,8 @@ show "Esaweg" {
 
 /// A tempo-aware rate is the rate at the instant, not the average over the
 /// next N beats: a `3beats` chase one second before a tempo change runs at
-/// the tempo in force, rather than already blending in the next one (the
-/// rest of #525 -- Esaweg's chase still sped up ~1.5 s early).
+/// the tempo in force, rather than already blending in the next one and
+/// speeding up early.
 #[test]
 fn test_beat_rates_use_the_instantaneous_tempo() {
     let content = r#"tempo {
@@ -1102,8 +1095,8 @@ fn cues_of(body: &str) -> Vec<(f64, Vec<String>)> {
 
 #[test]
 fn an_effect_after_an_offset_in_the_same_cue_keeps_both() {
-    // #549: the effect used to swallow `offset 1 measures` into its group
-    // name, so the offset never applied.
+    // The effect must not swallow `offset 1 measures` into its group name,
+    // which would leave the offset unapplied.
     let effect = r##"all_wash: static, color: "#0000FF", duration: 1measure"##;
     for between in [
         "\n",

@@ -261,7 +261,7 @@ mod tests {
         start_static_rgb(&mut eng, "fx", 0.0, 0.0, 1.0, EffectLayer::BACKGROUND);
         eng.update(Duration::from_millis(10), None).unwrap();
 
-        // 2s fade to black - dimmer effects are permanent, so final value persists
+        // 2s fade to black
         start_dimmer(
             &mut eng,
             "fx",

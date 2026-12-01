@@ -34,7 +34,6 @@ class SectionSpan {
   /// Where the section ends (exclusive), or null when it cannot be placed.
   final Duration? end;
 
-  /// The section's name.
   String get name => section.name;
 
   /// True when [start] and [end] are known.

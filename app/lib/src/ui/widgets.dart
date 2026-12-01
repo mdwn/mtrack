@@ -95,7 +95,6 @@ class FittedTitle extends StatelessWidget {
     super.key,
   });
 
-  /// The words.
   final String text;
 
   /// The space on each side of the title, within the screen's width.
@@ -201,7 +200,6 @@ class ChunkyButton extends StatelessWidget {
   /// The colour of the content.
   final Color? foreground;
 
-  /// The colour of the border.
   final Color? borderColor;
 
   /// The button's height before text scaling.
@@ -266,7 +264,6 @@ class ChunkyButton extends StatelessWidget {
 /// A card-like row background: a surface with rounded corners and an optional
 /// coloured bar down its left edge.
 class RowCard extends StatelessWidget {
-  /// A row with [child] inside.
   const RowCard({
     required this.child,
     this.tint,
@@ -283,7 +280,6 @@ class RowCard extends StatelessWidget {
   /// Space between the card's edge and its content.
   final EdgeInsets padding;
 
-  /// The row's content.
   final Widget child;
 
   /// A fill that replaces the surface colour, for the current row.
@@ -295,7 +291,6 @@ class RowCard extends StatelessWidget {
   /// Called on a tap; null makes the row inert.
   final VoidCallback? onTap;
 
-  /// Called on a long press.
   final VoidCallback? onLongPress;
 
   /// What a screen reader says, in place of the content's own text.
@@ -351,10 +346,8 @@ class RowCard extends StatelessWidget {
 
 /// A note in a box: help, a hint, or an explanation.
 class NoteBox extends StatelessWidget {
-  /// A note with [child] in it.
   const NoteBox({required this.child, this.tint, super.key});
 
-  /// The note's content.
   final Widget child;
 
   /// A fill in place of the surface colour.
@@ -383,14 +376,12 @@ class NoteBox extends StatelessWidget {
 /// and scrolls when there is not, so large text never overflows. Put an
 /// [Spacer] among the children to push what follows to the bottom.
 class ScrollingColumn extends StatelessWidget {
-  /// A column of [children].
   const ScrollingColumn({
     required this.children,
     this.padding = const EdgeInsets.fromLTRB(18, 6, 18, 14),
     super.key,
   });
 
-  /// The content, top to bottom.
   final List<Widget> children;
 
   /// Space around the content.

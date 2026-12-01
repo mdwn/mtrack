@@ -44,8 +44,8 @@ type ErrorNotify = Arc<Mutex<bool>>;
 /// stream keeps delivering — and they arrive routinely, exactly when the machine
 /// is already under load. Rebuilding for one costs a device re-resolve, a
 /// detector rebuild, and a window with no trigger detection at all, to replace a
-/// glitch cpal had already fixed. The output path reached the same conclusion in
-/// #370 and measured the reopen at ~29ms against a glitch of about one.
+/// glitch cpal had already fixed. The output path makes the same call, its
+/// reopen measured at ~29ms against a glitch of about one.
 ///
 /// Everything else does warrant a rebuild, including the case that makes this
 /// loop necessary: on `DeviceNotAvailable` cpal's worker returns outright, so
@@ -410,10 +410,10 @@ fn wake(waker: &ShutdownNotify) {
 /// The thread that owns the input stream and replaces it when it dies.
 ///
 /// Dropping it stops the thread and waits for it, so the stream is closed when
-/// the drop returns. Signalling alone left the device open after the engine
-/// was gone, for as long as the thread took to notice: a hardware reload then
-/// opened its replacement against a device still held, got "device busy", and
-/// went on with no triggers at all until the next reload.
+/// the drop returns. Signalling alone would leave the device open after the
+/// engine was gone, for as long as the thread took to notice: a hardware
+/// reload would then open its replacement against a device still held, get
+/// "device busy", and go on with no triggers at all until the next reload.
 struct RecoveryThread {
     shutdown: ShutdownNotify,
     thread: Option<std::thread::JoinHandle<()>>,
@@ -484,17 +484,16 @@ impl RecoveryThread {
                 }
                 // A fresh signal per attempt, never the one the dead stream held.
                 //
-                // Sharing one meant an error latched by a stream that was already
-                // gone was still set when its replacement came up, and the wait
-                // above returned immediately and tore the new stream straight back
-                // down. cpal can raise the same fault twice — one USB unplug on the
-                // test rig produced two POLLERR callbacks 0.2ms apart — so the
-                // second outlived the rebuild it triggered. Clearing the flag
-                // before each build fixes that instance and not the class: the
-                // attempt can build a stream, have `play()` fail, drop it, and go
-                // round again, and that discarded stream still holds the signal.
-                // A fresh one has nobody to inherit from. Same fix as the output
-                // path in #370.
+                // Shared, an error latched by a stream that was already gone would
+                // still be set when its replacement came up, and the wait above
+                // would return immediately and tear the new stream straight back
+                // down. cpal can raise the same fault twice — one USB unplug can
+                // produce two POLLERR callbacks 0.2ms apart — so the second would
+                // outlive the rebuild it triggered. Clearing a shared flag before
+                // each build is not enough: the attempt can build a stream, have
+                // `play()` fail, drop it, and go round again, and that discarded
+                // stream still holds the signal. A fresh one has nobody to inherit
+                // from. The output path does the same.
                 let attempt_notify: ErrorNotify = Arc::new(Mutex::new(false));
                 match rebuild(attempt_notify.clone()) {
                     Ok(new_stream) => {
@@ -716,7 +715,7 @@ mod test {
                 "stream still open after drop"
             );
             // Well under the thread's one-second wait, with room for a busy
-            // machine: 200 ms was missed by 28 ms on CI.
+            // machine.
             assert!(
                 started.elapsed() < Duration::from_millis(500),
                 "drop should wake the thread at once, took {:?}",
@@ -753,7 +752,7 @@ mod test {
             wake(&shutdown);
             // The thread waits on the waker with no timeout: unwoken, it
             // never rebuilds, so a deadline long enough for any loaded
-            // runner to schedule it still tells woken from not (#658). The
+            // runner to schedule it still tells woken from not. The
             // wait ends as soon as it has.
             let deadline = Instant::now() + crate::testutil::PATIENCE;
             while builds.load(Ordering::SeqCst) == 0 && Instant::now() < deadline {
@@ -763,7 +762,8 @@ mod test {
                 builds.load(Ordering::SeqCst) >= 1,
                 "an error should rebuild at once"
             );
-            // A stale error flag, still set on the replacement, rebuilds again.
+            // A stale error flag, still set on the replacement, would rebuild
+            // again: it does not.
             std::thread::sleep(Duration::from_millis(50));
             assert_eq!(
                 builds.load(Ordering::SeqCst),
@@ -812,7 +812,7 @@ mod test {
             *error_notify.lock() = true;
             wake(&shutdown);
             // Unwoken, the thread never tries: a deadline any loaded runner
-            // meets, ended as soon as it has (as above, #658).
+            // meets, ended as soon as it has (as above).
             let deadline = Instant::now() + crate::testutil::PATIENCE;
             while attempts.load(Ordering::SeqCst) == 0 && Instant::now() < deadline {
                 std::thread::sleep(Duration::from_millis(5));

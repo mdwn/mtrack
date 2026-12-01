@@ -264,7 +264,6 @@ fn apply_static_effect(
     parameters: &crate::lighting::names::NameMap<f64>,
     elapsed: Duration,
 ) -> Result<Option<crate::lighting::names::NameTable<FixtureState>>, EffectError> {
-    // Calculate crossfade multiplier
     let crossfade_multiplier = effect.calculate_crossfade_multiplier(elapsed);
 
     // The level goes through the fixture profile rather than being matched against a
@@ -326,7 +325,6 @@ fn apply_color_cycle(
         return Ok(None);
     }
 
-    // Calculate crossfade multiplier
     let crossfade_multiplier = effect.calculate_crossfade_multiplier(elapsed);
 
     // Guard against zero/negative speed - treat as "stopped" at first color
@@ -431,7 +429,6 @@ fn apply_strobe(
     frequency: f64,
     elapsed: Duration,
 ) -> Result<Option<crate::lighting::names::NameTable<FixtureState>>, EffectError> {
-    // Calculate crossfade multiplier
     let crossfade_multiplier = effect.calculate_crossfade_multiplier(elapsed);
 
     let fixture_states =
@@ -769,7 +766,6 @@ fn apply_chase(
     transition: CycleTransition,
     elapsed: Duration,
 ) -> Result<Option<crate::lighting::names::NameTable<FixtureState>>, EffectError> {
-    // Calculate crossfade multiplier
     let crossfade_multiplier = effect.calculate_crossfade_multiplier(elapsed);
 
     // Guard against zero/negative speed - treat as "stopped" with first fixture active
@@ -802,14 +798,12 @@ fn apply_chase(
     }
 
     // Where the venue places every target, the direction means what it
-    // says on the stage plot; otherwise it is group-list order, as before.
+    // says on the stage plot; otherwise it is group-list order.
     let targets = spatial_order(fixture_registry, &effect.target_fixtures, direction);
 
-    // Calculate fixture order based on pattern and direction
     let mut fixture_order =
         calculate_fixture_order(fixture_count, pattern, direction, effect.cue_time);
 
-    // Calculate the pattern cycle length
     let pattern_length = fixture_order.len();
 
     // Use consistent timing for all patterns
@@ -821,7 +815,7 @@ fn apply_chase(
     // for a pattern that repeats, the previous lap's last for a random one.
     let mut previous_lap_last = fixture_order.last().copied();
     if matches!(pattern, ChasePattern::Random) {
-        // A fresh shuffle every lap (#532): one order reused on every lap made
+        // A fresh shuffle every lap: one order reused on every lap would make
         // a "random" chase a fixed loop. Seeded by the cue time and the lap, so
         // the same moment always renders the same order.
         let lap = (elapsed.as_secs_f64() / pattern_cycle_period)
@@ -861,12 +855,11 @@ fn apply_chase(
                 // A chase has no colours to turn through; the parser
                 // accepts `hue` on cycles only.
                 CycleTransition::Fade | CycleTransition::Hue => {
-                    // Fade in/out: calculate smooth transitions
-                    // Each fixture fades in over the first 50% of its position, stays at 1.0 for the middle,
-                    // and fades out over the last 50% of its position
-                    let fade_ratio = 0.5; // 50% of position_duration for fade in, 50% for fade out
+                    // Each fixture fades in over the first half of its step
+                    // and stays full for the rest; the one before it fades
+                    // out over that same first half.
+                    let fade_ratio = 0.5;
 
-                    // Check if this fixture is the current active fixture
                     let is_current = if current_pattern_index < pattern_length {
                         fixture_order[current_pattern_index] == i
                     } else {
@@ -986,7 +979,7 @@ fn spatial_order(
 /// A random chase's fixture order for one lap: a shuffle seeded by the cue
 /// time (the song time the effect was meant to start), the fixture count and
 /// the lap number. Deterministic, so seeking to a moment renders the order
-/// that moment always had; a different shuffle on every lap (#532).
+/// that moment always had; a different shuffle on every lap.
 fn random_lap_order(fixture_count: usize, cue_time: Option<Duration>, lap: u64) -> Vec<usize> {
     use rand::rngs::StdRng;
     use rand::{RngExt, SeedableRng};
@@ -1086,7 +1079,6 @@ fn apply_rainbow(
     brightness: f64,
     elapsed: Duration,
 ) -> Result<Option<crate::lighting::names::NameTable<FixtureState>>, EffectError> {
-    // Calculate crossfade multiplier
     let crossfade_multiplier = effect.calculate_crossfade_multiplier(elapsed);
 
     // Calculate hue: cycles through 360 degrees based on speed
@@ -1124,7 +1116,6 @@ fn apply_pulse(
     frequency: f64,
     elapsed: Duration,
 ) -> Result<Option<crate::lighting::names::NameTable<FixtureState>>, EffectError> {
-    // Calculate crossfade multiplier
     let crossfade_multiplier = effect.calculate_crossfade_multiplier(elapsed);
 
     let pulse_phase = phase(elapsed, frequency);
@@ -1645,7 +1636,7 @@ mod random_chase_tests {
             .collect()
     }
 
-    /// #532: every lap is a fresh permutation, not the first one repeated.
+    /// Every lap is a fresh permutation, not the first one repeated.
     #[test]
     fn a_random_chase_reshuffles_every_lap() {
         let (registry, effect) = rig();

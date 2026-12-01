@@ -52,7 +52,7 @@ impl Player {
         }
 
         // A start the song cannot play from is turned down before the
-        // playlist moves to it (#584).
+        // playlist moves to it.
         if let Some(song) = self.get_playlist().get_song(song_name) {
             super::seek::check_start_position(&song, start_time, "play from")?;
         }
@@ -83,7 +83,6 @@ impl Player {
         self.clear_pending_start();
         self.emit_song_change(&song);
 
-        // Start playback with the lock already held.
         self.play_from_locked(start_time, &mut join).await
     }
 
@@ -115,7 +114,7 @@ impl Player {
             // If the current song is looping, break out immediately with crossfade.
             // The cleanup task moves the playlist in this direction and plays
             // what it lands on a moment later; that song is the answer, not the
-            // one still fading out (#545).
+            // one still fading out.
             if self.is_current_song_looping() {
                 info!("Breaking out of song loop via {} navigation.", direction);
                 return self.break_loop(&join, back);
@@ -135,7 +134,7 @@ impl Player {
                 // A paused song an edit took off the list after the last
                 // entry has no entry to move on to: it stays paused, and
                 // current, as at the end of the list, rather than losing its
-                // pause and staying off the list (#576).
+                // pause and staying off the list.
                 if playlist.entry().is_none()
                     && !playlist.can_move(direction == PlaylistDirection::Prev)
                 {
@@ -266,7 +265,7 @@ impl Player {
     pub async fn switch_to_playlist(&self, name: &str) -> Result<(), SwitchPlaylistError> {
         // Held from the check through the switch: let go between them, a
         // play could start a song from the playlist being left, which the
-        // switch then took out from under it.
+        // switch would then take out from under it.
         let join = self.join.lock().await;
         if join.is_some() {
             if let Some(current) = self.get_playlist().current() {
@@ -478,7 +477,7 @@ impl Player {
         // Each playlist keeps its place by song, not by index: the song
         // playing stays current through an edit that moves it, or takes it
         // off the list, and the ending, loop-break and status logic, which
-        // read the active playlist's current song, keep to it (#576). A
+        // read the active playlist's current song, keep to it. A
         // paused song counts as playing: play resumes it where it was, and
         // the entry after it is not the song to resume. Asked of the flag
         // kept with `join`, not of the join lock: every status poll takes

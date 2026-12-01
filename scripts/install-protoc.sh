@@ -16,13 +16,11 @@
 #
 # ubuntu-22.04 ships protoc 3.12, which refuses the proto3 optional fields in
 # src/proto/player/v1/player.proto ("--experimental_allow_proto3_optional was
-# not set") -- the failure that broke the v0.16.0 Linux binaries. The runner is
-# 22.04 deliberately, since it sets the glibc floor the released binaries are
-# built against, so protoc has to come from somewhere newer than its archive.
-#
-# arduino/setup-protoc used to bridge that gap. It is unmaintained and
-# permanently on the deprecated node20 runtime, so this does the same job with
-# no third-party action in the path. See the repository issue about it.
+# not set"). The runner is 22.04 deliberately, since it sets the glibc floor
+# the released binaries are built against, so protoc has to come from
+# somewhere newer than its archive. This fetches it with no third-party action
+# in the path: arduino/setup-protoc is unmaintained and permanently on the
+# deprecated node20 runtime.
 #
 # Usage:
 #   scripts/install-protoc.sh

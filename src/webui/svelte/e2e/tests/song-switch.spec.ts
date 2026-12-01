@@ -18,8 +18,8 @@ import { ConfigService } from "../../src/gen/player/v1/player_pb";
 import { getSongConfigReply } from "../support/config-rpc";
 import { mockRpc } from "../support/rpc";
 
-// #632: going straight from one song's page to another's (Back, Forward, a
-// pasted link) changed the heading but kept the first song's data.
+// Going straight from one song's page to another's (Back, Forward, a pasted
+// link) loads the second song's data, not only its heading.
 test.describe("Song Detail - switching songs", () => {
   test("a new song's URL loads that song", async ({ page }) => {
     const rpc = await mockRpc(page);
@@ -44,8 +44,8 @@ test.describe("Song Detail - switching songs", () => {
     await expect(editor).toHaveValue(/name: Test Song Alpha/);
   });
 
-  // #680: a save that renames the song in its config moves to the new
-  // name's page, where the next save or delete goes, not the old name.
+  // A save that renames the song in its config moves to the new name's page,
+  // where the next save or delete goes, not the old name.
   test("a save that renames the song goes to its new page", async ({
     page,
   }) => {

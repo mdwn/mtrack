@@ -165,8 +165,8 @@ test("rows added before a GDTF's modes are read are placed by them", async ({
     }),
   );
   // The archive's modes come only once three rows have been asked for, as
-  // from a Pi slow to read it: placed before then, the rows sat one
-  // address apart, 1, 2 and 3.
+  // from a Pi slow to read it: rows placed before then would sit one address
+  // apart, 1, 2 and 3.
   let release!: () => void;
   const read = new Promise<void>((resolve) => (release = resolve));
   await page.route("**/GetFixtureTypeGdtfDetails", async (route) => {

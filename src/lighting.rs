@@ -51,7 +51,7 @@ pub mod render;
 pub mod stage_model;
 pub mod system;
 // Tempo lives at the crate root (shared with the metronome and song config);
-// re-exported here so existing `lighting::tempo::…` paths keep working.
+// re-exported so `lighting::tempo::…` paths resolve.
 pub use crate::tempo;
 pub mod validation;
 pub mod venue_patch;
@@ -60,7 +60,5 @@ pub mod venue_rows;
 mod visual_consistency_tests;
 pub mod writes;
 
-// Re-export the main types for convenience
-// These are exported for external use of the lighting module
 pub use effects::EffectInstance;
 pub use engine::EffectEngine;

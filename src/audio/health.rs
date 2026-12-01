@@ -308,13 +308,13 @@ pub struct OutputHealthSnapshot {
 impl OutputHealthSnapshot {
     /// The one-word verdict, judged against `threshold`.
     ///
-    /// Order matters, and got this wrong once. A live callback is healthy
-    /// whatever happened earlier, so a device that recovered two songs ago stops
-    /// reporting the error — `last_error` and `recoveries` carry that history
-    /// instead. But `rebuilding` must be checked *before* "never ran", because a
-    /// stream can die before its first buffer is served: unplug the interface
-    /// immediately after start and `since_last_callback` is still `None` while an
-    /// outage is plainly under way.
+    /// Order matters. A live callback is healthy whatever happened earlier, so a
+    /// device that recovered two songs ago stops reporting the error —
+    /// `last_error` and `recoveries` carry that history instead. But
+    /// `rebuilding` must be checked *before* "never ran", because a stream can
+    /// die before its first buffer is served: unplug the interface immediately
+    /// after start and `since_last_callback` is still `None` while an outage is
+    /// plainly under way.
     ///
     /// "Never ran" then ages out. It is the ordinary state for the moments
     /// between opening a device and its first callback, and a fault after that —
@@ -515,8 +515,8 @@ mod test {
 
     /// A stream can die before it ever serves a buffer — unplug the interface
     /// right after start. `since_last_callback` is still `None`, so checking
-    /// "never ran" first reported an active outage as `never_started`, which the
-    /// UI treats as no fault at all.
+    /// "never ran" first would report an active outage as `never_started`, which
+    /// the UI treats as no fault at all.
     #[test]
     fn an_outage_before_the_first_callback_is_recovering_not_never_started() {
         let health = OutputHealth::new();
@@ -647,7 +647,7 @@ mod test {
     #[test]
     fn a_dead_callback_with_nobody_rebuilding_is_stalled() {
         // The wedge: the stream still looks open, no error was raised, and
-        // nothing is going to fix it. The case #347 was opened for.
+        // nothing is going to fix it.
         let health = OutputHealth::new();
         health.record_callback(true);
         std::thread::sleep(Duration::from_millis(5));
@@ -726,14 +726,10 @@ mod test {
         }
     }
 
-    /// `is_fault` must agree with what the status page paints red.
-    ///
-    /// It originally returned true for everything but `Healthy`, which
-    /// contradicted the UI, the enum's own doc, and the changelog — all of which
-    /// say a device that has not called back *yet* is not a fault. Nothing
-    /// consumed the helper, so the disagreement was invisible until the first
-    /// caller reached for the obvious-looking method and flagged every ordinary
-    /// device start as broken.
+    /// `is_fault` must agree with what the status page paints red: a device
+    /// that has not called back *yet* is not a fault, as the UI, the enum's own
+    /// doc and the changelog all say. True for everything but `Healthy`, it
+    /// would flag every ordinary device start as broken.
     #[test]
     fn is_fault_matches_what_the_ui_shows_as_a_fault() {
         for status in [OutputStatus::Recovering, OutputStatus::Stalled] {

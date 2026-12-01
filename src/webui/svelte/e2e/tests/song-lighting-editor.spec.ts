@@ -65,7 +65,7 @@ test.describe("Song Lighting Editor - File Management", () => {
 
     // File should no longer be listed
     await expect(page.locator(".light-file-entry")).not.toBeVisible();
-    // DELETE should NOT have been called yet (deferred until save)
+    // Nothing is deleted until the save.
     expect(rpc.calls(LightingService.method.deleteLightShow)).toHaveLength(0);
   });
 
@@ -88,11 +88,9 @@ test.describe("Song Lighting Editor - File Management", () => {
     rpc.unary(LightingService.method.saveLightShow, {});
 
     await page.getByRole("button", { name: /\+ DSL/i }).click();
-    // Should show prompt dialog
     const dialog = page.locator('[role="dialog"]');
     await expect(dialog).toBeVisible();
 
-    // Enter a filename
     await dialog.locator(".dialog-input").fill("verse_lights");
     await dialog.getByRole("button", { name: "Confirm" }).click();
 
@@ -100,7 +98,7 @@ test.describe("Song Lighting Editor - File Management", () => {
     await expect(
       page.locator(".light-file-name", { hasText: "verse_lights.light" }),
     ).toBeVisible();
-    // PUT should NOT have been called yet (deferred until save)
+    // Nothing is written until the save.
     expect(rpc.calls(LightingService.method.saveLightShow)).toHaveLength(0);
   });
 
@@ -133,13 +131,12 @@ test.describe("Song Lighting Editor - Save Integration", () => {
     await dialog.locator(".dialog-input").fill("extra_show");
     await dialog.getByRole("button", { name: "Confirm" }).click();
 
-    // Click save
     await page.getByRole("button", { name: "Save" }).click();
 
     // Wait for save to complete
     await expect(page.locator(".save-msg")).toBeVisible();
 
-    // New file should have been PUT to disk
+    // The new file was written.
     expect(
       rpc
         .calls(LightingService.method.saveLightShow)
@@ -166,13 +163,12 @@ test.describe("Song Lighting Editor - Save Integration", () => {
     const dialog = page.locator('[role="dialog"]');
     await dialog.getByRole("button", { name: "Confirm" }).click();
 
-    // Click save
     await page.getByRole("button", { name: "Save" }).click();
 
     // Wait for save to complete
     await expect(page.locator(".save-msg")).toBeVisible();
 
-    // DELETE should have been called during save
+    // The save deleted the file.
     expect(
       rpc
         .calls(LightingService.method.deleteLightShow)

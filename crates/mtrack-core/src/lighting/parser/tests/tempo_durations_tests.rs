@@ -20,7 +20,6 @@ use pest::Parser;
 
 #[test]
 fn test_effect_duration_in_beats() {
-    // Test effect durations specified in beats
     let content = r#"tempo {
     start: 0.0s
     bpm: 120
@@ -48,7 +47,6 @@ show "Beat Durations" {
 
 #[test]
 fn test_effect_duration_in_measures() {
-    // Test effect durations specified in measures
     let content = r#"tempo {
     start: 0.0s
     bpm: 120
@@ -76,7 +74,6 @@ show "Measure Durations" {
 
 #[test]
 fn test_fractional_beat_durations() {
-    // Test fractional beat and measure durations
     let content = r#"tempo {
     start: 0.0s
     bpm: 120
@@ -106,7 +103,6 @@ show "Fractional Durations" {
 
 #[test]
 fn test_beat_based_fade_times() {
-    // Test beat-based fade times (up_time, down_time, fade_in, fade_out)
     let content = r#"tempo {
     start: 0.0s
     bpm: 120
@@ -134,7 +130,6 @@ show "Beat Fades" {
 
 #[test]
 fn test_beat_durations_across_tempo_change() {
-    // Test that beat durations work across tempo changes
     let content = r#"tempo {
     start: 0.0s
     bpm: 120
@@ -171,7 +166,6 @@ show "Beat Duration Tempo Change" {
 
 #[test]
 fn test_measure_durations_across_time_signature_change() {
-    // Test measure durations across time signature changes
     let content = r#"tempo {
     start: 0.0s
     bpm: 120
@@ -210,7 +204,6 @@ show "Measure Duration Time Sig Change" {
 
 #[test]
 fn test_mixed_time_units_in_effects() {
-    // Test mixing absolute time and musical time in the same show
     let content = r#"tempo {
     start: 0.0s
     bpm: 120
@@ -248,7 +241,6 @@ show "Mixed Time Units" {
 
 #[test]
 fn test_beat_duration_without_tempo_section() {
-    // Test that beat/measure durations require semantic validation
     let content = r#"show "No Tempo Section" {
     @00:00.000
     front_wash: pulse color: "blue", duration: 4beats

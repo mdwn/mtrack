@@ -21,12 +21,10 @@ test.describe("OSC Path Overrides", () => {
     await expect(page.getByRole("button", { name: "Back" })).toBeVisible();
     await page.locator(".tab", { hasText: "Controllers" }).click();
 
-    // Enable the Controllers section, then add an OSC controller
     await page.getByRole("button", { name: "Enable Controllers" }).click();
     await page.getByRole("button", { name: "Add OSC" }).click();
     await expect(page.locator(".controller-card")).toBeVisible();
 
-    // Show path overrides
     await page.getByRole("button", { name: /show osc path/i }).click();
     await expect(page.locator(".osc-paths")).toBeVisible();
   });

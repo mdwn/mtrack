@@ -190,18 +190,17 @@ pub struct FixtureProfile {
 }
 
 impl FixtureProfile {
-    /// Create a fixture profile based on fixture capabilities
-    ///
-    /// This method analyzes the fixture's capabilities and selects the most appropriate
-    /// strategies for each type of lighting operation. The selection prioritizes:
-    /// 1. Dedicated channels when available (better performance and control)
-    /// 2. Color-preserving methods for RGB operations
-    /// 3. Fallback strategies for basic functionality
+    /// The fixture's profile, worked out once from its capabilities
+    /// (`from_capabilities`) and kept with it.
     pub fn for_fixture(fixture: &FixtureInfo) -> &FixtureProfile {
         fixture.profile()
     }
 
-    /// Create a fixture profile from pre-computed capabilities
+    /// Selects the most appropriate strategy for each type of lighting
+    /// operation from the fixture's capabilities. The selection prioritizes:
+    /// 1. Dedicated channels when available (better performance and control)
+    /// 2. Color-preserving methods for RGB operations
+    /// 3. Fallback strategies for basic functionality
     pub(super) fn from_capabilities(capabilities: &FixtureCapabilities) -> Self {
         let brightness_strategy = Self::determine_brightness_strategy(capabilities);
         let color_strategy = Self::determine_color_strategy(capabilities);
@@ -312,7 +311,6 @@ impl FixtureProfile {
                     ChannelState::new(normalize(color.b), layer, blend_mode),
                 );
 
-                // Add white channel if present in color
                 if let Some(w) = color.w {
                     result.insert(
                         names::WHITE,
@@ -776,7 +774,7 @@ pub enum StrobeMap<'a> {
     /// `offset..=1` of the channel, as many fixtures map it.
     Period { min: f64, max: f64, offset: f64 },
     /// No range to speak of: the rate as a fraction of the maximum, over
-    /// `offset..=1` of the channel (a period curve with no minimum, #633).
+    /// `offset..=1` of the channel (a period curve with no minimum).
     Ratio { max: f64, offset: f64 },
 }
 
@@ -1197,7 +1195,7 @@ mod tests {
         assert_eq!(map.normalized(-5.0), 0.2);
         assert!((map.normalized(10.0) - 0.6).abs() < 1e-9);
         assert_eq!(map.normalized(40.0), 1.0);
-        // Not a number is full rate, as before the fraction was clamped below.
+        // Not a number is full rate.
         assert_eq!(map.normalized(f64::NAN), 1.0);
     }
 

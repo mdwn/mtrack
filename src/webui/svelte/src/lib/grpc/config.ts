@@ -258,8 +258,8 @@ export function startCalibrationRequest(
   return { device, channel, duration };
 }
 
-/** A channel's noise floor. The player measures in f32 and sends it widened,
- *  as the number has always read. */
+/** A channel's noise floor. The player measures in f32 and sends it widened;
+ *  it is shown as sent. */
 export function mapNoiseFloor(r: CalibrationNoiseFloor): NoiseFloor {
   return {
     peak: r.peak,
@@ -272,8 +272,8 @@ export function mapNoiseFloor(r: CalibrationNoiseFloor): NoiseFloor {
 }
 
 /** The shortest decimal that reads back as the same 32-bit float, which is
- *  how the player has always written one (`0.1`, not `0.10000000149011612`).
- *  The calibration's values go into the config and are shown as they are. */
+ *  how the player writes one (`0.1`, not `0.10000000149011612`). The
+ *  calibration's values go into the config and are shown as they are. */
 export function f32(value: number): number {
   for (let digits = 1; digits < 9; digits++) {
     const shorter = Number(value.toPrecision(digits));

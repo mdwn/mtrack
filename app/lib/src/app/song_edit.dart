@@ -93,7 +93,6 @@ String songFolder(player.SongListing song) {
 
 /// The songs under one folder: [folder] is "" for the top.
 class SongGroup {
-  /// A group.
   const SongGroup(this.folder, this.songs);
 
   /// The folder, its parts joined by "/", as the web UI labels it.
@@ -266,7 +265,6 @@ class SongLibrary extends ChangeNotifier {
   /// The songs, once fetched.
   List<player.SongListing>? get songs => _songs;
 
-  /// True while they are being fetched.
   bool get loading => _loading;
 
   /// Why the last fetch failed, or null.
@@ -290,7 +288,6 @@ class SongLibrary extends ChangeNotifier {
     _changed();
   }
 
-  /// Fetches the library.
   Future<void> load() async {
     final client = _client();
     if (_loading) {
@@ -418,7 +415,6 @@ class SongEdit extends ChangeNotifier {
     this._saved,
   });
 
-  /// The song's name.
   final String name;
 
   final PlayerClient? Function() _client;
@@ -443,13 +439,11 @@ class SongEdit extends ChangeNotifier {
   /// The song as last read or saved; null until it is.
   player.GetSongResponse? get song => _song;
 
-  /// True while the song is being fetched.
   bool get loading => _loading;
 
   /// Why the last fetch failed, or null.
   String? get loadFailure => _loadFailure;
 
-  /// True while a save is out.
   bool get saving => _saving;
 
   /// The looping as it will be saved.

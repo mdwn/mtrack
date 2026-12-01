@@ -79,7 +79,6 @@ fn test_t_parse_venue() {
 
 #[test]
 fn test_fixture_universe_address_parsing() {
-    // Test that fixture parsing correctly extracts universe and address
     let fixture_content = r#"fixture "Block1" Astera-PixelBrick @ 1:1"#;
 
     // First test if the grammar can parse the fixture rule
@@ -124,7 +123,6 @@ fn test_venue_with_fixtures() {
 
 #[test]
 fn test_venue_with_comments() {
-    // Test venue with a comment at the beginning
     let content = r#"# The built-in venue represents the lights that come with our IEM rig.
 venue "built-in" {
     fixture "Block1" Astera-PixelBrick @ 1:1 tags ["wash", "side"]  
@@ -164,15 +162,15 @@ venue "built-in" {
 
 // ── Venue groups are gone (superseded by tags) ─────────────────────────
 //
-// Venue groups were removed in favour of fixture tags plus logical groups.
-// The grammar still matches the old syntax so the parser can say what to do
+// Venue groups are refused in favour of fixture tags plus logical groups.
+// The grammar still matches their syntax so the parser can say what to do
 // about it — a bare pest failure would only report "expected fixture".
 
 #[test]
 fn multiple_venue_groups_are_rejected() {
-    // This shape used to fail for an unrelated reason: `identifier` was not
-    // atomic, so a member list ran past the end of its line and swallowed the
-    // next keyword (#387). It now fails deliberately, and says why.
+    // Refused by name, and saying why: a non-atomic `identifier` would fail
+    // this shape for an unrelated reason, a member list running past the
+    // end of its line and swallowing the next keyword.
     let content = r#"venue "v" {
     fixture "P1" RGBW_Par @ 1:1
     fixture "P2" RGBW_Par @ 1:7
@@ -190,9 +188,9 @@ fn multiple_venue_groups_are_rejected() {
 
 #[test]
 fn a_venue_of_only_fixtures_still_parses() {
-    // The shape every real venue uses. This also covers the `identifier`
-    // atomicity fix from #387: without it a fixture's type name could run past
-    // the end of its line and swallow the next `fixture` keyword.
+    // The shape every real venue uses. This also covers `identifier` being
+    // atomic: without it a fixture's type name could run past the end of its
+    // line and swallow the next `fixture` keyword.
     let content = r#"venue "v" {
     fixture "P1" RGBW_Par @ 1:1 tags ["wash", "left"]
     fixture "P2" RGBW_Par @ 1:7 tags ["wash", "right"]

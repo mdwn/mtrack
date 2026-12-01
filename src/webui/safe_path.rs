@@ -14,10 +14,10 @@
 
 //! Verified filesystem paths that are guaranteed to be under a trusted root.
 //!
-//! `SafePath` can only be constructed through methods that canonicalize the path
-//! and verify it is contained within a specified root directory. This prevents
-//! path traversal attacks and centralizes the validation logic that was previously
-//! duplicated across every API handler.
+//! `SafePath` can only be constructed through methods that canonicalize the
+//! path and verify it is contained within a specified root directory. This
+//! prevents path traversal attacks, with the validation in one place for every
+//! caller.
 
 use std::path::{Path, PathBuf};
 
@@ -288,8 +288,8 @@ mod tests {
 
     #[test]
     fn validate_new_name_refuses_names_that_read_wrong_or_vanish() {
-        // #578: names like these were saved, then shown blank, as another
-        // name, or (a hidden song directory) not loaded at all.
+        // Names like these would be shown blank, as another name, or (a
+        // hidden song directory) not loaded at all.
         for name in [" ", "  ", " lead", "trail ", ".hidden", "tab\there", "nl\n"] {
             assert!(SafePath::validate_new_name(name).is_err(), "{name:?}");
             assert!(
@@ -379,8 +379,7 @@ mod tests {
 
     #[test]
     fn create_dir_refuses_a_new_name_the_rules_refuse() {
-        // #578: the web UI made song directories by names no new song may
-        // have, and the song loader then skipped a hidden one.
+        // The song loader skips a hidden directory.
         let dir = tempfile::tempdir().unwrap();
         let root = VerifiedRoot::new(dir.path()).unwrap();
         let parent = root.as_safe_path();

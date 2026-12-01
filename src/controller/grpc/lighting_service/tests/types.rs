@@ -14,9 +14,8 @@
 
 //! The fixture type calls (`ListFixtureTypes`, `GetFixtureType`,
 //! `SaveFixtureType`, `DeleteFixtureType`, `GetFixtureTypeGdtfDetails`),
-//! called as the service: each held by a test that was the REST route's.
-//! The answers are read back as the JSON the routes sent
-//! ([`super::json`]), so the assertions are the routes' own.
+//! called as the service. The answers are read back as the web UI's wire
+//! JSON ([`super::json`]).
 
 use std::path::Path;
 
@@ -1321,7 +1320,7 @@ async fn a_library_gdtf_with_no_record_has_details_drawn_in_its_first_mode() {
 
 #[tokio::test]
 async fn the_default_directories_are_the_hosts_profiles() {
-    // #673: the listing with no directory named reads where this host's
+    // The listing with no directory named reads where this host's
     // profile says the types are, as the engine does.
     let p = super::project();
     p.write_config(

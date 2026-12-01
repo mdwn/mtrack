@@ -200,7 +200,7 @@ pub(crate) fn parse_speed_string(
 
 /// Parses a duration string (e.g., "2s", "500ms", "4beats", "2measures") to Duration
 /// For beats/measures, uses tempo_map if available. If not available, returns an error.
-/// offset_secs is used to adjust tempo change lookups when calculating measure/beat durations.
+/// `offset_secs` shifts the tempo map the way it shifts cue times.
 pub(crate) fn parse_duration_string(
     value: &str,
     tempo_map: &Option<TempoMap>,
@@ -686,7 +686,7 @@ mod tests {
     #[test]
     fn duration_invalid() {
         assert!(parse_duration_string("notanumber", &None, None, 0.0).is_err());
-        // A unit written twice is no unit; it used to be stripped twice over.
+        // A unit written twice is no unit, not one stripped twice over.
         assert!(parse_duration_string("5msms", &None, None, 0.0).is_err());
         assert!(parse_duration_string("2ss", &None, None, 0.0).is_err());
     }

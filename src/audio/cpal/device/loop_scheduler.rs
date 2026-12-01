@@ -142,7 +142,7 @@ struct LoopSources {
     /// warmup (file open/seek/decode). Doing that on the monitor thread
     /// could delay the *first* loop boundary -- the loop can be armed close
     /// to the section end and the first build hits a cold file cache --
-    /// which showed up as a one-off stutter on the first iteration.
+    /// heard as a one-off stutter on the first iteration.
     build_rx: Option<(String, mpsc::Receiver<Result<GroupedSources, String>>)>,
     /// A crossfading song's passes (`loop_crossfade`).
     song_loop: Option<SongLoopCrossfade>,

@@ -20,7 +20,6 @@ use crate::proto::player;
 
 /// A song as gRPC sends it.
 pub trait SongProto {
-    /// Returns a proto version of the song.
     fn to_proto(&self) -> Result<player::v1::Song, std::io::Error>;
 }
 

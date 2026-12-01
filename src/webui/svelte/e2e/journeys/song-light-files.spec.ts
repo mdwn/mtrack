@@ -105,8 +105,8 @@ test("a light show added in the song editor is written to the song's folder and 
   expect(songs.songs.find((s) => s.name === "Lit")?.lighting_files).toEqual([]);
 });
 
-// The #639 case itself: a song with no lighting opens on a placeholder
-// file named after the song, and the first show is typed into it.
+// A song with no lighting opens on a placeholder file named after the song,
+// and the first show is typed into it.
 test("a show typed into a lighting-less song's Raw DSL tab is saved in the song's folder", async ({
   page,
   project,

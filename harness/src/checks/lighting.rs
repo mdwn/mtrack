@@ -281,11 +281,10 @@ pub async fn show_written_via_api_is_readable() -> CheckOutcome {
 /// A song with no lighting evicts the previous song's timeline.
 ///
 /// The DMX engine holds one installed timeline. A song that has no show at all
-/// returns early from the lighting setup, and used to do so without clearing
-/// what the last song left behind -- so `GetCues` and `status.lighting` kept
-/// answering with the previous song's cues while a song with no lighting
-/// played. That reads as "a show is loaded but never armed", which is the
-/// wrong answer from the surfaces added to end exactly that guesswork.
+/// returns early from the lighting setup; if that left the last song's
+/// timeline behind, `GetCues` and `status.lighting` would answer with the
+/// previous song's cues while a song with no lighting played, which reads as
+/// "a show is loaded but never armed".
 ///
 /// Ordering matters: the lit song has to play first so there is a timeline to
 /// leak, and playback (not selection) is what installs it.
@@ -327,7 +326,6 @@ pub async fn a_song_without_lighting_clears_the_previous_timeline() -> CheckOutc
         server.log()
     );
 
-    // Play the lit song so its timeline is installed.
     client.grpc().play(PlayRequest {}).await?;
     client.wait_until_playing(Duration::from_secs(10)).await?;
     tokio::time::sleep(Duration::from_millis(500)).await;

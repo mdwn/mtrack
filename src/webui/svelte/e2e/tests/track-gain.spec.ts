@@ -25,8 +25,7 @@ test.describe("Track Gain Sliders", () => {
   let wsId: string;
 
   test.beforeEach(async ({ page }) => {
-    // The worker index keeps ids unique across parallel workers, whose
-    // per-worker counters can otherwise collide within the same millisecond.
+    // The worker index keeps ids unique across parallel workers.
     wsId = `gain-${test.info().parallelIndex}-${++testCounter}-${Date.now()}`;
 
     // Stub the gRPC endpoint so gain changes succeed.
@@ -89,7 +88,7 @@ test.describe("Track Gain Sliders", () => {
     await requestPromise;
 
     // Mute state is server-authoritative: the button reflects the next
-    // WS frame, and the gain readout is untouched.
+    // Watch event, and the gain readout is untouched.
     await sendWatch(page, wsId, {
       ...PLAYBACK_STATE,
       tracks: [

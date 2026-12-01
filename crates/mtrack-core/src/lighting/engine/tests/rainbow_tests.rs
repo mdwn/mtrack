@@ -19,7 +19,6 @@ use std::time::Duration;
 
 #[test]
 fn test_rainbow_hue_wraparound() {
-    // Test that rainbow effect wraps hue correctly at 360 degrees
     let mut engine = EffectEngine::new();
     let fixture = create_test_fixture("test_fixture", 1, 1);
     engine.register_fixture(fixture);

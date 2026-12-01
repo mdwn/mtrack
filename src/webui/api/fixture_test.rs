@@ -84,7 +84,7 @@ pub(crate) struct TestInput {
     pub raw: BTreeMap<String, u32>,
 }
 
-/// A refusal of a test: the status the web API gave it, why in a word
+/// A refusal of a test: its HTTP status, why in a word
 /// (`reason`) and in a sentence (`error`).
 fn refuse(status: StatusCode, reason: impl serde::Serialize, error: impl Into<String>) -> Answer {
     Answer {

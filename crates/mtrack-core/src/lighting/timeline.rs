@@ -27,7 +27,7 @@ static EFFECT_ID_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 /// Moves the effect id counter on to `short_by` short of the next power of
 /// ten at least that far above it, and returns that power: a test can put
-/// two cues' ids either side of it (#669). Never back: other tests take ids
+/// two cues' ids either side of it. Never back: other tests take ids
 /// from the counter at the same time, and must not be given ones already
 /// out.
 #[cfg(any(test, feature = "test-util"))]
@@ -130,7 +130,7 @@ impl SeekHistory {
 /// order the engine applies them: all their layer commands, then all their
 /// sequence stops, then their effects -- a sequence's before the show's own,
 /// so a show's own effect at the same time wins a Replace conflict and a
-/// show's own move takes the heads (#599) -- so a clear in one cue does not
+/// show's own move takes the heads -- so a clear in one cue does not
 /// take out an effect another cue starts at the same time. Cue by cue, a
 /// cue's sequence starts clear their stopped status, its effects are taken
 /// unless a sequence they were started through is stopped by then, and its
@@ -266,7 +266,7 @@ fn next_epoch() -> u64 {
 
 /// Timeline processor for lighting cues during song playback
 pub struct LightingTimeline {
-    /// Cues sorted by time (now using DSL Cue directly)
+    /// Cues sorted by time.
     cues: Vec<Cue>,
     /// Current position in the timeline
     current_time: Duration,
@@ -354,7 +354,7 @@ impl LightingTimeline {
         // when the cleared bed would have run out; a freeze or the speed
         // master holds an effect past its written end, and the song's time
         // stops once the show is over, so an effect still running then
-        // never ends (#590). A look held for good has no end to wait for:
+        // never ends. A look held for good has no end to wait for:
         // without audio to run to, the show keeps at least the end it was
         // written with, an ambient show looping then with the frozen look
         // up until it does.
@@ -387,7 +387,6 @@ impl LightingTimeline {
         }
     }
 
-    /// Get the tempo map for this timeline
     pub fn tempo_map(&self) -> Option<&crate::lighting::tempo::TempoMap> {
         self.tempo_map.as_ref()
     }
@@ -404,7 +403,7 @@ impl LightingTimeline {
 
     /// Sorts cues by time, stably: same-time cues keep the order they came
     /// in, their shows' file order and their place in each, and fire in it
-    /// the same way at every build of the timeline (#597).
+    /// the same way at every build of the timeline.
     fn sort_cues(&mut self) {
         self.cues.sort_by_key(|a| a.time);
     }
@@ -471,8 +470,8 @@ impl LightingTimeline {
     /// Whether the timeline has been started and is dispatching cues.
     ///
     /// A timeline that is installed but never armed looks identical from the
-    /// outside to one that is armed and simply between cues — which is the
-    /// ambiguity that made #332 diagnosable only by inference.
+    /// outside to one that is armed and simply between cues; this tells them
+    /// apart.
     pub fn is_armed(&self) -> bool {
         self.is_playing
     }
@@ -482,7 +481,6 @@ impl LightingTimeline {
         self.cues.len().saturating_sub(self.next_cue_index)
     }
 
-    /// Total cues in the timeline.
     pub fn cue_count(&self) -> usize {
         self.cues.len()
     }
@@ -495,8 +493,8 @@ impl LightingTimeline {
     /// Whether the show is over: every cue dispatched and, while playing,
     /// the last effect run its course (or the song's audio ended). An
     /// empty timeline is over at once, so nothing waits on it forever. A
-    /// song with no audio used to end the moment its last cue fired,
-    /// cutting that cue's fade or hold; now it ends when the cue does.
+    /// song with no audio ends when its last cue's effects do, not the
+    /// moment the cue fires, which would cut its fade or hold.
     pub fn is_finished(&self) -> bool {
         self.next_cue_index >= self.cues.len()
             && (!self.is_playing || self.current_time >= self.show_end())
@@ -771,7 +769,7 @@ mod tests {
     /// A freeze or the speed master holds an effect past its authored end,
     /// and song time stops once the show is over, so the show runs on to
     /// the effect's real end: one still running when the timeline finished
-    /// never ended (#590).
+    /// would never end.
     #[test]
     fn a_freeze_or_the_speed_master_carries_the_show_end() {
         let end = |body: &str| {
@@ -1565,7 +1563,7 @@ mod tests {
         assert!(sought(&mut timeline, Duration::from_secs(10)).is_empty());
     }
 
-    /// The seek's history runs a move at the speed it ran at (#589): on a
+    /// The seek's history runs a move at the speed it ran at: on a
     /// slowed layer it is still on its way past its length in score time,
     /// and one that arrived at double speed stays over after a layer clear
     /// puts the speed back.
@@ -1719,7 +1717,6 @@ mod tests {
 
     #[test]
     fn test_start_at_clear_all_purges_all_effects() {
-        // Verify that seeking past a clear() (all layers) purges everything
         use crate::lighting::parser::{Cue, LayerCommand, LayerCommandType};
 
         let effect = Effect {

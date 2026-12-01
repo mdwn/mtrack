@@ -106,7 +106,7 @@ fn rgb_at(engine: &mut EffectEngine, dt: Duration) -> (u8, u8, u8) {
 
 #[test]
 fn a_replace_static_fades_from_the_bed_not_from_black() {
-    // #521: a yellow lift over a blue bed, 1s up, 1s hold, 1s down. Halfway
+    // A yellow lift over a blue bed, 1s up, 1s hold, 1s down. Halfway
     // up it is halfway between blue and yellow — never darker than either.
     let mut engine = EffectEngine::new();
     engine.register_fixture(rgb_fixture("brick"));

@@ -230,12 +230,10 @@ impl Lighting {
         self.ambient.as_ref()
     }
 
-    /// Gets the current venue.
     pub fn current_venue(&self) -> Option<&str> {
         self.current_venue.as_deref()
     }
 
-    /// Gets the logical groups.
     pub fn groups(&self) -> &HashMap<String, LogicalGroup> {
         static EMPTY: std::sync::LazyLock<HashMap<String, LogicalGroup>> =
             std::sync::LazyLock::new(HashMap::new);
@@ -281,12 +279,10 @@ impl Lighting {
 }
 
 impl Directories {
-    /// Gets the fixture types directory.
     pub fn fixture_types(&self) -> Option<&str> {
         self.fixture_types.as_deref()
     }
 
-    /// Gets the venues directory.
     pub fn venues(&self) -> Option<&str> {
         self.venues.as_deref()
     }

@@ -390,8 +390,8 @@
     universe: number;
     start_channel: number;
     tags: string[];
-    /** The fixture's own GDTF mode as its line writes it; null is its
-     *  type's default. Changed through the mode select, which saves. */
+    /** The fixture's own GDTF mode as its line writes it; null when the line
+     *  names none. Changed through the mode select, which saves. */
     mode: string | null;
   }
   let fields = $state<Fields | null>(null);
@@ -498,8 +498,8 @@
       const next = {
         ...current,
         // A mode names a mode of its type's archive: a fixture moved to
-        // another type takes that type's default — or, for a fixture with
-        // no default, its first drivable mode, so the line stays valid.
+        // another type takes that type's first drivable mode, so the line
+        // stays valid.
         mode:
           type === current.fixture_type
             ? (current.mode ?? null)
@@ -573,7 +573,7 @@
       ? fields.fixture_type
       : null,
   );
-  // A type changed (renamed, a new default): its modes are re-read.
+  // A type changed (renamed, re-imported): its modes are re-read.
   $effect(() => {
     if ($fixtureTypeChanges > 0) untrack(() => (archives = {}));
   });

@@ -43,7 +43,6 @@ test.describe("Tooltips", () => {
     const icon = page.locator(".tooltip-icon").first();
     await icon.hover();
     await expect(page.locator('[role="tooltip"]')).toBeVisible();
-    // Move mouse away
     await page.mouse.move(0, 0);
     await expect(page.locator('[role="tooltip"]')).not.toBeVisible();
   });
@@ -99,7 +98,6 @@ test.describe("Tooltips", () => {
   });
 
   test("midi section has tooltips", async ({ page }) => {
-    // Click the tab, then enable the section
     await page.locator(".tab", { hasText: "MIDI" }).click();
     await page.getByRole("button", { name: "Enable MIDI" }).click();
     const tooltipIcons = page.locator(".tooltip-icon");
@@ -107,7 +105,6 @@ test.describe("Tooltips", () => {
   });
 
   test("dmx section has tooltips", async ({ page }) => {
-    // Click the tab, then enable the section
     await page.locator(".tab", { hasText: "Lighting" }).click();
     await page.getByRole("button", { name: "Enable Lighting" }).click();
     const tooltipIcons = page.locator(".tooltip-icon");
@@ -115,7 +112,6 @@ test.describe("Tooltips", () => {
   });
 
   test("trigger section has tooltips", async ({ page }) => {
-    // Click the tab, then enable the section
     await page.locator(".tab", { hasText: "Triggers" }).click();
     await page.getByRole("button", { name: "Enable Triggers" }).click();
     const tooltipIcons = page.locator(".tooltip-icon");
@@ -123,7 +119,6 @@ test.describe("Tooltips", () => {
   });
 
   test("controllers section has tooltips", async ({ page }) => {
-    // Click the tab, then enable the section
     await page.locator(".tab", { hasText: "Controllers" }).click();
     await page.getByRole("button", { name: "Enable Controllers" }).click();
     const tooltipIcons = page.locator(".tooltip-icon");

@@ -21,8 +21,8 @@ use std::io::IsTerminal;
 
 /// Whether log lines should carry ANSI colour: only when stderr is a
 /// terminal, and not when `NO_COLOR` is set. Under systemd the escape codes
-/// went into every journal line, which the journal then stores as binary data
-/// rather than text.
+/// would go into every journal line, which the journal then stores as binary
+/// data rather than text.
 pub fn stderr_wants_colour() -> bool {
     std::io::stderr().is_terminal() && std::env::var_os("NO_COLOR").is_none_or(|v| v.is_empty())
 }

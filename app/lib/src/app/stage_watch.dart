@@ -43,7 +43,6 @@ final class StageReset extends StageEvent {
 /// One message of the stream: a serialized `player.v1.StageUpdate`, a layout
 /// or a frame, exactly as the player sent it.
 final class StageBytes extends StageEvent {
-  /// A message holding [bytes].
   const StageBytes(this.bytes);
 
   /// The serialized `StageUpdate`.

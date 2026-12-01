@@ -37,11 +37,9 @@ test.describe("Config Save and Reload", () => {
       savedReply({ yaml: NEW_YAML, checksum: "updated-checksum-1" }),
     );
 
-    // Change hostname to make dirty
+    // The field marks the form dirty on input: no blur is needed.
     const hostnameInput = page.locator("#profile-hostname");
     await hostnameInput.fill("new-hostname");
-    // oninput triggers dirty state immediately, no blur needed
-
     await page.getByRole("button", { name: "Save" }).click();
 
     // Should have sent the original checksum, for the profile it opened.
@@ -63,11 +61,8 @@ test.describe("Config Save and Reload", () => {
 
     const hostnameInput = page.locator("#profile-hostname");
     await hostnameInput.fill("new-hostname");
-    // oninput triggers dirty state immediately, no blur needed
-
     await page.getByRole("button", { name: "Save" }).click();
 
-    // Should show "Saved" message
     await expect(page.locator(".save-msg")).toContainText("Saved");
   });
 
@@ -80,8 +75,6 @@ test.describe("Config Save and Reload", () => {
 
     const hostnameInput = page.locator("#profile-hostname");
     await hostnameInput.fill("new-hostname");
-    // oninput triggers dirty state immediately, no blur needed
-
     await page.getByRole("button", { name: "Save" }).click();
     await expect(page.locator(".save-msg")).toContainText("Saved");
 
@@ -101,16 +94,12 @@ test.describe("Config Save and Reload", () => {
       });
     });
 
-    // First save
     const hostnameInput = page.locator("#profile-hostname");
     await hostnameInput.fill("save-1");
-    // oninput triggers dirty state immediately, no blur needed
     await page.getByRole("button", { name: "Save" }).click();
     await expect(page.locator(".save-msg")).toContainText("Saved");
 
-    // Second save
     await hostnameInput.fill("save-2");
-    // oninput triggers dirty state immediately, no blur needed
     await page.getByRole("button", { name: "Save" }).click();
     await expect(page.locator(".save-msg")).toContainText("Saved");
 
@@ -133,11 +122,8 @@ test.describe("Config Save and Reload", () => {
 
     const hostnameInput = page.locator("#profile-hostname");
     await hostnameInput.fill("conflict-hostname");
-    // oninput triggers dirty state immediately, no blur needed
-
     await page.getByRole("button", { name: "Save" }).click();
 
-    // Should show error message
     await expect(page.locator(".save-msg.save-error")).toBeVisible();
     await expect(page.locator(".save-msg")).toContainText(
       /checksum|mismatch|modified/i,

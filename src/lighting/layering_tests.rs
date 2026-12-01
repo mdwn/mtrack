@@ -36,7 +36,6 @@ mod static_effect_tests;
 #[cfg(test)]
 mod strobe_tests;
 
-// Re-export the original modules that were already in the file
 #[cfg(test)]
 mod layering_behavior_tests {
     use super::super::effects::*;
@@ -121,7 +120,7 @@ mod layering_behavior_tests {
         engine.start_effect(fg_dim_50).unwrap();
         let _ = engine.update(Duration::from_millis(1), None).unwrap();
 
-        // 00:03 Midground dim to 100% (instant) — should overwrite mid 0.5 to 1.0
+        // 00:03 Midground dim to 100% (instant)
         let mut mid_dim_100 = EffectInstance::new(
             "mid_dim_100".to_string(),
             EffectType::Dimmer {
@@ -142,9 +141,9 @@ mod layering_behavior_tests {
 
         // Expect blue = 64 (25% of 255): both midground dimmers and the
         // foreground one multiply (design 3.4, rule 1: layers blend within a
-        // layer as any channel does). A later multiply in the same layer no
-        // longer overwrites an earlier one on an RGB-only fixture, as it
-        // never did on a dimmer channel.
+        // layer as any channel does). A later multiply in the same layer
+        // does not overwrite an earlier one, on an RGB-only fixture as on a
+        // dimmer channel.
         let blue_ch = 1 + 3 - 1; // address 1 + blue offset 3 - 1 = 3
         let blue = cmds
             .iter()

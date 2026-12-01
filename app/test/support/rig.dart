@@ -112,7 +112,6 @@ class RigSong {
     this.baseDir,
   });
 
-  /// The song's name.
   final String name;
 
   /// Its directory under the songs directory, as `ListSongs` says it;
@@ -122,13 +121,10 @@ class RigSong {
   /// Its length in seconds.
   final int lengthSeconds;
 
-  /// The song's sections.
   final List<pp.Section> sections;
 
-  /// The song's beat grid.
   final pp.BeatGrid? grid;
 
-  /// Its length.
   Duration get length => Duration(seconds: lengthSeconds);
 
   /// The song as the player describes it.
@@ -140,23 +136,19 @@ class RigSong {
   );
 }
 
-/// A player with songs and playlists that answers the way the real one does
-/// and tells the phone what changed.
 /// An output track as the player holds it.
 class RigTrack {
-  /// A track [name] at [gainDb].
   RigTrack(this.name, [this.gainDb = 0, this.muted = false]);
 
-  /// The track's name.
   final String name;
 
-  /// Its gain in dB.
   double gainDb;
 
-  /// Whether it is muted.
   bool muted;
 }
 
+/// A player with songs and playlists that answers the way the real one does
+/// and tells the phone what changed.
 class Rig {
   /// A rig with [songs] in its first playlist.
   Rig({List<RigSong>? songs, this.playlist = 'Set'})
@@ -204,7 +196,6 @@ class Rig {
   /// The index of the current entry.
   int index = 0;
 
-  /// Whether a song is playing.
   bool playing = false;
 
   /// How far into the song, as of the last status.

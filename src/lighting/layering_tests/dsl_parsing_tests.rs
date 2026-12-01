@@ -20,7 +20,7 @@ use std::time::Duration;
 fn test_layering_show_dsl_parsing() {
     use super::super::parser::parse_light_shows;
 
-    // Test the exact DSL from layering_show.light
+    // The DSL of layering_show.light.
     let dsl_content = r#"show "Effect Layering Demo" {
     @00:00.000
     front_wash: static color: "blue", duration: 5s, dimmer: 100%, layer: background, blend_mode: replace

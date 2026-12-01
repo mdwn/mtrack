@@ -13,7 +13,6 @@
 //
 
 use clap::Parser;
-// Examples can access the crate as a library
 extern crate mtrack;
 use mtrack::lighting::{
     effects::{EffectInstance, FixtureInfo},
@@ -47,7 +46,7 @@ struct Args {
     #[arg(long)]
     end_time: Option<f64>,
 
-    /// Show fixture states at each step
+    /// Show the active effects at each step
     #[arg(long)]
     show_states: bool,
 
@@ -59,7 +58,6 @@ struct Args {
 fn main() -> Result<(), Box<dyn Error>> {
     let args = Args::parse();
 
-    // Load and parse the DSL file
     let content = fs::read_to_string(&args.file)?;
     let shows: LightShows = parse_light_shows(&content)?;
 
@@ -67,7 +65,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         return Err("No light shows found in file".into());
     }
 
-    // Create a simple fixture registry for simulation
+    // A five-channel RGBW fixture for every name the shows address.
     let mut fixture_registry = HashMap::new();
     let fixture_names = collect_fixture_names(&shows);
     let mut address = 1u16;
@@ -93,35 +91,29 @@ fn main() -> Result<(), Box<dyn Error>> {
         );
     }
 
-    // Create timeline and effect engine
-    // parse_light_shows returns the shows by name, convert to Vec
     let shows_vec: Vec<LightShow> = shows.values().cloned().collect();
     let mut timeline = LightingTimeline::new(shows_vec);
     let mut effect_engine = EffectEngine::new();
 
-    // Set tempo map if available
     if let Some(tempo_map) = timeline.tempo_map() {
         effect_engine.set_tempo_map(Some(tempo_map.clone()));
     }
 
-    // Register fixtures
     for fixture_info in fixture_registry.values() {
         effect_engine.register_fixture(fixture_info.clone());
     }
 
-    // Start timeline
     let start_time = Duration::from_secs_f64(args.start_time);
     // The state the cues before start_time leave, as a seek has it.
     for e in effect_engine.start_from(timeline.start_at(start_time), StopScope::Nothing) {
         eprintln!("Error starting effect: {}", e);
     }
 
-    // Simulate time progression
     let step = Duration::from_millis(args.step_ms);
     let end_time = args
         .end_time
         .map(Duration::from_secs_f64)
-        .unwrap_or(Duration::from_secs_f64(1000.0)); // Default to 1000 seconds
+        .unwrap_or(Duration::from_secs_f64(1000.0));
 
     let mut current_time = start_time;
     let mut last_active_effects: HashMap<String, EffectInstance> = HashMap::new();
@@ -134,7 +126,6 @@ fn main() -> Result<(), Box<dyn Error>> {
     println!();
 
     while current_time <= end_time && !timeline.is_finished() {
-        // Update timeline
         let timeline_update = timeline.update(current_time);
 
         // The effects it starts, in the order the engine applies them.
@@ -160,13 +151,11 @@ fn main() -> Result<(), Box<dyn Error>> {
             eprintln!("Error starting effect: {}", e);
         }
 
-        // Update effect engine
         let dt = step;
         if let Err(e) = effect_engine.update(dt, Some(current_time)) {
             eprintln!("Error updating effects: {}", e);
         }
 
-        // Check for effects that stopped
         let current_active: HashMap<String, _> = effect_engine
             .get_active_effects()
             .iter()
@@ -177,7 +166,6 @@ fn main() -> Result<(), Box<dyn Error>> {
             if !current_active.contains_key(id) {
                 if !args.events_only {
                     let run_duration = if let Some(cue_time) = effect.cue_time {
-                        // Use score-time elapsed if available
                         current_time.saturating_sub(cue_time)
                     } else {
                         Duration::ZERO
@@ -194,15 +182,12 @@ fn main() -> Result<(), Box<dyn Error>> {
             }
         }
 
-        // Show active effects summary if requested
         if args.show_states && !args.events_only && !current_active.is_empty() {
             println!("  Active effects: {}", current_active.len());
             for (id, effect) in &current_active {
                 let elapsed = if let Some(cue_time) = effect.cue_time {
-                    // Use score-time elapsed if available
                     current_time.saturating_sub(cue_time).as_secs_f64()
                 } else {
-                    // No cue_time available, can't calculate elapsed
                     0.0
                 };
                 let duration_str = format!(" / {:.2}s", effect.total_duration().as_secs_f64());
@@ -213,10 +198,8 @@ fn main() -> Result<(), Box<dyn Error>> {
             }
         }
 
-        // Update last_active_effects after we're done using current_active
         last_active_effects = current_active;
 
-        // Advance time
         current_time += step;
     }
 

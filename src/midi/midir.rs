@@ -36,8 +36,8 @@ pub(crate) trait MidiSender: Send {
 const PORT_GONE_AFTER: u32 = 3;
 
 /// A song's sends through a port, watched. The first failure of a run is
-/// logged where the operator sees it (it was debug, so a port gone
-/// mid-song failed silently while the audio and lights played on); a port
+/// logged where the operator sees it (at debug, a port gone mid-song would
+/// fail silently while the audio and lights played on); a port
 /// that keeps failing cancels the playback as failed, so the other outputs
 /// stop with it rather than play the song out without its MIDI.
 pub(crate) struct PortWatch<'a> {

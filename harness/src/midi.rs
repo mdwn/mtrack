@@ -167,10 +167,8 @@ impl MidiCapture {
     ///
     /// [`Self::clear`] empties this buffer, not the driver's queue — anything
     /// already in flight arrives afterwards and is indistinguishable from
-    /// traffic the check itself caused. That is what made
-    /// `song_midi_notes_are_transmitted` fail about half the time (#378): a
-    /// previous player's notes landed after the clear and were counted as ours,
-    /// which is why it failed *faster* than it passed.
+    /// traffic the check itself caused: a previous player's notes landing after
+    /// the clear are counted as ours.
     ///
     /// `quiet_for` must exceed the longest gap in the stream being drained, or
     /// the window can land inside a gap and declare a still-arriving stream

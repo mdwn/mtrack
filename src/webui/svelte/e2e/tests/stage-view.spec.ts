@@ -32,7 +32,7 @@ async function frames(page: Page, n: number) {
 test.describe("Stage View", () => {
   test.beforeEach(async ({ page }) => {
     await page.goto("/#/");
-    // Wait for WS to deliver metadata with fixtures
+    // Wait for the Watch stream's playback.
     await expect(page.locator(".playback-card__title")).toContainText(
       "Test Song Alpha",
     );
@@ -50,10 +50,10 @@ test.describe("Stage View", () => {
   test("a state message redraws the plot without resetting its canvas", async ({
     page,
   }) => {
-    // Setting a canvas's width or height blanks it until the next draw, so
-    // the plot flashed empty on every state message when each one tore
-    // the draw loop down and set the canvas up again. Count the size
-    // assignments the plot's canvas gets while state streams in.
+    // Setting a canvas's width or height blanks it until the next draw, so a
+    // plot that set its canvas up again on every state message would flash
+    // empty. Count the size assignments the plot's canvas gets while state
+    // streams in.
     const wsId = `stage-redraw-${test.info().parallelIndex}-${Date.now()}`;
     await page.addInitScript(() => {
       const counts = new WeakMap<HTMLCanvasElement, number>();

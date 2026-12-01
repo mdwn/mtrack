@@ -11,20 +11,16 @@
 // You should have received a copy of the GNU General Public License along with
 // this program. If not, see <https://www.gnu.org/licenses/>.
 //
-//! Agreement between the device lists mtrack publishes.
+//! Agreement between the audio devices mtrack offers and the ones it can open.
 //!
-//! mtrack enumerates audio devices through two separate paths, and a user only
-//! ever sees the first one:
+//! [`mtrack::audio::list_device_info`] backs `ListAudioDevices`, which the web
+//! UI's device picker offers, and the `mtrack devices` command. Opening a
+//! device resolves its name by a separate path, which
+//! [`mtrack::audio::can_open_device`] follows without starting playback.
 //!
-//! * [`mtrack::audio::list_device_info`] backs `ListAudioDevices`, which
-//!   is what the web UI's device picker offers.
-//! * [`mtrack::audio::list_devices`] backs the `mtrack devices` command and,
-//!   more importantly, is the list `Device::get` searches when the player
-//!   actually opens a device.
-//!
-//! If the first list is a superset of the second, the UI offers devices that
-//! playback will then reject. That is invisible to unit tests, because it only
-//! happens against real hardware that ALSA reports inconsistently.
+//! If the offered list holds names that do not resolve, the UI offers devices
+//! that playback will then reject. That is invisible to unit tests, because it
+//! only happens against real hardware that ALSA reports inconsistently.
 
 use crate::capabilities::Capabilities;
 use crate::client::Client;
@@ -56,28 +52,21 @@ pub async fn advertised_devices_are_openable() -> CheckOutcome {
     // the advertised devices can be opened (the maximal form of exactly the
     // defect this check reports) it would be empty and the run would print SKIP
     // instead of FAIL.
+    //
+    // Failing to enumerate is a harness problem, not a finding about mtrack's
+    // behaviour, so it propagates rather than being reported as a defect.
     let advertised_raw = mtrack::audio::list_device_info()
         .map_err(|e| CheckError::Harness(format!("could not list device info: {e}")))?;
     if advertised_raw.is_empty() {
         skip!("this machine advertises no audio devices at all, so there is nothing to compare");
     }
-    // Failing to enumerate is a harness problem, not a finding about mtrack's
-    // behaviour, so it propagates rather than being reported as a defect.
     let advertised: Vec<String> = advertised_raw.into_iter().map(|d| d.name).collect();
 
     // Each device is resolved on its own, the way playback resolves the one the
-    // operator chose.
-    //
-    // The original form of this check compared the picker's list against
-    // `list_devices()`, and that comparison was measuring the wrong thing:
-    // every device in that list holds an open ALSA handle, and ALSA will not
-    // describe a device while its siblings are held, so *building* the list
-    // truncates it. Alternating the two enumerations in one process on the test
-    // rig gave 19 devices, then 8, then 7, then 3 -- the "openable" side of the
-    // comparison was an artifact of having enumerated at all.
-    //
-    // What an operator actually needs is that picking any advertised device
-    // works, so that is what is asked, one device at a time.
+    // operator chose. Don't compare against `list_devices()` instead: every
+    // device in that list holds an open ALSA handle, and ALSA will not describe
+    // a device while its siblings are held, so *building* the list truncates it
+    // and the comparison measures the act of enumerating.
     let unresolvable: Vec<&String> = advertised
         .iter()
         .filter(|name| {
@@ -143,10 +132,11 @@ pub async fn selected_output_is_real_hardware() -> CheckOutcome {
     // its ALSA format table -- so their raw device never appears here and the
     // plug layer is the only way in. That is a legitimate configuration, not a
     // defect, but it does mean the channel count is the plug layer's.
-    // Under sabotage, pretend a raw device was available. Relying on the rig to
-    // supply one made this control rig-dependent: on a console whose only
-    // openable device is a plug node -- the case this check exists to tolerate
-    // -- the failure condition is unreachable and the check could not fail.
+    //
+    // Under sabotage, pretend a raw device was available rather than relying on
+    // the rig to supply one: on a console whose only openable device is a plug
+    // node -- the case this check exists to tolerate -- the failure condition
+    // would be unreachable and the check could not fail.
     let raw_alternatives: Vec<&str> = if crate::sabotage::active() {
         vec!["e2e-pretend-raw:hw:CARD=X,DEV=0"]
     } else {
@@ -183,8 +173,8 @@ pub async fn selected_output_is_real_hardware() -> CheckOutcome {
 ///
 /// `advertised_devices_are_openable` asks whether each advertised name
 /// *resolves*, which is the strongest question that can be asked cheaply — but
-/// it is not the question that matters. Production is the counterexample:
-/// `hw:CARD=WING` resolves and then refuses to open, because cpal has S24_3LE
+/// it is not the question that matters. `hw:CARD=WING`, for one, resolves and
+/// then refuses to open, because cpal has S24_3LE
 /// commented out of its ALSA format table. Resolution says nothing about
 /// whether the format will be accepted or the callback will ever fire.
 ///
@@ -227,7 +217,7 @@ pub async fn selected_device_actually_streams() -> CheckOutcome {
 /// for the one device with minutes of positive evidence behind it, which is the
 /// worst answer the endpoint could give. mtrack answers from live health
 /// instead, and this is the only place that can be proven: the unit test's mock
-/// device would never refuse a second open, so it cannot see the regression.
+/// device would never refuse a second open.
 pub async fn probing_the_device_in_use_reports_it_rather_than_failing() -> CheckOutcome {
     let Some(device) = Capabilities::get().audio_out.as_ref() else {
         skip!("no audio output device was detected, so nothing can be held open");
@@ -237,7 +227,7 @@ pub async fn probing_the_device_in_use_reports_it_rather_than_failing() -> Check
     // at a device that does not exist, so it holds nothing. Asking about the
     // real device must then be answered by probing it -- anything but `in_use`
     // -- or this check is reading a constant. Changing the *name asked about*
-    // instead would have been the weaker, predicate-level control.
+    // instead would only exercise the predicate.
     let project = if crate::sabotage::active() {
         let mut profile = crate::project::ProfileSpec::detected("01-e2e");
         profile.audio =
@@ -290,10 +280,10 @@ pub async fn probing_the_device_in_use_reports_it_rather_than_failing() -> Check
 
 /// Testing a device leaves it usable, rather than holding it for the process.
 ///
-/// A probe opens a real interface and is expected to hand it back. That was
-/// invisible while the only caller was `mtrack test-audio`, a process that
-/// exits immediately afterwards. The web UI's Test button runs the same probe
-/// inside the long-lived player, where a leaked handle would make the tested
+/// A probe opens a real interface and is expected to hand it back. A leak is
+/// invisible from `mtrack test-audio`, a process that exits immediately
+/// afterwards, but the web UI's Test button runs the same probe inside the
+/// long-lived player, where a leaked handle would make the tested
 /// device permanently unopenable — including by the profile save that testing
 /// it was the prelude to. The button would brick exactly the device it just
 /// pronounced healthy.
@@ -541,11 +531,10 @@ pub async fn overlapping_device_tests_do_not_fail_each_other() -> CheckOutcome {
     let held = if crate::sabotage::active() {
         match mtrack::audio::get_device(Some(mtrack::config::Audio::new(&device.name))) {
             Ok(device) => Some(device),
-            // Not every interface can be held open by us: this rig's own
-            // reports a native format mtrack cannot open directly. Turning that
-            // into a harness error left the check with no working control at
-            // all, which `--self-test` reported as "NO ASSERTION" — the check
-            // was never proven capable of failing on this machine.
+            // Not every interface can be held open by us: some report a native
+            // format mtrack cannot open directly. A harness error here would
+            // leave the check with no working control at all, and `--self-test`
+            // would report "NO ASSERTION": never proven capable of failing.
             Err(e) => {
                 crate::outcome::record(format!(
                     "caveat: could not hold '{}' open for the world-level control ({e}); \

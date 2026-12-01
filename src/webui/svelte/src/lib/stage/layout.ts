@@ -21,8 +21,8 @@
  * downstage-center, +x stage-left, +y upstage. Seen from the audience,
  * stage-left is on the right of the picture and upstage is at the top, so
  * x maps straight across and y is flipped. Without geometry the layout is
- * the older tag heuristic: `left`/`right`/`front`/`back`/`mid` tags pick a
- * region, everything else lands on the front row.
+ * the tag heuristic: `left`/`right`/`front`/`back`/`mid` tags pick a region,
+ * everything else lands on the front row.
  */
 
 import type { Vec3 } from "../../gen/rules/mtrack_rules";
@@ -95,7 +95,7 @@ export function hasGeometry(
   return Object.values(fixtures).some((f) => f.position != null);
 }
 
-/** The older tag-region layout, positions for every fixture. */
+/** The tag-region layout, positions for every fixture. */
 export function tagLayout(
   fixtures: Record<string, StageFixtureMeta>,
   w: number,

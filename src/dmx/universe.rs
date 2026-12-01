@@ -51,11 +51,11 @@ pub(crate) fn frame_time(k: u64) -> Duration {
 /// When a loop running at [`FRAMES_PER_SECOND`] runs its next frame: on
 /// deadlines counted from its start, so it keeps the rate on average
 /// whatever each frame takes and however late its sleeps wake. Restarting
-/// the count from each frame's own time made every frame's lateness the
-/// next one's too: the effects loop ran at about 43 Hz, and a dim it steps
-/// took 2 to 4% longer than its time. Fallen more than a frame behind (a
-/// stall), it starts counting again from then, rather than run the missed
-/// frames back to back.
+/// the count from each frame's own time would make every frame's lateness
+/// the next one's too: the effects loop would run at about 43 Hz, and a dim
+/// it steps take 2 to 4% longer than its time. Fallen more than a frame
+/// behind (a stall), it starts counting again from then, rather than run
+/// the missed frames back to back.
 pub(crate) struct FrameClock {
     start: Instant,
     frame: u64,
@@ -96,7 +96,7 @@ impl FrameClock {
 /// and the universe thread take it a tick at a time; a part tick moves it
 /// no further, so every level is one the live run sends. Stepped, not
 /// `from + rate × ticks`: the sum of the steps rounds otherwise, so a
-/// seek's replay landed a byte off what the live run sent (#646: 0 → 35
+/// seek's replay would land a byte off what the live run sends (0 → 35
 /// over 44 ticks, tick 22, 18 for 17). An instant write (no rate, or a
 /// dim over no ticks: infinite, or no number) is there at once.
 pub(crate) fn dimmed_at(from: f64, target: f64, rate: f64, ticks: f64) -> f64 {
@@ -122,7 +122,6 @@ pub(crate) fn dimmed_at(from: f64, target: f64, rate: f64, ticks: f64) -> f64 {
 /// value, or none.
 type TestChannels = Option<Vec<(usize, u8)>>;
 
-/// A DMX universe.
 pub(crate) struct Universe {
     /// The current DMX state.
     current: Arc<RwLock<Vec<f64>>>,
@@ -132,9 +131,9 @@ pub(crate) struct Universe {
     rates: Arc<RwLock<Vec<f64>>>,
     /// The current dim global rate.
     global_dim_rate: RwLock<f64>,
-    /// Max channels
+    /// One past the highest channel written: the range the universe
+    /// thread sends.
     max_channels: Arc<AtomicU16>,
-    /// The configuration for this universe.
     config: config::Universe,
     /// The cancel handle for the thread attached to this universe.
     cancel_handle: CancelHandle,
@@ -150,7 +149,6 @@ pub(crate) struct Universe {
 }
 
 impl Universe {
-    /// Creates a new universe.
     pub(super) fn new(
         config: config::Universe,
         cancel_handle: CancelHandle,
@@ -224,7 +222,6 @@ impl Universe {
             .collect()
     }
 
-    /// Updates the dim speed.
     pub fn update_dim_speed(&self, dimming: Duration) {
         *self.global_dim_rate.write() = dim_ticks(dimming);
     }
@@ -244,15 +241,14 @@ impl Universe {
         Some(index)
     }
 
-    /// Updates the universe with the DMX channel/value.
     pub fn update_channel_data(&self, channel: u16, value: u8, dim: bool) {
         let Some(channel_index) = self.touch(channel) else {
             return;
         };
         let value = f64::from(value);
         // The rate first, with no other lock held: an assignment evaluates
-        // its value before its place, so reading `current` inside it held
-        // that read while waiting for `rates`, against the order the
+        // its value before its place, so reading `current` inside it would
+        // hold that read while waiting for `rates`, against the order the
         // universe thread takes them in (target, rates, current).
         let rate = if dim {
             dim_rate(
@@ -269,7 +265,7 @@ impl Universe {
 
     /// Puts a channel back where the MIDI writes before a playback's start
     /// point left it: at `current`, still moving toward `target` by `rate`
-    /// a tick if a dim had not finished (#583). Takes the locks in the
+    /// a tick if a dim had not finished. Takes the locks in the
     /// universe thread's order (target, rates, current). A value already
     /// reached leaves `current` to the thread, which sends a channel only
     /// as it moves: set there too, it would never go out.
@@ -289,8 +285,8 @@ impl Universe {
     /// skips a channel already at the value (and not dimming toward
     /// another). It compares with the channel itself rather than with the
     /// last effect write: MIDI DMX writes channels too, and a cache cleared
-    /// to 0 between songs took a new show's 0 for the old value and left the
-    /// previous song's byte on the wire (#557).
+    /// to 0 between songs would take a new show's 0 for the old value and
+    /// leave the previous song's byte on the wire.
     pub fn update_effect_commands(&self, commands: Vec<(u16, u8)>) {
         let mut target = self.target.write();
         let mut rates = self.rates.write();
@@ -428,8 +424,8 @@ mod frame_clock_test {
 
     #[test]
     fn a_loop_on_the_clock_runs_at_the_rate_whatever_its_frames_take() {
-        // Restarting the count from each frame ran the effects loop at
-        // about 43 Hz: every wake's lateness carried into the next frame.
+        // Restarting the count from each frame would run the effects loop
+        // at about 43 Hz: every wake's lateness carried into the next frame.
         for secs in [1, 10, 600] {
             for (late, work) in [
                 (Duration::ZERO, Duration::ZERO),
@@ -495,7 +491,7 @@ mod dimming_test {
     use super::*;
 
     /// The byte a channel's value goes out as, as the universe thread
-    /// always sent it; what `lit_channels` reports is the same byte.
+    /// sends it; what `lit_channels` reports is the same byte.
     #[test]
     fn dmx_byte_rounds_within_a_byte() {
         assert_eq!(dmx_byte(0.0), 0);
@@ -544,8 +540,8 @@ mod dimming_test {
         }
     }
 
-    /// #646: 0 → 35 over 44 ticks, stepped, is 17.499999999999996 at tick
-    /// 22, which goes out as 17; `from + rate × ticks` made it 17.5, 18.
+    /// 0 → 35 over 44 ticks, stepped, is 17.499999999999996 at tick 22,
+    /// which goes out as 17; `from + rate × ticks` would make it 17.5, 18.
     /// The replay and the live run send the same byte at every tick, and a
     /// part tick is where its whole tick left it: no level the live run
     /// never sends.
@@ -627,9 +623,9 @@ mod test {
 
     #[test]
     fn a_restored_channel_goes_out() -> Result<(), Box<dyn Error>> {
-        // #583: a value the MIDI before a seek point had reached was
-        // written as reached, so the thread, which sends what moves, never
-        // sent it.
+        // A value the MIDI before a seek point had reached goes out:
+        // written as reached, the thread, which sends what moves, would
+        // never send it.
         let (universe, receiver) = new_universe();
         let handle = universe.start_thread();
         universe.restore_channel_data(1, 254.0, 254.0, 0.0);
@@ -654,7 +650,6 @@ mod test {
 
     #[test]
     fn test_thread() -> Result<(), Box<dyn Error>> {
-        // We just want to make sure that the thread vaguely does what we think it should.
         let (universe, receiver) = new_universe();
 
         let receiver_handle = thread::spawn(move || receiver.recv());
@@ -761,7 +756,7 @@ mod test {
 
         assert_eq!([0u8, 50u8, 100u8, 150u8, 200u8], buffer.as_slice()[0..5]);
 
-        // We found a bug with dimming back down, so let's test that here.
+        // Dimming back down.
         universe.update_channel_data(2, 50u8, false);
         universe.update_channel_data(3, 200u8, false);
         universe.update_channel_data(4, 0, false);
@@ -856,7 +851,7 @@ mod test {
         // Dim over 2 seconds.
         universe.update_dim_speed(Duration::from_secs(2));
 
-        // The two channels should dim at different rates.
+        // Rewritten at the 2 s rate, the channel dims the rest of its way at it.
         universe.update_channel_data(1, 100, true);
 
         // There are TARGET_HZ updates per second.
@@ -964,7 +959,8 @@ mod test {
     #[test]
     fn channels_no_universe_has_are_not_written() {
         let (universe, _) = new_universe();
-        // A fixture patched past 512 used to make this panic every frame.
+        // A fixture patched past 512: no panic, the channels past the end
+        // dropped.
         universe.update_effect_commands(vec![(0, 1), (512, 2), (513, 3), (u16::MAX, 4)]);
         universe.update_channel_data(513, 5, false);
         universe.update_channel_data(u16::MAX, 6, false);
@@ -1002,7 +998,7 @@ mod test {
 
     #[test]
     fn an_effect_writes_zero_over_another_writers_value() {
-        // #557: a channel some other writer left lit -- the last song's
+        // A channel some other writer left lit -- the last song's
         // effects, before a song change; MIDI DMX -- is set to 0 when an
         // effect writes 0, not taken for unchanged.
         let (universe, _) = new_universe();

@@ -123,10 +123,10 @@ export function withParams(
   return out ? `${path}?${out}` : path;
 }
 
-/** Stage 3D no longer has a page of its own: an old address for it
- *  (`#/stage…`, `#/lighting/stage…`) lands on the Venues page in 3D, on
- *  the current venue when one is known, keeping a preview's song and time.
- *  Any other hash is returned as it is. */
+/** Stage 3D has no page of its own: an old address for it (`#/stage…`,
+ *  `#/lighting/stage…`) lands on the Venues page in 3D, on the current
+ *  venue when one is known, keeping a preview's song and time. Any other
+ *  hash is returned as it is. */
 export function redirectRetiredHash(
   hash: string,
   currentVenue: string | null,

@@ -200,11 +200,11 @@ pub struct Silenced {
 /// and restored alongside the error handler; where it does not, only the error
 /// handler is, and that is all those versions report through.
 ///
-/// This used to swap the whole process's stdout and stderr for a pipe (`shh`)
-/// instead. Whatever any other thread wrote in that window went into the pipe
-/// and was lost: at startup, everything the DMX engine and the web server
-/// logged while the audio device opened, and on any thread, panics and real
-/// ALSA errors (a MIDI port failing to open) during a web UI device refresh.
+/// Don't swap the whole process's stdout and stderr for a pipe instead:
+/// whatever any other thread writes in that window goes into the pipe and is
+/// lost -- at startup, everything the DMX engine and the web server log while
+/// the audio device opens, and on any thread, panics and real ALSA errors (a
+/// MIDI port failing to open) during a web UI device refresh.
 #[cfg(target_os = "linux")]
 mod alsa_quiet {
     use std::ffi::{c_char, c_int, c_void};
@@ -340,8 +340,8 @@ mod alsa_quiet {
 /// interface's honest count is read as a floor; set too low and a plug node's
 /// clamp is read as honest, which is worse -- `resolve_virtual_channel_counts`
 /// would stop correcting plug nodes and mtrack would validate track mappings
-/// against a number the hardware never promised. cpal 0.18 raised the cap from
-/// 32 to 64 (AES10/MADI's maximum), so 32 is now a genuine capability.
+/// against a number the hardware never promised. cpal 0.18's cap is 64
+/// (AES10/MADI's maximum), so a report of 32 is a genuine capability.
 const CPAL_CHANNEL_CLAMP: u16 = 64;
 
 /// Whether a device's reported channel count is its real maximum.
@@ -354,11 +354,10 @@ const CPAL_CHANNEL_CLAMP: u16 = 64;
 /// [`resolve_virtual_channel_counts`], borrowing from a hardware sibling, can
 /// make a plug node's count known.
 ///
-/// Tying the virtual case to the clamp instead is what cpal 0.18 caught out:
-/// `default` and `pulse` report 32, which *was* the clamp and so came back
-/// unknown by coincidence. Once the clamp moved to 64 the same 32 read as an
-/// honest count and `mtrack devices` printed `alsa:default (Channels=32)`,
-/// offering ALSA's software mixer as if it were a 32-channel interface.
+/// Don't tie the virtual case to the clamp instead: `default` and `pulse`
+/// report 32, which is under the clamp, and would read as an honest count -- `mtrack devices` printing
+/// `alsa:default (Channels=32)`, offering ALSA's software mixer as if it were
+/// a 32-channel interface.
 fn channels_are_known(virtual_node: bool, max_channels: u16) -> bool {
     !virtual_node && max_channels < CPAL_CHANNEL_CLAMP
 }
@@ -416,8 +415,8 @@ fn is_hw_node(device_name: &str) -> bool {
 /// naming a card that is not the raw `hw` node itself, nor an `hdmi:` node.
 ///
 /// ALSA only: another host's device id can hold colons too (a CoreAudio UID),
-/// and parsing a "card" out of it cost two full walks on every open and a
-/// warning about hardware that was never there to ask. `hdmi:CARD=X,DEV=n`
+/// and parsing a "card" out of it would cost two full walks on every open and
+/// a warning about hardware that was never there to ask. `hdmi:CARD=X,DEV=n`
 /// numbers HDMI outputs, not `hw` subdevices, so its `DEV` would pair it with
 /// the wrong `hw` node; it reports its own width honestly anyway.
 ///
@@ -453,7 +452,7 @@ enum UnresolvedWidth {
 /// resolved, is one of the [`UnresolvedWidth`] cases. Only a node that could
 /// borrow a width -- a plugin, or an ALSA node [`width_source_card`] pairs with
 /// a card -- reporting cpal's clamp: a 64-channel device on another host is
-/// taken at its word, as before.
+/// taken at its word.
 fn unresolved_width(name: &str, channels_known: bool, reported: u16) -> Option<UnresolvedWidth> {
     if channels_known || reported < CPAL_CHANNEL_CLAMP {
         return None;
@@ -535,18 +534,13 @@ fn map_cpal_format(fmt: cpal::SampleFormat) -> SupportedFormat {
 /// usable for output.
 ///
 /// The single point where "does this device count as an output device?" is
-/// decided, because it used to be decided twice. Device enumeration happens on
-/// two paths -- [`list_device_info`] for the web UI's picker and
-/// [`Device::list_cpal_devices`] for actually opening one -- and they disagreed:
-/// the listing path called `supported_output_configs()` once and iterated that,
-/// while the opening path called it, threw the result away, and called it a
-/// second time to iterate. On an exclusive ALSA device the second call can come
-/// back empty, leaving `max_channels` at zero so the device was dropped from the
-/// openable list while remaining in the picker.
-///
-/// The result: the web UI offered 19 devices where only 8 could be opened, and
-/// choosing one of the other 11 failed with "no device found with name ..."
-/// (#357). Both paths now go through here, so they cannot drift apart again.
+/// decided. Device enumeration happens on two paths -- [`list_device_info`] for
+/// the web UI's picker and [`Device::list_cpal_devices`] for actually opening
+/// one -- and both go through here, calling `supported_output_configs()` once.
+/// On an exclusive ALSA device a second call can come back empty, leaving
+/// `max_channels` at zero: a path that called it twice would drop the device
+/// from the openable list while the picker still offered it, and choosing it
+/// would fail with "no device found with name ...".
 fn output_configs(device: &cpal::Device) -> Option<Vec<cpal::SupportedStreamConfigRange>> {
     let configs: Vec<_> = device.supported_output_configs().ok()?.collect();
     let max_channels = configs.iter().map(|c| c.channels()).max().unwrap_or(0);
@@ -576,9 +570,9 @@ pub(super) struct ResolvedOutputDevice {
 /// siblings are held: building the full list makes the list *shrink*. Measured on
 /// the test rig, in one process, alternating the two enumeration paths: 19
 /// devices, then 8, then 7, then 3. So a search over that list could fail to find
-/// a device the web UI had legitimately advertised, and the operator saw "no
-/// device found with name ..." for a device that was right there in the dropdown
-/// (#357).
+/// a device the web UI had legitimately advertised, and the operator would see
+/// "no device found with name ..." for a device that was right there in the
+/// dropdown.
 ///
 /// Scanning and keeping only the match holds exactly one handle, which is the
 /// same shape as [`crate::audio::find_input_device`].
@@ -786,9 +780,9 @@ fn device_info(
 /// [`resolve_virtual_channel_counts`] has looked for a hardware sibling, where
 /// that is known, and otherwise the device's own report.
 ///
-/// A plug node's own report is cpal's clamp, so opening it at that width had
-/// the mixer fill 64 channels on every callback for ALSA's plug layer to drop
-/// all but the hardware's eight.
+/// A plug node's own report is cpal's clamp, so opening it at that width would
+/// have the mixer fill 64 channels on every callback for ALSA's plug layer to
+/// drop all but the hardware's eight.
 fn open_channel_count(listed: Option<&AudioDeviceInfo>, reported: u16) -> u16 {
     match listed {
         Some(info) if info.channels_known => info.max_channels,
@@ -839,7 +833,7 @@ fn resolve_virtual_channel_counts(
         // the like are not plugins by [`is_virtual_node`]'s list, but they name
         // the same card and subdevice with a width of their own -- `front` is
         // two channels on an eight-channel HDA card -- and whichever of them
-        // came last in the walk used to win the subdevice.
+        // came last in the walk would win the subdevice.
         if !info.channels_known || !is_hw_node(&info.name) {
             continue;
         }
@@ -869,8 +863,8 @@ fn resolve_virtual_channel_counts(
             continue;
         };
         // A plug node that names a subdevice routes to *that* one. Looking up by
-        // card alone handed `plughw:CARD=PCH,DEV=3` the analog node's 2 channels
-        // and marked it known — a confidently wrong number, which is the one
+        // card alone would hand `plughw:CARD=PCH,DEV=3` the analog node's 2
+        // channels and mark it known — a confidently wrong number, which is the one
         // outcome this whole labelling exists to avoid.
         let key = (card.clone(), dev_index(&info.name).unwrap_or(0));
         let queried = *asked
@@ -887,8 +881,8 @@ fn resolve_virtual_channel_counts(
         // the hardware's count is the answer; a `dmix` node reports the width
         // its slave was configured at -- `dmix:CARD=Headphones,DEV=0` is two
         // channels in front of an eight-channel `hw` node -- and opens at that
-        // and nothing wider. Taking the sibling's count outright opened it at
-        // eight, which ALSA refused.
+        // and nothing wider. Taking the sibling's count outright would open it
+        // at eight, which ALSA refuses.
         if let Some(channels) = resolved {
             info.max_channels = info.max_channels.min(channels);
             info.channels_known = true;
@@ -913,7 +907,7 @@ fn resolve_virtual_channel_counts_on_system(
 ///
 /// The one channel count that does not depend on cpal knowing the node's
 /// formats: a Behringer WING's raw node is `S24_3LE` only, which cpal cannot
-/// use, so it never lists and its plug node had nothing to borrow from. Opened
+/// use, so it never lists and its plug node has no sibling to borrow from. Opened
 /// non-blocking and closed at once; a node that is busy (EBUSY: something is
 /// playing through it), absent, or refuses is `None`, never a guess.
 #[cfg(target_os = "linux")]
@@ -1099,15 +1093,12 @@ fn build_available_hint() -> String {
 /// A small wrapper around a cpal::Device. Used for storing some extra
 /// data that makes multitrack playing more convenient.
 pub struct Device {
-    /// The name of the device.
     name: String,
     /// Controls how long to wait before playback of an audio file starts.
     playback_delay: Duration,
     /// The maximum number of channels the device supports.
     max_channels: u16,
-    /// The host ID of the device.
     host_id: cpal::HostId,
-    /// The underlying cpal device.
     device: cpal::Device,
     /// The target format for this device.
     target_format: TargetFormat,
@@ -1386,9 +1377,8 @@ impl Device {
         // audio resources partway through it, and ALSA then refuses to describe
         // the devices not yet visited: `supported_output_configs()` comes back
         // empty for them, they are dropped, and the list ends up a subset of
-        // what the web UI's picker (which only queries) advertises. On the test
-        // rig that was 8 devices against 19, and choosing one of the missing 11
-        // failed with "no device found with name ..." (#357).
+        // what the web UI's picker (which only queries) advertises: choosing a
+        // missing one would fail with "no device found with name ...".
         let mut found: Vec<ResolvedOutputDevice> = Vec::new();
         walk_output_devices(|host_id, device, name| {
             if let Some(configs) = output_configs(&device) {
@@ -1557,10 +1547,10 @@ impl Device {
             Some(device) => {
                 let resolved = device.name.clone();
                 // Say which of the two situations this is. `retry_until_ready`
-                // re-runs this twice a second forever and logs the same line each
-                // time, so without the distinction an operator cannot tell a
-                // device that is still enumerating — which the retry picks up on
-                // its own, and which is why the retry is perpetual — from one
+                // re-runs this twice a second and logs the line, so without the
+                // distinction an operator cannot tell a device that is still
+                // enumerating — which the retry picks up on its own, and which
+                // is why a missing device is retried for good — from one
                 // that is sitting right there refusing to open, and will still be
                 // refusing in an hour. The latter is usually a sample rate,
                 // format or buffer size the interface won't accept, or another
@@ -1595,7 +1585,6 @@ impl Device {
             config.bits_per_sample(),
         )?;
 
-        // Initialize the output manager
         let mut output_manager =
             OutputManager::new(device.max_channels, device.target_format.sample_rate)?;
 
@@ -1625,7 +1614,6 @@ impl Device {
             );
         }
 
-        // Start the output thread with resolved buffer size
         let factory = Box::new(CpalOutputStreamFactory::new(
             device.device.clone(),
             device.name.clone(),
@@ -1643,11 +1631,6 @@ impl Device {
     }
 }
 
-/// Constructs a `MixerActiveSource` and its finish flag.
-///
-/// Every call site in `play_from` follows the same pattern: allocate a source ID,
-/// create an `is_finished` flag, build the struct, and hand back the flag for
-/// monitoring. This helper captures that boilerplate.
 use crate::audio::song_loop::PassGroup;
 
 type GroupedSources = Vec<(
@@ -1742,6 +1725,8 @@ fn track_failed(song: &Song, cancel_handle: &CancelHandle) -> crate::audio::Audi
     ))
 }
 
+/// Constructs a `MixerActiveSource` with a fresh source ID, and its finish
+/// flag for monitoring.
 fn build_active_source(
     source: Box<dyn crate::audio::sample_source::ChannelMappedSampleSource + Send + Sync>,
     track_mappings: &HashMap<String, Vec<u16>>,
@@ -2283,9 +2268,9 @@ mod test {
 
     /// The device the web UI offers must be one the player can open.
     ///
-    /// These are two functions walking the same hosts, and when they drifted
-    /// the picker advertised 19 devices against 8 openable ones, so choosing
-    /// the wrong alias failed with "no device found with name ..." (#357).
+    /// These are two functions walking the same hosts: drifted apart, the
+    /// picker would advertise devices the player cannot open, and choosing one
+    /// would fail with "no device found with name ...".
     ///
     /// Vacuous where there is no audio hardware, which is most CI containers --
     /// both lists are empty and agree. The load-bearing version is the hardware
@@ -2430,7 +2415,7 @@ mod test {
 
         /// The harness Pi's `surround71:CARD=MAT,DEV=0` is a route node, not on
         /// the plugin list, that accepts any channel count, so cpal reports its
-        /// clamp. It listed as `64+` and would have opened at 64; it takes the
+        /// clamp. Rather than listing as `64+` and opening at 64, it takes the
         /// card's eight, listed and opened alike, while `front` and
         /// `surround40` keep their own honest report and the `hw` node is not
         /// rewritten.
@@ -2474,7 +2459,7 @@ mod test {
 
         /// A CoreAudio UID holds colons, but it is no ALSA card: a 64-channel
         /// device on another host borrows nothing, is not probed, and opens
-        /// without a warning, as on main. `hdmi:` numbers HDMI outputs, not
+        /// without a warning. `hdmi:` numbers HDMI outputs, not
         /// `hw` subdevices, so it never takes `hw:X,0`'s width either.
         #[test]
         fn only_alsa_card_nodes_borrow_a_width() {
@@ -2602,10 +2587,10 @@ mod test {
             assert_eq!(dev_index("alsa:default"), None);
         }
 
-        /// The harness Pi: `plughw:CARD=Headphones,DEV=0` reports cpal's clamp,
-        /// and was opened at it -- 64 channels mixed for ALSA to drop all but
-        /// the eight the hardware node behind it reports. It opens at eight, and
-        /// a song mapped past them fails rather than going nowhere.
+        /// The harness Pi: `plughw:CARD=Headphones,DEV=0` reports cpal's clamp.
+        /// Rather than opening at it -- 64 channels mixed for ALSA to drop all
+        /// but eight -- it opens at the eight the hardware node behind it
+        /// reports, and a song mapped past them fails rather than going nowhere.
         #[test]
         fn plug_node_opens_at_the_width_of_its_hardware() {
             let mut infos = vec![
@@ -2644,9 +2629,9 @@ mod test {
         }
 
         /// The harness Pi's `dmix:CARD=Headphones,DEV=0` reports two channels
-        /// in front of an eight-channel `hw` node. It was opened at eight,
-        /// borrowed from the sibling, and ALSA refused the hw_params: no audio.
-        /// It opens at its own two, and lists them.
+        /// in front of an eight-channel `hw` node. It opens at its own two, and
+        /// lists them: opened at eight, borrowed from the sibling, ALSA would
+        /// refuse the hw_params, and there would be no audio.
         #[test]
         fn dmix_node_keeps_its_own_narrower_width() {
             let mut infos = vec![
@@ -2683,8 +2668,8 @@ mod test {
             assert_eq!(open_channel_count(None, 8), 8);
         }
 
-        /// The case that motivated this: `plughw:CARD=MAT` claims cpal's clamped
-        /// 32, while the hardware it routes to reports its real 8.
+        /// `plughw:CARD=MAT` claims cpal's clamp, while the hardware it routes
+        /// to reports its real 8.
         #[test]
         fn plug_node_inherits_channel_count_from_hardware() {
             let mut infos = vec![
@@ -2704,8 +2689,8 @@ mod test {
         /// `DEV=3`, with different channel counts, and every plug node in front
         /// of them reports the same clamped maximum.
         ///
-        /// Looking the sibling up by card alone handed `plughw:CARD=PCH,DEV=3`
-        /// the analog node's 2 channels and marked it `channels_known` — a
+        /// Looking the sibling up by card alone would hand `plughw:CARD=PCH,DEV=3`
+        /// the analog node's 2 channels and mark it `channels_known` — a
         /// confidently wrong number, which is the single outcome this labelling
         /// exists to avoid.
         #[test]
@@ -2725,8 +2710,8 @@ mod test {
         }
 
         /// A plug node naming a subdevice with no hardware sibling stays
-        /// unknown. Falling back to the lowest subdevice would reintroduce the
-        /// bug above by another route, and "unknown" is the honest answer — the
+        /// unknown. Falling back to the lowest subdevice would give the wrong
+        /// number above by another route, and "unknown" is the honest answer — the
         /// same stance taken for `default` and `pulse`.
         #[test]
         fn plug_node_for_an_unlisted_subdevice_stays_unknown() {
@@ -2756,7 +2741,7 @@ mod test {
 
         /// The WING: its raw node reports no cpal-known format, so it never
         /// appears and there is nothing to borrow a count from. The plug node
-        /// must then say "virtual" rather than assert a fictional 32.
+        /// must then say "virtual" rather than assert the clamp as its width.
         #[test]
         fn plug_node_without_hardware_sibling_stays_unknown() {
             let mut infos = vec![info("alsa:plughw:CARD=WING", CPAL_CHANNEL_CLAMP)];
@@ -2793,8 +2778,8 @@ mod test {
         }
 
         /// Below the clamp is an honest count, and the boundary is the whole
-        /// point of the constant: cpal 0.18 raised the cap to 64, so a 32-channel
-        /// interface now reports its real width instead of a floor. Pinned so a
+        /// point of the constant: cpal 0.18's cap is 64, so a 32-channel
+        /// interface reports its real width instead of a floor. Pinned so a
         /// future cpal bump that moves the cap again fails here rather than
         /// silently re-labelling real hardware as unknown.
         #[test]
@@ -2807,10 +2792,8 @@ mod test {
         /// ...but only for hardware. A software node's count is the plugin's,
         /// not the rig's, at any value.
         ///
-        /// Observed on the rig under cpal 0.18: `default` and `pulse` report 32,
-        /// which is below the new clamp, and `mtrack devices` offered them as
-        /// `(Channels=32)`. Under 0.17 the same 32 *was* the clamp, so they read
-        /// as unknown for a reason that had nothing to do with being virtual.
+        /// `default` and `pulse` report 32, below the clamp: read as a hardware
+        /// count, `mtrack devices` would offer them as `(Channels=32)`.
         #[test]
         fn a_software_node_never_reports_an_honest_count() {
             for name in &["alsa:default", "alsa:pulse"] {
@@ -2846,9 +2829,9 @@ mod test {
 
         /// Device names carry cpal's host prefix, and reading it as part of the
         /// PCM id fails silently: `alsa:default` stops looking like a plug node
-        /// and every card token comes back as `hw:CARD=MAT`, so nothing pairs.
-        /// The first cut of this code did exactly that, and `mtrack devices`
-        /// reported `alsa:default (Channels=32+)` instead of `virtual`.
+        /// and every card token comes back as `hw:CARD=MAT`, so nothing pairs,
+        /// and `mtrack devices` reports `alsa:default` with a channel count
+        /// instead of `virtual`.
         #[test]
         fn host_prefix_is_not_read_as_part_of_the_pcm_id() {
             assert_eq!(pcm_id("alsa:hw:CARD=MAT,DEV=0"), "hw:CARD=MAT,DEV=0");
@@ -2872,9 +2855,7 @@ mod test {
     }
 
     /// Enumeration, concurrent or not, leaves the process's stdout and stderr
-    /// where they were. (It used to swap them for a pipe, which lost whatever
-    /// another thread wrote meanwhile and, unserialised, the process's real
-    /// stdout for good.)
+    /// where they were.
     #[test]
     #[cfg(target_os = "linux")]
     fn concurrent_enumeration_preserves_process_stdout() {
@@ -3103,12 +3084,11 @@ mod test {
         #[test]
         fn repeated_hints_are_served_from_cache() {
             // Observe the cache rather than the clock. Timing the second call
-            // looked like the obvious test and is not one: `available_hint`
-            // holds the cache lock across a rebuild on purpose, to collapse a
-            // herd of simultaneous failures into a single walk, so a "cached"
-            // call racing another test's rebuild blocks behind it. On a rig with
-            // nineteen devices that walk is not fast, and the assertion passed
-            // here only because a dev box has nothing to enumerate.
+            // is not a test of it: `available_hint` holds the cache lock across
+            // a rebuild on purpose, to collapse a herd of simultaneous failures
+            // into a single walk, so a "cached" call racing another test's
+            // rebuild blocks behind it, and on a rig with nineteen devices that
+            // walk is not fast.
             let first = available_hint();
             let built_at = AVAILABLE_HINT_CACHE
                 .lock()
@@ -3130,7 +3110,7 @@ mod test {
             );
         }
 
-        /// The whole point of item 2: the failure names alternatives.
+        /// A device that does not resolve fails naming the alternatives.
         #[test]
         fn missing_device_error_lists_alternatives() {
             let config = config::Audio::new("definitely-not-a-real-device");

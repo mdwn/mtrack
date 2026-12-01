@@ -244,13 +244,10 @@ pub struct Fixture {
     /// The name of the fixture.
     pub(super) name: String,
 
-    /// The fixture type.
     pub(super) fixture_type: String,
 
-    /// The universe.
     pub(super) universe: u16,
 
-    /// The start channel.
     pub(super) start_channel: u16,
 
     /// Tags/roles/capabilities associated with this fixture.

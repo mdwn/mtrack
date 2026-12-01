@@ -19,7 +19,6 @@ test.describe("Profile Editor - Controllers", () => {
     await page.goto("/#/config");
     await page.locator(".profile-row", { hasText: "test-host" }).click();
     await expect(page.getByRole("button", { name: "Back" })).toBeVisible();
-    // Click the Controllers tab, then enable the section
     await page.locator(".tab", { hasText: "Controllers" }).click();
     await expect(page.locator(".tab.active")).toContainText("Controllers");
     await page.getByRole("button", { name: "Enable Controllers" }).click();

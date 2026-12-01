@@ -195,7 +195,7 @@ fn copy_dir_recursive(src: &Path, dst: &Path) -> std::io::Result<()> {
 }
 
 // ---------------------------------------------------------------------------
-// Test 1: protocol smoke against the in-repo `assets/` fixtures
+// Protocol smoke against the in-repo `assets/` fixtures
 // ---------------------------------------------------------------------------
 
 /// Builds a `Player` against the `assets/` fixtures shipped with the repo.
@@ -217,7 +217,7 @@ struct McpServer {
     client: Client,
 }
 
-/// Serves MCP for `player` on a port the OS picks (#668), once it is bound,
+/// Serves MCP for `player` on a port the OS picks, once it is bound,
 /// with a client that waits on it as long as the test patience.
 async fn serve_mcp(cfg: config::McpController, player: Arc<Player>) -> McpServer {
     let controller = Controller::new(vec![config::Controller::Mcp(cfg)], player);
@@ -468,7 +468,7 @@ async fn wait_for_event(
 }
 
 // ---------------------------------------------------------------------------
-// Test 2: full chain with a wired `ConfigStore` against a tempdir
+// Full chain with a wired `ConfigStore` against a tempdir
 // ---------------------------------------------------------------------------
 
 pub(super) struct StandaloneFixture {
@@ -530,10 +530,6 @@ pub(super) fn setup_standalone_fixture() -> Result<StandaloneFixture, Box<dyn Er
     let tempdir = tempfile::tempdir()?;
     let root = tempdir.path().to_path_buf();
     std::fs::create_dir_all(root.join("songs"))?;
-    // `dsl-light-show-song` uses the modern `.light` DSL pointer format for
-    // `lighting:`, so it loads cleanly against the current `config::Song`
-    // schema. The older `dsl-light-show-song` example uses the legacy inline
-    // cues format and would fail to deserialize.
     copy_dir_recursive(
         Path::new("examples/songs/dsl-light-show-song"),
         &root.join("songs/dsl-light-show-song"),
@@ -991,7 +987,7 @@ async fn mcp_config_store_round_trip() -> Result<(), Box<dyn Error>> {
         foo_yaml
     );
 
-    // --- #680: write_song of "baz", whose folder's `song.yaml` declares
+    // --- write_song of "baz", whose folder's `song.yaml` declares
     //     another song, refuses rather than overwrite that song.
     let baz_dir = fixture.root.join("songs/baz");
     std::fs::create_dir(&baz_dir)?;
@@ -1017,9 +1013,7 @@ async fn mcp_config_store_round_trip() -> Result<(), Box<dyn Error>> {
         qux_yaml
     );
 
-    // The player's in-memory song registry should now include the new song.
-    // (Pre-reload behavior was: list_songs still returns the stale set until
-    // mtrack restarts.)
+    // The player's in-memory song registry now includes the new song.
     let post_write =
         tool_json(&call_tool(&client, &url, &session, 1000, "list_songs", json!({})).await);
     let names: Vec<String> = post_write["songs"]
@@ -1228,7 +1222,7 @@ async fn mcp_config_store_round_trip() -> Result<(), Box<dyn Error>> {
     );
 
     // --- patch_playlist: a song the player does not have is refused, since
-    // it would not load the playlist (#578); an entry's settings edit in place.
+    // it would not load the playlist; an entry's settings edit in place.
     let pl_before = std::fs::read_to_string(fixture.root.join("playlist.yaml"))?;
     let renamed = call_tool(
         &client,
@@ -1460,7 +1454,7 @@ async fn mcp_config_store_round_trip() -> Result<(), Box<dyn Error>> {
 }
 
 // ---------------------------------------------------------------------------
-// Test 3e: get_cues + get_active_effects against a real timeline
+// get_cues + get_active_effects against a real timeline
 // ---------------------------------------------------------------------------
 
 /// These two tools return placeholder data when nothing is playing. The
@@ -1599,7 +1593,7 @@ async fn mcp_cues_and_effects_against_live_timeline() -> Result<(), Box<dyn Erro
 }
 
 // ---------------------------------------------------------------------------
-// Test 3c-bis: offline show evaluation (#330)
+// Offline show evaluation
 // ---------------------------------------------------------------------------
 
 /// `evaluate_show` answers "what would the rig be doing at time T" without
@@ -1781,7 +1775,7 @@ async fn mcp_evaluate_show_runs_offline() -> Result<(), Box<dyn Error>> {
 }
 
 // ---------------------------------------------------------------------------
-// Test 3c-ter: live fixture-level state (#331)
+// Live fixture-level state
 // ---------------------------------------------------------------------------
 
 /// `get_fixture_state` reports which fixtures are lit, what they are outputting,
@@ -1876,7 +1870,7 @@ async fn mcp_fixture_state_matches_offline_evaluation() -> Result<(), Box<dyn Er
     let bed = &effects[0];
     assert_eq!(bed["type"], "Static");
 
-    // The heart of #331: the effect names the fixtures it covers. A count of
+    // The effect names the fixtures it covers. A count of
     // "2 fixture(s)" could not distinguish this from any other pair.
     let driving: Vec<&str> = bed["fixtures"]
         .as_array()
@@ -1932,7 +1926,7 @@ async fn mcp_fixture_state_matches_offline_evaluation() -> Result<(), Box<dyn Er
         "offline evaluation disagrees with the live rig"
     );
 
-    // The discrimination #331 asks for. `all_lights` and `left` both resolve
+    // `all_lights` and `left` both resolve
     // to fixture lists, and they differ — two effects reporting "1 fixture"
     // and "2 fixtures" could not tell you *which*. The song's own show must
     // target a config-declared logical group, so `left` is exercised through
@@ -1991,7 +1985,7 @@ async fn mcp_fixture_state_matches_offline_evaluation() -> Result<(), Box<dyn Er
 }
 
 // ---------------------------------------------------------------------------
-// Test 3c-quater: show coverage analysis (#339)
+// Show coverage analysis
 // ---------------------------------------------------------------------------
 
 /// `analyze_show` reports the gaps and coverage that are invisible in the
@@ -2097,13 +2091,11 @@ async fn mcp_analyze_show_reports_gaps_and_coverage() -> Result<(), Box<dyn Erro
 }
 
 // ---------------------------------------------------------------------------
-// Test 3c-quinquies: validate_lighting returns resolved cue times (#333)
+// validate_lighting returns resolved cue times
 // ---------------------------------------------------------------------------
 
-/// The job #333 describes: confirm a measure-based rewrite of a show lands on
-/// the same times as the absolute-time original. That used to take six steps,
-/// two of which mutated the user's song config, to answer a read-only question.
-/// Here it is two calls that touch nothing.
+/// A measure-based rewrite of a show can be confirmed to land on the same
+/// times as the absolute-time original in two calls that touch nothing.
 #[tokio::test(flavor = "multi_thread")]
 async fn mcp_validate_lighting_returns_resolved_cue_times() -> Result<(), Box<dyn Error>> {
     let fixture = setup_standalone_fixture()?;
@@ -2285,12 +2277,11 @@ show "S" {
 }
 
 // ---------------------------------------------------------------------------
-// Test 3c-sexies: write_song_lighting registers the show (#334)
+// write_song_lighting registers the show
 // ---------------------------------------------------------------------------
 
-/// Writing a show used to leave an orphan: a success response, a real file on
-/// disk, and nothing playing, because `song.yaml` never referenced it. The
-/// proof is not that a `lighting:` entry appears — it is that the show is
+/// Writing a show references it from `song.yaml`, so it is loaded: the
+/// proof is not that a `lighting:` entry appears, it is that the show is
 /// actually loaded afterwards.
 #[tokio::test(flavor = "multi_thread")]
 async fn mcp_write_song_lighting_registers_the_show() -> Result<(), Box<dyn Error>> {
@@ -2412,7 +2403,7 @@ async fn mcp_write_song_lighting_registers_the_show() -> Result<(), Box<dyn Erro
 }
 
 // ---------------------------------------------------------------------------
-// Test 3c-sexies-ter: lighting with an `include` can be written and patched
+// Lighting with an `include` can be written and patched
 // ---------------------------------------------------------------------------
 
 /// Whether a tool call failed: a JSON-RPC error or an error result.
@@ -2514,7 +2505,7 @@ async fn mcp_lighting_tools_resolve_includes() -> Result<(), Box<dyn Error>> {
 }
 
 // ---------------------------------------------------------------------------
-// Test 3c-sexies-bis: a stray root-level file does not move a new show (#516)
+// A stray root-level file does not move a new show
 // ---------------------------------------------------------------------------
 
 /// A directory-layout song with no `lighting:` block but an old, unreferenced
@@ -2571,12 +2562,12 @@ async fn mcp_write_song_lighting_ignores_an_unreferenced_root_file() -> Result<(
 }
 
 // ---------------------------------------------------------------------------
-// Test 3c-septies: diff_shows (#341)
+// diff_shows
 // ---------------------------------------------------------------------------
 
-/// The revision the issue describes: end a section a beat early to open a
-/// blackout. A text diff shows a one-character duration edit; the useful answer
-/// is that a dark window appeared.
+/// Ending a section a beat early opens a blackout. A text diff shows a
+/// one-character duration edit; the useful answer is that a dark window
+/// appeared.
 #[tokio::test(flavor = "multi_thread")]
 async fn mcp_diff_shows_reports_resolved_changes() -> Result<(), Box<dyn Error>> {
     let fixture = setup_standalone_fixture()?;
@@ -2633,7 +2624,6 @@ async fn mcp_diff_shows_reports_resolved_changes() -> Result<(), Box<dyn Error>>
     assert_eq!(changed[0]["fields"][0]["from"], "10.000s");
     assert_eq!(changed[0]["fields"][0]["to"], "9.000s");
 
-    // The field the issue said it would actually have used.
     let opened = body["dark_windows_added"].as_array().expect("windows");
     assert_eq!(opened.len(), 1, "{body}");
     assert_eq!(opened[0]["from"], 9.0);
@@ -2664,13 +2654,13 @@ async fn mcp_diff_shows_reports_resolved_changes() -> Result<(), Box<dyn Error>>
 }
 
 // ---------------------------------------------------------------------------
-// Test 3c-octies: subscribable lighting state (#338)
+// Subscribable lighting state
 // ---------------------------------------------------------------------------
 
-/// The lighting feed exists — a 20Hz sampler on a watch channel that the web
-/// UI's stage stream already reads. This connects it to MCP so a monitoring client
-/// gets pushes instead of polling `status` + `get_active_effects` at 120
-/// requests a second, which is the load #332 was suspected of being induced by.
+/// The lighting feed (a 20Hz sampler on a watch channel the web UI's stage
+/// stream also reads) pushes to an MCP subscriber, so a monitoring client need
+/// not poll `status` + `get_active_effects`: a subscriber sees the rig light
+/// up and go dark, each with the state riding along.
 #[tokio::test(flavor = "multi_thread")]
 async fn mcp_lighting_state_resource_pushes_on_change() -> Result<(), Box<dyn Error>> {
     let fixture = setup_standalone_fixture()?;
@@ -2687,7 +2677,7 @@ async fn mcp_lighting_state_resource_pushes_on_change() -> Result<(), Box<dyn Er
     let song_lighting_dir = fixture.root.join("songs/dsl-light-show-song/lighting");
     std::fs::write(
         song_lighting_dir.join("main_show.light"),
-        // Two effects on different layers, ending three seconds apart, so both
+        // Two effects on different layers, ending at 10s and 11s, so both
         // transitions the test watches happen well after it has subscribed.
         //
         // The subtlety this avoids: an effect is registered a frame before its
@@ -2707,15 +2697,13 @@ async fn mcp_lighting_state_resource_pushes_on_change() -> Result<(), Box<dyn Er
 
     // Widen the coalescing window so the transition below lands inside it
     // deterministically. At the production 100ms this is a race, and a test
-    // that cannot hit it passes just as happily against the bug as with it.
+    // that cannot hit it passes whether or not the change filter is right.
     // Three seconds: long enough that the second transition (11s) lands inside
-    // the window opened by the first (10s), which is the case that regressed,
-    // and short enough that any settling notification right after subscribe has
-    // closed its own window well before either.
-    //
-    // A ten-second window looked more robust and was the opposite: it left a
-    // window open across the first transition, so the second became the first
-    // one delivered and the test passed against the bug.
+    // the window opened by the first (10s), and short enough that any settling
+    // notification right after subscribe has closed its own window well before
+    // either. A ten-second window would be open across the first transition,
+    // making the second the first one delivered, and the test would pass with
+    // the filter wrong.
     crate::controller::mcp::service::set_lighting_notify_interval_ms(3_000);
 
     let player = build_standalone_player(&fixture).await?;
@@ -2824,8 +2812,8 @@ async fn mcp_lighting_state_resource_pushes_on_change() -> Result<(), Box<dyn Er
     );
 
     // Both transitions are watched on one stream: the rig lighting up, then
-    // going dark again at the end. The second is the one that regressed — it
-    // lands and then *holds*, and the sampler re-sends the identical snapshot
+    // going dark again at the end. The second is the hard one: it lands and
+    // then *holds*, and the sampler re-sends the identical snapshot
     // forever, so it is only observable if the change filter compares against
     // what was last sent rather than against the state after the coalescing
     // sleep. A second listener cannot be used to look for it: the protocol
@@ -2844,16 +2832,16 @@ async fn mcp_lighting_state_resource_pushes_on_change() -> Result<(), Box<dyn Er
     ];
 
     // Opened before the change, so the server holds it when the notification
-    // goes out. The show goes dark at 13s, and its notification may wait out
-    // the 10s coalescing window set above: 23s, and the test patience past
-    // that.
+    // goes out. The show goes dark at 11s, and its notification may wait out
+    // the 3s coalescing window set above; 23s is well past that, and the test
+    // patience past that.
     let listening = Duration::from_secs(23) + PATIENCE;
     let events = open_event_stream(&client, &url, &session, listening).await;
     let listener = tokio::spawn(wait_for_event_sequence(events, listening, predicates));
 
     // Nothing more to do: the background effect ends at 10s (rig still lit by
-    // the foreground one) and the foreground at 13s. The second lands inside
-    // the window opened by the first, which is the case that regressed.
+    // the foreground one) and the foreground at 11s. The second lands inside
+    // the window opened by the first.
     let events = listener.await.expect("listener task");
     let _ = call_tool(&client, &url, &session, 1105, "stop", json!({})).await;
     assert_eq!(events.len(), 2, "{events:?}");
@@ -2872,10 +2860,10 @@ async fn mcp_lighting_state_resource_pushes_on_change() -> Result<(), Box<dyn Er
 }
 
 // ---------------------------------------------------------------------------
-// Test 3c-nonies: MCP surface consistency (#335)
+// MCP surface consistency
 // ---------------------------------------------------------------------------
 
-/// Three items from #335: `get_cues` reading another song without making it
+/// `get_cues` reading another song without making it
 /// current, `play_song_from` reporting a no-op instead of echoing success, and
 /// deleting a song's lighting file taking its `song.yaml` reference with it.
 #[tokio::test(flavor = "multi_thread")]
@@ -3022,7 +3010,7 @@ async fn mcp_surface_consistency_fixes() -> Result<(), Box<dyn Error>> {
 }
 
 // ---------------------------------------------------------------------------
-// Test 3d: profile add → update → remove round-trip
+// Profile add → update → remove round-trip
 // ---------------------------------------------------------------------------
 
 /// `add_profile` / `update_profile` / `remove_profile` share the `ConfigStore`
@@ -3041,7 +3029,6 @@ async fn mcp_profile_crud_round_trip() -> Result<(), Box<dyn Error>> {
     } = serve_mcp(config::McpController::new(0), player).await;
     let session = initialize_session(&client, &url).await;
 
-    // Helper to read the current checksum.
     let checksum = |id: u64| {
         let client = client.clone();
         let url = url.clone();
@@ -3056,7 +3043,6 @@ async fn mcp_profile_crud_round_trip() -> Result<(), Box<dyn Error>> {
         }
     };
 
-    // Add a profile.
     let cs1 = checksum(700).await;
     let added = tool_json(
         &call_tool(
@@ -3101,7 +3087,6 @@ async fn mcp_profile_crud_round_trip() -> Result<(), Box<dyn Error>> {
     );
     let added_index = profile_count - 1;
 
-    // Update the profile (rename the hostname).
     let cs2 = cfg_after_add["checksum"]
         .as_str()
         .expect("checksum string")
@@ -3137,7 +3122,6 @@ async fn mcp_profile_crud_round_trip() -> Result<(), Box<dyn Error>> {
         "old hostname still present after update: {updated_yaml}"
     );
 
-    // Remove the profile.
     let cs3 = updated["checksum"]
         .as_str()
         .expect("checksum string")
@@ -3187,16 +3171,15 @@ async fn mcp_profile_crud_round_trip() -> Result<(), Box<dyn Error>> {
 }
 
 // ---------------------------------------------------------------------------
-// Test 3n: update_* body schema declares object/array/null
+// update_* body schema declares object/array/null
 // ---------------------------------------------------------------------------
 
-/// `serde_json::Value` has no native schemars schema, which historically meant
-/// the generated `inputSchema.properties.body` was untyped. MCP clients
-/// (Claude Code in particular) interpret untyped schemas as "string" and wire-
-/// encode the user's JSON as a quoted string, which the server then rejects
-/// as the wrong shape. The `update_body_schema` helper restores explicit
-/// types — this test pins that contract so a future refactor can't quietly
-/// regress it.
+/// `serde_json::Value` has no native schemars schema, so without
+/// `update_body_schema` the generated `inputSchema.properties.body` is
+/// untyped. MCP clients (Claude Code in particular) interpret untyped schemas
+/// as "string" and wire-encode the user's JSON as a quoted string, which the
+/// server then rejects as the wrong shape. The body declares
+/// object/array/null.
 #[tokio::test(flavor = "multi_thread")]
 async fn mcp_update_body_schema_is_typed() -> Result<(), Box<dyn Error>> {
     let player = build_assets_player().await?;
@@ -3254,14 +3237,13 @@ async fn mcp_update_body_schema_is_typed() -> Result<(), Box<dyn Error>> {
 }
 
 // ---------------------------------------------------------------------------
-// Test 3b: read_song reads flat-layout songs (assets/songs/<name>.yaml)
+// read_song reads flat-layout songs (assets/songs/<name>.yaml)
 // ---------------------------------------------------------------------------
 
 /// `assets/songs/` uses the flat layout (`song1.yaml`, `song2.yaml`, …) where
-/// each YAML sits at the songs root rather than inside its own directory. The
-/// initial cut of `read_song` blindly read `<base_path>/song.yaml`, which
-/// fails for this layout. Verify that we now use the source YAML path
-/// recorded at load time.
+/// each YAML sits at the songs root rather than inside its own directory, so
+/// `read_song` reads the source YAML path recorded at load time, not
+/// `<base_path>/song.yaml`.
 #[tokio::test(flavor = "multi_thread")]
 async fn mcp_read_song_handles_flat_layout() -> Result<(), Box<dyn Error>> {
     let player = build_assets_player().await?;
@@ -3304,7 +3286,7 @@ async fn mcp_read_song_handles_flat_layout() -> Result<(), Box<dyn Error>> {
 }
 
 // ---------------------------------------------------------------------------
-// Test 3a: every config-update tool round-trips through ConfigStore
+// Every config-update tool round-trips through ConfigStore
 // ---------------------------------------------------------------------------
 
 /// Drives a single config-update tool: get_config → update_<section> → assert
@@ -3427,7 +3409,7 @@ async fn mcp_config_updates_every_subsection() -> Result<(), Box<dyn Error>> {
 }
 
 // ---------------------------------------------------------------------------
-// Test 3: playback control round-trip
+// Playback control round-trip
 // ---------------------------------------------------------------------------
 
 /// Verifies that the MCP playback control tools actually drive the underlying
@@ -3449,7 +3431,6 @@ async fn mcp_playback_controls_drive_audio() -> Result<(), Box<dyn Error>> {
     } = serve_mcp(config::McpController::new(0), player.clone()).await;
     let session = initialize_session(&client, &url).await;
 
-    // play
     let play_resp = tool_json(&call_tool(&client, &url, &session, 200, "play", json!({})).await);
     assert!(
         play_resp["now_playing"].is_object(),
@@ -3457,7 +3438,6 @@ async fn mcp_playback_controls_drive_audio() -> Result<(), Box<dyn Error>> {
     );
     crate::testutil::eventually(|| device.is_playing(), "song never started playing");
 
-    // status reports playing=true
     let status = tool_json(&call_tool(&client, &url, &session, 201, "status", json!({})).await);
     assert_eq!(
         status["playing"], true,
@@ -3465,7 +3445,6 @@ async fn mcp_playback_controls_drive_audio() -> Result<(), Box<dyn Error>> {
     );
     assert!(status["current_song"].is_object());
 
-    // stop
     let stop_resp = tool_json(&call_tool(&client, &url, &session, 202, "stop", json!({})).await);
     assert!(
         stop_resp["stopped"].is_object(),
@@ -3500,14 +3479,13 @@ async fn mcp_playback_controls_drive_audio() -> Result<(), Box<dyn Error>> {
 }
 
 // ---------------------------------------------------------------------------
-// Test 3m: lighting tools resolve root-level files (Esaweg-style layout)
+// Lighting tools resolve root-level files
 // ---------------------------------------------------------------------------
 
-/// Songs in this repo sometimes reference their lighting at the song root
+/// A song may reference its lighting at the song root
 /// (`lighting: - file: show.light`) rather than under a `lighting/`
-/// subdirectory. The first cut of `read_song_lighting` / `patch_song_lighting`
-/// hard-coded the `lighting/` prefix and choked on this layout. Verify both
-/// tools now resolve the path the same way mtrack itself did at load time.
+/// subdirectory: `read_song_lighting` and `patch_song_lighting` resolve the
+/// path as mtrack did at load time.
 #[tokio::test(flavor = "multi_thread")]
 async fn mcp_lighting_tools_handle_root_level_layout() -> Result<(), Box<dyn Error>> {
     let fixture = setup_standalone_fixture()?;
@@ -3526,7 +3504,7 @@ async fn mcp_lighting_tools_handle_root_level_layout() -> Result<(), Box<dyn Err
     )?;
 
     // Build a brand-new song directory whose song.yaml points at a
-    // root-level lighting file (no `lighting/` subdir) — mirroring Esaweg.
+    // root-level lighting file (no `lighting/` subdir).
     let song_dir = fixture.root.join("songs/flat-lighting-song");
     std::fs::create_dir_all(&song_dir)?;
     // Reuse the existing audio file so Song::new can load the track.
@@ -3664,13 +3642,12 @@ async fn mcp_lighting_tools_handle_root_level_layout() -> Result<(), Box<dyn Err
 }
 
 // ---------------------------------------------------------------------------
-// Test 3k: patch_playlist triggers a playlist reload
+// patch_playlist triggers a playlist reload
 // ---------------------------------------------------------------------------
 
-/// Reproduces the live bug we hit: a playlist whose songs list contains a
-/// case-mismatched reference fails to load at startup, leaving only
-/// `all_songs`. Patching the file to fix the reference should auto-reload
-/// playlists so the player picks it up without a restart.
+/// A playlist whose songs list contains a case-mismatched reference fails to
+/// load at startup, leaving only `all_songs`. Patching the file to fix the
+/// reference reloads playlists, so the player picks it up without a restart.
 #[tokio::test(flavor = "multi_thread")]
 async fn mcp_patch_playlist_triggers_reload() -> Result<(), Box<dyn Error>> {
     let fixture = setup_standalone_fixture()?;
@@ -3740,7 +3717,7 @@ async fn mcp_patch_playlist_triggers_reload() -> Result<(), Box<dyn Error>> {
 }
 
 // ---------------------------------------------------------------------------
-// Test 3k2: write_playlist checks transitions as the player will
+// write_playlist checks transitions as the player will
 // ---------------------------------------------------------------------------
 
 #[tokio::test(flavor = "multi_thread")]
@@ -3820,8 +3797,8 @@ async fn mcp_write_playlist_checks_transitions() -> Result<(), Box<dyn Error>> {
 #[tokio::test(flavor = "multi_thread")]
 async fn mcp_playlist_writes_take_turns_with_the_web_ui() -> Result<(), Box<dyn Error>> {
     // A web save reads the file to keep what the editor does not send; a
-    // write over MCP between its read and its write was lost, and one
-    // during the rewrite read it short.
+    // write over MCP between its read and its write would be lost, and one
+    // during the rewrite would read it short.
     let fixture = setup_standalone_fixture()?;
     let player = build_standalone_player(&fixture).await?;
     let McpServer {
@@ -4081,7 +4058,7 @@ async fn mcp_playlist_tools_take_the_names_file() -> Result<(), Box<dyn Error>> 
 }
 
 // ---------------------------------------------------------------------------
-// Test 3l: song_details returns the structured metadata + computed BPM
+// song_details returns the structured metadata + computed BPM
 // ---------------------------------------------------------------------------
 
 #[tokio::test(flavor = "multi_thread")]
@@ -4186,7 +4163,7 @@ async fn mcp_song_details_returns_structured_metadata() -> Result<(), Box<dyn Er
 }
 
 // ---------------------------------------------------------------------------
-// Test 3i: host_info exposes hostname + profile + subsystem statuses
+// host_info exposes hostname + profile + subsystem statuses
 // ---------------------------------------------------------------------------
 
 #[tokio::test(flavor = "multi_thread")]
@@ -4237,7 +4214,7 @@ async fn mcp_host_info_returns_runtime_identity() -> Result<(), Box<dyn Error>> 
 }
 
 // ---------------------------------------------------------------------------
-// Test 3j: list_groups returns both venue and logical groups
+// list_groups returns both venue and logical groups
 // ---------------------------------------------------------------------------
 
 #[tokio::test(flavor = "multi_thread")]
@@ -4286,8 +4263,7 @@ async fn mcp_list_groups_surfaces_logical_groups() -> Result<(), Box<dyn Error>>
         "logical group missing constraints: {resp}",
     );
 
-    // A tag-selecting group resolves to only the fixtures carrying that tag —
-    // the discrimination venue groups used to provide, now done with tags.
+    // A tag-selecting group resolves to only the fixtures carrying that tag.
     assert!(
         by_name.contains_key("left"),
         "tag-based group missing from list_groups: {resp}",
@@ -4498,7 +4474,7 @@ async fn mcp_suggest_group_tags_proposes_tags_for_an_untagged_venue() -> Result<
 }
 
 // ---------------------------------------------------------------------------
-// Test 3h: idle sessions get evicted past TTL
+// Idle sessions get evicted past TTL
 // ---------------------------------------------------------------------------
 
 /// `rmcp::LocalSessionManager` does not auto-evict; we layer our own sweeper
@@ -4704,7 +4680,7 @@ async fn mcp_subscriber_keepalive_survives_ttl() -> Result<(), Box<dyn Error>> {
 }
 
 // ---------------------------------------------------------------------------
-// Test 3g: session DELETE cleans up server-side state
+// Session DELETE cleans up server-side state
 // ---------------------------------------------------------------------------
 
 /// `LocalSessionManager::close_session` is documented to remove the session
@@ -4806,7 +4782,7 @@ async fn mcp_session_delete_cleans_up_subscriptions() -> Result<(), Box<dyn Erro
 }
 
 // ---------------------------------------------------------------------------
-// Test 3f: many simultaneous sessions
+// Many simultaneous sessions
 // ---------------------------------------------------------------------------
 
 /// Spins up several MCP sessions in parallel and drives a tool call from each.
@@ -4864,7 +4840,7 @@ async fn mcp_handles_many_simultaneous_sessions() -> Result<(), Box<dyn Error>> 
     Ok(())
 }
 
-// Test 3b: Host allowlist
+// Host allowlist
 // ---------------------------------------------------------------------------
 
 /// Posts an `initialize` with an explicit `Host` header and returns the status.
@@ -4974,7 +4950,7 @@ async fn mcp_allowed_hosts_config_overrides_default_list() -> Result<(), Box<dyn
 }
 
 // ---------------------------------------------------------------------------
-// Test 3c: bearer token auth
+// Bearer token auth
 // ---------------------------------------------------------------------------
 
 /// When `bearer_token` is configured, all `/mcp` requests must carry a
@@ -5082,7 +5058,7 @@ async fn mcp_bearer_token_enforces_auth() -> Result<(), Box<dyn Error>> {
 }
 
 // ---------------------------------------------------------------------------
-// Test 4: server-initiated resource notifications
+// Server-initiated resource notifications
 // ---------------------------------------------------------------------------
 
 /// Verifies that the `mtrack://status` resource fires
@@ -5213,8 +5189,6 @@ async fn mcp_resource_subscription_notifies_on_config_change() -> Result<(), Box
         .expect("checksum string")
         .to_string();
 
-    // Open the SSE listener BEFORE triggering the mutation. We do this in a
-    // spawned task so we can fire the mutation in the foreground.
     // Opened before the change, so the server holds it when the
     // notification goes out.
     let events = open_event_stream(&client, &url, &session, PATIENCE).await;
@@ -5373,8 +5347,8 @@ async fn mcp_ambient_mode_and_cancel_auto_play() -> Result<(), Box<dyn Error>> {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn mcp_patch_song_keeps_a_save_made_while_it_waits() -> Result<(), Box<dyn Error>> {
-    // #578: patch_song read song.yaml, and wrote back its edit of what it
-    // read, whatever the web UI's song editor had saved in between.
+    // patch_song reads song.yaml and writes back its edit of what it read,
+    // so it waits for a save the web UI's song editor has under way.
     let fixture = setup_standalone_fixture()?;
     let player = build_standalone_player(&fixture).await?;
     let McpServer {
@@ -5432,8 +5406,8 @@ async fn mcp_patch_song_keeps_a_save_made_while_it_waits() -> Result<(), Box<dyn
 
 #[tokio::test(flavor = "multi_thread")]
 async fn mcp_import_gdtf_waits_for_a_venue_save() -> Result<(), Box<dyn Error>> {
-    // #578: import_gdtf wrote a fixture type record without the lock the web
-    // UI's fixture type and venue saves take.
+    // import_gdtf writes a fixture type record under the lock the web UI's
+    // fixture type and venue saves take.
     let fixture = setup_standalone_fixture()?;
     std::fs::create_dir_all(fixture.root.join("incoming"))?;
     std::fs::write(
@@ -5482,8 +5456,9 @@ async fn mcp_import_gdtf_waits_for_a_venue_save() -> Result<(), Box<dyn Error>> 
 
 #[tokio::test(flavor = "multi_thread")]
 async fn mcp_import_mvr_keeps_a_venue_save_made_while_it_waits() -> Result<(), Box<dyn Error>> {
-    // #578: a re-import merges into the venue file, and wrote back its merge
-    // of what it read, whatever the web UI's venue editor had saved since.
+    // A re-import merges into the venue file and writes back its merge of
+    // what it read, so it waits for a save the web UI's venue editor has
+    // under way.
     let fixture = setup_standalone_fixture()?;
     let gdtf = crate::testutil::lighting::synthetic_gdtf();
     let scene = r#"<GeneralSceneDescription verMajor="1" verMinor="6"><Scene><Layers>
@@ -5561,8 +5536,7 @@ async fn mcp_import_mvr_keeps_a_venue_save_made_while_it_waits() -> Result<(), B
 }
 
 /// A config change made over MCP takes effect on the running hardware, as
-/// one made over gRPC or the web UI does: it was saved but not applied
-/// until something else reloaded the hardware or mtrack restarted.
+/// one made over gRPC or the web UI does, not only on disk.
 #[tokio::test(flavor = "multi_thread")]
 async fn mcp_config_update_reloads_the_hardware() -> Result<(), Box<dyn Error>> {
     let fixture = setup_standalone_fixture()?;
@@ -5613,9 +5587,8 @@ async fn mcp_config_update_reloads_the_hardware() -> Result<(), Box<dyn Error>> 
     Ok(())
 }
 
-/// Adding a controller over MCP restarted every controller, the MCP server
-/// answering included, which lost its sessions. Only the controller added
-/// starts; the MCP server keeps running, and its session with it.
+/// Adding a controller over MCP starts only the controller added; the MCP
+/// server answering keeps running, and its session with it.
 #[tokio::test(flavor = "multi_thread")]
 async fn mcp_controller_change_leaves_the_mcp_server_running() -> Result<(), Box<dyn Error>> {
     let fixture = setup_standalone_fixture()?;
@@ -5660,8 +5633,8 @@ async fn mcp_controller_change_leaves_the_mcp_server_running() -> Result<(), Box
 }
 
 /// A config change the next start would refuse, here a second MIDI
-/// controller, was saved and applied, and mtrack then failed to start. It is
-/// refused as invalid params, and the config file is left as it was.
+/// controller, is refused as invalid params, and the config file is left as
+/// it was.
 #[tokio::test(flavor = "multi_thread")]
 async fn mcp_refuses_a_config_change_that_would_not_load() -> Result<(), Box<dyn Error>> {
     let fixture = setup_standalone_fixture()?;

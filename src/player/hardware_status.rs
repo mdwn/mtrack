@@ -31,8 +31,8 @@ pub struct SubsystemStatus {
     /// startup that did not stop it (a profile mapping tracks past the audio
     /// device's channels).
     ///
-    /// `failed` without a reason would be no better than the perpetual retry it
-    /// replaced: the operator still would not know what to change.
+    /// `failed` without a reason would leave the operator not knowing what to
+    /// change.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
 }
@@ -40,7 +40,7 @@ pub struct SubsystemStatus {
 /// What the audio output callback is actually doing, as distinct from whether the
 /// device opened.
 ///
-/// `connected` on the audio subsystem only ever meant "we constructed a device
+/// `connected` on the audio subsystem means only "we constructed a device
 /// object at startup". These are the runtime facts on top of that.
 ///
 /// Note what this cannot tell you: a device can accept every buffer and produce no

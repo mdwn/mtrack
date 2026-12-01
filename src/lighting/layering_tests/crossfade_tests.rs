@@ -194,7 +194,6 @@ fn test_crossfade_multiplier_no_up_time_no_hold_time() {
 fn test_static_effect_crossfade_comprehensive() {
     let mut engine = EffectEngine::new();
 
-    // Create a test fixture
     let mut channels = HashMap::new();
     channels.insert("red".to_string(), 1);
     channels.insert("green".to_string(), 2);
@@ -265,7 +264,6 @@ fn test_static_effect_crossfade_comprehensive() {
 fn test_color_cycle_effect_crossfade() {
     let mut engine = EffectEngine::new();
 
-    // Create a test fixture
     let mut channels = HashMap::new();
     channels.insert("red".to_string(), 1);
     channels.insert("green".to_string(), 2);
@@ -341,7 +339,6 @@ fn test_color_cycle_effect_crossfade() {
 fn test_pulse_effect_crossfade() {
     let mut engine = EffectEngine::new();
 
-    // Create a test fixture with RGB channels
     let mut channels = HashMap::new();
     channels.insert("red".to_string(), 1);
     channels.insert("green".to_string(), 2);
@@ -405,7 +402,6 @@ fn test_pulse_effect_crossfade() {
 fn test_rainbow_effect_crossfade() {
     let mut engine = EffectEngine::new();
 
-    // Create a test fixture
     let mut channels = HashMap::new();
     channels.insert("red".to_string(), 1);
     channels.insert("green".to_string(), 2);
@@ -480,7 +476,6 @@ fn test_dsl_crossfade_integration() {
     // Test that the effect can be converted to an EffectInstance with crossfade support
     let mut engine = EffectEngine::new();
 
-    // Create a test fixture
     let mut channels = HashMap::new();
     channels.insert("red".to_string(), 1);
     channels.insert("green".to_string(), 2);
@@ -496,7 +491,6 @@ fn test_dsl_crossfade_integration() {
     );
     engine.register_fixture(fixture);
 
-    // Create EffectInstance from DSL Effect
     let effect_instance = LightingTimeline::create_effect_instance(effect, show.cues[0].time);
     assert_eq!(effect_instance.up_time, Some(Duration::from_secs(2)));
     assert_eq!(effect_instance.down_time, Some(Duration::from_secs(1)));
@@ -540,7 +534,6 @@ fn test_dsl_crossfade_integration() {
 fn test_static_effect_crossfade() {
     let mut engine = EffectEngine::new();
 
-    // Create a test fixture
     let mut channels = HashMap::new();
     channels.insert("red".to_string(), 1);
     channels.insert("green".to_string(), 2);

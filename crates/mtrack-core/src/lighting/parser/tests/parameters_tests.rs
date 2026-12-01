@@ -16,7 +16,6 @@ use crate::lighting::parser::*;
 
 #[test]
 fn test_parameter_population() {
-    // Test that parameters are properly populated in effect types
     let simple_dsl = r#"show "Parameter Test" {
     @00:00.000
     front_wash: static color: "blue", dimmer: 60%, duration: 5s
@@ -180,7 +179,6 @@ fn pink_is_a_named_color() {
 
 #[test]
 fn test_custom_color_formats() {
-    // Test all three supported color formats
     let custom_colors_dsl = r##"show "Custom Colors Show" {
     @00:00.000
     front_wash: static color: "#ff0000", dimmer: 60%, duration: 5s
@@ -455,7 +453,7 @@ fn a_move_refuses_a_missing_or_mixed_target_and_a_unitless_angle() {
     }
 }
 
-/// #538: an unparseable colour is a parse error naming the value and its
+/// An unparseable colour is a parse error naming the value and its
 /// line, not silently dropped (a `static` with no colour, a `cycle` short a
 /// colour, and a show that validated clean).
 #[test]

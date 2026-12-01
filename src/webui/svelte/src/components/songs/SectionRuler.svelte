@@ -44,9 +44,9 @@
   let canvasEl: HTMLCanvasElement | undefined = $state();
 
   const RULER_HEIGHT = 34;
-  // Two bands: measures on top, clock underneath. Sharing one row put a
-  // measure number and a timestamp within 5px of each other, which read as
-  // one jumbled line at any useful zoom.
+  // Two bands: measures on top, clock underneath. Sharing one row would put
+  // a measure number and a timestamp within 5px of each other, which reads
+  // as one jumbled line at any useful zoom.
   const MEASURE_BASELINE = 10;
   const MEASURE_TICK_TOP = 12;
   const TIME_BASELINE = 26;
@@ -90,7 +90,7 @@
     const tickInterval = chooseTickInterval(pixelsPerMs);
     const firstTick = Math.floor(viewStartMs / tickInterval) * tickInterval;
 
-    // Themed, not hardcoded white: the clock band was invisible in light mode.
+    // Themed: a hardcoded white is invisible in light mode.
     const dim = token("--text-dim", "rgba(255,255,255,0.5)");
     const accent = token("--accent", "rgb(94, 202, 234)");
     ctx.strokeStyle = dim;

@@ -157,7 +157,7 @@ pub(crate) async fn create_song_in_directory(
         ));
     };
 
-    // The song's name, by the one rule for a new song's (#674): one given
+    // The song's name, by the one rule for a new song's: one given
     // must not be taken by a song loaded, failed or configured under the
     // songs root (refused, naming it); with none, the folder's name, else its
     // path below the songs root, else the first free suffix. Off the async

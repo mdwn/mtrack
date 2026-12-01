@@ -27,9 +27,7 @@ use std::time::Duration;
 ///
 /// At 10ms this is rhythmically invisible — 1% of a beat at 60 BPM (1000ms) —
 /// while being long enough to soften the loop-point hand-off and fully mask the
-/// incoming source's fresh-resampler pre-ring. The value was reduced from 100ms
-/// to eliminate cumulative timing drift in section loops (each iteration was
-/// drifting by one crossfade duration under the old trigger scheduling).
+/// incoming source's fresh-resampler pre-ring.
 ///
 /// Constraint: must remain ≤ 10ms to stay imperceptible at the slowest
 /// typical tempos, and below the section-loop trigger look-ahead (30ms in the
@@ -257,7 +255,7 @@ impl GainEnvelope {
         self.position.load(Ordering::Relaxed) >= self.duration_samples
     }
 
-    /// Returns the current position in samples.
+    /// The position, in samples.
     pub fn position(&self) -> u64 {
         self.position.load(Ordering::Relaxed)
     }
@@ -267,7 +265,6 @@ impl GainEnvelope {
         self.end_gain
     }
 
-    /// Returns the start gain value.
     pub fn start_gain(&self) -> f32 {
         self.start_gain
     }
@@ -277,7 +274,6 @@ impl GainEnvelope {
         self.duration_samples
     }
 
-    /// Returns the crossfade curve.
     pub fn curve(&self) -> CrossfadeCurve {
         self.curve
     }
@@ -598,9 +594,8 @@ mod tests {
         assert_eq!(next_trigger, expected_final);
     }
 
-    /// Demonstrates that the old trigger scheduling approach (next = elapsed +
-    /// section_duration) would accumulate drift of one crossfade_duration per
-    /// iteration. This is a regression-detection test.
+    /// Scheduling the next trigger at `elapsed + section_duration` would
+    /// accumulate drift of one crossfade_duration per iteration.
     #[test]
     fn old_trigger_scheduling_would_drift() {
         let section_start = Duration::from_secs(10);
@@ -618,7 +613,7 @@ mod tests {
             next_trigger = simulated_elapsed + section_duration;
         }
 
-        // With the old approach, each iteration loses one crossfade_duration.
+        // Scheduled so, each iteration loses one crossfade_duration.
         let expected_ideal = section_end + section_duration * iterations;
         let total_drift = expected_ideal - next_trigger;
         assert_eq!(

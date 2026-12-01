@@ -192,7 +192,7 @@ pub(crate) async fn import_mvr(
     let outcome = super::helpers::blocking_answer("import MVR", move || {
         let bytes = file.read().map_err(|e| e.to_string())?;
         // A re-import merges into the venue file it reads: held from that
-        // read to its write, or a venue save between the two is lost (#578).
+        // read to its write, or a venue save between the two is lost.
         let _guard = write.then(|| VENUE_WRITES.blocking_lock());
         Ok::<_, String>(
             if write {

@@ -11,7 +11,7 @@
 // You should have received a copy of the GNU General Public License along with
 // this program. If not, see <https://www.gnu.org/licenses/>.
 //
-//! `include "common.light"`: sequences shared between files (#540).
+//! `include "common.light"`: sequences shared between files.
 //!
 //! An included path is relative to the folder of the file that includes it,
 //! and the included file may define only sequences, and include others -- and

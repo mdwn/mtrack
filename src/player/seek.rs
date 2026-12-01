@@ -76,7 +76,7 @@ impl Player {
         // it is kept again. A playlist edit between them would find neither
         // playing nor paused, and give an off-list song's place to the
         // entry after it, which play would then start at this song's
-        // position (#576).
+        // position.
         self.song_playing.store(true, Ordering::Relaxed);
         if !self.stop_for_pause(&mut join).await {
             // A loop break had the player on its way to the next song: the
@@ -108,6 +108,7 @@ impl Player {
         };
         // The position is already the place in the pass playing: the log's
         // passes put it back as they fell due.
+        //
         // Paused on the song's very end: there is nothing left to resume,
         // so the next play starts it over, and the player is stopped, not
         // paused: the section loop kept for a resume goes, as at a stop.
@@ -274,9 +275,9 @@ impl Player {
 }
 
 /// Turns down a start position at or past the song's end: audio has nothing
-/// to play there, so playback would fail and the playlist skip the song
-/// (#584). A song with no length to go by -- no audio and no DSL show, a MIDI
-/// file or a MIDI DMX show alone -- takes any start, as it always has.
+/// to play there, so playback would fail and the playlist skip the song.
+/// A song with no length to go by -- no audio and no DSL show, a MIDI
+/// file or a MIDI DMX show alone -- takes any start.
 pub(super) fn check_start_position(
     song: &Song,
     position: Duration,

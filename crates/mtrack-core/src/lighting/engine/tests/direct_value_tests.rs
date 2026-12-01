@@ -208,7 +208,7 @@ fn test_midi_dmx_store_values_overridden_by_effects() {
 
 #[test]
 fn test_midi_dmx_store_values_update_across_frames() {
-    // Regression test: MIDI DMX values must reflect new MIDI writes on subsequent frames.
+    // MIDI DMX values reflect new MIDI writes on subsequent frames.
     let mut engine = EffectEngine::new();
 
     let fixture = create_test_fixture("wash1", 1, 1);
@@ -385,8 +385,8 @@ fn test_stop_all_effects_clears_midi_dmx_store() {
 }
 
 /// MIDI DMX writes a channel as the show does: a 16-bit channel's fine
-/// byte and a ganged channel's mirrors go out with the coarse byte. The
-/// fast path used to write the coarse byte alone.
+/// byte and a ganged channel's mirrors go out with the coarse byte, not
+/// the coarse byte alone.
 #[test]
 fn midi_dmx_store_values_reach_fine_bytes_and_mirrors() {
     use crate::lighting::types::ChannelDef;

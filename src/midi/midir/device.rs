@@ -241,7 +241,6 @@ impl crate::midi::Device for Device {
         let span = span!(Level::INFO, "play song (midir)");
         let _enter = span.enter();
 
-        // A song's tempo drives the beat clock without a MIDI file.
         let Some(midi_playback) = song.midi_playback() else {
             // A song's tempo drives the beat clock without a MIDI file.
             if self.beat_clock_engine.is_some() && song.has_tempo() {
@@ -295,10 +294,10 @@ impl crate::midi::Device for Device {
 
         let finished = Arc::new(AtomicBool::new(false));
         let mut connection = output.connect(output_port, "mtrack player")?;
-        // Once the notes can play: a song that fails here has no clock either.
         // Set once the beat clock has sent Start (or Continue): the notes
         // due with it follow it.
         let transport = Arc::new(AtomicBool::new(false));
+        // Once the notes can play: a song that fails here has no clock either.
         let clocked = self.play_beat_clock(
             &song,
             Some(&midi_sheet),
@@ -531,6 +530,7 @@ fn get_holding(config: &config::Midi, held: Option<Duration>) -> Result<Device, 
 
     validate_device_match(name, &matches)?;
 
+    // Exactly one matched, so this cannot fail.
     let mut midi_device = matches.swap_remove(0);
     midi_device.playback_delay = playback_delay;
     midi_device.beat_clock_enabled = config.beat_clock();
@@ -551,7 +551,6 @@ fn get_holding(config: &config::Midi, held: Option<Duration>) -> Result<Device, 
         }
     }
 
-    // We've verified that there's only one element in the vector, so this should be safe.
     Ok(midi_device)
 }
 

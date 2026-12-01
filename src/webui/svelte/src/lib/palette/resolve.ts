@@ -69,8 +69,8 @@ export function songColors(palette: SongPalette | undefined): ResolvedSlot[] {
   return resolvePalette(palette).slots;
 }
 
-/** Entry `i`'s unknown overrides: those naming a slot the song does not
- *  declare, which the playlist shows with a warning. */
+/** An entry's unknown overrides (`entry`): those naming a slot the song does
+ *  not declare, which the playlist shows with a warning. */
 export function unknownOverrides(
   palette: SongPalette | undefined,
   entry: Record<string, string>,

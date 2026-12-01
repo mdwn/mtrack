@@ -127,7 +127,8 @@ app-stage-assets:
 build-rust:
 	cargo build --release --manifest-path $(ROOT_DIR)/Cargo.toml
 
-## Run all tests (the player's, the harness's and the rules crate's equality test)
+## Run all tests: the workspace's Cargo tests (the player's, the harness's, the rules crate's),
+## the web UI's unit tests and its Playwright tests
 test: test-unit test-ui
 	cargo test --workspace --manifest-path $(ROOT_DIR)/Cargo.toml
 

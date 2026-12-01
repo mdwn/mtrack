@@ -21,7 +21,7 @@ use crate::lighting::effects::DmxCommand;
 /// writes any more -- its effect over, cleared, a new song's show not
 /// driving it -- keeps the last byte it was sent: a gobo, a zoom, a mode.
 /// A level or colour is the exception: the frame after the last one that
-/// wrote it sends it 0 (#581).
+/// wrote it sends it 0.
 ///
 /// The one record of those bytes: the live output sends every frame
 /// through it on its way to the universes, an offline evaluation sends the

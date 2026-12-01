@@ -224,7 +224,6 @@ const SCENERY_ELEMENTS: &[&str] = &[
 /// A symbol instance an object drew: the symdef it names and its transform.
 type SymbolRef = (String, Option<Matrix>);
 
-/// The walk's mutable state.
 #[derive(Default)]
 struct Walk {
     scene: Scene,
@@ -686,7 +685,7 @@ pub(super) mod tests {
 
     /// A small venue: two patched fixtures on different universes (one
     /// dotted, one absolute address), one with a transform, plus scenery
-    /// and a truss the parser must pass over.
+    /// (a deck and a truss), which is not fixtures.
     pub(crate) const SYNTHETIC_SCENE: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <GeneralSceneDescription verMajor="1" verMinor="6">
   <UserData/>
@@ -754,9 +753,9 @@ pub(super) mod tests {
 "#;
 
     /// A spec or mode written with an entity or a character reference, as
-    /// a writer escapes `&`, reads back as the name it stands for. The
-    /// references used to be dropped: "8 &amp; RGB" read as "8  RGB",
-    /// which matches no mode of the GDTF.
+    /// a writer escapes `&`, reads back as the name it stands for: with the
+    /// references dropped, "8 &amp; RGB" would read as "8  RGB", which
+    /// matches no mode of the GDTF.
     #[test]
     fn escaped_text_reads_back_whole() {
         let xml = SYNTHETIC_SCENE

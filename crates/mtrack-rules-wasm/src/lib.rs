@@ -266,7 +266,7 @@ fn read<T: DeserializeOwned>(value: JsValue) -> Option<T> {
 /// export, not in wasm-bindgen's conversion of the return value: that
 /// conversion cannot fail, so a value that would not serialize could only
 /// throw past the wasm frames, skipping their destructors and leaking
-/// whatever was alive (tsify#65). An export answering `Option` answers
+/// whatever was alive. An export answering `Option` answers
 /// `None` for it, as [`read`] does for a value that will not deserialize.
 fn give<T: Tsify + Serialize>(value: &T) -> Option<Ts<T>> {
     Ts::from_rust(value).ok()

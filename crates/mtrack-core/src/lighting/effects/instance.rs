@@ -52,7 +52,7 @@ pub struct EffectInstance {
     pub start_poses: crate::lighting::names::NameTable<super::pointing::Pose>,
     /// The show `offset` at this effect's cue, in seconds: the tempo map its
     /// tempo-aware speed or frequency is read against is shifted by it, as
-    /// the cue times were (#525).
+    /// the cue times were.
     pub tempo_offset_secs: f64,
     /// Song time this cued effect has spent on a frozen layer: it renders
     /// on song time less this, so it resumes where it stopped and keeps to
@@ -77,7 +77,7 @@ pub struct EffectInstance {
     /// When the engine started this effect, among every effect any engine
     /// in the process has started: the last tie-break between effects on
     /// one layer at one priority, start time and cue time, so the one
-    /// started later goes on top (#669). Zero until it starts.
+    /// started later goes on top. Zero until it starts.
     pub start_order: u64,
 }
 
@@ -122,7 +122,7 @@ impl EffectInstance {
 
     /// Whether this effect was cued through the sequence `name`, directly
     /// or inside another: by its name exactly, so stopping `verse` leaves
-    /// `verse_two` running (#591).
+    /// `verse_two` running.
     pub fn is_from_sequence(&self, name: &str) -> bool {
         self.sequences.iter().any(|s| s == name)
     }
@@ -179,8 +179,8 @@ impl EffectInstance {
 
     /// Whether the effect has run its course at `elapsed` of its own time:
     /// exactly at its end, not a margin before it. A microsecond's grace
-    /// used to retire every effect early, so one ending on the downbeat the
-    /// next cue starts on left the rig dark for that microsecond (#536).
+    /// would retire every effect early, so one ending on the downbeat the
+    /// next cue starts on would leave the rig dark for that microsecond.
     /// Cued effects are judged on score time, which is exact, and an expired
     /// effect is removed, so there is nothing to flap.
     pub fn has_reached_terminal_state(&self, elapsed: Duration) -> bool {

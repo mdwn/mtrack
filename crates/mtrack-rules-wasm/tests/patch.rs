@@ -12,8 +12,8 @@
 // this program. If not, see <https://www.gnu.org/licenses/>.
 //
 //! The patch export answers the venue editor's questions by the player's
-//! own `patch::overlaps_with`: the cases the web UI's old TypeScript copy
-//! was pinned by (`lighting-patch-math.spec.ts`), now against the rule, and
+//! own `patch::overlaps_with`: the editor's overlap cases, against the
+//! rule, and
 //! every overlap the loader reports for a whole venue (`venue_overlaps`)
 //! is one the editor would have refused for that fixture.
 

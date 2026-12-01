@@ -48,7 +48,6 @@ pub fn draw(frame: &mut Frame, app: &App) {
     draw_key_hints(frame, main_chunks[2]);
 }
 
-/// Draws the playlist panel on the left.
 fn draw_playlist(frame: &mut Frame, app: &App, area: Rect) {
     let items: Vec<ListItem> = app
         .song_names
@@ -121,7 +120,6 @@ fn draw_right_panel(frame: &mut Frame, app: &App, area: Rect) {
     }
 }
 
-/// Draws the "Now Playing" panel.
 fn draw_now_playing(frame: &mut Frame, app: &App, area: Rect) {
     let block = Block::default()
         .borders(Borders::ALL)
@@ -243,7 +241,6 @@ fn draw_fixtures(frame: &mut Frame, app: &App, area: Rect) {
     frame.render_widget(paragraph, inner);
 }
 
-/// Draws the active effects panel.
 fn draw_active_effects(frame: &mut Frame, app: &App, area: Rect) {
     let items: Vec<ListItem> = app
         .active_effects
@@ -260,7 +257,6 @@ fn draw_active_effects(frame: &mut Frame, app: &App, area: Rect) {
     frame.render_widget(list, area);
 }
 
-/// Draws the log panel.
 fn draw_log(frame: &mut Frame, app: &App, area: Rect) {
     let block = Block::default().borders(Borders::ALL).title(" Log ");
 

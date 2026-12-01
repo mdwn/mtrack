@@ -80,8 +80,8 @@ fn test_color_cycle_effect() {
 
 #[test]
 fn test_color_cycle_pingpong_peak() {
-    // Regression test: PingPong should show the last color at cycle peak (cycle_progress = 0.5)
-    // Previously, a bug caused it to incorrectly show the first color at the peak.
+    // PingPong should show the last color at cycle peak (cycle_progress = 0.5),
+    // not the first.
     let mut engine = EffectEngine::new();
     let fixture = create_test_fixture("test_fixture", 1, 1);
     engine.register_fixture(fixture);
@@ -147,8 +147,8 @@ fn test_color_cycle_pingpong_peak() {
 
 #[test]
 fn test_color_cycle_backward_boundary() {
-    // Regression test: Backward direction should show the LAST color at cycle start (cycle_progress = 0.0)
-    // Previously, a bug caused it to incorrectly show the first color due to:
+    // Backward direction should show the LAST color at cycle start (cycle_progress = 0.0),
+    // not the first, which the index wrapping round would give:
     // reversed_progress = 1.0 → color_index_f = colors.len() → floor = colors.len() → modulo wraps to 0
     let mut engine = EffectEngine::new();
     let fixture = create_test_fixture("test_fixture", 1, 1);
@@ -219,10 +219,9 @@ fn test_color_cycle_backward_boundary() {
 
 #[test]
 fn test_color_cycle_backward_fade_boundary() {
-    // Regression test: Backward + Fade at cycle start (cycle_progress = 0) should show
-    // the LAST color, not interpolate toward the previous color.
-    // Previously, segment_progress was 1.0 at cycle start due to clamping, causing
-    // lerp to return next_color instead of current_color.
+    // Backward + Fade at cycle start (cycle_progress = 0) shows the LAST
+    // color, not one interpolated toward the previous color: segment_progress
+    // is 0 there.
     let mut engine = EffectEngine::new();
     let fixture = create_test_fixture("test_fixture", 1, 1);
     engine.register_fixture(fixture);
@@ -251,7 +250,7 @@ fn test_color_cycle_backward_fade_boundary() {
     engine.start_effect(effect).unwrap();
 
     // At t=0ms: cycle_progress = 0, should be PURE BLUE (last color)
-    // With the bug, segment_progress was 1.0, causing lerp to return Green instead
+    // A segment_progress of 1.0 here would make lerp return Green instead
     let commands = engine.update(Duration::from_millis(0), None).unwrap();
     let red_cmd = commands.iter().find(|cmd| cmd.channel == 2).unwrap();
     let green_cmd = commands.iter().find(|cmd| cmd.channel == 3).unwrap();
@@ -279,11 +278,11 @@ fn test_color_cycle_backward_fade_boundary() {
 
 #[test]
 fn test_color_cycle_fade_interpolation() {
-    // Regression test: CycleTransition::Fade should smoothly interpolate between colors.
-    // Previously, a bug divided segment_progress by segment_size (1/colors.len()),
-    // effectively multiplying by colors.len(). This caused segment_progress to exceed 1.0
-    // early in each segment, and since lerp clamps to 0-1, colors would snap at ~33%
-    // through each segment instead of smoothly fading over the full segment duration.
+    // CycleTransition::Fade should smoothly interpolate between colors over
+    // the full segment. Dividing segment_progress by segment_size
+    // (1/colors.len()) would multiply it by colors.len(), taking it past 1.0
+    // early in each segment, and since lerp clamps to 0-1, colors would snap
+    // at ~33% through each segment instead.
     let mut engine = EffectEngine::new();
     let fixture = create_test_fixture("test_fixture", 1, 1);
     engine.register_fixture(fixture);
@@ -322,8 +321,8 @@ fn test_color_cycle_fade_interpolation() {
     );
 
     // At t=250ms: 50% through red→blue segment, should be purple (127, 0, 127)
-    // With the bug, segment_progress would be 1.0 (clamped from 0.5 * 2 = 1.0),
-    // resulting in pure blue instead of purple.
+    // A segment_progress scaled by the color count would be 1.0 (clamped
+    // from 0.5 * 2 = 1.0), pure blue instead of purple.
     let commands = engine.update(Duration::from_millis(250), None).unwrap();
     let red_cmd = commands.iter().find(|cmd| cmd.channel == 2).unwrap();
     let green_cmd = commands.iter().find(|cmd| cmd.channel == 3).unwrap();
@@ -593,7 +592,7 @@ fn test_single_color_cycle() {
 #[test]
 fn test_color_cycle_hue_transition_stays_saturated() {
     // Yellow to blue: halfway, a straight fade is grey and a hue fade a
-    // full-strength colour (#541).
+    // full-strength colour.
     let midpoint = |transition: CycleTransition| {
         let mut engine = EffectEngine::new();
         engine.register_fixture(create_test_fixture("test_fixture", 1, 1));

@@ -74,7 +74,6 @@ pub fn create_channel_mapped_sample_source(
 
     let channel_count = source.channel_count();
     let sample_source: Box<dyn SampleSource> = if needs_transcoding {
-        // Box<dyn SampleSource> now implements SampleSource directly, so we can use it with AudioTranscoder
         let transcoder = AudioTranscoder::new(
             source,
             &source_format,

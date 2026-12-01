@@ -156,7 +156,7 @@ pub struct Player {
     /// The audio configuration section. (legacy)
     #[serde(skip_serializing_if = "Option::is_none")]
     audio: Option<Audio>,
-    /// The track mappings for the player. (legacy, now optional when using profiles)
+    /// The track mappings for the player. (legacy; optional with profiles)
     #[serde(default, skip_serializing_if = "Option::is_none")]
     track_mappings: Option<TrackMappings>,
     /// The MIDI device to use. (legacy)
@@ -168,7 +168,7 @@ pub struct Player {
     /// The DMX configuration. (legacy)
     #[serde(skip_serializing_if = "Option::is_none")]
     dmx: Option<Dmx>,
-    /// Audio trigger configuration. (legacy, now in profiles)
+    /// Audio trigger configuration. (legacy; profiles carry it)
     #[serde(skip_serializing_if = "Option::is_none")]
     trigger: Option<TriggerConfig>,
     /// Unified hardware profiles, tried in priority order.
@@ -716,7 +716,6 @@ impl Player {
         vec![]
     }
 
-    /// Returns a reference to the first profile, if any.
     fn first_profile(&self) -> Option<&Profile> {
         self.profiles.as_ref().and_then(|ps| ps.first())
     }
@@ -804,12 +803,10 @@ impl Player {
         self.first_profile().and_then(|p| p.dmx())
     }
 
-    /// Gets the status events configuration.
     pub fn status_events(&self) -> Option<StatusEvents> {
         self.status_events.clone()
     }
 
-    /// Gets the path to the playlist.
     pub fn playlist(&self) -> Option<PathBuf> {
         self.playlist.as_ref().map(PathBuf::from)
     }
@@ -835,7 +832,6 @@ impl Player {
         Some(crate::util::project_dir_of(config_path).join(dir))
     }
 
-    /// Gets the active playlist name.
     pub fn active_playlist(&self) -> &str {
         &self.active_playlist
     }
@@ -850,7 +846,6 @@ impl Player {
         self.songs = path.to_string();
     }
 
-    /// Gets the path to the song definitions.
     pub fn songs(&self, player_path: &Path) -> PathBuf {
         crate::util::project_dir_of(player_path).join(&self.songs)
     }
@@ -884,37 +879,31 @@ impl Player {
         Ok(config)
     }
 
-    /// Gets the player-wide metronome defaults.
     pub fn metronome(&self) -> Option<&MetronomeDefaults> {
         self.metronome.as_ref()
     }
 
-    /// Sets the player-wide metronome defaults.
     pub fn set_metronome(&mut self, metronome: Option<MetronomeDefaults>) {
         self.metronome = metronome;
     }
 
-    /// Gets the maximum sample voices limit.
     pub fn max_sample_voices(&self) -> u32 {
         self.max_sample_voices.unwrap_or(DEFAULT_MAX_SAMPLE_VOICES)
     }
 
-    /// Sets the audio configuration.
     pub fn set_audio(&mut self, audio: Option<Audio>) {
         self.audio = audio;
     }
 
-    /// Sets the MIDI configuration.
     pub fn set_midi(&mut self, midi: Option<Midi>) {
         self.midi = midi;
     }
 
-    /// Sets the DMX configuration.
     pub fn set_dmx(&mut self, dmx: Option<Dmx>) {
         self.dmx = dmx;
     }
 
-    /// Sets the controllers configuration. Pass an empty vec or None to clear.
+    /// Sets the controllers configuration. An empty list clears it.
     pub fn set_controllers(&mut self, controllers: Vec<Controller>) {
         if controllers.is_empty() {
             self.controllers = None;
@@ -966,7 +955,6 @@ impl Player {
         Ok(())
     }
 
-    /// Returns a mutable reference to the profiles list.
     pub fn profiles_mut(&mut self) -> &mut Option<Vec<Profile>> {
         &mut self.profiles
     }
@@ -982,12 +970,10 @@ impl Player {
         self.profiles.as_deref()
     }
 
-    /// Sets the inline sample definitions.
     pub fn set_samples(&mut self, samples: HashMap<String, SampleDefinition>) {
         self.samples = samples;
     }
 
-    /// Sets the global max sample voices.
     pub fn set_max_sample_voices(&mut self, max_voices: Option<u32>) {
         self.max_sample_voices = max_voices;
     }
@@ -1007,7 +993,6 @@ impl Player {
         self.profiles.as_deref()
     }
 
-    /// Sets the profiles_dir field.
     pub fn set_profiles_dir(&mut self, dir: String) {
         self.profiles_dir = Some(dir);
     }
@@ -1017,7 +1002,6 @@ impl Player {
         self.profiles = None;
     }
 
-    /// Sets the playlists_dir field.
     pub fn set_playlists_dir_value(&mut self, dir: String) {
         self.playlists_dir = Some(dir);
     }
@@ -1051,7 +1035,7 @@ impl Player {
 
     /// Folds a legacy-layout config into the profile layout: the profile
     /// made from its top-level hardware keys stays, and the keys go. What a
-    /// save to a legacy `mtrack.yaml` does first (design/audit.md, #843).
+    /// save to a legacy `mtrack.yaml` does first (design/audit.md).
     pub fn fold_legacy(&mut self) {
         self.clear_legacy_fields();
         self.legacy_layout = false;
@@ -1119,7 +1103,6 @@ impl Player {
         self.dmx.as_ref()
     }
 
-    /// Returns whether there are any legacy top-level fields set.
     pub fn has_legacy_fields(&self) -> bool {
         LEGACY_FIELDS.iter().any(|field| (field.is_set)(self))
     }
@@ -1964,8 +1947,8 @@ profiles:
 
     #[test]
     fn test_profiles_dir_no_duplication_on_roundtrip() {
-        // Regression test: serializing and re-deserializing a config with
-        // profiles_dir must not duplicate the directory-loaded profiles.
+        // Serializing and re-deserializing a config with profiles_dir must
+        // not duplicate the directory-loaded profiles.
         let dir = tempfile::tempdir().unwrap();
         let config_path = dir.path().join("mtrack.yaml");
         std::fs::write(&config_path, "songs: songs\nprofiles_dir: profiles/\n").unwrap();

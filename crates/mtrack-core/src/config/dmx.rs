@@ -87,18 +87,15 @@ impl Dmx {
         self.ola_port
     }
 
-    /// Gets the dimming speed modifier.
     pub fn dimming_speed_modifier(&self) -> f64 {
         self.dim_speed_modifier
             .unwrap_or(DEFAULT_DMX_DIMMING_SPEED_MODIFIER)
     }
 
-    /// Gets the playback delay.
     pub fn playback_delay(&self) -> Result<Duration, Box<dyn Error>> {
         super::parse_playback_delay(&self.playback_delay, DEFAULT_DMX_PLAYBACK_DELAY)
     }
 
-    /// Gets the OLA port to use.
     #[cfg(not(test))]
     pub fn ola_port(&self) -> u16 {
         self.ola_port.unwrap_or(DEFAULT_OLA_PORT)
@@ -114,7 +111,6 @@ impl Dmx {
         &self.universes
     }
 
-    /// Gets the lighting configuration.
     pub fn lighting(&self) -> Option<&Lighting> {
         self.lighting.as_ref()
     }
@@ -124,7 +120,6 @@ impl Dmx {
         self.null_client
     }
 
-    /// Returns a mutable reference to the lighting configuration.
     pub fn lighting_mut(&mut self) -> Option<&mut Lighting> {
         self.lighting.as_mut()
     }
@@ -201,7 +196,6 @@ impl Universe {
         self.universe
     }
 
-    /// Gets the name of the universe.
     pub fn name(&self) -> &str {
         &self.name
     }
@@ -213,7 +207,6 @@ mod tests {
 
     #[test]
     fn test_dmx_ola_port_field() {
-        // Test that ola_port field can be set and retrieved
         let dmx = Dmx::new(None, None, Some(9090), vec![], None);
         assert_eq!(dmx.get_ola_port(), Some(9090));
 

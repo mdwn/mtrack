@@ -92,7 +92,6 @@ class _RemoveButton extends StatelessWidget {
 /// The loop crossfade and the tracks that switch over at its midpoint, as
 /// the web UI's song editor words them.
 class LoopingSheet extends StatefulWidget {
-  /// The sheet for [edit]'s looping.
   const LoopingSheet({required this.edit, super.key});
 
   /// The song being changed.

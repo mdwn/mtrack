@@ -45,7 +45,6 @@ class AssetUnavailable implements Exception {
   /// An asset that could not be had, for [reason].
   const AssetUnavailable(this.reason, this.message);
 
-  /// Why.
   final AssetFailure reason;
 
   /// What happened, for a log.

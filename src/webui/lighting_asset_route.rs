@@ -16,9 +16,9 @@
 //! meshes, thumbnails and scenery the stage layout and the fixture pages
 //! name, which an `<img>` and the 3D loader fetch by URL.
 //!
-//! `GET /lighting-assets/{*path}` is not behind the lock (a read, as every
-//! `GET` always was), and is on the web server only; the gRPC port has
-//! `GetLightingAsset` for a client that cannot fetch over HTTP.
+//! `GET /lighting-assets/{*path}` is not behind the lock (a read), and is on
+//! the web server only; the gRPC port has `GetLightingAsset` for a client that
+//! cannot fetch over HTTP.
 
 use axum::{
     Json, Router,

@@ -11,7 +11,7 @@
 // You should have received a copy of the GNU General Public License along with
 // this program. If not, see <https://www.gnu.org/licenses/>.
 //
-//! Sequences with parameters bound where they are used (#540).
+//! Sequences with parameters bound where they are used.
 
 use crate::lighting::effects::EffectType;
 use crate::lighting::parser::*;

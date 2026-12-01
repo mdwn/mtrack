@@ -85,7 +85,6 @@ test.describe("MIDI Controller", () => {
       page.locator('[id^="midi-"][id$="-play-velocity"]'),
     ).toBeVisible();
 
-    // Switch to program_change
     await playType.selectOption("program_change");
     await expect(
       page.locator('[id^="midi-"][id$="-play-program"]'),

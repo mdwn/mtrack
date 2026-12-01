@@ -58,7 +58,6 @@ test.describe("Lock Mode", () => {
       page.getByRole("heading", { name: "Hardware Profiles" }),
     ).toBeVisible();
 
-    // Lock the player via the Watch stream
     await sendWatch(page, wsId, {
       ...PLAYBACK_STATE,
       is_playing: false,

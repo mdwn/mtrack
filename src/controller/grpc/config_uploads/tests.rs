@@ -13,9 +13,8 @@
 //
 
 //! `ConfigService`'s upload calls (`BeginUpload`, `AddTrackFiles`,
-//! `AddSampleFile`), called as the service: the behaviour of the REST routes
-//! they replaced (the track and sample uploads), each held by a test here,
-//! and the new upload's own: the lock, the cap, the id, the claim.
+//! `AddSampleFile`), called as the service: the track and sample uploads,
+//! and the upload's own rules: the lock, the cap, the id, the claim.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -571,7 +570,7 @@ async fn a_claim_of_several_with_one_bad_takes_none() {
     );
 }
 
-// ---- Tracks (the PUT /songs/{name}/tracks/{filename} and POST /songs/{name}/tracks routes) ----
+// ---- Tracks ----
 
 #[tokio::test]
 async fn a_track_creates_the_song() {
@@ -601,7 +600,7 @@ async fn a_track_sent_again_replaces_the_first_and_says_so() {
     assert!(added.files[0].replaced);
 }
 
-/// #674: an upload's new song is named by the bulk import's rule: its
+/// An upload's new song is named by the bulk import's rule: its
 /// folder's name, unless a song configured under the songs root has it
 /// (here one written since the last reload), then the first free suffix.
 #[tokio::test]
@@ -803,7 +802,7 @@ async fn an_unsupported_file_type_is_refused() {
 }
 
 /// What a caller may name: the song, and the file. Each is held to the
-/// route's rules at BeginUpload, and again at the claim, which is all that
+/// upload's rules at BeginUpload, and again at the claim, which is all that
 /// stands between an upload registered another way and the disk.
 #[tokio::test]
 async fn names_that_are_not_safe_are_refused_at_both_steps() {
@@ -915,7 +914,7 @@ async fn a_new_song_may_not_be_a_hidden_folder() {
     );
 }
 
-// ---- Samples (the PUT /samples/upload/{filename} route) ----
+// ---- Samples ----
 
 #[tokio::test]
 async fn a_sample_is_stored_in_a_samples_directory_made_for_it() {
@@ -971,7 +970,7 @@ async fn a_sample_that_is_not_audio_is_refused() {
 }
 
 /// A new sample's name is held to the rules for new names; one already
-/// there is replaced under its own, as the route did.
+/// there is replaced under its own.
 #[tokio::test]
 async fn a_new_sample_name_is_held_to_the_new_name_rules() {
     let p = project();

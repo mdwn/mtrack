@@ -121,8 +121,8 @@ test.describe("Song Import Flow", () => {
     }
   });
 
-  // #674: a name another song has already, as the pre-filled folder name
-  // may be, is refused as already existing, with the name it is.
+  // A name another song has already, as the pre-filled folder name may be,
+  // is refused as already existing, with the name it is.
   test("a taken song name shows the server's refusal", async ({ page }) => {
     rpc.error(
       ConfigService.method.createSongInDirectory,

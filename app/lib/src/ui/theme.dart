@@ -23,7 +23,6 @@ import 'package:material_ui/material_ui.dart';
 /// red, the current item is cyan and a looping section is amber.
 @immutable
 class AppColors extends ThemeExtension<AppColors> {
-  /// A set of colours.
   const AppColors({
     required this.page,
     required this.surface,
@@ -98,7 +97,6 @@ class AppColors extends ThemeExtension<AppColors> {
   /// The hard shadow under the main button: the web UI's "pop".
   final Color shadow;
 
-  /// The dark theme.
   static const AppColors dark = AppColors(
     page: Color(0xFF141112),
     surface: Color(0xFF231F20),
@@ -121,7 +119,6 @@ class AppColors extends ThemeExtension<AppColors> {
     shadow: Color(0xFF000000),
   );
 
-  /// The light theme.
   static const AppColors light = AppColors(
     page: Color(0xFFF7F6F6),
     surface: Color(0xFFFFFFFF),
@@ -297,8 +294,6 @@ ThemeData buildTheme(AppColors colors, Brightness brightness) {
   );
 }
 
-/// The light theme.
 final ThemeData lightTheme = buildTheme(AppColors.light, Brightness.light);
 
-/// The dark theme.
 final ThemeData darkTheme = buildTheme(AppColors.dark, Brightness.dark);
