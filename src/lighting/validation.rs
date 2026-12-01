@@ -17,7 +17,8 @@ use std::error::Error;
 
 use crate::config::Lighting;
 
-/// Validation result containing information about the validation.
+/// The groups a set of shows references, and which of them the config
+/// does not define.
 #[derive(Debug, Clone)]
 pub struct ValidationResult {
     /// All groups/fixtures referenced in the shows
@@ -378,7 +379,6 @@ show "Show 2" {
 }"#;
         let shows = parse_light_shows(content).expect("Failed to parse show");
 
-        // Create config with only some groups
         let mut groups = HashMap::new();
         groups.insert(
             "front_wash".to_string(),

@@ -131,7 +131,6 @@ fn test_strobe_effect() {
 
     engine.start_effect(effect).unwrap();
 
-    // Update the engine
     let commands = engine.update(Duration::from_millis(16), None).unwrap();
 
     // Should have strobe command since fixture has dedicated strobe channel
@@ -184,7 +183,6 @@ fn test_clear_layer_resets_strobe_channel() {
     // Clear the foreground layer
     engine.clear_layer(EffectLayer::FOREGROUND);
 
-    // Verify the effect is stopped
     assert_eq!(engine.active_effects_count(), 0);
     assert!(!engine.has_effect("strobe_effect"));
 
@@ -257,7 +255,6 @@ fn test_clear_all_layers_resets_strobe_channel() {
     // Clear all layers
     engine.clear_all_layers();
 
-    // Verify all effects are stopped
     assert_eq!(engine.active_effects_count(), 0);
 
     // Update again - no active effects, so no strobe commands
@@ -314,10 +311,10 @@ fn an_expired_strobe_sends_the_strobe_channel_off() {
 
 #[test]
 fn a_new_song_sends_a_latched_strobe_off() {
-    // The Esaweg -> So Willingly Deceived transition: the outgoing song is
-    // strobing when the next one starts (stop_all_effects), and the next
-    // song's first look never touches the strobe channel. The strobe must
-    // still be sent off, or the new song's colors strobe in hardware.
+    // A song change: the outgoing song is strobing when the next one starts
+    // (stop_all_effects), and the next song's first look never touches the
+    // strobe channel. The strobe must still be sent off, or the new song's
+    // colors strobe in hardware.
     let mut engine = EffectEngine::new();
     engine.register_fixture(create_pixelbrick_fixture("Brick1", 1, 1));
 
@@ -375,8 +372,6 @@ fn a_new_song_sends_a_latched_strobe_off() {
 fn test_strobe_with_dmx_offset() {
     // Test that strobe normalization accounts for DMX offset and min frequency
     // PixelBrick: max=25Hz, min=0.4Hz, dmx_offset=7
-    // At 10Hz: min_norm = 7/255 = 0.027, normalized = 0.027 + (9.6/24.6) * 0.973 = 0.407
-    // DMX = 0.407 * 255 = ~104
     let mut engine = EffectEngine::new();
     let fixture = create_fixture_with_strobe_offset("test_fixture", 1, 1, 25.0, 0.4, 7);
     engine.register_fixture(fixture);
@@ -413,7 +408,7 @@ fn test_strobe_with_dmx_offset() {
 
 #[test]
 fn test_strobe_without_offset_unchanged() {
-    // Verify that fixtures without offset still work as before
+    // A fixture without an offset:
     // Fixture with max=20Hz, no offset: 2Hz → 2/20 = 0.1 → DMX 25.5, rounded to 26
     let mut engine = EffectEngine::new();
     let fixture = create_test_fixture("test_fixture", 1, 1);
@@ -464,7 +459,7 @@ fn create_pixelbrick_fixture(name: &str, universe: u16, address: u16) -> Fixture
 
 #[test]
 fn test_pixelbrick_strobe_with_concurrent_effects() {
-    // Reproduce the Esaweg @236/1 scenario:
+    // A busy look, as at a show's climax:
     // - Background: color cycle (replace)
     // - Midground: chase (add)
     // - Foreground: two chases (screen), pulse (overlay), strobe (overlay)
@@ -601,7 +596,7 @@ fn test_pixelbrick_strobe_with_concurrent_effects() {
 
 #[test]
 fn test_esaweg_timeline_strobe_sequence() {
-    // Full timeline simulation of the Esaweg show's final section:
+    // A show's final section, played through:
     // @221/1: clear + cycle bg + chases fg + chase mid
     // @228/1: pulse fg (added alongside existing effects)
     // @236/1: strobe fg (added alongside existing effects)
@@ -1234,9 +1229,9 @@ fn the_state_stream_reports_the_rate_a_fixture_strobes_at() {
     assert_eq!(rate(&engine, "Par"), None);
 }
 
-/// #633: a period curve with a DMX offset and no minimum frequency wrote
-/// `hz / max` of the whole channel, so a slow strobe landed below the
-/// offset, where the fixture does not strobe, and read back as none. The
+/// A period curve with a DMX offset and no minimum frequency keeps a slow
+/// strobe above the offset: `hz / max` of the whole channel would land it
+/// below, where the fixture does not strobe, and read back as none. The
 /// offset holds there as everywhere: any rate over 0 writes a byte in
 /// `offset..=255`, and that byte reads back to about the rate.
 #[test]

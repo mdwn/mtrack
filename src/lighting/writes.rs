@@ -878,7 +878,7 @@ mod tests {
         );
     }
 
-    /// #685: with no link and no room to write the original out, the
+    /// With no link and no room to write the original out, the
     /// staged copy is moved to a kept original's name, which no later
     /// write uses: the next save of the file does not write over it.
     #[test]

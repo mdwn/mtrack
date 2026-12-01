@@ -65,7 +65,7 @@ pub(super) enum MidiDmxAction {
     Controller { channel: u16, value: u8 },
     /// ProgramChange: sets dimming speed (program * modifier seconds).
     Dimming { duration: Duration },
-    /// Unrecognized MIDI message type.
+    /// Any other message: no DMX action.
     Unrecognized,
 }
 
@@ -97,8 +97,6 @@ pub(super) fn classify_midi_dmx_action(
     }
 }
 
-/// The DMX engine. This is meant to control the current state of the
-/// universe(s) that should be sent to our DMX interface(s).
 /// How the current venue's last registration went. A venue registers whole
 /// or not at all: one fixture that cannot be driven (a missing type, a bad
 /// mode, a mode on a native type, no mode where the type has no default)
@@ -116,6 +114,8 @@ pub struct VenueRegistration {
     pub error: Option<String>,
 }
 
+/// The DMX engine: the state of the universes, and what sends them to the
+/// DMX interfaces.
 pub struct Engine {
     pub(super) dimming_speed_modifier: f64,
     pub(super) playback_delay: Duration,
@@ -210,7 +210,7 @@ pub(super) struct MidiDmxPlayback {
     pub(super) start_dim_rate: f64,
 }
 
-/// DmxMessage is a message that can be passed around between senders and receivers.
+/// One universe's frame, from its universe thread to the OLA thread.
 #[derive(Clone)]
 pub(super) struct DmxMessage {
     pub universe: u32,
@@ -230,14 +230,12 @@ impl Engine {
         crate::config::lighting::layer_set(self.lighting_config.as_ref())
     }
 
-    /// Creates a new DMX Engine with lighting system using dependency injection.
     pub fn new(
         config: &config::Dmx,
         lighting_config: Option<&config::Lighting>,
         base_path: Option<&std::path::Path>,
         ola_client: Box<dyn OlaClient>,
     ) -> Result<Engine, Box<dyn Error>> {
-        // Use the injected OLA client
         let ola_client = Arc::new(Mutex::new(ola_client));
         let (sender, receiver) = mpsc::channel::<DmxMessage>();
 
@@ -257,7 +255,6 @@ impl Engine {
             })
             .collect();
 
-        // Create mapping from universe names to IDs for MIDI DMX system
         let universe_name_to_id: HashMap<String, u16> = config
             .universes()
             .iter()
@@ -268,7 +265,6 @@ impl Engine {
             .map(|universe| universe.start_thread())
             .collect();
 
-        // Initialize lighting system if config is provided
         let lighting_system =
             if let (Some(lighting_config), Some(base_path)) = (lighting_config, base_path) {
                 let mut system = LightingSystem::new();
@@ -341,8 +337,6 @@ impl Engine {
         })
     }
 
-    // Note: Auto-connect helper removed; callers should construct an OLA client and call `new`.
-
     /// Starts the persistent effects loop. Must be called after wrapping Engine in Arc.
     /// The effects loop runs continuously until the engine is dropped.
     pub fn start_persistent_effects_loop(engine: Arc<Engine>) {
@@ -356,10 +350,7 @@ impl Engine {
             // On deadlines at TARGET_HZ: see FrameClock.
             let mut clock = super::universe::FrameClock::new(std::time::Instant::now());
 
-            // This loop runs continuously at 44Hz to process effects.
-            // It exits when the Engine is dropped (weak upgrade fails).
             loop {
-                // Try to upgrade the weak reference - if it fails, the Engine was dropped
                 let Some(engine) = weak_engine.upgrade() else {
                     info!("Effects loop exiting: engine was dropped.");
                     break;
@@ -411,8 +402,7 @@ impl Engine {
             info!("Effects loop exited.");
         });
 
-        // Store the handle so it can be joined on drop.
-        // The thread will stop when the Engine is dropped (weak upgrade fails).
+        // Joined on drop.
         *engine.effects_loop_handle.lock() = Some(handle);
     }
 
@@ -424,11 +414,9 @@ impl Engine {
     /// song lighting, 3 = update effects, 5 = timeline finished check,
     /// 0 = idle.
     fn effects_loop_tick(&self) {
-        // Tick the MIDI DMX store to interpolate dimming values
         self.effects_loop_phase.store(1, Ordering::Relaxed);
         self.midi_dmx_store.read().tick();
 
-        // Advance MIDI DMX playback cursors and dispatch events
         self.effects_loop_phase.store(2, Ordering::Relaxed);
         self.advance_midi_dmx_playbacks();
 
@@ -440,12 +428,12 @@ impl Engine {
         let song_time = self.delayed_song_time();
 
         // Start the cues now due before rendering, so the frame that crosses
-        // a cue has its effects: rendering first ended an effect reaching its
-        // duration with nothing yet in its place, one black frame at every
-        // hand-over (#551). With the delay-compensated song time. Holding off
-        // entirely inside the delay window matters: clamping to zero instead
-        // would fire the @00:00.000 cues at true zero, which is the early
-        // firing the delay exists to correct.
+        // a cue has its effects: rendered first, an effect reaching its
+        // duration would end with nothing yet in its place, one black frame
+        // at every hand-over. With the delay-compensated song time. Holding
+        // off entirely inside the delay window matters: clamping to zero
+        // instead would fire the @00:00.000 cues at true zero, which is the
+        // early firing the delay exists to correct.
         self.effects_loop_phase.store(4, Ordering::Relaxed);
         if let Some(song_time) = song_time
             && let Err(e) = self.update_song_lighting(song_time)
@@ -460,8 +448,8 @@ impl Engine {
             error!("Error updating effects: {}", e);
         }
 
-        // Check if all lighting has finished (DSL timeline cues + MIDI DMX playbacks)
-        // and notify the waiting thread if so
+        // Lighting has finished when the DSL timeline's cues and the MIDI DMX
+        // playbacks both have.
         self.effects_loop_phase.store(5, Ordering::Relaxed);
         if !self.timeline_finished.load(Ordering::Relaxed) {
             // Read and marked under the timeline's lock, which a loop jump's
@@ -520,7 +508,6 @@ impl Engine {
         }
     }
 
-    // Updates the current dimming speed.
     fn update_dimming_by_id(&self, universe_id: u16, dimming_duration: Duration) {
         debug!(
             dimming = dimming_duration.as_secs_f64(),
@@ -529,23 +516,20 @@ impl Engine {
         if let Some(universe) = self.universes.get(&universe_id) {
             universe.update_dim_speed(dimming_duration);
         }
-        // Mirror dim rate to MIDI DMX store
         self.midi_dmx_store
             .read()
             .set_dim_rate(universe_id, super::universe::dim_ticks(dimming_duration));
     }
 
-    /// Updates the given universe by ID.
     /// Mapped channels (those with registered fixtures) go through the lockless
     /// MidiDmxStore for interpolation and EffectEngine injection. Unmapped
-    /// channels go directly to the Universe for backward compatibility.
+    /// channels go directly to the Universe, so a MIDI DMX show still drives
+    /// channels no fixture is patched on.
     fn update_universe_by_id(&self, universe_id: u16, channel: u16, value: u8, dim: bool) {
         let store = self.midi_dmx_store.read();
         if store.lookup(universe_id, channel).is_some() {
-            // Mapped channel → lockless store (interpolation + EffectEngine injection)
             store.write(universe_id, channel, value, dim);
         } else {
-            // Unmapped channel → direct to Universe (backward compat)
             if let Some(universe) = self.universes.get(&universe_id) {
                 universe.update_channel_data(channel, value, dim);
             }
@@ -653,14 +637,13 @@ impl Engine {
 
         // A level or colour the last frame wrote and this one does not --
         // its effect over, its MIDI DMX cleared at a song start -- goes to
-        // 0: the universe would hold it lit, with nothing to say so (#581).
+        // 0: the universe would hold it lit, with nothing to say so.
         // A position or a setting holds where it was, as going dark leaves
         // it. The engine's wire records what the universes hold, which is
         // what its state reports.
         let commands = commands.to_vec();
         let released = effect_engine.send(&commands);
 
-        // Group commands by universe
         let mut universe_commands: std::collections::HashMap<u16, Vec<(u16, u8)>> =
             std::collections::HashMap::new();
         for command in commands.iter().chain(released.iter()) {
@@ -670,11 +653,7 @@ impl Engine {
                 .push((command.channel, command.value));
         }
 
-        // DMX command summary logging removed
-
-        // Apply effect commands to universes
         for (universe_id, commands) in universe_commands {
-            // Direct lookup by universe ID - no name mapping needed
             if let Some(universe) = self.universes.get(&universe_id) {
                 universe.update_effect_commands(commands);
             } else if self.warned_missing_universes.lock().insert(universe_id) {
@@ -714,7 +693,6 @@ impl Engine {
         ))
     }
 
-    /// Starts a lighting effect
     pub fn start_effect(
         &self,
         effect: crate::lighting::EffectInstance,
@@ -821,7 +799,7 @@ impl Engine {
         self.ambient_follows_rig(&effect_engine);
     }
 
-    /// Registers all fixtures from the current venue (thread-safe version).
+    /// Registers all fixtures from the current venue.
     ///
     /// A venue that does not register — no current venue, or a fixture that
     /// cannot be driven — clears the registered fixtures rather than keeping
@@ -874,8 +852,8 @@ impl Engine {
 
             // Registration replaces, never accumulates: this runs at every
             // song start and every venue reload (a stage-view drag), and an
-            // append-only registry grew a slot per channel per call — in the
-            // effects loop's per-frame scan — and kept unhung fixtures.
+            // append-only registry would grow a slot per channel per call, in
+            // the effects loop's per-frame scan, and keep unhung fixtures.
             let patched: std::collections::HashSet<(u16, u16)> = fixture_infos
                 .iter()
                 .flat_map(|f| {
@@ -888,7 +866,6 @@ impl Engine {
                 .retain_channels(|universe, channel| patched.contains(&(universe, channel)));
 
             for fixture_info in &fixture_infos {
-                // Register slots in the MIDI DMX store for each fixture channel
                 for (channel_name, &offset) in &fixture_info.channels {
                     if let Some(channel) = fixture_info.dmx_channel(offset) {
                         midi_dmx_store.register_slot(
@@ -902,7 +879,6 @@ impl Engine {
                 midi_dmx_store.register_universe(fixture_info.universe);
             }
 
-            // Set the MIDI DMX store reference on the EffectEngine
             effect_engine.set_midi_dmx_store(self.midi_dmx_store.clone());
 
             effect_engine.replace_fixtures(fixture_infos);
@@ -928,18 +904,15 @@ impl Engine {
         }
     }
 
-    /// Returns the effect engine.
     pub fn effect_engine(&self) -> Arc<Mutex<EffectEngine>> {
         self.effect_engine.clone()
     }
 
-    /// Returns the current effects loop heartbeat counter.
     #[cfg(test)]
     pub fn effects_loop_heartbeat(&self) -> u64 {
         self.effects_loop_heartbeat.load(Ordering::Relaxed)
     }
 
-    /// Get a formatted string listing all active effects
     pub fn format_active_effects(&self) -> String {
         let effect_engine = self.effect_engine.lock();
         effect_engine.format_active_effects()
@@ -1077,10 +1050,8 @@ mod test {
     fn test_handle_midi_event_by_id() -> Result<(), Box<dyn Error>> {
         let (engine, _cancel_handle) = create_engine()?;
 
-        // Verify the default dim speed value.
         assert_eq!(engine.get_universe(5).unwrap().get_dim_speed(), 1.0);
 
-        // Send a ProgramChange event to update dimming.
         engine.handle_midi_event_by_id(
             5,
             midly::MidiMessage::ProgramChange {
@@ -1088,7 +1059,7 @@ mod test {
             },
         );
 
-        // Verify that the universe got our command.
+        // Program 1 at the default modifier: one second, 44 ticks at 44Hz.
         assert_eq!(engine.get_universe(5).unwrap().get_dim_speed(), 44.0);
 
         Ok(())
@@ -1098,7 +1069,6 @@ mod test {
     fn test_effects_integration() -> Result<(), Box<dyn Error>> {
         let (engine, _cancel_handle) = create_engine()?;
 
-        // Register a fixture with the effects engine
         let fixture_info = {
             let mut channels = std::collections::HashMap::new();
             channels.insert("dimmer".to_string(), 1);
@@ -1120,7 +1090,6 @@ mod test {
             effect_engine.register_fixture(fixture_info);
         }
 
-        // Test that we can start and stop effects
         let mut parameters = std::collections::HashMap::new();
         parameters.insert("dimmer".to_string(), 0.5);
 
@@ -1136,7 +1105,6 @@ mod test {
             None,
         );
 
-        // This should not panic
         engine.start_effect(effect).unwrap();
 
         Ok(())
@@ -1144,10 +1112,8 @@ mod test {
 
     #[test]
     fn test_lighting_system_integration() -> Result<(), Box<dyn Error>> {
-        // This test verifies that the lighting system can be initialized
-        // without requiring OLA connection by testing the configuration parsing
-
-        // Create a mock lighting config
+        // Builds only the lighting config, no engine: its venue and groups
+        // read back.
         let lighting_config = config::Lighting::new(
             Some("test_venue".to_string()),
             Some({
@@ -1165,11 +1131,9 @@ mod test {
             None, // No directories for this test
         );
 
-        // Test that the lighting config can be created and accessed
         assert!(lighting_config.current_venue().is_some());
         assert_eq!(lighting_config.current_venue().unwrap(), "test_venue");
 
-        // groups() returns HashMap directly, not Option<HashMap>
         assert_eq!(lighting_config.groups().len(), 1);
         assert!(lighting_config.groups().contains_key("front_wash"));
 
@@ -1178,7 +1142,6 @@ mod test {
 
     #[test]
     fn test_lighting_system_without_config() -> Result<(), Box<dyn Error>> {
-        // This test verifies that DMX config can be created without lighting system
         let dmx_config = config::Dmx::new(
             None,
             None,
@@ -1187,7 +1150,6 @@ mod test {
             None,
         );
 
-        // Verify that the DMX config has no lighting configuration
         assert!(dmx_config.lighting().is_none());
 
         Ok(())
@@ -1217,7 +1179,6 @@ mod test {
     fn test_effects_update_with_fixtures() -> Result<(), Box<dyn Error>> {
         let (engine, _cancel_handle) = create_engine()?;
 
-        // Register a fixture
         let fixture_info = {
             let mut channels = std::collections::HashMap::new();
             channels.insert("dimmer".to_string(), 1);
@@ -1239,7 +1200,6 @@ mod test {
             effect_engine.register_fixture(fixture_info);
         }
 
-        // Start an effect
         let mut parameters = std::collections::HashMap::new();
         parameters.insert("dimmer".to_string(), 0.8);
         parameters.insert("red".to_string(), 1.0);
@@ -1258,7 +1218,6 @@ mod test {
 
         engine.start_effect(effect)?;
 
-        // Update effects - should generate commands
         engine.update_effects()?;
 
         Ok(())
@@ -1266,8 +1225,6 @@ mod test {
 
     #[test]
     fn test_song_lighting_integration() -> Result<(), Box<dyn Error>> {
-        // Test that we can create a song with lighting configuration
-
         let song_config = config::Song::new(
             "Test Song",
             None,
@@ -1280,7 +1237,6 @@ mod test {
             Vec::new(),
         );
 
-        // Test that the song config has lighting
         assert!(song_config.lighting().is_none());
 
         Ok(())
@@ -1298,7 +1254,6 @@ mod test {
 
     fn create_test_engine() -> Result<Engine, Box<dyn std::error::Error>> {
         let config = create_test_config();
-        // Use mock OLA client for testing
         let ola_client = OlaClientFactory::create_mock_client();
         Engine::new(&config, None, None, ola_client)
     }
@@ -1307,7 +1262,6 @@ mod test {
     fn test_effect_builder_methods() {
         let engine = create_test_engine().unwrap();
 
-        // Register a test fixture first
         let mut channels = std::collections::HashMap::new();
         channels.insert("dimmer".to_string(), 1);
         channels.insert("red".to_string(), 2);
@@ -1323,13 +1277,11 @@ mod test {
             None,
         );
 
-        // Register fixture through the effect engine
         {
             let mut effect_engine = engine.effect_engine.lock();
             effect_engine.register_fixture(fixture_info);
-        } // Drop the lock here
+        }
 
-        // Test effect with builder methods - simplified to avoid timing issues
         let effect = crate::lighting::EffectInstance::new(
             "test_effect".to_string(),
             EffectType::Static {
@@ -1343,7 +1295,6 @@ mod test {
         )
         .with_priority(5);
 
-        // Test that we can start the effect
         let result = engine.start_effect(effect);
         assert!(result.is_ok());
     }
@@ -1388,14 +1339,12 @@ mod test {
             });
         }
 
-        // Advance playbacks — channel 6 should be excluded
         engine.update_song_time(std::time::Duration::from_secs(1));
         engine.advance_midi_dmx_playbacks();
 
-        // Dim speed should still be 44.0, not reset to 0.0
+        // Still 44.0: the excluded program 0 would have set the default 1.0.
         assert_eq!(engine.get_universe(5).unwrap().get_dim_speed(), 44.0);
 
-        // Cleanup
         engine.midi_dmx_playbacks.lock().clear();
 
         Ok(())
@@ -1575,12 +1524,9 @@ mod test {
     fn test_midi_dmx_channel_mapping() -> Result<(), Box<dyn Error>> {
         let (engine, _cancel_handle) = create_engine()?;
 
-        // Test that MIDI keys map to correct DMX channels
-        // MIDI is 0-based (0-127), DMX is 1-based (1-512)
-        // So MIDI key 0 should map to DMX channel 1 (array index 0)
-        // and MIDI key 1 should map to DMX channel 2 (array index 1), etc.
+        // MIDI is 0-based (0-127), DMX is 1-based (1-512): MIDI key 0 is DMX
+        // channel 1, which is array index 0.
 
-        // Test NoteOn: MIDI key 0 should update DMX channel 1 (index 0)
         engine.handle_midi_event_by_id(
             5,
             midly::MidiMessage::NoteOn {
@@ -1595,7 +1541,6 @@ mod test {
             "MIDI key 0 should map to DMX channel 1 (index 0)"
         );
 
-        // Test NoteOn: MIDI key 1 should update DMX channel 2 (index 1)
         engine.handle_midi_event_by_id(
             5,
             midly::MidiMessage::NoteOn {
@@ -1609,8 +1554,7 @@ mod test {
             "MIDI key 1 should map to DMX channel 2 (index 1)"
         );
 
-        // Test Controller: MIDI controller 2 should update DMX channel 3 (index 2)
-        // Note: Controller values are multiplied by 2, so 100 * 2 = 200
+        // Controller values are doubled: 100 * 2 = 200
         engine.handle_midi_event_by_id(
             5,
             midly::MidiMessage::Controller {
@@ -1624,8 +1568,7 @@ mod test {
             "MIDI controller 2 should map to DMX channel 3 (index 2)"
         );
 
-        // Test Controller: MIDI controller 3 should update DMX channel 4 (index 3)
-        // Note: Controller values are multiplied by 2, so 50 * 2 = 100
+        // Controller values are doubled: 50 * 2 = 100
         engine.handle_midi_event_by_id(
             5,
             midly::MidiMessage::Controller {
@@ -1717,8 +1660,8 @@ mod test {
         Ok(())
     }
 
-    /// Helper: seed the engine with a tempo map and timeline to simulate a DSL song
-    /// having been played previously.
+    /// Seeds the engine with a tempo map and a timeline, as a DSL song played
+    /// before would leave them.
     fn seed_lighting_state(engine: &Engine) {
         use crate::lighting::tempo::{TempoMap, TimeSignature};
         use crate::lighting::timeline::LightingTimeline;
@@ -1739,7 +1682,6 @@ mod test {
         }
     }
 
-    /// Helper: assert that the tempo map and timeline are both cleared.
     fn assert_lighting_state_cleared(engine: &Engine) {
         let effect_engine = engine.effect_engine.lock();
         assert!(
@@ -1866,10 +1808,9 @@ mod test {
 
     #[test]
     fn a_song_without_a_show_stops_the_last_songs_watcher() -> Result<(), Box<dyn Error>> {
-        // A song with no show of its own dropped the last song's timeline
-        // and tempo but left its file watcher running, whose reload on an
-        // edit put the last song's show back under this one. Going dark
-        // between songs dropped it; now a song's release does either way.
+        // A song with no show of its own drops the last song's timeline and
+        // tempo, and stops its file watcher: one left running would reload
+        // the last song's show under this one on an edit.
         let (engine, cancel_handle) = create_engine()?;
         let tmp_dir = tempfile::tempdir()?;
         let dsl_path = tmp_dir.path().join("last.light");
@@ -1940,7 +1881,6 @@ mod test {
             None,
         );
 
-        // Register slots in the MIDI DMX store
         {
             let mut store = engine.midi_dmx_store.write();
             store.register_slot(5, 1, "test_fixture", "dimmer");
@@ -1969,7 +1909,6 @@ mod test {
         // default dim_rate=1.0 so rate calculation produces a single-tick transition)
         engine.midi_dmx_store.read().tick();
 
-        // Verify the EffectEngine has the value after update
         {
             let mut effect_engine = engine.effect_engine.lock();
             let _commands = effect_engine
@@ -2047,7 +1986,6 @@ mod test {
             "Universe should have received the unmapped write"
         );
 
-        // Tick and update
         engine.midi_dmx_store.read().tick();
 
         // EffectEngine should NOT have any state for this unmapped channel
@@ -2234,8 +2172,8 @@ mod test {
 }"#;
 
     /// A show whose last cue is long done keeps following the log while it
-    /// is open: a section going round after it re-cues it (#606); the
-    /// lights end once the log closes. They used to end with the last cue.
+    /// is open: a section going round after it re-cues it; the lights end
+    /// once the log closes, not with the last cue.
     #[test]
     fn the_lights_recue_after_their_last_cue_while_the_log_is_open() -> Result<(), Box<dyn Error>> {
         let (engine, _) = create_engine()?;
@@ -2321,8 +2259,7 @@ mod test {
         Ok(())
     }
 
-    /// A song without loops ends with its show once the log is closed, as
-    /// it always has.
+    /// A song without loops ends with its show once the log is closed.
     #[test]
     fn a_show_without_loops_ends_with_its_last_cue() -> Result<(), Box<dyn Error>> {
         let (engine, _) = create_engine()?;
@@ -2339,8 +2276,8 @@ mod test {
 
     /// Another section armed while one loops (no break): the lights play on
     /// through the rest of the looping section's pass, as the audio does,
-    /// to the new section's end. They used to jump ahead to the new
-    /// section, timed from the old one's iteration.
+    /// to the new section's end, rather than jumping ahead to the new
+    /// section timed from the old one's iteration.
     #[test]
     fn arming_another_section_while_one_loops_keeps_the_lights_in_place()
     -> Result<(), Box<dyn Error>> {
@@ -2680,10 +2617,9 @@ mod test {
 
     /// A stale song-time write cannot be undone: the cue pointer only moves
     /// forward, so one jump past the end of the show silences it permanently.
-    ///
-    /// This is the failure shape #332 reports — reconstruction at the seek
-    /// point works, then not a single cue fires for the rest of the playback —
-    /// and it is why song time is now guarded by a playback generation.
+    /// Reconstruction at the seek point works, then not a single cue fires
+    /// for the rest of the playback. Song time is guarded by a playback
+    /// generation so no such write lands.
     mod stale_song_time_tests {
         use super::*;
         use crate::lighting::parser::{Cue, LayerCommand};
@@ -3343,9 +3279,8 @@ mod test {
 
         #[test]
         fn a_seek_past_a_freeze_never_undone_keeps_the_look() -> Result<(), Box<dyn Error>> {
-            // #589 A: a seek kept a history effect only while its score
-            // time was short of its duration, so a look frozen for good
-            // went dark after a seek past its normal end.
+            // A look frozen for good is kept by a seek past its normal end,
+            // not only while its score time is short of its duration.
             let show = "show \"a\" {\n    @0.000\n    wash: static, color: \"green\", \
                 duration: 12s, layer: midground, blend_mode: replace\n    @8.000\n    \
                 freeze(layer: midground)\n}\n";
@@ -3357,7 +3292,7 @@ mod test {
 
         #[test]
         fn a_seek_counts_a_freeze_and_unfreeze_before_it() -> Result<(), Box<dyn Error>> {
-            // #589 B: frozen 2-7 s, a 4 s look ends at 9 s.
+            // Frozen 2-7 s, a 4 s look ends at 9 s.
             let show = "show \"a\" {\n    @0.000\n    wash: static, color: \"green\", \
                 duration: 4s, layer: midground, blend_mode: replace\n    @2.000\n    \
                 freeze(layer: midground)\n    @7.000\n    unfreeze(layer: midground)\n}\n";
@@ -3369,7 +3304,7 @@ mod test {
 
         #[test]
         fn a_seek_counts_the_speed_master_before_it() -> Result<(), Box<dyn Error>> {
-            // #589 C: at half speed a 4 s look lasts 8 s.
+            // At half speed a 4 s look lasts 8 s.
             let show = "show \"a\" {\n    @0.000\n    master(layer: midground, speed: 0.5)\n    \
                 wash: static, color: \"green\", duration: 4s, layer: midground, \
                 blend_mode: replace\n}\n";
@@ -3381,8 +3316,8 @@ mod test {
 
         #[test]
         fn a_seek_into_a_freeze_holds_what_it_froze_on() -> Result<(), Box<dyn Error>> {
-            // #589 D: a rainbow frozen 3-6 s held the colour at the seek
-            // point, not the one it froze on.
+            // A rainbow frozen 3-6 s holds the colour it froze on, not the
+            // one at the seek point.
             let show = "show \"a\" {\n    @0.000\n    wash: rainbow, speed: 0.2, \
                 duration: 20s, layer: midground\n    @3.000\n    freeze(layer: midground)\n    \
                 @6.000\n    unfreeze(layer: midground)\n}\n";
@@ -3435,9 +3370,9 @@ mod test {
 
         #[test]
         fn the_timeline_runs_on_until_an_unfrozen_look_ends() -> Result<(), Box<dyn Error>> {
-            // Song time stops once the timeline finishes. One that finished
-            // at its last cue, the unfreeze, left the look stuck at the time
-            // it froze on for good (#590).
+            // Song time stops once the timeline finishes. One finished at
+            // its last cue, the unfreeze, would leave the look stuck at the
+            // time it froze on for good.
             let show = "show \"a\" {\n    @0.000\n    wash: static, color: \"green\", \
                 duration: 4s, layer: midground, blend_mode: replace\n    @2.000\n    \
                 freeze(layer: midground)\n    @7.000\n    unfreeze(layer: midground)\n}\n";
@@ -3506,9 +3441,10 @@ mod test {
 
         #[test]
         fn a_freeze_in_a_seeks_history_holds_at_the_seek_point() -> Result<(), Box<dyn Error>> {
-            // A freeze replayed from a seek's history took the song time of
-            // the last frame before the seek: back from 60 s to 20 s, it held
-            // the look 55 s in, past its end, and the look went.
+            // A freeze replayed from a seek's history holds at the seek
+            // point: at the song time of the last frame before the seek, back
+            // from 60 s to 20 s, it would hold the look 55 s in, past its end,
+            // and the look would go.
             let (engine, _cancel_handle) = wash_running(
                 "show \"a\" {\n    @5.000\n    wash: static, color: \"red\", duration: 30s, \
                  layer: midground\n    @8.000\n    freeze(layer: midground)\n}\n",
@@ -3582,7 +3518,7 @@ mod test {
         fn a_sequence_started_and_stopped_at_once_by_two_shows() -> Result<(), Box<dyn Error>> {
             // Show "b" starts sequence "x" at 5 s; show "a" stops "x" at 5 s.
             // Live, the stop lands before the start, so "x" plays; a seek
-            // took the stop for the whole time and dropped it.
+            // must not take the stop for the whole time and drop it.
             let cues_of = |src: &str| crate::testutil::lighting::shows(src).swap_remove(0).cues;
             let mut cues = cues_of(
                 "sequence \"x\" {\n    @00:00.000\n    wash: static, color: \"green\", \
@@ -3663,8 +3599,7 @@ mod test {
         #[test]
         fn a_freeze_on_a_looks_last_instant_agrees_with_a_seek() -> Result<(), Box<dyn Error>> {
             // A freeze holds from its cue's time: on the instant a 4 s look
-            // ends, it is over, played or sought. Live used to freeze at the
-            // frame before, and held it for good.
+            // ends, it is over, played or sought.
             let show = "show \"a\" {\n    @0.000\n    wash: static, color: \"green\", \
                 duration: 4s, layer: midground, blend_mode: replace\n    @4.000\n    \
                 freeze(layer: midground)\n}\n";
@@ -3952,8 +3887,8 @@ mod test {
         #[test]
         fn a_cue_taken_before_a_restart_does_not_land_after_it() -> Result<(), Box<dyn Error>> {
             // A cue the effects loop took from the timeline just before a
-            // section loop restarted it was applied on top of the state the
-            // restart put in.
+            // section loop restarted it is not applied on top of the state
+            // the restart put in.
             let (engine, _cancel_handle) = wash_running(RED_THEN_GREEN)?;
             let (green, epoch) = fire_at(&engine, 2.0);
             assert!(green.effects().next().is_some(), "the green cue fired");
@@ -3978,8 +3913,8 @@ mod test {
         #[test]
         fn a_cue_taken_before_a_pass_swap_lands_on_its_own_pass() -> Result<(), Box<dyn Error>> {
             // A cue the effects loop took from the timeline just before a
-            // loop pass swap went to the fresh engine, the next pass's,
-            // rather than the outgoing pass it belongs to.
+            // loop pass swap goes to the outgoing pass it belongs to, not to
+            // the fresh engine, the next pass's.
             let (engine, _cancel_handle) = wash_running(RED_THEN_GREEN)?;
             let (green, epoch) = fire_at(&engine, 2.0);
 
@@ -4212,9 +4147,9 @@ mod test {
 
         #[test]
         fn a_replace_hand_over_has_no_black_frame() -> Result<(), Box<dyn Error>> {
-            // #551: an effect with a duration ended in the frame that crossed
-            // its end, before the tick started the next cue, so the layer had
-            // nothing for one frame.
+            // An effect with a duration ending in the frame that crosses its
+            // end, before the tick starts the next cue, would leave the layer
+            // with nothing for one frame.
             let (engine, _cancel_handle) = create_engine()?;
             let mut channels = std::collections::HashMap::new();
             for (name, offset) in [("red", 1), ("green", 2), ("blue", 3)] {
@@ -4236,9 +4171,9 @@ mod test {
                      layer: background, blend_mode: replace\n"
                 )
             };
-            // And, as on the rig in the issue, another layer writing the
-            // wash's colour all along -- a black `screen`, which leaves the
-            // wash as it is, and leaves the frame black where it is gone.
+            // And another layer writing the wash's colour all along -- a
+            // black `screen`, which leaves the wash as it is, and leaves the
+            // frame black where it is gone.
             *engine.current_song_timeline.lock() = Some(timeline(&format!(
                 "show \"a\" {{\n    @0.000\n    wash: static, color: \"#000000\", \
                  duration: 10s, layer: foreground, blend_mode: screen\n{}{}{}}}\n",
@@ -4270,13 +4205,12 @@ mod test {
         #[test]
         fn sequence_hand_overs_on_the_live_clock_have_no_black_frame() -> Result<(), Box<dyn Error>>
         {
-            // #551, the half the first fix left: an effect rendered on engine
-            // time, which runs up to a frame ahead of the score time it
-            // expires on, went dark on the last tick before its hand-over.
-            // So tick as the live loop does -- every 1/44 s of engine time --
-            // with song time from a 48 kHz sample clock read in 1024-frame
-            // audio callbacks, through sequences trading colours every bar
-            // and every half bar at 190.
+            // An effect rendered on engine time, which runs up to a frame
+            // ahead of the score time it expires on, would go dark on the
+            // last tick before its hand-over. So tick as the live loop does
+            // -- every 1/44 s of engine time -- with song time from a 48 kHz
+            // sample clock read in 1024-frame audio callbacks, through
+            // sequences trading colours every bar and every half bar at 190.
             let (engine, _cancel_handle) = create_engine()?;
             let mut channels = std::collections::HashMap::new();
             for (name, offset) in [("red", 1), ("green", 2), ("blue", 3)] {
@@ -4337,10 +4271,10 @@ mod test {
 
         #[test]
         fn the_shown_state_is_the_blend_going_out() -> Result<(), Box<dyn Error>> {
-            // #555: the web UI and get_fixture_state read the main engine's
-            // own states, so at Next they showed the incoming show before its
-            // first cue -- black -- and then snapped to it, while the rig
-            // crossed smoothly.
+            // The web UI and get_fixture_state show what the rig puts out:
+            // the main engine's own states would show the incoming show at
+            // Next before its first cue -- black -- and then snap to it, while
+            // the rig crosses smoothly.
             let (engine, _cancel_handle) = create_engine()?;
             let mut channels = std::collections::HashMap::new();
             for (name, offset) in [("red", 1), ("green", 2), ("blue", 3)] {
@@ -4404,9 +4338,9 @@ mod test {
 
         #[test]
         fn the_view_holds_its_frame_across_an_engine_swap() -> Result<(), Box<dyn Error>> {
-            // #555, the tick left: a loop break or a loop pass swaps in a
-            // fresh engine with nothing to show, and a snapshot between the
-            // swap and the next frame read it as black.
+            // A loop break or a loop pass swaps in a fresh engine with
+            // nothing to show; a snapshot between the swap and the next frame
+            // still reads the last frame, not black.
             let (engine, _cancel_handle) = create_engine()?;
             let mut channels = std::collections::HashMap::new();
             for (name, offset) in [("red", 1), ("green", 2), ("blue", 3)] {
@@ -4484,10 +4418,9 @@ mod test {
         #[test]
         fn a_new_show_driving_a_channel_to_zero_clears_the_last_songs_byte()
         -> Result<(), Box<dyn Error>> {
-            // #557: the universe skipped a write equal to its cache of the
-            // last effect value, and a song change reset that cache to 0
-            // while the channel still held the last song's byte -- so a new
-            // show's 0 never reached the wire.
+            // A song change leaves the channel holding the last song's byte:
+            // a universe skipping a write equal to a cache reset to 0 would
+            // never put a new show's 0 on the wire.
             let (engine, _cancel_handle) = create_engine()?;
             let mut channels = std::collections::HashMap::new();
             for (name, offset) in [("red", 1), ("green", 2), ("blue", 3)] {
@@ -4529,9 +4462,9 @@ mod test {
 
         #[test]
         fn a_break_during_a_pass_crossfade_fades_the_blend() -> Result<(), Box<dyn Error>> {
-            // #560: Next during a loop crossfade dropped the older pass at
-            // once, so the lights jumped from the two passes' blend to the
-            // newer pass alone before the break's fade began.
+            // Next during a loop crossfade fades the two passes' blend, not
+            // the newer pass alone: dropping the older pass at once would
+            // jump the lights before the break's fade began.
             let (engine, _cancel_handle) = create_engine()?;
             let mut channels = std::collections::HashMap::new();
             for (name, offset) in [("red", 1), ("green", 2), ("blue", 3)] {
@@ -4586,8 +4519,8 @@ mod test {
             ));
             engine.start_lighting_timeline_at(Duration::ZERO);
             // The break fade runs on wall time, so a slow runner moves the
-            // blend on a little before this frame; without the fix it is
-            // blue alone, (0, 0, 255).
+            // blend on a little before this frame; with the older pass
+            // dropped it would be blue alone, (0, 0, 255).
             let after = frame_at(&engine, 0.0);
             assert!(
                 (after.1 - before.1).abs() <= 20.0 && (after.2 - before.2).abs() <= 20.0,
@@ -4700,8 +4633,8 @@ mod test {
         #[test]
         fn stopping_a_sequence_leaves_one_whose_name_starts_with_its_own()
         -> Result<(), Box<dyn Error>> {
-            // #591: stopping "verse" matched the ID prefix `seq_verse_`, so
-            // it took out "verse_two" as well, played through and on a seek.
+            // Stopping "verse" must not match by the ID prefix `seq_verse_`,
+            // which "verse_two" shares, played through or on a seek.
             let show = "sequence \"verse\" {\n    @0.000\n    wash: static, color: \"blue\", \
                 duration: 30s, layer: foreground, blend_mode: replace\n}\n\n\
                 sequence \"verse_two\" {\n    @0.000\n    wash: static, color: \"red\", \
@@ -4717,10 +4650,10 @@ mod test {
 
         #[test]
         fn same_time_cues_from_two_shows_fire_in_file_order() -> Result<(), Box<dyn Error>> {
-            // #597: the shows were taken in a HashMap's order, which differs
-            // from one timeline build to the next, so which of two looks
-            // cued at once in different shows won changed from run to run.
-            // The later show's goes in last, and wins, every time.
+            // Taken in a HashMap's order, which differs from one timeline
+            // build to the next, which of two looks cued at once in
+            // different shows won would change from run to run. The later
+            // show's goes in last, and wins, every time.
             let show = "show \"later\" {\n    @1.500\n    wash: static, color: \"red\", \
                 duration: 5s, layer: midground, blend_mode: replace\n}\n\n\
                 show \"earlier\" {\n    @1.500\n    wash: static, color: \"green\", \
@@ -4734,14 +4667,13 @@ mod test {
 
         #[test]
         fn same_time_cues_fire_in_file_order_across_a_power_of_ten() -> Result<(), Box<dyn Error>> {
-            // #669: the engine broke the tie by effect id, compared as a
-            // string, so with the ids either side of 10^k
-            // (`song_effect_9999`, `song_effect_10000`) the earlier cue went
-            // on top. Just before the cues fire (or the seek replays them),
-            // the counter moves on to one short of the next power of ten,
-            // never back, as other tests take ids meanwhile. Should one take
-            // some in between, so the two cues' ids miss the boundary, it
-            // tries again at the next.
+            // A tie broken by effect id, compared as a string, would put the
+            // earlier cue on top with the ids either side of 10^k
+            // (`song_effect_9999`, `song_effect_10000`). Just before the cues
+            // fire (or the seek replays them), the counter moves on to one
+            // short of the next power of ten, never back, as other tests take
+            // ids meanwhile. Should one take some in between, so the two
+            // cues' ids miss the boundary, it tries again at the next.
             let shows = "show \"later\" {\n    @1.500\n    wash: static, color: \"red\", \
                 duration: 5s, layer: midground, blend_mode: replace\n}\n\n\
                 show \"earlier\" {\n    @1.500\n    wash: static, color: \"green\", \
@@ -4787,8 +4719,8 @@ mod test {
         #[test]
         fn same_time_sequences_stack_in_the_order_the_show_starts_them()
         -> Result<(), Box<dyn Error>> {
-            // #669: they went by their ids, so by the sequences' names.
-            // Started at one cue, the one started later goes on top.
+            // Started at one cue, the one started later goes on top, not
+            // the one whose name, and so id, sorts later.
             const RED: (f64, f64, f64) = (255.0, 0.0, 0.0);
             let show = "sequence \"b\" {\n    @0.000\n    wash: static, color: \"green\", \
                 duration: 5s, layer: midground, blend_mode: replace\n}\n\n\
@@ -4802,10 +4734,10 @@ mod test {
 
         #[test]
         fn cues_less_than_a_frame_apart_apply_in_turn() -> Result<(), Box<dyn Error>> {
-            // #592: cues that land in one frame were applied all layer
-            // commands first, then all effects, so a clear or a sequence
-            // stop cued just after an effect ran before it, and the effect
-            // the show takes out stayed on. A seek replays them in order.
+            // Cues that land in one frame apply in turn: all layer commands
+            // first, then all effects, would run a clear or a sequence stop
+            // cued just after an effect before it, and leave on the effect
+            // the show takes out. A seek replays them in order.
             const RED: (f64, f64, f64) = (255.0, 0.0, 0.0);
             let bed = "    @0.000\n    wash: static, color: \"red\", duration: 10s, \
                 layer: background, blend_mode: replace\n";
@@ -4956,7 +4888,6 @@ mod test {
         fn update_with_timeline_processes_cues() -> Result<(), Box<dyn Error>> {
             let (engine, _cancel_handle) = create_engine()?;
 
-            // Register a fixture
             let mut channels = std::collections::HashMap::new();
             channels.insert("dimmer".to_string(), 1);
             let fixture_info = crate::lighting::effects::FixtureInfo::new(
@@ -5024,8 +4955,7 @@ mod test {
             engine.update_song_lighting(std::time::Duration::from_secs(2))?;
 
             // Counted, not string-checked: format_active_effects() returns the literal
-            // "No active effects" when there are none, so is_empty() is never true and
-            // the old assertion here passed whether or not the cue ever fired.
+            // "No active effects" when there are none, so is_empty() is never true.
             assert_eq!(
                 engine.effect_engine.lock().active_effects_count(),
                 1,
@@ -5035,9 +4965,9 @@ mod test {
         }
     }
 
-    /// The DSL lighting path has to honour `dmx.playback_delay` the same way the
-    /// MIDI-based DMX path already does — otherwise latency compensation configured
-    /// for the primary lighting system silently does nothing. See #336.
+    /// The DSL lighting path honours `dmx.playback_delay` the same way the
+    /// MIDI-based DMX path does: otherwise latency compensation configured
+    /// for the primary lighting system silently does nothing.
     mod dsl_playback_delay_tests {
         use super::*;
 
@@ -5107,8 +5037,8 @@ mod test {
             *timeline = Some(tl);
         }
 
-        // Note: format_active_effects() returns the literal "No active effects" when
-        // there are none, so an is_empty() check on it is always false. Count instead.
+        // format_active_effects() returns the literal "No active effects" when
+        // there are none, so an is_empty() check on it is always false.
         fn has_active_effects(engine: &Engine) -> bool {
             engine.effect_engine.lock().active_effects_count() > 0
         }
@@ -5140,8 +5070,7 @@ mod test {
             Ok(())
         }
 
-        /// The regression this issue is about: cues used to fire at their nominal
-        /// times regardless of the configured delay.
+        /// A cue fires its delay after its nominal time, not at it.
         #[test]
         fn cue_at_zero_waits_for_the_delay() -> Result<(), Box<dyn Error>> {
             let engine = engine_with_delay("200ms")?;
@@ -5198,8 +5127,8 @@ mod test {
         }
 
         /// A live edit rebuilds the show where the lights are, as a seek does:
-        /// at the transport's time it came up the delay ahead of the rig,
-        /// skipping a cue just past the lights' time (#593).
+        /// at the transport's time it would come up the delay ahead of the
+        /// rig, skipping a cue just past the lights' time.
         #[test]
         fn a_reload_rebuilds_at_the_delayed_time() -> Result<(), Box<dyn Error>> {
             let engine = engine_with_delay("200ms")?;
@@ -5661,7 +5590,6 @@ mod test {
             let (engine, _cancel_handle) = create_engine()?;
             let (tx, _rx) = tokio::sync::broadcast::channel(16);
             engine.set_broadcast_tx(tx);
-            // Verify it was stored
             let stored = engine.broadcast_tx.lock();
             assert!(stored.is_some());
             Ok(())
@@ -6138,7 +6066,6 @@ mod test {
                 Engine::ola_thread(client_clone, rx);
             });
 
-            // Send a message
             let mut buffer = ola::DmxBuffer::new();
             buffer.set_channel(0, 255);
             tx.send(super::super::DmxMessage {
@@ -6147,14 +6074,14 @@ mod test {
             })
             .unwrap();
 
-            // Drop sender to close channel and exit ola_thread
+            // Closing the channel ends ola_thread.
             drop(tx);
             handle.join().unwrap();
         }
 
         #[test]
         fn disconnect_and_reconnect() {
-            // Create a client that fails on the first send, then succeeds after reconnect
+            // A client whose every send fails.
             let mut mock = MockOlaClient::new();
             mock.should_fail = true;
             let client: Box<dyn crate::dmx::ola_client::OlaClient> = Box::new(mock);
@@ -6174,22 +6101,16 @@ mod test {
             })
             .unwrap();
 
-            // Wait a moment for the thread to process
             std::thread::sleep(std::time::Duration::from_millis(50));
 
-            // The client is behind a trait object so we can't fix should_fail.
-            // Instead, send another message while disconnected (covers the
-            // disconnected branch). The reconnect interval is 5s so this
-            // message will be dropped (too soon to retry).
-
-            // Send another message while disconnected (covers lines 1271-1275 interval check)
+            // Another message while disconnected: the reconnect interval is
+            // 5s, so it is dropped, too soon to retry.
             tx.send(super::super::DmxMessage {
                 universe: 1,
                 buffer: buffer.clone(),
             })
             .unwrap();
 
-            // Small sleep then drop to exit
             std::thread::sleep(std::time::Duration::from_millis(10));
             drop(tx);
             handle.join().unwrap();
@@ -6208,10 +6129,9 @@ mod test {
             let phase = AtomicU64::new(3); // "update_effects"
             let subphase = AtomicU64::new(50); // "effect_process"
 
-            // Don't increment heartbeat — it will go stale.
-            // The function checks every 2s with MAX_STALE_CHECKS=3,
-            // so after 6s it should force timeline_finished.
-            // Use a thread so we can timeout if it hangs.
+            // The heartbeat never moves, so it goes stale: the function
+            // checks every 5s with MAX_STALE_CHECKS=2, so after 10s it
+            // forces timeline_finished.
             let finished_clone = finished.clone();
             let handle = std::thread::spawn(move || {
                 Engine::wait_for_timeline_with_heartbeat(
@@ -6223,11 +6143,9 @@ mod test {
                 );
             });
 
-            // Should complete within ~8s (3 stale checks × 2s interval + margin)
             let result = handle.join();
             assert!(result.is_ok(), "wait_for_timeline should have exited");
 
-            // timeline_finished should have been forced to true
             assert!(
                 finished.load(std::sync::atomic::Ordering::Relaxed),
                 "Stale heartbeat should force timeline_finished=true"
@@ -6343,9 +6261,8 @@ mod test {
                 None,
             );
 
-            // With a lighting system, resolve_effect_groups goes through the resolution path
-            // (lines 1085-1091). With no groups defined, the graceful fallback may
-            // return the name itself or empty depending on implementation.
+            // With a lighting system, resolve_effect_groups goes through group
+            // resolution. Nothing is asserted of what it returns.
             let _resolved = engine.resolve_effect_groups(effect);
             Ok(())
         }
@@ -6429,7 +6346,6 @@ mod test {
                 ola_client,
             )?;
 
-            // Verify lighting system was loaded
             let handles = engine.broadcast_handles();
             assert!(handles.lighting_system.is_some());
 
@@ -6568,7 +6484,7 @@ mod test {
     mod play_matched_midi_dmx_tests {
         use super::*;
 
-        /// Create a minimal valid MIDI file (Type 0, 1 track)
+        /// A minimal valid MIDI file (Type 0, 1 track).
         fn create_valid_midi_file(path: &std::path::Path) {
             let midi_bytes: Vec<u8> = vec![
                 // MThd header
@@ -6580,17 +6496,16 @@ mod test {
                 // MTrk chunk
                 0x4D, 0x54, 0x72, 0x6B, // "MTrk"
                 0x00, 0x00, 0x00, 0x08, // Track length = 8 bytes
-                // ProgramChange: delta=0, channel 0, program 0 (instant dimming)
-                0x00, 0xC0, 0x00, // End of track marker (required by spec)
-                0x00, 0xFF, 0x2F, 0x00, // Padding byte for track length alignment
-                0x00,
+                0x00, 0xC0, 0x00, // ProgramChange: delta 0, channel 0, program 0
+                0x00, 0xFF, 0x2F, 0x00, // End of track marker (required by spec)
+                0x00, // Padding byte for track length alignment
             ];
             std::fs::write(path, midi_bytes).unwrap();
         }
 
         #[test]
         fn play_midi_dmx_song_with_matching_universe() -> Result<(), Box<dyn Error>> {
-            // Create engine with universe "universe1" mapped to ID 5
+            // Universe "universe1" is ID 5.
             let (engine, cancel_handle) = create_engine()?;
             Engine::start_persistent_effects_loop(engine.clone());
 
@@ -6692,10 +6607,10 @@ mod test {
         #[test]
         fn a_section_restart_puts_back_the_midi_dmx_state_before_it() -> Result<(), Box<dyn Error>>
         {
-            // #583, on a section loop: each restart clears the store, and
-            // the cursor went back to the section start with nothing put
-            // back, so a look MIDI set before the section went dark from the
-            // second time round.
+            // On a section loop each restart clears the store and sends the
+            // cursor back to the section start: with nothing put back, a look
+            // MIDI set before the section would go dark from the second time
+            // round.
             use crate::midi::playback::{PrecomputedMidi, TimedMidiEvent};
             let (engine, _cancel_handle) = create_engine()?;
             patch_wash_red(&engine);
@@ -6875,11 +6790,11 @@ mod test {
         #[test]
         fn a_seek_into_a_midi_dmx_dim_sends_the_frames_the_live_run_sent()
         -> Result<(), Box<dyn Error>> {
-            // A seek restored a dim at the level the live run had reached
-            // by the seek frame, and the first frame's tick took it a step
-            // further: every frame of the dim went out one frame early
-            // (a byte to 24 ahead on the rig's shows). From every frame of
-            // a show of dims, the seek's frames are the play-through's.
+            // A seek restoring a dim at the level the live run had reached
+            // by the seek frame, with the first frame's tick taking it a step
+            // further, would put every frame of the dim out one frame early.
+            // From every frame of a show of dims, the seek's frames are the
+            // play-through's.
             let events = dimming_show();
             let end = 90;
             let play = midi_dmx_frames(&events, 0, end)?;
@@ -6958,10 +6873,10 @@ mod test {
         fn a_midi_dmx_write_due_in_the_seek_frame_goes_out_when_the_live_run_sent_it()
         -> Result<(), Box<dyn Error>> {
             // A note or CC due between the frame before the seek and the
-            // seek frame was replayed as already sent: its value went out
-            // a frame before the live run's. The live run dispatches it in
-            // that frame, after the tick: a CC lands the frame after, a dim
-            // starts stepping then.
+            // seek frame is not replayed as already sent, which would put its
+            // value out a frame before the live run's. The live run dispatches
+            // it in that frame, after the tick: a CC lands the frame after, a
+            // dim starts stepping then.
             let events = dimming_show();
             let play = midi_dmx_frames(&events, 0, 80)?;
             // The CC at 500 ms is due in frame 22 (500.0 ms); the dim to 10
@@ -6980,8 +6895,8 @@ mod test {
 
         #[test]
         fn a_midi_dmx_only_song_plays_its_show() -> Result<(), Box<dyn Error>> {
-            // A song with no DSL show returned from its setup without
-            // starting song time, so nothing after the start went out.
+            // A song with no DSL show still starts song time, so what comes
+            // after the start goes out.
             let (engine, cancel_handle) = create_engine()?;
             Engine::start_persistent_effects_loop(engine.clone());
             let tmp_dir = tempfile::tempdir()?;
@@ -7051,9 +6966,9 @@ mod test {
             held_after_a_start_part_way(true)
         }
 
-        /// #583: a playback from 3 s skipped the CC at 0, and since #581
-        /// nothing held the channel, so it stayed dark. `fixture` patches
-        /// DMX 1 as a fixture's red, which MIDI drives through the store.
+        /// A playback from 3 s puts back the CC at 0 it skipped: nothing else
+        /// holds the channel lit. `fixture` patches DMX 1 as a fixture's
+        /// red, which MIDI drives through the store.
         fn held_after_a_start_part_way(fixture: bool) -> Result<(), Box<dyn Error>> {
             let (engine, cancel_handle) = create_engine()?;
             if fixture {
@@ -7211,7 +7126,6 @@ mod test {
     mod play_multi_universe_tests {
         use super::*;
 
-        /// Create a minimal valid MIDI file
         fn create_valid_midi(path: &std::path::Path) {
             let midi_bytes: Vec<u8> = vec![
                 0x4D, 0x54, 0x68, 0x64, 0x00, 0x00, 0x00, 0x06, 0x00, 0x00, 0x00, 0x01, 0x01, 0xE0,
@@ -7223,7 +7137,7 @@ mod test {
 
         #[test]
         fn play_two_matched_midi_dmx_universes() -> Result<(), Box<dyn Error>> {
-            // Engine with two universes to cover the second MIDI DMX barrier thread (line 713-714)
+            // Two universes, for a second MIDI DMX barrier thread.
             let config = config::Dmx::new(
                 None,
                 None,

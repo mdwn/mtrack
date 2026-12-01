@@ -42,7 +42,8 @@ pub struct VenueFault {
     pub error: Box<dyn Error>,
 }
 
-/// The lighting system configuration.
+/// A project's lighting as loaded: its fixture types, venues and groups,
+/// and what failed to load.
 pub struct LightingSystem {
     /// The native fixture types, as declared. A GDTF-sourced type is not
     /// here: it has no channels until a fixture names a mode.
@@ -93,10 +94,8 @@ pub struct LightingSystem {
     /// `file: error`, kept as the fixture type files' are.
     venue_file_errors: Vec<String>,
 
-    /// Venues.
     venues: HashMap<String, Venue>,
 
-    /// Current venue.
     current_venue: Option<String>,
 
     /// Logical groups with role-based constraints.
@@ -168,7 +167,7 @@ fn not_a_file(dir: &Path) -> Result<(), Box<dyn Error>> {
 }
 
 /// Says which files declare a name twice: the parse keeps the last block,
-/// as it always has, and the file is read-only to the web UI.
+/// and the file is read-only to the web UI.
 fn warn_of_repeats(record: &files::Record, noun: &str) {
     for (file, name) in record.repeats() {
         warn!(
@@ -230,7 +229,6 @@ pub fn fixture_info_for(
 }
 
 impl LightingSystem {
-    /// Creates a new lighting system.
     pub fn new() -> LightingSystem {
         LightingSystem {
             fixture_types: HashMap::new(),
@@ -493,12 +491,10 @@ impl LightingSystem {
             base_path.display()
         );
 
-        // Set current venue
         if let Some(venue) = config.current_venue() {
             self.current_venue = Some(venue.to_string());
         }
 
-        // Load groups
         self.logical_groups = config.groups().clone();
 
         // The project's fixture types and venues, from the configured
@@ -1155,12 +1151,10 @@ impl LightingSystem {
             .unwrap_or_default()
     }
 
-    /// Gets the current venue name.
     pub fn current_venue(&self) -> Option<&str> {
         self.current_venue.as_deref()
     }
 
-    /// Gets the current venue object and its fixtures.
     pub fn get_current_venue(&self) -> Option<&crate::lighting::types::Venue> {
         let venue_name = self.current_venue.as_deref()?;
         self.venues.get(venue_name)
@@ -1174,7 +1168,6 @@ impl LightingSystem {
     ) -> Result<Vec<String>, Box<dyn Error>> {
         let venue_name = self.current_venue().ok_or("No current venue selected")?;
 
-        // Check cache first
         if let Some(cached) = self
             .group_cache
             .get(venue_name)
@@ -1183,22 +1176,18 @@ impl LightingSystem {
             return Ok(cached.clone());
         }
 
-        // Get the logical group definition
         let logical_group = self
             .logical_groups
             .get(group_name)
             .ok_or_else(|| format!("Logical group '{}' not found", group_name))?;
 
-        // Get the current venue
         let venue = self
             .venues
             .get(venue_name)
             .ok_or_else(|| format!("Venue '{}' not found", venue_name))?;
 
-        // Resolve fixtures based on constraints
         let resolved_fixtures = self.resolve_group_constraints(logical_group, venue)?;
 
-        // Cache the result
         self.group_cache
             .entry(venue_name.to_string())
             .or_default()
@@ -1235,7 +1224,6 @@ impl LightingSystem {
         match self.resolve_logical_group(group_name) {
             Ok(fixtures) => fixtures,
             Err(_) => {
-                // Check if the group has a FallbackTo constraint
                 let fallback_group =
                     if let Some(logical_group) = self.logical_groups.get(group_name) {
                         logical_group.constraints().iter().find_map(|constraint| {
@@ -1354,7 +1342,7 @@ impl LightingSystem {
         for (name, fixture) in venue.fixtures() {
             // The fixture's own mode's channels (or its native type's). A
             // fixture that cannot be driven fails the venue, as a missing
-            // type always has: registering the rest would light a rig with
+            // type does: registering the rest would light a rig with
             // a hole in it and no error to say so.
             let fixture_type = self.resolve_fixture_type(fixture)?;
 
@@ -1387,7 +1375,6 @@ impl LightingSystem {
         let mut allow_empty = false;
         let mut preferred_tags: Vec<String> = Vec::new();
 
-        // Apply constraints
         for constraint in logical_group.constraints() {
             match constraint {
                 GroupConstraint::AllOf(required_tags) => {
@@ -1419,7 +1406,6 @@ impl LightingSystem {
             }
         }
 
-        // Apply count constraints
         if candidates.len() < min_count {
             if allow_empty {
                 return Ok(Vec::new());
@@ -1438,7 +1424,6 @@ impl LightingSystem {
         // This ensures preferred fixtures are selected first, but within each preference level,
         // fixtures are sorted lexicographically for consistent chase ordering
         if !preferred_tags.is_empty() {
-            // Sort by preference score first, then by name
             candidates.sort_by(|a, b| {
                 let a_score = preferred_tags
                     .iter()
@@ -1462,7 +1447,6 @@ impl LightingSystem {
             candidates.sort_by(|a, b| a.name().cmp(b.name()));
         }
 
-        // Take up to max_count fixtures
         let selected: Vec<String> = candidates
             .iter()
             .take(max_count)
@@ -1535,9 +1519,9 @@ mod tests {
 
     #[test]
     fn a_venue_file_that_does_not_parse_leaves_the_others_loaded() {
-        // The venue-group migration advice is raised as a parse error, and the
-        // loader used to swallow it silently — dropping every venue in the file
-        // and surfacing as "Venue 'x' not found" much later.
+        // The venue-group migration advice is raised as a parse error, and
+        // reported: swallowed, it would drop every venue in the file and
+        // surface as "Venue 'x' not found" much later.
         let dir = tempfile::tempdir().expect("tempdir");
         std::fs::write(
             dir.path().join("legacy.light"),
@@ -1876,8 +1860,7 @@ mod tests {
 
     /// A project as it stands once the shows are migrated: a record naming
     /// the archive (a custom name, movement limits, no mode), a hand-written
-    /// type beside it, and venue lines that each state a mode. It loads as
-    /// it did before the default went away.
+    /// type beside it, and venue lines that each state a mode.
     #[test]
     fn a_migrated_production_project_loads_as_before() {
         let (_dir, system) = modal_project(
@@ -1947,9 +1930,8 @@ mod tests {
 
     #[test]
     fn a_config_without_directories_loads_the_default_ones() {
-        // The hardware repro: `current_venue: rig`, no `directories`, and the
-        // files where the web UI writes them. It used to be "Venue 'rig' not
-        // found".
+        // `current_venue: rig`, no `directories`, and the files where the
+        // web UI writes them: the venue is found in the default directories.
         let dir = first_run_project();
         let system = load_with(dir.path(), None);
         let infos = system
@@ -2104,8 +2086,7 @@ mod tests {
     fn a_mixed_tree_loads_as_on_main() {
         let dir = mixed_tree();
         let system = load_with(dir.path(), None);
-        // Captured from main (54f9718b) before the owner record went in:
-        // what loads, from where, and the problems, are as they were.
+        // What loads, from where, and the problems.
         let main: &[&str] = &[
             "venue bar in lighting/venues/tour/club.light [S:Spot, X:Stray] problems [(\"X\", \"Fixture type 'Stray' not found for fixture \\\"X\\\": rich channel syntax belongs in a .fixture file, not a .light file (venue \\\"bar\\\", lighting/venues/tour/club.light)\")]",
             "venue club in lighting/venues/tour/club.light [W:Wash] problems []",
@@ -2210,9 +2191,8 @@ mod tests {
 
     #[test]
     fn a_missing_configured_directory_reports_as_before() {
-        // Before defaults, a configured directory that was not there loaded
-        // as empty, kept as the venues directory, and the current venue was
-        // the one not found: still so.
+        // A configured directory that is not there loads as empty, kept as
+        // the venues directory, and the current venue is the one not found.
         let dir = tempfile::tempdir().expect("tempdir");
         let system = load_with(
             dir.path(),
@@ -2584,7 +2564,6 @@ mod tests {
     fn test_tag_based_group_resolution() {
         let mut system = LightingSystem::new();
 
-        // Create a venue with tagged fixtures
         let mut fixtures = HashMap::new();
         fixtures.insert(
             "Wash1".to_string(),
@@ -2621,7 +2600,6 @@ mod tests {
         system.venues.insert("Test Venue".to_string(), venue);
         system.current_venue = Some("Test Venue".to_string());
 
-        // Define logical groups
         let front_wash_group = LogicalGroup::new(
             "front_wash".to_string(),
             vec![
@@ -2645,7 +2623,6 @@ mod tests {
             .logical_groups
             .insert("movers".to_string(), movers_group);
 
-        // Test resolution
         let front_wash_fixtures = system.resolve_logical_group("front_wash").unwrap();
         assert_eq!(front_wash_fixtures.len(), 2);
         assert!(front_wash_fixtures.iter().any(|i| i == "Wash1"));
@@ -2660,7 +2637,6 @@ mod tests {
     fn test_group_resolution_insufficient_fixtures() {
         let mut system = LightingSystem::new();
 
-        // Create a venue with only one wash fixture
         let mut fixtures = HashMap::new();
         fixtures.insert(
             "Wash1".to_string(),
@@ -2677,7 +2653,6 @@ mod tests {
         system.venues.insert("Test Venue".to_string(), venue);
         system.current_venue = Some("Test Venue".to_string());
 
-        // Define a group that requires 3 fixtures
         let group = LogicalGroup::new(
             "front_wash".to_string(),
             vec![
@@ -2690,7 +2665,6 @@ mod tests {
             .logical_groups
             .insert("front_wash".to_string(), group);
 
-        // Test that resolution fails
         let result = system.resolve_logical_group("front_wash");
         assert!(result.is_err());
         assert!(
@@ -2705,7 +2679,6 @@ mod tests {
     fn test_prefer_constraint() {
         let mut system = LightingSystem::new();
 
-        // Create fixtures with different tag combinations
         let mut fixtures = HashMap::new();
         fixtures.insert(
             "Wash1".to_string(),
@@ -2751,7 +2724,6 @@ mod tests {
         system.venues.insert("Test Venue".to_string(), venue);
         system.current_venue = Some("Test Venue".to_string());
 
-        // Define group with preference for premium fixtures
         let group = LogicalGroup::new(
             "premium_wash".to_string(),
             vec![
@@ -2780,7 +2752,6 @@ mod tests {
     fn test_max_count_constraint() {
         let mut system = LightingSystem::new();
 
-        // Create multiple fixtures that match the criteria
         let mut fixtures = HashMap::new();
         for i in 1..=5 {
             fixtures.insert(
@@ -2799,7 +2770,6 @@ mod tests {
         system.venues.insert("Test Venue".to_string(), venue);
         system.current_venue = Some("Test Venue".to_string());
 
-        // Define group with max count constraint
         let group = LogicalGroup::new(
             "limited_wash".to_string(),
             vec![
@@ -2821,7 +2791,6 @@ mod tests {
     fn test_any_of_constraint() {
         let mut system = LightingSystem::new();
 
-        // Create fixtures with different tag combinations
         let mut fixtures = HashMap::new();
         fixtures.insert(
             "Wash1".to_string(),
@@ -2858,7 +2827,6 @@ mod tests {
         system.venues.insert("Test Venue".to_string(), venue);
         system.current_venue = Some("Test Venue".to_string());
 
-        // Define group that accepts any of multiple tag types
         let group = LogicalGroup::new(
             "any_light".to_string(),
             vec![
@@ -2885,7 +2853,6 @@ mod tests {
     fn test_complex_constraint_combination() {
         let mut system = LightingSystem::new();
 
-        // Create fixtures with various tag combinations
         let mut fixtures = HashMap::new();
         fixtures.insert(
             "Wash1".to_string(),
@@ -2942,7 +2909,6 @@ mod tests {
         system.venues.insert("Test Venue".to_string(), venue);
         system.current_venue = Some("Test Venue".to_string());
 
-        // Define complex group with multiple constraints
         let group = LogicalGroup::new(
             "complex_group".to_string(),
             vec![
@@ -2971,7 +2937,6 @@ mod tests {
     fn test_group_resolution_no_current_venue() {
         let mut system = LightingSystem::new();
 
-        // Don't set current venue
         system.current_venue = None;
 
         let group = LogicalGroup::new("test_group".to_string(), vec![GroupConstraint::MinCount(1)]);
@@ -2979,7 +2944,6 @@ mod tests {
             .logical_groups
             .insert("test_group".to_string(), group);
 
-        // Test that resolution fails without current venue
         let result = system.resolve_logical_group("test_group");
         assert!(result.is_err());
         assert!(
@@ -3010,7 +2974,6 @@ mod tests {
         system.venues.insert("Test Venue".to_string(), venue);
         system.current_venue = Some("Test Venue".to_string());
 
-        // Try to resolve a group that doesn't exist
         let result = system.resolve_logical_group("nonexistent_group");
         assert!(result.is_err());
         assert!(
@@ -3025,7 +2988,6 @@ mod tests {
     fn test_group_resolution_nonexistent_venue() {
         let mut system = LightingSystem::new();
 
-        // Set current venue to one that doesn't exist
         system.current_venue = Some("Nonexistent Venue".to_string());
 
         let group = LogicalGroup::new("test_group".to_string(), vec![GroupConstraint::MinCount(1)]);
@@ -3033,7 +2995,6 @@ mod tests {
             .logical_groups
             .insert("test_group".to_string(), group);
 
-        // Test that resolution fails with nonexistent venue
         let result = system.resolve_logical_group("test_group");
         assert!(result.is_err());
         assert!(
@@ -3072,7 +3033,6 @@ mod tests {
             .logical_groups
             .insert("cached_group".to_string(), group);
 
-        // First resolution
         let fixtures1 = system.resolve_logical_group("cached_group").unwrap();
         assert_eq!(fixtures1.len(), 1);
         assert!(fixtures1.iter().any(|i| i == "Wash1"));
@@ -3082,7 +3042,6 @@ mod tests {
         assert_eq!(fixtures2.len(), 1);
         assert!(fixtures2.iter().any(|i| i == "Wash1"));
 
-        // Verify cache was populated
         assert!(system.group_cache.contains_key("Test Venue"));
         assert!(
             system
@@ -3122,7 +3081,6 @@ mod tests {
     fn test_graceful_fallback_insufficient_fixtures() {
         let mut system = LightingSystem::new();
 
-        // Create venue with only one wash fixture
         let mut fixtures = HashMap::new();
         fixtures.insert(
             "Wash1".to_string(),
@@ -3161,7 +3119,6 @@ mod tests {
     fn test_allow_empty_constraint() {
         let mut system = LightingSystem::new();
 
-        // Create venue with no matching fixtures
         let mut fixtures = HashMap::new();
         fixtures.insert(
             "Mover1".to_string(),
@@ -3280,7 +3237,6 @@ mod tests {
             ],
         );
 
-        // Define the fallback group
         let fallback_group = LogicalGroup::new(
             "front_wash".to_string(),
             vec![GroupConstraint::AllOf(vec![
@@ -3323,14 +3279,12 @@ mod tests {
     fn test_get_current_venue_fixtures_with_fixtures() {
         let mut system = LightingSystem::new();
 
-        // Register a fixture type
         let mut channels = HashMap::new();
         channels.insert("dimmer".to_string(), 1);
         channels.insert("red".to_string(), 2);
         let ft = super::super::types::FixtureType::new("Par".to_string(), channels.into());
         system.fixture_types.insert("Par".to_string(), ft);
 
-        // Create venue with a fixture
         let mut fixtures = HashMap::new();
         fixtures.insert(
             "front1".to_string(),

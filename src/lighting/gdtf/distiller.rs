@@ -730,8 +730,8 @@ fn canonical_channel_name(attribute: &str) -> Option<&'static str> {
         "ColorAdd_B" => "blue",
         "ColorAdd_W" => "white",
         // Warm/cool white are distinct channels on tunable-white fixtures;
-        // collapsing them onto "white" made two channels collide and
-        // hard-refused legitimate fixtures. They keep distinct names (the
+        // collapsing them onto "white" would make two channels collide and
+        // hard-refuse legitimate fixtures. They keep distinct names (the
         // engine's white capability keys on "white" alone — refining that
         // is color-work territory).
         "ColorAdd_WW" => "warm_white",
@@ -1311,7 +1311,7 @@ mod tests {
     #[test]
     fn tunable_white_fixtures_distill_cleanly() {
         // Warm white + cool white are distinct channels on any tunable-white
-        // fixture; collapsing both onto "white" used to refuse the mode.
+        // fixture; collapsing both onto "white" would refuse the mode.
         let xml = r#"<GDTF><FixtureType Name="Tunable" Manufacturer="m">
   <DMXModes>
     <DMXMode Name="CCT Mode" Geometry="Base">
@@ -1344,7 +1344,7 @@ mod tests {
 
     #[test]
     fn tied_function_starts_keep_the_later_one_loudly() {
-        // Two functions sharing a DMXFrom used to mint an inverted
+        // Two functions sharing a DMXFrom must not mint an inverted
         // (unmatchable) range for the earlier one.
         let xml = r#"<GDTF><FixtureType Name="Tie" Manufacturer="m">
   <DMXModes>

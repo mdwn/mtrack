@@ -170,7 +170,7 @@ fn lit(engine: &mut EffectEngine, levels: &[(&str, f64)]) {
 
 #[test]
 fn the_states_shown_cross_by_the_same_rules_as_the_dmx() {
-    // What the web UI and get_fixture_state show mid-crossfade (#555).
+    // What the web UI and get_fixture_state show mid-crossfade.
     let mut outgoing = engine();
     lit(
         &mut outgoing,

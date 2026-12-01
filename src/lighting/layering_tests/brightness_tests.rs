@@ -309,8 +309,9 @@ fn a_strobe_over_red_flashes_red() {
     assert_eq!(off.rgb(), [0, 0, 0]);
 }
 
-/// A show on one layer, `static color: red, dimmer: 50%`, gives on a
-/// dimmer fixture the bytes it always did.
+/// A show on one layer, `static color: red, dimmer: 50%`, gives a dimmer
+/// fixture its red at full under a half dimmer, and an RGB-only one red at
+/// half.
 #[test]
 fn a_one_layer_look_with_its_dimmer_is_what_it_was() {
     let f = show(vec![static_look(
@@ -323,7 +324,8 @@ fn a_one_layer_look_with_its_dimmer_is_what_it_was() {
     assert_eq!(f.rgb(), [128, 0, 0]);
 }
 
-/// A fixture that is only a dimmer blends its levels as its channel did.
+/// A fixture that is only a dimmer blends its levels as a dimmer channel
+/// does.
 #[test]
 fn a_plain_dimmer_fixture_is_unchanged() {
     let mut engine = EffectEngine::new();

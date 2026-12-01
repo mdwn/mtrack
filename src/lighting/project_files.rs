@@ -14,12 +14,12 @@
 
 //! The project's fixture types and venues, read one way for everyone.
 //!
-//! The lighting system walked its directories recursively while the web API
-//! read only their top level, so a type in a subdirectory was a fixture to
-//! the engine and nothing at all to the Fixtures page. Every caller now asks
-//! here: [`fixture_types`] for the type files (records and hand-written
-//! types) plus the library's unrecorded archives, [`venues`] for the venue
-//! files. Files are read recursively in path order; when two files declare
+//! Every caller asks here, so the lighting system and the web API read the
+//! same files: a type in a subdirectory is a fixture to the engine and to
+//! the Fixtures page alike. [`fixture_types`] for the type files (records
+//! and hand-written types) plus the library's unrecorded archives,
+//! [`venues`] for the venue files. Files are read recursively in path
+//! order; when two files declare
 //! one name, the first keeps it and the clash is reported against both.
 
 use std::collections::{BTreeMap, HashMap, HashSet};

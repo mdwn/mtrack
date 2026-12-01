@@ -17,7 +17,7 @@ use std::time::Duration;
 
 use crate::lighting::parser::*;
 
-/// #525: a `beats` speed in an offset show reads the tempo map shifted by
+/// A `beats` speed in an offset show reads the tempo map shifted by
 /// the offset, as the cue times are. The tempo changes at bar 5; with
 /// `offset 1 measures` the music (and the `@5/1` cue) changes a bar later,
 /// so a 1-beat chase must keep its 120 BPM rate through the bar the

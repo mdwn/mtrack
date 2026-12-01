@@ -51,7 +51,7 @@ fn live_end(source: &str, until_ms: u64) -> Option<Duration> {
 
 /// The show's end before holds counted: the lint's reckoning, over the
 /// effects the timeline fires -- not those of a sequence stopped by their
-/// cue (#594).
+/// cue.
 fn lint_end(source: &str) -> Duration {
     let mut cues: Vec<_> = shows(source).into_iter().flat_map(|s| s.cues).collect();
     cues.sort_by_key(|cue| cue.time);
@@ -73,9 +73,9 @@ fn lint_end(source: &str) -> Duration {
         })
         .collect();
     // The cues the timeline fires -- a sequence's passes after it was
-    // stopped never start (#594) -- each effect's end found by scanning
-    // every clear and stop, as the lint did before it looked them up (#595):
-    // what the timeline's reckoning must still come to.
+    // stopped never start -- each effect's end found by scanning every clear
+    // and stop: what the timeline's reckoning, which looks them up, must
+    // still come to.
     let mut stopped = std::collections::HashSet::new();
     let mut end = Duration::ZERO;
     for cue in &cues {
@@ -137,8 +137,8 @@ fn show_end_full_clear_after_effect_over_with_unrelated_freeze() {
 
 #[test]
 fn show_end_skips_the_passes_of_a_looping_sequence_once_stopped() {
-    // #594: `loop: loop` is 10,000 passes, and the show's end counted every
-    // one of them after the stop at 5 s, over 10,000 s, rather than the bed.
+    // `loop: loop` is 10,000 passes: the show's end is the bed's, not every
+    // pass after the stop at 5 s counted, over 10,000 s.
     let show = "sequence \"v\" {\n    @0.000\n    b: static green: 100%, duration: 1s\n}\n\n\
         show \"s\" {\n    @0.000\n    a: static red: 100%, duration: 20s\n    \
         sequence \"v\", loop: loop\n    @5.500\n    stop sequence \"v\"\n}\n";
@@ -219,8 +219,8 @@ fn gen_show(rng: &mut Rng, holds: bool) -> String {
     s
 }
 
-/// A show without holds keeps the lint's end exactly, as before them, but
-/// for the passes of a stopped sequence, which never start; one with holds
+/// A show without holds keeps the lint's end exactly, but for the passes
+/// of a stopped sequence, which never start; one with holds
 /// ends within a frame of a played-through engine going idle.
 fn fails(src: &str, until_ms: u64, hold_free: bool) -> Option<String> {
     let parsed = parse_light_shows(src);
@@ -619,7 +619,7 @@ fn looping_show(passes: &str, stop: Option<u32>, extra: &str) -> String {
 }
 
 /// Looked up rather than scanned, a show's clears and stops cut its effects
-/// where they did (#595): the show's end is still the scan's.
+/// where a scan does: the show's end is the scan's.
 #[test]
 fn show_end_of_looping_shows_is_the_scans() {
     let sources = [
@@ -640,10 +640,10 @@ fn show_end_of_looping_shows_is_the_scans() {
 }
 
 /// A sequence on `loop: loop` expands to 10,000 passes, each stopping the
-/// one before. Scanning every stop for each effect they start took seconds
-/// to build the timeline, holding up a crossfaded loop's next pass and the
-/// ambient show's start (#595). A second or so in a debug build now, where
-/// the scan took minutes.
+/// one before. Scanning every stop for each effect they start would take
+/// seconds to build the timeline, holding up a crossfaded loop's next pass
+/// and the ambient show's start; the lookup takes a second or so in a debug
+/// build, where the scan took minutes.
 #[test]
 fn a_show_looping_for_good_builds_its_timeline_quickly() {
     let parsed = shows(&looping_show("loop", Some(100), ""));

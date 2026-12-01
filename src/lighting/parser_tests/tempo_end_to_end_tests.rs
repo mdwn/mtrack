@@ -16,10 +16,10 @@
 use crate::lighting::parser::*;
 
 /// A map derived from a click-derived grid drives cueing the same way a
-/// hand-written block does — the point of #337.
+/// hand-written block does.
 #[test]
 fn a_grid_derived_map_resolves_bar_beat_cues() {
-    // Four 4/4 bars at 120bpm, starting 1.5s in.
+    // Five 4/4 bars at 120bpm, starting 1.5s in.
     let spacing = 0.5_f64;
     let lead_in = 1.5_f64;
     let mut beats = Vec::new();

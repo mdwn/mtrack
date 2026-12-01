@@ -301,8 +301,8 @@ struct RigWalk<'a> {
 
 impl RigWalk<'_> {
     /// Emits `index` under `parent` (a rig node) and recurses into its
-    /// children. `role_override` places a referenced geometry's root onto
-    /// the reference's own node instead of a fresh one.
+    /// children. `cell_node` places a referenced geometry's root onto the
+    /// reference's own node instead of a fresh one.
     fn emit(&mut self, index: usize, parent: Option<usize>, cell_node: Option<usize>) {
         if self.full {
             return;

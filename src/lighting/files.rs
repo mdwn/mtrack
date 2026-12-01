@@ -663,8 +663,8 @@ pub struct Claimed {
 }
 
 impl Claimed {
-    /// [`claim_record_for`], refused too ([`Refusal::ClaimedFor`]) when this write
-    /// already claimed that file for another name: "Brick (x 1)" and
+    /// [`claim_record_for`], refused too ([`Refusal::ClaimedFor`]) when this
+    /// write already claimed that file for another name: "Brick (x 1)" and
     /// "Brick (X_1)" both want `brick_x_1.fixture`.
     pub fn record_for(
         &mut self,
@@ -1196,7 +1196,7 @@ mod tests {
                 ],
             })
         );
-        // It still loads, as before: the last block.
+        // It still loads: the last block.
         assert_eq!(read.items.len(), 1);
         assert_eq!(read.items[0].item.fixtures().len(), 1);
     }
