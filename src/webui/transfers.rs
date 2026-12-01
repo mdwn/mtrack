@@ -57,6 +57,21 @@ pub const GDTF_MAX_SIZE: u64 = crate::lighting::gdtf::MAX_ARCHIVE_BYTES as u64;
 /// The most an MVR upload may declare: what the MVR archive layer opens.
 pub const MVR_MAX_SIZE: u64 = crate::lighting::mvr::MAX_ARCHIVE_BYTES as u64;
 
+/// The most an MVR inspected while the player is locked may be. Inspecting
+/// reads the whole archive into memory, during a show on a small machine;
+/// a normal rig's MVR fits, a full venue export with its models waits for
+/// the lock to come off.
+pub const MVR_INSPECT_LOCKED_MAX_SIZE: u64 = 128 * 1024 * 1024;
+
+/// The most an MVR to inspect may be now: less while the player is locked.
+pub fn mvr_inspect_max_size(locked: bool) -> u64 {
+    if locked {
+        MVR_INSPECT_LOCKED_MAX_SIZE
+    } else {
+        MVR_MAX_SIZE
+    }
+}
+
 /// What an upload is for. The id is good for this alone.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Purpose {

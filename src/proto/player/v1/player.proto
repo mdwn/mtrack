@@ -2033,7 +2033,8 @@ service ConfigService {
     // uploads and staged downloads are pending. An upload not yet sent is
     // dropped 10 minutes after this call, a received one nobody claimed 10
     // minutes after its last byte. Refused while locked for every purpose
-    // but MVR_INSPECT (a pure read), with the lock's FAILED_PRECONDITION.
+    // but MVR_INSPECT (a pure read), with the lock's FAILED_PRECONDITION;
+    // while locked an MVR_INSPECT may declare at most 128 MiB.
     rpc BeginUpload(BeginUploadRequest) returns (BeginUploadResponse);
 
     // AddTrackFiles adds the uploaded files (purpose TRACK, begun for this
@@ -2814,7 +2815,9 @@ service LightingService {
     // reason; FAILED_PRECONDITION for a venue name (or an embedded GDTF's
     // record) the one rule for lighting files refuses, the
     // `x-import-kind` metadata saying `venue`, `record` and so on; the
-    // directory refusals of ListVenues. Open while locked.
+    // directory refusals of ListVenues. Open while locked, for an MVR of
+    // at most 128 MiB: a larger one, announced before the lock came on, is
+    // FAILED_PRECONDITION.
     rpc InspectMvr(InspectMvrRequest) returns (MvrInspection);
 
     // ImportMvr imports the uploaded MVR (purpose MVR_IMPORT). With `write`

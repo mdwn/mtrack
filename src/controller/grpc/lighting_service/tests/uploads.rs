@@ -1053,3 +1053,45 @@ async fn staged_downloads_count_toward_the_cap() {
     let refused = p.export(export_of("kellys")).await.unwrap_err();
     assert_eq!(refused.code(), Code::ResourceExhausted);
 }
+
+/// An MVR announced before the lock came on, over what an inspection may be
+/// while locked, is refused when it is inspected locked, and read past that
+/// check unlocked.
+#[tokio::test]
+async fn a_large_mvr_announced_unlocked_is_not_inspected_locked() {
+    let p = super::project();
+    let size = crate::webui::transfers::MVR_INSPECT_LOCKED_MAX_SIZE + 1;
+    let staged = || {
+        let id = p
+            .transfers()
+            .begin_upload(Purpose::MvrInspect, "venue.mvr".to_string(), size)
+            .unwrap();
+        let receive = p.transfers().receive(&id).unwrap();
+        std::fs::File::create(receive.path())
+            .unwrap()
+            .set_len(size)
+            .unwrap();
+        receive.finish(size);
+        id
+    };
+
+    let id = staged();
+    p.state.player.set_locked(true);
+    let refused = p.inspect_id(&id, None).await.unwrap_err();
+    assert_eq!(refused.code(), Code::FailedPrecondition);
+    assert!(
+        refused.message().contains("128 MiB") && refused.message().contains("locked"),
+        "{}",
+        refused.message()
+    );
+
+    p.state.player.set_locked(false);
+    let id = staged();
+    // Unlocked it is read: a file of zeros is no archive.
+    let unlocked = p.inspect_id(&id, None).await.unwrap_err();
+    assert!(
+        !unlocked.message().contains("locked"),
+        "{}",
+        unlocked.message()
+    );
+}

@@ -106,7 +106,7 @@ pub(super) fn begin(
         proto::UploadPurpose::MvrInspect => {
             let name = archive_size_checked(
                 size,
-                transfers::MVR_MAX_SIZE,
+                transfers::mvr_inspect_max_size(player.is_locked()),
                 mvr_api::check_mvr_upload(&file_name),
             )?;
             (Purpose::MvrInspect, name)

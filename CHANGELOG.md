@@ -573,8 +573,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   The name and song are checked by the same rules as before, when the upload is announced and
   again when it is used. An upload nobody uses is dropped ten minutes after its last byte (ten after
   `BeginUpload` if none was sent), at most 32 uploads and staged downloads are pending, a GDTF may
-  declare at most 256 MiB and an MVR 512 MiB, what the importers open, a body longer than announced is refused (413) and one
-  shorter is refused by the call that uses it. `BeginUpload` is refused while the player is locked
+  declare at most 256 MiB and an MVR 512 MiB, what the importers open (an MVR to inspect while the
+  player is locked, 128 MiB), a body longer than announced is refused (413) and one shorter is
+  refused by the call that uses it. `BeginUpload` is refused while the player is locked
   (`FAILED_PRECONDITION`, as HTTP 423 was) for every purpose but `MVR_INSPECT`, and so are the
   calls that use an upload, but `InspectMvr`; `ExportMvr` is open, as the `GET` was. See [gRPC](docs/src/interfaces/grpc.md#files).
 - **Breaking: ten web API routes nothing in mtrack called**: `GET /api/config`, `PUT /api/config`,

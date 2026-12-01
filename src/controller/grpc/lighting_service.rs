@@ -658,6 +658,15 @@ impl LightingService for LightingServer {
         let req = request.into_inner();
         let ask = mvr_ask(req.options)?;
         let file = claim_one(&self.player, &req.upload_id, Purpose::MvrInspect)?;
+        // Announced before the lock came on, it may be over the locked cap.
+        let max = crate::webui::transfers::mvr_inspect_max_size(self.player.is_locked());
+        if file.size() > max {
+            return Err(Status::failed_precondition(format!(
+                "{} is larger than the {} MiB an MVR may be while the player is locked",
+                file.file_name,
+                max / (1024 * 1024)
+            )));
+        }
         let inspection = mvr_api::inspect_mvr(&self.config_path()?, file, &ask)
             .await
             .map_err(import_status)?;

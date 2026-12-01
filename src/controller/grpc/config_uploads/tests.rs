@@ -303,6 +303,32 @@ async fn a_gdtf_or_mvr_may_declare_the_most_its_archive_opens_and_no_more() {
     }
 }
 
+/// While the player is locked an MVR to inspect may declare 128 MiB, not
+/// the 512 MiB it may unlocked.
+#[tokio::test]
+async fn a_locked_player_inspects_an_mvr_of_at_most_128_mib() {
+    let p = project();
+    let cap = 128 * 1024 * 1024;
+    p.state.player.set_locked(true);
+    p.begin(UploadPurpose::MvrInspect, "a.mvr", Some(cap), None)
+        .await
+        .unwrap();
+    let refused = p
+        .begin(UploadPurpose::MvrInspect, "a.mvr", Some(cap + 1), None)
+        .await
+        .unwrap_err();
+    assert_eq!(refused.code(), Code::InvalidArgument);
+    assert!(
+        refused.message().contains("128 MiB"),
+        "{}",
+        refused.message()
+    );
+    p.state.player.set_locked(false);
+    p.begin(UploadPurpose::MvrInspect, "a.mvr", Some(cap + 1), None)
+        .await
+        .unwrap();
+}
+
 #[tokio::test]
 async fn a_track_or_sample_has_no_cap_beyond_its_declared_size() {
     let p = project();
