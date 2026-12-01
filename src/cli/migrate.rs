@@ -617,7 +617,7 @@ fn profile_text(
 mod tests {
     use super::*;
 
-    /// Helper: create a temp dir with a config file and optional additional files.
+    /// A temp dir with a config file and optional additional files.
     fn setup_migration(yaml: &str, extra_files: &[(&str, &str)]) -> (tempfile::TempDir, PathBuf) {
         let dir = tempfile::tempdir().unwrap();
         let config_path = dir.path().join("mtrack.yaml");

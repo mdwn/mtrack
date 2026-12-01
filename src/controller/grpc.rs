@@ -1572,7 +1572,7 @@ mod test {
         Ok(())
     }
 
-    /// Helper to set up a player + gRPC client pair on an ephemeral port.
+    /// A player + gRPC client pair on an ephemeral port.
     async fn setup_grpc() -> Result<
         (
             Arc<Player>,

@@ -62,7 +62,6 @@ impl Drop for StopWatchOnDrop {
 
 /// A controller that controls a player using MIDI.
 pub struct Driver {
-    /// The player.
     player: Arc<Player>,
     /// The MIDI device.
     midi_device: Arc<dyn Device>,
@@ -120,11 +119,11 @@ impl super::Driver for Driver {
             }
         }
 
-        // Stops the watch however this task ends. A restart aborts it, and
-        // the device's watcher ran on: nothing could watch that device again,
-        // and a mock device's watcher thread kept the runtime from shutting
-        // down. Made here, not on the task, as a task aborted before its first
-        // poll never runs any of its body.
+        // Stops the watch however this task ends. A restart aborts it, and a
+        // watcher left running would leave nothing able to watch that device
+        // again, and a mock device's watcher thread would keep the runtime from
+        // shutting down. Made here, not on the task, as a task aborted before
+        // its first poll never runs any of its body.
         let watch = StopWatchOnDrop(device);
         tokio::spawn(async move {
             let _watch = watch;
@@ -395,9 +394,9 @@ mod test {
         Ok(())
     }
 
-    /// A driver's task stops the device's watch when it ends, but one
-    /// aborted before its first poll ran none of its body: the watch
-    /// started for it ran on, and nothing could watch the device again.
+    /// A driver's task aborted before its first poll, which runs none of its
+    /// body, still stops the device's watch, so the device can be watched
+    /// again.
     #[tokio::test(flavor = "current_thread")]
     async fn a_driver_aborted_before_it_runs_stops_its_watch() -> Result<(), Box<dyn Error>> {
         let player = crate::testutil::player::assets_player()
@@ -434,9 +433,9 @@ mod test {
     }
 
     /// A device that lets the watch go while the driver runs, as a reopen
-    /// that cannot take it over does, ended the driver's task as a clean
-    /// stop, and the controller read as running while deaf. It ends as an
-    /// error, which the next update retries.
+    /// that cannot take it over does, ends the driver's task as an error,
+    /// which the next update retries, so the controller does not read as
+    /// running while deaf.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_watch_the_device_lets_go_ends_the_driver_with_an_error() -> Result<(), Box<dyn Error>>
     {

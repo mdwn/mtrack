@@ -2073,7 +2073,7 @@ dmx:
             assert!(verify("/nonexistent/mtrack.yaml", None, None).is_err());
         }
 
-        /// Helper: create a songs dir with one song having a given set of track names.
+        /// A songs dir with one song having a given set of track names.
         fn create_songs_dir(base: &Path, song_name: &str, track_names: &[&str]) -> PathBuf {
             let songs_dir = base.join("songs");
             std::fs::create_dir_all(&songs_dir).unwrap();
