@@ -65,8 +65,8 @@ pub async fn run_once(filter: &Option<String>) -> Report {
         hardware: {
             let mut lines = caps.summary_lines();
             // Probe-time problems (an unmatched MTRACK_E2E_* override, a
-            // subsystem that would not enumerate) were previously recorded and
-            // never shown, so a typo'd device name produced silence.
+            // subsystem that would not enumerate) are shown here, or a typo'd
+            // device name would produce silence.
             for skip in caps.probe_skips() {
                 lines.push(format!("note ({}): {}", skip.area, skip.reason));
             }
@@ -264,8 +264,7 @@ pub async fn run_self_test(filter: &Option<String>) -> ExitCode {
 
         // Each control is independent. Several sabotages deliberately stop the
         // player reaching readiness, and without this the first one would latch
-        // and block every control after it -- which is exactly what happened on
-        // the first run, suppressing twelve of twenty-six.
+        // and block every control after it.
         crate::server::reset_init_latch();
 
         crate::sabotage::enable();
@@ -287,9 +286,9 @@ pub async fn run_self_test(filter: &Option<String>) -> ExitCode {
         );
         match result.outcome {
             // The only outcome that proves anything: the assertion fired and
-            // reported a defect.
-            // Some checks' strongest verdict is "I cannot trust this", so an
-            // inconclusive raised by the check itself is its assertion firing.
+            // reported a defect. Some checks' strongest verdict is "I cannot
+            // trust this", so an inconclusive raised by the check itself is its
+            // assertion firing.
             Outcome::Failed | Outcome::Inconclusive if from_assertion => {
                 let kind = if checks::is_predicate_level(check.name) {
                     "assertion fired (predicate-level control)"
@@ -314,11 +313,7 @@ pub async fn run_self_test(filter: &Option<String>) -> ExitCode {
                 println!("  CANNOT FAIL  {:<46}", check.name);
                 cannot_fail.push(check.name);
             }
-            // The machine cannot run this check at all, so the control says
-            // nothing either way.
-            // The check itself runs here; only its control is impossible. A
-            // distinct variant rather than a string prefix, so the two cannot
-            // drift apart in spelling.
+            // The check itself runs here; only its control is impossible.
             Outcome::NoControlHere => {
                 println!(
                     "  NO CONTROL   {:<46} {}",
@@ -327,6 +322,7 @@ pub async fn run_self_test(filter: &Option<String>) -> ExitCode {
                 );
                 no_control.push(check.name);
             }
+            // The check did not run, so the control says nothing either way.
             Outcome::Skipped | Outcome::Blocked => {
                 println!(
                     "  not run here {:<46} {}",
@@ -337,8 +333,8 @@ pub async fn run_self_test(filter: &Option<String>) -> ExitCode {
             }
             // The control broke the run before the assertion could be reached.
             // A check that crashes under sabotage has been shown to crash, not
-            // to detect anything -- counting this as proof is what let several
-            // useless controls report "ok".
+            // to detect anything, and counting this as proof would let a useless
+            // control report "ok".
             other => {
                 println!(
                     "  NO ASSERTION {:<46} control ended in {}",

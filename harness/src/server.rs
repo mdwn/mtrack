@@ -25,11 +25,6 @@ use std::time::{Duration, Instant};
 
 use crate::project::Project;
 
-/// Locates the mtrack binary to run.
-///
-/// `CARGO_BIN_EXE_mtrack` exists only for test targets, so the harness looks
-/// where cargo would have put it, honouring `MTRACK_BIN` for an installed or
-/// cross-built binary.
 /// The most recently modified of `candidates` that exists.
 ///
 /// Separate from [`resolve_mtrack_binary`] so the choice can be tested without
@@ -46,6 +41,11 @@ fn newest_existing(candidates: &[PathBuf]) -> Option<PathBuf> {
         .map(|(_, path)| path)
 }
 
+/// Locates the mtrack binary to run.
+///
+/// `CARGO_BIN_EXE_mtrack` exists only for test targets, so the harness looks
+/// where cargo would have put it, honouring `MTRACK_BIN` for an installed or
+/// cross-built binary.
 pub fn resolve_mtrack_binary() -> Result<PathBuf, String> {
     if let Ok(explicit) = std::env::var("MTRACK_BIN") {
         let path = PathBuf::from(&explicit);
@@ -63,11 +63,11 @@ pub fn resolve_mtrack_binary() -> Result<PathBuf, String> {
         .map(|p| p.to_path_buf())
         .unwrap_or_default();
 
-    // Newest wins, not release-first. Preferring release unconditionally meant
-    // a months-old release binary silently shadowed one built minutes ago, and
-    // nothing in the output said which had run: every check then reported on
-    // code that was not the code under test. That is the worst failure this
-    // suite can have, because it looks exactly like a pass.
+    // Newest wins, not release-first. Preferring release unconditionally would
+    // let a months-old release binary silently shadow one built minutes ago,
+    // with nothing in the output saying which had run: every check would then
+    // report on code that was not the code under test, which looks exactly
+    // like a pass.
     let candidates = [
         workspace.join("target/release/mtrack"),
         workspace.join("target/debug/mtrack"),
@@ -191,9 +191,9 @@ impl Server {
     async fn start_inner(project: &Project, require_init: bool) -> Result<Server, StartFailure> {
         let harness = StartFailure::Harness;
 
-        // A distinct log per start. Reusing one path meant a restart truncated
-        // the previous process's log -- including the errors from the run that
-        // performed the mutation being tested.
+        // A distinct log per start. Reusing one path would let a restart
+        // truncate the previous process's log -- including the errors from the
+        // run that performed the mutation being tested.
         static NEXT_LOG: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let index = NEXT_LOG.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         let log_path = project.root().join(format!("mtrack-{index}.log"));
@@ -418,11 +418,8 @@ unsafe fn libc_kill(pid: i32, sig: i32) -> i32 {
 mod resolve_tests {
     use super::newest_existing;
 
-    /// The newest binary wins, whichever profile it came from.
-    ///
-    /// Release used to win unconditionally, so a stale release binary shadowed
-    /// a debug one built minutes before, and the whole suite reported on code
-    /// that was not under test — indistinguishable from a clean pass.
+    /// The newest binary wins, whichever profile it came from: an older release
+    /// binary does not shadow a debug one built after it.
     #[test]
     fn the_newest_player_binary_wins_not_release() {
         let dir = tempfile::tempdir().expect("tempdir");

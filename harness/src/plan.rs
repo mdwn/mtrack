@@ -122,7 +122,7 @@ pub struct Area {
 pub const AREAS: &[Area] = &[
     Area {
         // Its checks claim an audio device, so a MIDI-only machine cannot run
-        // them. Declaring no needs made the plan print RUN and then skip
+        // them. Declaring no needs would make the plan print RUN and then skip
         // everything -- the overstatement this tool exists to avoid.
         name: "startup",
         description: "config synthesis, device claim, song loading",

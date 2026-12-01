@@ -227,10 +227,9 @@ pub async fn bogus_audio_device_degrades_gracefully() -> CheckOutcome {
 /// hour. Reporting both the same way leaves the person on the receiving end
 /// waiting out a retry that can never succeed.
 ///
-/// This also covers the #350 regression from the other side: an audio device
-/// that could not be opened used to be reported as `connected`, because the
-/// output thread swallowed the first build failure and `get_device` returned
-/// `Ok`. The status assertion below fails against that build.
+/// The status assertion covers the other side: an output thread that swallowed
+/// the first build failure would let `get_device` return `Ok`, and a device
+/// that could not be opened would be reported as `connected`.
 ///
 /// The lever is `bits_per_sample: 24` with the default integer format, which
 /// `stream.rs` rejects outright rather than handing to the backend. That makes
@@ -315,7 +314,7 @@ pub async fn first_profile_wins() -> CheckOutcome {
     };
 
     // Sorts first under sabotage, and names a *valid* other device: a bogus one
-    // stops the player booting, so the control died before this check's
+    // stops the player booting, so the control would die before this check's
     // assertion could run.
     let mut second = ProfileSpec::detected(crate::sabotage::pick("02-decoy", "00-decoy"));
     second.audio = if crate::sabotage::active() {
@@ -401,10 +400,8 @@ pub async fn controllers_restart_while_idle() -> CheckOutcome {
 
     // The gRPC controller must come back, or the player has lost its control
     // surface without saying so. Reconnecting *is* this check's assertion, so a
-    // failure here is a defect in the player -- not, as it was previously
-    // reported, an error in the harness.
-    // Sabotage the *reconnect*, which is the assertion this check exists for --
-    // "controllers must come back, or control is silently lost".
+    // failure here is a defect in the player, not an error in the harness, and
+    // the reconnect is what sabotage breaks.
     //
     // Weaker than a predicate-level substitution: the error is injected without
     // calling `Client::connect` at all, so it proves the match arm and `fail!`
@@ -437,16 +434,15 @@ pub async fn controllers_restart_while_idle() -> CheckOutcome {
 /// A rig whose audio device will never open still comes up, and can be fixed
 /// from the running player.
 ///
-/// This is the whole point of giving up on terminal failures. Init used to
-/// retry an unopenable device twice a second forever, and because subsystems
-/// are joined by phase, everything behind it stayed uninitialised: no MIDI, no
-/// samples, no triggers, `init_done` never firing, and no controllers. A single
-/// bad `bits_per_sample` therefore took away the web UI and the gRPC API that
-/// are how anyone would correct it — the rig was unreachable precisely because
-/// it was misconfigured.
+/// This is the whole point of giving up on terminal failures. Retrying an
+/// unopenable device forever would leave everything behind it uninitialised,
+/// because subsystems are joined by phase: no MIDI, no samples, no triggers,
+/// `init_done` never firing, and no controllers. A single bad
+/// `bits_per_sample` would take away the web UI and the gRPC API that are how
+/// anyone would correct it.
 ///
 /// `Server::start` waits for `init_done`, so its returning at all is the first
-/// assertion: before the fix this check could not get past its own setup.
+/// assertion.
 pub async fn a_rig_with_an_unopenable_device_comes_up_and_can_be_reconfigured() -> CheckOutcome {
     crate::runner::require_area("subsystems")?;
     let Some(device) = Capabilities::get().audio_out.clone() else {
@@ -525,36 +521,25 @@ pub async fn a_rig_with_an_unopenable_device_comes_up_and_can_be_reconfigured() 
 
 /// A reload that lands during init must not leave a trigger engine behind.
 ///
-/// Coverage caveat: this cannot attribute a failure to the install-ordering fix
-/// alone. Against a build missing `reload_from_disk` it fails because the
-/// trigger simply returns, which the sibling check already proves more
-/// directly; against a build missing `install_if_current` it fails only when a
-/// delay happens to land inside the Phase 3 window. It is kept because that
-/// window is the one the original issue diagnosed and nothing else exercises
-/// two overlapping reloads at all — but the attributable evidence for the
-/// ordering fix is the unit test in `player::hardware`, which drives the
-/// interleaving directly.
-///
-/// #380, reported from a live rig with nothing playing: disabling the triggers
-/// did not disable them, and only a restart cleared it.
-///
-/// `init_hardware_async` checked cancellation and then, further on, wrote its
-/// devices into the shared hardware state. In between it built the trigger
-/// engine, which opens a cpal input stream — so the window was as long as a
+/// `init_hardware_async` checks cancellation and then, further on, writes its
+/// devices into the shared hardware state. In between it builds the trigger
+/// engine, which opens a cpal input stream, so the window is as long as a
 /// device open. `reload_hardware` cancels the in-flight round and then resets
-/// the state, but a round cancelled inside that window still finished opening
-/// its stream and wrote it into the state its successor had just cleared. The
-/// engine then held the input device and fired samples with no configuration
-/// describing it and no UI able to reach it.
+/// the state; a round cancelled inside that window that still installed its
+/// stream would write it into the state its successor had just cleared. The
+/// engine would then hold the input device and fire samples with no
+/// configuration describing it and no UI able to reach it, until a restart.
 ///
-/// The reported trigger is "a save landing while boot init is still running",
-/// which is what this drives: start with triggers configured, then disable them
-/// over the API before init has finished. `start_degraded` returns on the first
-/// HTTP 200, which mtrack serves while init is still going, so the save lands
-/// in the window.
+/// Coverage caveat: this cannot attribute a failure to the install ordering
+/// alone. Without `reload_from_disk` it fails because the trigger simply
+/// returns, which the sibling check proves more directly; without
+/// `install_if_current` it fails only when a delay happens to land inside the
+/// Phase 3 window. Nothing else exercises two overlapping reloads at all, but
+/// the attributable evidence for the ordering is the unit test in
+/// `player::hardware`, which drives the interleaving directly.
 ///
-/// Each attempt is its own player, because the defect is permanent for the life
-/// of the process. One stray engine across the attempts fails the check.
+/// Each attempt is its own player, because a stray engine lives as long as the
+/// process. One stray engine across the attempts fails the check.
 pub async fn a_reload_during_init_leaves_no_stray_trigger_engine() -> CheckOutcome {
     crate::runner::require_area("triggers")?;
     let caps = Capabilities::get();
@@ -562,8 +547,8 @@ pub async fn a_reload_during_init_leaves_no_stray_trigger_engine() -> CheckOutco
         skip!("no audio input device, so no trigger engine can be built to strand");
     }
 
-    // Two saves in quick succession, which is the other trigger the report
-    // names. Racing *boot* init cannot be driven from outside: init finishes
+    // Two saves in quick succession. Racing *boot* init cannot be driven from
+    // outside: init finishes
     // before the HTTP surface is pollable, so the disable always lands after
     // the trigger engine is already up and nothing is ever cancelled mid-phase.
     //
@@ -590,28 +575,16 @@ pub async fn a_reload_during_init_leaves_no_stray_trigger_engine() -> CheckOutco
             continue;
         }
 
-        // `UpdateProfile` rather than `SaveProfileFile`: the file call
-        // writes YAML to disk and reloads, but the reload re-inits from the
-        // store's in-memory config, which the file write never touched — so
-        // the trigger comes straight back and the check would report a
-        // legitimate engine as a stray one. This call updates the store and
-        // then reloads.
         let checksum = client
             .grpc()
             .get_config(GetConfigRequest {})
             .await?
             .into_inner()
             .checksum;
-        // `profile_json`, not the whole answer: the call wraps it as
-        // profile, yaml and version. `Profile` has no deny_unknown_fields
-        // and every field is optional, so sending the wrapper deserialises to
-        // an entirely empty profile — no audio, no controllers, no trigger.
-        // The check then passed because the rig had been blanked rather than
-        // because the trigger key was removed.
         let profile = read_profile_file(&mut client, "01-e2e").await?;
         let mut without_trigger = profile.clone();
         // `null`, as the profile editor sends it: a save keeps any section it
-        // leaves out (#524), so leaving `trigger` out would keep the trigger.
+        // leaves out, so leaving `trigger` out would keep the trigger.
         if let Some(object) = without_trigger.as_object_mut() {
             object.insert("trigger".to_string(), serde_json::Value::Null);
         }
@@ -649,7 +622,7 @@ pub async fn a_reload_during_init_leaves_no_stray_trigger_engine() -> CheckOutco
         tokio::time::sleep(SETTLE).await;
 
         // Predicate-level, for the same reason as the sibling check above; the
-        // world-level control is running against the pre-fix install ordering.
+        // world-level control is running without `install_if_current`.
         let status = crate::sabotage::pick(
             settled_status(&client, "trigger", SETTLE).await?,
             "connected".to_string(),
@@ -689,6 +662,10 @@ pub async fn a_reload_during_init_leaves_no_stray_trigger_engine() -> CheckOutco
 
 /// The profile in the profiles directory's file `name`, as the editor reads
 /// it (`GetProfileFile`).
+///
+/// Only its `profile_json`, not the whole answer (profile, yaml and version):
+/// `Profile` has no deny_unknown_fields and every field is optional, so saving
+/// the wrapper would deserialise to an entirely empty profile and blank the rig.
 async fn read_profile_file(
     client: &mut Client,
     name: &str,
@@ -724,16 +701,13 @@ async fn save_profile_file(
 
 /// Disabling triggers by saving the profile file must actually disable them.
 ///
-/// The other half of #380, and the half that needs no race at all. Profiles in
+/// The half of the stray-trigger problem that needs no race. Profiles in
 /// `profiles_dir` are copied into the in-memory config by `Player::deserialize`
-/// at startup, and `reload_hardware` re-initialises from that copy. Writing the
-/// file through `SaveProfileFile` did not touch it, so the save was
-/// acknowledged, the hardware reloaded, and the trigger engine was rebuilt from
-/// the profile as it was at boot — live, holding the input device, with the
-/// file on disk saying it should not exist.
-///
-/// That is the reported symptom exactly: nothing playing, player unlocked, the
-/// checkbox cleared, and only a restart made any difference.
+/// at startup, and `reload_hardware` re-initialises from that copy. A
+/// `SaveProfileFile` that wrote only the file would be acknowledged, the
+/// hardware would reload, and the trigger engine would be rebuilt from the
+/// profile as it was at boot — live, holding the input device, with the file on
+/// disk saying it should not exist, until a restart.
 pub async fn disabling_triggers_by_file_takes_effect() -> CheckOutcome {
     crate::runner::require_area("triggers")?;
     let caps = Capabilities::get();
@@ -754,10 +728,9 @@ pub async fn disabling_triggers_by_file_takes_effect() -> CheckOutcome {
         "no trigger engine came up, so disabling one proves nothing"
     );
 
-    // `["profile"]`, not the whole body — see the sibling check.
     let mut profile = read_profile_file(&mut client, "01-e2e").await?;
     // `null`, as the profile editor sends it: a save keeps any section it
-    // leaves out (#524), so leaving `trigger` out would keep the trigger.
+    // leaves out, so leaving `trigger` out would keep the trigger.
     if let Some(object) = profile.as_object_mut() {
         object.insert("trigger".to_string(), serde_json::Value::Null);
     }
@@ -783,13 +756,11 @@ pub async fn disabling_triggers_by_file_takes_effect() -> CheckOutcome {
     // "Is a trigger engine connected" cannot tell a correctly disabled trigger
     // from one whose engine simply failed to re-open the input device — the
     // outgoing engine is still releasing it while the new round tries, so the
-    // status often does not return to "connected" either way. A check built on
-    // that passes against the defect: verified by running it against a build
-    // without the store refresh, where it passed happily.
+    // status often does not return to "connected" either way, and a check
+    // built on that passes against the defect.
     //
-    // What the defect actually is, is the player reloading from a config that
-    // no longer matches the file it just wrote. So ask the player what config
-    // it is running.
+    // The defect is the player reloading from a config that does not match the
+    // file it just wrote, so ask the player what config it is running.
     let running = client
         .grpc()
         .get_config(GetConfigRequest {})
@@ -828,10 +799,9 @@ pub async fn disabling_triggers_by_file_takes_effect() -> CheckOutcome {
 ///
 /// Asserting `status != "connected"` straight after a reload is not the claim
 /// it appears to be: `initializing` satisfies it too, so a check can pass
-/// because the engine has not come *back* yet rather than because it is gone.
-/// `--self-test` caught exactly that — the break point left the trigger
-/// configured, the engine was still re-initialising when the assertion ran,
-/// and the check reported success against its own sabotage.
+/// because the engine has not come *back* yet rather than because it is gone,
+/// and pass against its own sabotage while the engine is still
+/// re-initialising.
 async fn settled_status(
     client: &Client,
     subsystem: &str,

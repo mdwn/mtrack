@@ -302,12 +302,11 @@ where
             if !buffer.active.load(Ordering::Relaxed) {
                 return;
             }
-            // One lock per channel per callback, not per sample. The naive
-            // version took a mutex and grew a Vec for every sample of every
-            // channel -- around 768k lock/push cycles per second on a 16-channel
-            // 48 kHz capture, inside the real-time input callback. That is
-            // plausibly what was producing the xruns this capture then reported
-            // as "the interface underran".
+            // One lock per channel per callback, not per sample. A mutex and a
+            // Vec push for every sample of every channel is around 768k
+            // lock/push cycles per second on a 16-channel 48 kHz capture, inside
+            // the real-time input callback, which can produce the very xruns
+            // this capture reports as "the interface underran".
             for (ch, slot) in buffer.channels.iter().enumerate().take(channels) {
                 let mut out = slot.lock();
                 out.reserve(data.len() / channels);

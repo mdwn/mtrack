@@ -14,22 +14,19 @@
 //! Deliberately breaking a check's premise, to prove the check can fail.
 //!
 //! A check that cannot fail is worse than no check: it reports success forever
-//! and nobody looks at it again. This harness has shipped three.
-//! `bogus_*_device_degrades_gracefully` read a subsystem status milliseconds
-//! after spawn, when everything reads `initializing` whatever mtrack does;
-//! `stop_halts_playback` used a four-second song that ended on its own inside
-//! the ten-second stop deadline; and `active_playlist_persists_across_restart`
-//! asserted the opposite of documented behaviour. All three passed every
-//! review; none could fail.
+//! and nobody looks at it again. Reading a subsystem status milliseconds after
+//! spawn, when everything reads `initializing` whatever mtrack does; stopping a
+//! song short enough to end on its own inside the stop deadline; asserting the
+//! opposite of documented behaviour: each passes review, and none can fail.
 //!
 //! Each check therefore names one thing it depends on and asks here whether to
 //! break it. Running with the flag set is that check's negative control, and
 //! `--self-test` requires every check to stop passing under it.
 //!
-//! Deliberately *not* an external source-mutating script. That approach was
-//! tried and removed: its mutations were pinned to exact source strings, so it
-//! rotted the moment a check was edited, and it had no idea the registry held
-//! checks it did not cover. Here the control is compiled next to the assertion
+//! Deliberately *not* an external source-mutating script: its mutations would
+//! be pinned to exact source strings, so it would rot the moment a check was
+//! edited, and it would not know the registry held checks it did not cover.
+//! Here the control is compiled next to the assertion
 //! it guards, and a check with no break point simply passes the self-test --
 //! which the self-test reports as the defect it is.
 
