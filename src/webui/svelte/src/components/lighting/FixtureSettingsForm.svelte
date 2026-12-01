@@ -17,11 +17,10 @@
    * "Your settings for this fixture" (lighting UI design §12.4): the
    * things about a fixture from a GDTF that are the user's — the name
    * venues and shows call it by, its movement limits and its strobe
-   * curve — as a form. (Its
-   * mode is each venue fixture's own choice.) A save is planned first: a
-   * rename says which venue lines it rewrites, and the user confirms before
-   * anything is written. mtrack keeps these in a record of its own; the user never sees
-   * or edits it as a file.
+   * curve — as a form. (Its mode is each venue fixture's own choice.) A save
+   * is planned first: a rename says which venue lines it rewrites, and the
+   * user confirms before anything is written. mtrack keeps these in a record
+   * of its own; the user never sees or edits it as a file.
    */
   import type {
     FixtureSettingsData,

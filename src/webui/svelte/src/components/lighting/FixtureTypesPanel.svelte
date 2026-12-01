@@ -130,8 +130,8 @@
   }
 
   /** A fixture from a GDTF opens on the fixture itself. mtrack keeps its
-   *  record (name, an optional default mode, movement limits) and writes it
-   *  through the settings form; it is never shown or edited as a file. */
+   *  record (name, movement limits, strobe curve) and writes it through the
+   *  settings form; it is never shown or edited as a file. */
   const showFtDetails = $derived(editFtReferential && !isNewFt);
   /** The settings form's last word, kept across a rename's reload. */
   let ftNotice = $state<{ ok: boolean; text: string } | null>(null);
@@ -192,8 +192,6 @@ fixture_type "Name" {
 `;
 
   let ftFileErrors = $state<LightingFileError[]>([]);
-
-  // Available fixture type names
 
   async function loadFixtureTypes() {
     ftLoading = true;
@@ -554,7 +552,7 @@ fixture_type "Name" {
   /** Saves a hand-written type's text. Whether it saved. */
   async function saveFtText(): Promise<boolean> {
     // The text is the file, so the name it declares is the name to save
-    // under: a URL naming anything else would write a file the panel could
+    // under: a save under any other name would write a file the panel could
     // never reach again, and the server refuses that outright.
     const newName = editFtDslName;
     if (!newName) {

@@ -16,8 +16,8 @@
  * "This venue (or fixture type) changed on disk": one signal, raised by the
  * API client after every successful write, that every view of the data
  * re-reads on. A view keyed only on a venue's name never reloads when the
- * name stays the same — a saved venue then showed its old file until the
- * user clicked away and back.
+ * name stays the same: a saved venue would show its old file until the user
+ * clicked away and back.
  */
 
 import { writable } from "svelte/store";

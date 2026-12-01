@@ -18,8 +18,8 @@
  * again from the back/forward cache (`pageshow` with `persisted`): a stream
  * a page opened is open whenever the page is. Returns what ends it for good.
  *
- * Ended once at `pagehide`, a stream stayed ended on a page restored with
- * Back, while what it fed went on showing its last state as live (#845).
+ * Ended once at `pagehide`, a stream would stay ended on a page restored
+ * with Back, while what it fed went on showing its last state as live.
  */
 export function whileShown(
   start: (signal: AbortSignal) => void,

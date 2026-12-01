@@ -128,11 +128,9 @@
     null,
   );
   let venueGroups = $state<string[]>([]);
-  /// Why the cue-target group list is empty, when it is empty for a reason.
-  ///
-  /// Swallowing this left an unloadable player config rendering an empty
-  /// autocomplete with nothing said — the same ambiguity the server-side
-  /// fallback exists to remove, moved to the client.
+  /** Why the cue-target group list is empty, when it is empty for a reason:
+   *  an unloadable player config would otherwise show an empty autocomplete
+   *  with nothing said. */
   let venueGroupsError = $state("");
   let pendingDeletes = $state<string[]>([]);
   let sequenceNames = $derived(mergedLightFile.sequences.map((s) => s.name));
@@ -175,8 +173,6 @@
   // then stay as the first status left it.
   const unsubPlayback = playbackStore.subscribe((v) => (pbState = v));
   onDestroy(unsubPlayback);
-
-  // Connection state (accessed via $watchConnected in template)
 
   // Client-side interpolation for smooth playhead
   let lastKnownMs = $state(0);
@@ -333,16 +329,16 @@
     tempoSourceOf(mergedLightFile.tempo, songTempoSource),
   );
 
-  /** The player's layout of the show as it is being edited: each file
-   *  written out and read back by the one parser, with its own path (its
-   *  `include`s resolve against its own folder, as the player resolves
-   *  them), the files it includes and the song's tempo, as loading the
-   *  song would; the files' shows and sequences side by side. */
   /** Why a document is not written: the editor made one the writer
    *  cannot read (never a file's own). */
   const unwritable =
     "the editor's document of this file is not one it can write";
 
+  /** The player's layout of the show as it is being edited: each file
+   *  written out and read back by the one parser, with its own path (its
+   *  `include`s resolve against its own folder, as the player resolves
+   *  them), the files it includes and the song's tempo, as loading the
+   *  song would; the files' shows and sequences side by side. */
   let layout = $derived.by(() => {
     const merged: Layout = { shows: [], sequences: [], end_ms: 0 };
     const errors: string[] = [];

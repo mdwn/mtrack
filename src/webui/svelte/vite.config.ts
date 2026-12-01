@@ -52,9 +52,9 @@ export default defineConfig({
     chunkSizeWarningLimit: 600,
     rollupOptions: {
       output: {
-        // Vite 8 bundles with Rolldown, whose manualChunks only accepts a
-        // function (the Rollup object form is no longer supported). Group the
-        // vendor libraries into a single cacheable chunk.
+        // Vite 8 bundles with Rolldown, whose manualChunks takes only a
+        // function, not Rollup's object form. Group the vendor libraries into
+        // a single cacheable chunk.
         manualChunks(id) {
           const vendorPkgs = [
             "svelte",
@@ -67,8 +67,8 @@ export default defineConfig({
           if (vendorPkgs.some((pkg) => id.includes(`/node_modules/${pkg}/`))) {
             return "vendor";
           }
-          // three.js is the Stage 3D page's alone: its own chunk, loaded
-          // with the page's dynamic import and nowhere else.
+          // three.js is the 3D views' alone: its own chunk, loaded with their
+          // dynamic imports and nowhere else.
           if (id.includes("/node_modules/three/")) {
             return "three";
           }

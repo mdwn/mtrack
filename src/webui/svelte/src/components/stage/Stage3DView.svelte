@@ -47,9 +47,9 @@
    *
    * The source: `venue` null (or the engine's current venue) is live — the
    * stores the engine fills, or `previewFrame` when the host previews a
-   * show. Any other venue is read from its file through `/scene` and drawn
-   * at rest in a neutral white; it is re-read whenever that venue or any
-   * fixture type is saved. The camera is framed once per venue and then
+   * show. Any other venue is read from its file through `GetVenueScene` and
+   * drawn at rest in a neutral white; it is re-read whenever that venue or
+   * any fixture type is saved. The camera is framed once per venue and then
    * left where the user puts it.
    */
   import { onMount, untrack } from "svelte";

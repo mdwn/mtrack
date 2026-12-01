@@ -15,7 +15,6 @@
 
 /* ============================================================
    mtrack — Nonchord skin
-   Tokens duplicated from design_handoff_mtrack/prototype.
    ============================================================ */
 
 /* === Reset & Base === */
@@ -58,8 +57,8 @@
   --nc-cyan-700: #166a82;
 
   /* Amber ramp — the "live / attention" hue. The 400 is the brand amber
-     that --nc-warn has always been; the darker steps exist so amber can be
-     used as *text* on a light surface, where the 400 is only 1.8:1. */
+     (--nc-warn); the darker steps exist so amber can be used as *text* on a
+     light surface, where the 400 is only 1.8:1. */
   --nc-amber-50: #fef7e9;
   --nc-amber-100: #fdedcd;
   --nc-amber-200: #fadb9c;
@@ -137,9 +136,8 @@
     "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
   /* ============================================================
-     Legacy token aliases — keep existing components working
-     while opting them into the Nonchord palette/typography.
-     Colors are remapped semantically; component CSS is unchanged.
+     Token aliases: the names the components' CSS uses, mapped
+     onto the Nonchord palette and typography.
      ============================================================ */
   --bg: var(--nc-bg-1);
   --bg-card: var(--card-bg);
@@ -182,7 +180,7 @@
   --radius: var(--nc-radius-sm);
   --radius-lg: var(--nc-radius-md);
 
-  /* Type scale (sized up for the more generous Nonchord rhythm) */
+  /* Type scale */
   --text-xs: 11px;
   --text-sm: 13px;
   --text-base: 14px;

@@ -119,7 +119,7 @@
   let venueLoading = $state(false);
   let venueError = $state("");
   /** Files in the venue directory that would not parse. Reported alongside the
-   *  venues that did, since one bad file no longer empties the list — and a
+   *  venues that did, since one bad file does not empty the list — and a
    *  venue quietly missing is the only other signal. */
   let venueFileErrors = $state<LightingFileError[]>([]);
   let venueSaving = $state(false);
@@ -305,9 +305,9 @@
     ),
   );
 
-  /** The addresses a fixture of `type` occupies, in its type's default
-   *  mode (a row's own mode is not known here without its archive); null
-   *  when the listing does not know. */
+  /** The addresses a fixture of `type` occupies, as the type listing gives
+   *  it (a row's own mode is not known here without its archive); null when
+   *  the listing does not know. */
   function footprintOf(type: string): number | null {
     return fixtureTypes[type]?.footprint ?? null;
   }
@@ -443,8 +443,8 @@
   const clashing = (c: (typeof rowClashes)[number]) =>
     c.hits.length > 0 || c.overrun !== null || c.unreadable;
 
-  /** A changed type takes its own default mode: a mode names a mode of one
-   *  archive. */
+  /** A changed type takes its first drivable mode: a mode names a mode of
+   *  one archive. */
   function typeChanged(row: Row) {
     row.modeOfType = row.fixture_type;
     row.mode = fromGdtf(row.fixture_type)
@@ -471,8 +471,8 @@
    *  A footprint not known yet would place it one address on, and a row is
    *  never moved once placed: so it waits for the type list and, for a
    *  fixture from a GDTF, for that GDTF's modes, which are read only once a
-   *  row of it is in the form (as a fast second click, or a Pi slow to read
-   *  the archive, found). */
+   *  row of it is in the form (a fast second click, or a Pi slow to read the
+   *  archive, would otherwise place it too soon). */
   async function placeVenueFixture() {
     const openForm = form;
     await typesRead;

@@ -216,7 +216,7 @@
   let canvasEl: HTMLCanvasElement | undefined = $state();
   let ctx: CanvasRenderingContext2D | null = $state(null);
 
-  // --- Tag-layout mode keeps its per-browser nudges, as before.
+  // --- Tag-layout mode keeps its per-browser nudges.
   const STORAGE_KEY = "mtrack-stage-positions";
 
   function loadManualPositions(): Record<string, Pt> {
@@ -281,8 +281,8 @@
   // the Venues page picked another one) that venue's file, read through the
   // venues API. A file view has no live colour and no engine poses.
   // A current venue that did not load has no live fixtures to draw, which
-  // left nothing to select and fix. The editable plot shows its file then,
-  // so the inspector can put it right.
+  // would leave nothing to select and fix: the editable plot shows its file
+  // then, so the inspector can put it right.
   let failedLive = $derived(editable ? ($venueFailure?.name ?? null) : null);
   let shownFile = $derived(fileVenue ?? failedLive);
   let viewingFile = $derived(
@@ -1339,8 +1339,8 @@
   });
 
   /** Publishes the fixtures' pixel positions on the canvas when it is used
-   *  for choosing or selecting, so a test can click a fixture without re-deriving the
-   *  layout. */
+   *  for choosing or selecting, so a test can click a fixture without
+   *  re-deriving the layout. */
   function publishLayout() {
     if (canvasEl && (onFixtureClick || editable)) {
       canvasEl.dataset.positions = JSON.stringify(layoutPositions);
@@ -1488,8 +1488,8 @@
   // it goes. Nothing else restarts it. The first draw happens inside this
   // effect, and it reads the live state, the selection and the venue; read
   // untracked, so a change to any of them does not tear the loop down and
-  // set the canvas up again (which blanked the stage for a frame on every
-  // frame).
+  // set the canvas up again (which would blank the stage for a frame on
+  // every frame).
   $effect(() => {
     let observer: ResizeObserver | undefined;
     if (canvasEl) {
@@ -1509,7 +1509,6 @@
     };
   });
 
-  // Recompute layout when metadata or the venue changes
   $effect(() => {
     computeLayout(shownFixtures, shownVenue);
     publishLayout();

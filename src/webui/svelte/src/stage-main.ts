@@ -15,9 +15,9 @@
 // The stage-only page: the web UI's stage plot with nothing around it, for a
 // host that has no player to talk HTTP to. The phone app shows it in a web
 // view and hands it the gRPC stage stream (`WatchStage`) it gets over
-// Bluetooth. There is no websocket, no router and no REST call here: the
-// page draws what it is given through `window.mtrackStage`, and nothing
-// else. Built by `make build-stage-ui` into dist-stage/.
+// Bluetooth. There is no router and no call to the player here: the page
+// draws what it is given through `window.mtrackStage`, and nothing else.
+// Built by `make build-stage-ui` into dist-stage/.
 //
 // THE HOST CONTRACT (also design/bluetooth_light_view_design.md §8.1)
 //

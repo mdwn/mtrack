@@ -185,7 +185,7 @@ function buildEntries(
 }
 
 /** Lists the profile files in file mode. A failure is logged and reads as an
- *  empty list, as the profile list has always done. */
+ *  empty list. */
 export async function loadProfileFileList(): Promise<ProfileFileInfo[]> {
   try {
     return await fetchProfileFiles();
@@ -272,12 +272,13 @@ export async function writeProfile(
 }
 
 /** The profile the player is running: the one whose `hostname` matches what
- *  the player's status reports as `hardware.profile`. There is no fallback: when
- *  the status cannot be read or no profile names this host, the answer is
- *  null, and the caller has the user choose. Falling back to the first
- *  profile let one machine's editor write another machine's profile. Only
- *  an `editable` entry is picked: one the API cannot address is never read
- *  or written for the running profile (lighting, `addUniverseToRunningProfile`). */
+ *  the player's status reports as `hardware.profile`. There is no fallback:
+ *  when the status cannot be read or no profile names this host, the answer
+ *  is null, and the caller has the user choose. Falling back to the first
+ *  profile would let one machine's editor write another machine's profile.
+ *  Only an `editable` entry is picked: one the API cannot address is never
+ *  read or written for the running profile (lighting,
+ *  `addUniverseToRunningProfile`). */
 export function pickRunningProfile(
   entries: ProfileEntry[],
   running: string | null | undefined,
