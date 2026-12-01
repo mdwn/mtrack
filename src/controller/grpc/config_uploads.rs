@@ -96,15 +96,27 @@ pub(super) fn begin(
             (Purpose::Sample, file_name)
         }
         proto::UploadPurpose::GdtfImport => {
-            let name = archive_size_checked(size, transfers::GDTF_MAX_SIZE, lighting_api::check_gdtf_upload(&file_name))?;
+            let name = archive_size_checked(
+                size,
+                transfers::GDTF_MAX_SIZE,
+                lighting_api::check_gdtf_upload(&file_name),
+            )?;
             (Purpose::GdtfImport, name)
         }
         proto::UploadPurpose::MvrInspect => {
-            let name = archive_size_checked(size, transfers::MVR_MAX_SIZE, mvr_api::check_mvr_upload(&file_name))?;
+            let name = archive_size_checked(
+                size,
+                transfers::MVR_MAX_SIZE,
+                mvr_api::check_mvr_upload(&file_name),
+            )?;
             (Purpose::MvrInspect, name)
         }
         proto::UploadPurpose::MvrImport => {
-            let name = archive_size_checked(size, transfers::MVR_MAX_SIZE, mvr_api::check_mvr_upload(&file_name))?;
+            let name = archive_size_checked(
+                size,
+                transfers::MVR_MAX_SIZE,
+                mvr_api::check_mvr_upload(&file_name),
+            )?;
             (Purpose::MvrImport, name)
         }
     };
