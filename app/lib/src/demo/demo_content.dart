@@ -54,10 +54,8 @@ const String demoAmbientShow = 'lighting/ambient_warm.light';
 
 /// One section of a song: [bars] bars long, in [color].
 class DemoSection {
-  /// A section.
   const DemoSection(this.name, this.bars, this.color);
 
-  /// Its name.
   final String name;
 
   /// Its length in bars.
@@ -109,10 +107,8 @@ class DemoSong {
        ]),
        sampleList = List.unmodifiable(samples);
 
-  /// The song's name.
   final String name;
 
-  /// Its tempo.
   final double bpm;
 
   /// The beats in a bar.
@@ -479,11 +475,9 @@ List<DemoSong> demoSongs() => [
 
 /// A playlist entry as the demo keeps it.
 class DemoEntry {
-  /// An entry for [song] with [settings].
   DemoEntry(this.song, [player.EntrySettings? settings])
     : settings = settings ?? player.EntrySettings();
 
-  /// The song's name.
   final String song;
 
   /// The entry's fades, auto play, ambient light and palette overrides.
@@ -492,7 +486,6 @@ class DemoEntry {
 
 /// A named playlist as the demo keeps it.
 class DemoPlaylist {
-  /// A playlist of [entries].
   DemoPlaylist(this.entries, {this.ambient});
 
   /// Its entries, in order.

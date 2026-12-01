@@ -44,10 +44,8 @@ Future<void> loadAppFonts() async {
 
 /// How a test looks at the app: theme, text size and screen size.
 class Look {
-  /// A look.
   const Look(this.brightness, this.textScale);
 
-  /// Light or dark.
   final Brightness brightness;
 
   /// The phone's text size setting.
@@ -106,8 +104,9 @@ class AppHarness {
   /// The time the session's clock reads. Advances with [advance].
   Duration now = Duration.zero;
 
-  /// Builds the app. With [connected], the session starts and connects to the
-  /// rig's player before the first frame is checked.
+  /// Builds the app. With [known], a player ([player], or `p1` called
+  /// `stage`) is remembered, so the session connects to the rig's player
+  /// before the first frame is checked.
   static Future<AppHarness> pump(
     WidgetTester tester, {
     Rig? rig,

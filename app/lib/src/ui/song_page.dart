@@ -29,10 +29,8 @@ import 'widgets.dart';
 /// A song's page: what it has, then its looping, tracks and samples to
 /// change, staged here and sent with one Save.
 class SongPage extends StatefulWidget {
-  /// The page of the song [name].
   const SongPage({required this.name, super.key});
 
-  /// The song's name.
   final String name;
 
   @override

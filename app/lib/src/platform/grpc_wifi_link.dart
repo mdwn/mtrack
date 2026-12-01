@@ -17,7 +17,6 @@ import '../protocol/player_channel.dart';
 
 /// Connects to players over the network with gRPC.
 class GrpcWifiLink implements WifiLink {
-  /// A link that opens [GrpcChannel]s.
   const GrpcWifiLink();
 
   @override

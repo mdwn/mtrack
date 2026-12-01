@@ -19,7 +19,6 @@ const int defaultGrpcPort = 43234;
 
 /// Where to reach a player over Wi-Fi: a host name or IP and a port.
 class WifiAddress {
-  /// An address on [host] and [port].
   const WifiAddress(this.host, this.port);
 
   /// A host name (`mtrack.local`) or an IP address.

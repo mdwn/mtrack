@@ -100,7 +100,6 @@ class FakeWifiChannel implements PlayerChannel {
   /// What `GetNetworkInfo` answers, in place of the rig's.
   final pp.GetNetworkInfoResponse? networkInfo;
 
-  /// The player.
   final Rig rig;
 
   /// What the player was asked for over this channel, in order. (The rig's

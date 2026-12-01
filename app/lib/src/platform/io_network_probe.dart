@@ -19,7 +19,6 @@ import '../app/ports.dart';
 /// Looks at the phone's own interfaces and tries TCP connections with
 /// `dart:io`. Needs no permission beyond the network access the app has.
 class IoNetworkProbe implements NetworkProbe {
-  /// A probe over `dart:io`.
   const IoNetworkProbe();
 
   @override

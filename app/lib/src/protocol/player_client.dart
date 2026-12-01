@@ -31,7 +31,6 @@ export 'asset_download.dart' show AssetDownload, AssetProgress;
 /// request message and decodes the answer. Which carrier the channel runs on
 /// is not its concern.
 class PlayerClient {
-  /// A client over [_channel].
   PlayerClient(this._channel);
 
   final PlayerChannel _channel;
@@ -73,7 +72,6 @@ class PlayerClient {
 
   // Typed calls, one per method the app uses.
 
-  /// Plays the current song.
   Future<player.PlayResponse> play() =>
       call('Play', player.PlayRequest(), player.PlayResponse.fromBuffer);
 
@@ -94,15 +92,12 @@ class PlayerClient {
     player.PlayResponse.fromBuffer,
   );
 
-  /// Stops the song that is playing.
   Future<player.StopResponse> stop() =>
       call('Stop', player.StopRequest(), player.StopResponse.fromBuffer);
 
-  /// Moves the playlist to the next song.
   Future<player.NextResponse> next() =>
       call('Next', player.NextRequest(), player.NextResponse.fromBuffer);
 
-  /// Moves the playlist to the previous song.
   Future<player.PreviousResponse> previous() => call(
     'Previous',
     player.PreviousRequest(),
@@ -307,7 +302,6 @@ class PlayerClient {
     player.ListLightShowsResponse.fromBuffer,
   );
 
-  /// Deletes the playlist [name].
   Future<player.DeletePlaylistResponse> deletePlaylist(String name) => call(
     'DeletePlaylist',
     player.DeletePlaylistRequest(name: name),
@@ -339,7 +333,6 @@ class PlayerClient {
     player.SetTrackGainResponse.fromBuffer,
   );
 
-  /// Mutes or unmutes output track [track].
   Future<player.SetTrackMuteResponse> setTrackMute(String track, bool muted) =>
       call(
         'SetTrackMute',

@@ -283,10 +283,8 @@ abstract class ViewStore {
 
 /// A [ViewStore] that keeps its choices for as long as it lives.
 class MemoryViewStore implements ViewStore {
-  /// A store holding [initial].
   MemoryViewStore([Map<String, String>? initial]) : values = {...?initial};
 
-  /// What it holds.
   final Map<String, String> values;
 
   @override
