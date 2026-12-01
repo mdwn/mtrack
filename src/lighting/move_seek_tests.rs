@@ -537,7 +537,7 @@ fn compare_heads(
 }
 
 /// A layer clear part way through a move leaves the head where the clear
-/// caught it, after a seek past the clear as played through (#596).
+/// caught it, after a seek past the clear as played through.
 #[test]
 fn a_layer_clear_part_way_through_a_move_holds_the_head_after_a_seek() {
     let src = show(mv("00:02.000", "") + "    @00:03.000\n    clear(layer: background)\n");
@@ -553,7 +553,7 @@ fn a_layer_clear_part_way_through_a_move_holds_the_head_after_a_seek() {
     assert!(bad.is_empty(), "{bad:#?}");
 }
 
-/// The same for `stop sequence` part way through a sequence's move (#596).
+/// The same for `stop sequence` part way through a sequence's move.
 #[test]
 fn a_stop_part_way_through_a_sequence_move_holds_the_head_after_a_seek() {
     let src = "sequence \"q\" {\n    @00:00.000\n    m: move from_pan: 0deg, from_tilt: 0deg, pan: 90deg, tilt: 0deg, duration: 2s\n}\n\n\
@@ -595,7 +595,7 @@ const LAYERED_MOVES: &str = "show \"s\" {\n    @6.587\n    m: move from_pan: 0de
     @6.993\n    m: move from_pan: 45deg, from_tilt: 0deg, pan: -45deg, tilt: 30deg, duration: 1505ms, layer: midground\n}\n";
 
 /// Two moves on different layers over one head: the later takes it, and
-/// the head rests where that one ends, however it is reached (#599).
+/// the head rests where that one ends, however it is reached.
 #[test]
 fn the_latest_move_takes_a_head_whatever_its_layer() {
     let f = [mover("m")];
@@ -627,7 +627,7 @@ fn the_latest_move_takes_a_head_whatever_its_layer() {
 
 /// A move over one of a two-head move's fixtures takes just that one: the
 /// other runs on to its end, and the head taken carries on from where it
-/// was, as the later move has no `from` (#599).
+/// was, as the later move has no `from`.
 #[test]
 fn a_move_takes_one_head_of_a_two_head_move() {
     let src = "show \"s\" {\n    @00:02.000\n    m1, m2: move from_pan: 0deg, from_tilt: 0deg, pan: 90deg, tilt: 0deg, duration: 2s, layer: foreground\n    \
@@ -653,7 +653,7 @@ fn a_move_takes_one_head_of_a_two_head_move() {
     assert!(bad.is_empty(), "{bad:#?}");
 }
 
-// ---- adversarial review ----
+// ---- edge cases ----
 
 /// A show's own move and a sequence's move on one head at one time: live,
 /// `apply_timeline_update` starts sequence effects first, so the show's own
@@ -958,7 +958,7 @@ fn build_and_seek(n: u64) -> (Duration, Duration, usize) {
 /// A move that takes a head's pose over another's leaves nothing of the
 /// earlier one to keep: building the timeline and seeking stay linear in the
 /// cues, and the seek leaves only what still runs, not every move since the
-/// top (#596, #599). 8000 cues took about 4 s in release while they piled up.
+/// top. Piled up, 8000 cues would take about 4 s in release.
 #[test]
 fn a_long_show_of_moves_builds_and_seeks_quickly() {
     let (built, sought, resumed) = build_and_seek(8000);
