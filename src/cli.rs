@@ -158,8 +158,7 @@ enum Commands {
     },
     /// Lists the available MIDI input/output devices.
     MidiDevices {},
-    /// Plays a song through the audio interface.
-    /// Playlist will verify a playlist.
+    /// Checks a playlist against the songs and prints it.
     Playlist {
         /// The path to the song repository.
         repository_path: String,

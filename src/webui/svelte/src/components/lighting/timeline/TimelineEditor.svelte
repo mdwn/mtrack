@@ -31,6 +31,7 @@
     timestampToMs,
     msToPixel,
     offsetMarkers,
+    LANE_LABEL_WIDTH,
     type OffsetMarker,
   } from "../../../lib/lighting/timeline-state";
   import { rules } from "../../../lib/rules";
@@ -140,7 +141,7 @@
 
   function scrollToCursorMs(ms: number) {
     if (!scrollContainer) return;
-    const contentWidth = viewportWidth - 100;
+    const contentWidth = viewportWidth - LANE_LABEL_WIDTH;
     scrollContainer.scrollLeft = ms * pixelsPerMs - contentWidth / 2;
   }
 
@@ -289,8 +290,8 @@
 
   function handleZoom(newPixelsPerMs: number) {
     if (!scrollContainer) return;
-    // Anchor on the center of the content area (exclude 80px label column)
-    const contentWidth = viewportWidth - 100;
+    // Anchor on the center of the content area, right of the labels.
+    const contentWidth = viewportWidth - LANE_LABEL_WIDTH;
     // Read directly from DOM — the state variable may be stale during rapid zoom.
     const currentScroll = scrollContainer.scrollLeft;
     const centerMs = (currentScroll + contentWidth / 2) / pixelsPerMs;
@@ -312,8 +313,8 @@
     e.preventDefault();
 
     const rect = scrollContainer.getBoundingClientRect();
-    // Mouse position relative to the content area (account for 80px label column)
-    const mouseXInViewport = e.clientX - rect.left - 80;
+    // Mouse position relative to the content area, right of the labels.
+    const mouseXInViewport = e.clientX - rect.left - LANE_LABEL_WIDTH;
     // Read directly from DOM — the state variable may be stale during rapid zoom.
     const currentScroll = scrollContainer.scrollLeft;
     const mouseMs = (currentScroll + mouseXInViewport) / pixelsPerMs;
@@ -328,8 +329,8 @@
   }
 
   function fitView() {
-    if (totalDurationMs > 0 && viewportWidth > 100) {
-      pixelsPerMs = (viewportWidth - 100) / totalDurationMs;
+    if (totalDurationMs > 0 && viewportWidth > LANE_LABEL_WIDTH) {
+      pixelsPerMs = (viewportWidth - LANE_LABEL_WIDTH) / totalDurationMs;
       if (scrollContainer) scrollContainer.scrollLeft = 0;
       scrollLeft = 0;
     }
@@ -338,7 +339,7 @@
   function handleMouseMove(e: MouseEvent) {
     if (!scrollContainer) return;
     const rect = scrollContainer.getBoundingClientRect();
-    const x = e.clientX - rect.left - 80 + scrollLeft;
+    const x = e.clientX - rect.left - LANE_LABEL_WIDTH + scrollLeft;
     cursorMs = Math.max(0, x / pixelsPerMs);
   }
 
@@ -487,7 +488,11 @@
     // Position near the offset marker on the ruler
     if (!scrollContainer) return;
     const rect = scrollContainer.getBoundingClientRect();
-    const x = msToPixel(off.ms, pixelsPerMs) - scrollLeft + rect.left + 80;
+    const x =
+      msToPixel(off.ms, pixelsPerMs) -
+      scrollLeft +
+      rect.left +
+      LANE_LABEL_WIDTH;
     const y = rect.top;
     offsetMenu = { x, y, ms: off.ms, editing: off };
     offsetInputValue = String(off.measures);
@@ -589,7 +594,7 @@
   });
 </script>
 
-<div class="timeline-editor">
+<div class="timeline-editor" style:--lane-label-width="{LANE_LABEL_WIDTH}px">
   <TimelineToolbar
     {pixelsPerMs}
     {cursorMs}
@@ -963,7 +968,7 @@
     top: 0;
   }
   .lane-label-spacer {
-    width: 100px;
+    width: var(--lane-label-width);
     flex-shrink: 0;
     border-right: 1px solid var(--border);
   }

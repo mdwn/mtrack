@@ -714,6 +714,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **An MVR of up to 512 MiB can be uploaded over gRPC**: `BeginUpload` held a GDTF and an MVR
+  alike to 272 MiB, refusing MVRs between that and the 512 MiB the importer opens. A GDTF may now
+  declare 256 MiB, what the GDTF importer opens, rather than a size it would then refuse.
+
+- **The MCP server's token check no longer shows the token's length in its timing**: a token of
+  the wrong length was refused at once, faster than one of the right length.
+
+- **Zooming the lighting timeline with Ctrl and the wheel keeps the time under the pointer
+  still**: it held a point 20 pixels to its right, and an offset's menu opened 20 pixels left of
+  its marker.
+
+- **`mtrack playlist --help` says what it does**: it checks a playlist against the songs and
+  prints it; the help said it played a song.
+
 - **The error for DMX dropped on an unconfigured universe reads as one sentence**: "Dropping DMX
   for universe N: the venue patches fixtures there, but this profile configures no such
   universe" had a run of spaces in the middle.

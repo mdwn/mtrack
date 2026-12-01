@@ -25,6 +25,7 @@
     msToPixel,
     SNAP_BEATS,
     snapLabel,
+    LANE_LABEL_WIDTH,
   } from "../../../lib/lighting/timeline-state";
   import TimeRuler from "./TimeRuler.svelte";
   import ShowGroup from "./ShowGroup.svelte";
@@ -146,6 +147,7 @@
 
 <div
   class="seq-overlay"
+  style:--lane-label-width="{LANE_LABEL_WIDTH}px"
   onkeydown={handleKeydown}
   role="dialog"
   aria-label="Sequence editor: {sequence.name}"
@@ -392,7 +394,7 @@
     z-index: 10;
   }
   .seq-label-spacer {
-    width: 100px;
+    width: var(--lane-label-width);
     flex-shrink: 0;
     border-right: 1px solid var(--border);
   }

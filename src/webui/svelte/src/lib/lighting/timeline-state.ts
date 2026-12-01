@@ -137,6 +137,11 @@ export function msToTimestamp(
 }
 
 /** Pixel <-> time conversion helpers */
+/** The width of the lane labels left of the lanes' time axis, in pixels.
+ *  The timeline and the sequence editor hand it to their lanes' CSS as
+ *  `--lane-label-width`. */
+export const LANE_LABEL_WIDTH = 100;
+
 export function msToPixel(ms: number, pixelsPerMs: number): number {
   return ms * pixelsPerMs;
 }

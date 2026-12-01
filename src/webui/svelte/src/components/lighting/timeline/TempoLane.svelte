@@ -134,7 +134,7 @@
     border-bottom: 1px solid var(--card-border);
   }
   .tempo-label {
-    width: 100px;
+    width: var(--lane-label-width);
     flex-shrink: 0;
     display: flex;
     align-items: center;
