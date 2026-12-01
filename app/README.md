@@ -187,7 +187,8 @@ The page is built from the web UI (`src/webui/svelte`, `make build-stage-ui`) an
 make app-stage-assets     # needs Node, Rust with the wasm32 target, wasm-pack, wasm-bindgen, wasm-opt
 ```
 
-That is the web UI's toolchain (`./setup.sh` at the repository root installs it). Run it before
+That is the web UI's toolchain. `./setup.sh` at the repository root installs it, except Node.js
+on Linux, which it checks for and tells you to install. Run it before
 `flutter build` or `flutter run`, and again when the web UI changes. `flutter analyze` and
 `flutter test` do not need it: no test loads the real page. An app built without it works, and its
 Lights tab says "Could not show the lights." The two `.gitignore` files under `assets/stage/` keep

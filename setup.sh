@@ -229,8 +229,8 @@ case "$OS" in
     ;;
 esac
 
-check_rust
 check_node
+check_rust
 
 if [ "$DEV" = true ]; then
   install_dev_deps

@@ -434,10 +434,11 @@ pub fn loop_boundary_sample(
     now_sample.saturating_add(crate::audio::duration_to_samples(remaining, sample_rate))
 }
 
-/// How far ahead of a section loop's jump it is committed to: by the audio
-/// (its loop context) and by [`publish_jumps`] for a song with none alike,
-/// the followers waiting until it falls due. A follower that polls for
-/// jumps does so in steps shorter than this, or misses one armed meanwhile.
+/// How far ahead of a section loop's jump it is committed to. The audio's
+/// loop context commits this far ahead, and so does [`publish_jumps`] for a
+/// song with no audio; the followers wait until the jump falls due. A
+/// follower that polls for jumps does so in steps shorter than this, or
+/// misses one armed meanwhile.
 pub const JUMP_LOOKAHEAD: Duration = Duration::from_millis(30);
 
 /// What [`publish_jumps`] needs from a playback.
@@ -1108,7 +1109,7 @@ mod late_passes {
             start_time: secs(94),
             end_time: secs(98),
         };
-        let margin = Duration::from_millis(30);
+        let margin = JUMP_LOOKAHEAD;
         let mut t = SectionLoopTrigger::new();
         let armed = effective_section(Some(section.clone()), false, whole, false);
         // Plays up to 97 with the section armed: no pass under it.
@@ -1228,7 +1229,7 @@ mod jump_invariants {
     }
 
     /// Plays a 100s song looping with a 4s crossfade for a while, polled
-    /// every 10ms with the audio's 30ms lookahead, arming, breaking and
+    /// every 10ms with the audio's lookahead ([`JUMP_LOOKAHEAD`]), arming, breaking and
     /// clearing sections at random and taking back some of the jumps given
     /// (as the audio does with nothing built), and gives the jumps
     /// committed to, in order.
@@ -1271,7 +1272,8 @@ mod jump_invariants {
                 _ => {}
             }
             let effective = effective_section(armed.clone(), broken, whole, false);
-            if let Some(jump) = trigger.jump_effective(effective.as_ref(), elapsed, ms(30)) {
+            if let Some(jump) = trigger.jump_effective(effective.as_ref(), elapsed, JUMP_LOOKAHEAD)
+            {
                 if rng.below(4) == 0 {
                     trigger.retract(&jump);
                 } else {
