@@ -12,7 +12,7 @@
 // this program. If not, see <https://www.gnu.org/licenses/>.
 //
 
-// Light/dark contrast regressions.
+// Light/dark contrast.
 //
 // The web UI ships two themes off one set of CSS custom properties, so a
 // colour written as a literal — or as `var(--token, #fallback)` where the

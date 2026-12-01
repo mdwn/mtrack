@@ -249,7 +249,6 @@ test.describe("Playback State Transitions", () => {
   test("section chips appear when playing song with sections", async ({
     page,
   }) => {
-    // Send playing state with available_sections.
     await sendWatch(page, wsId, {
       ...PLAYBACK_STATE,
       is_playing: true,
@@ -312,7 +311,6 @@ test.describe("Playback State Transitions", () => {
   test("active section chip shows name and is the only active chip", async ({
     page,
   }) => {
-    // Send playing state with an active section loop.
     await sendWatch(page, wsId, {
       ...PLAYBACK_STATE,
       is_playing: true,
@@ -468,7 +466,6 @@ test.describe("Playback State Transitions", () => {
     await expect(activeRegions).toHaveCount(1);
     await expect(activeRegions).toHaveAttribute("title", "verse");
 
-    // The other section should not have the active class.
     const allRegions = page.locator(".scrub__region");
     await expect(allRegions).toHaveCount(2);
   });
