@@ -53,6 +53,7 @@ import type {
   Waveform,
 } from "../../gen/rules/mtrack_rules";
 import { BACKOFF_MS, runReconnecting, type Sleep } from "./reconnect";
+import { whileShown } from "../util/shown";
 
 /** What a `Watch` event says, in the stores' shapes. */
 export type WatchMessage =
@@ -380,22 +381,21 @@ export async function runWatch(o: WatchOptions): Promise<void> {
 }
 
 /** Opens the tab's `Watch` stream into `sink`; returns what closes it. A
- *  page that goes away closes it. */
+ *  page that is hidden closes it, saying so to `sink`, and a page shown
+ *  again from the back/forward cache opens it again ([`whileShown`]). */
 export function openWatch(sink: WatchSink, win: Window = window): () => void {
-  const abort = new AbortController();
-  const onHide = () => abort.abort();
-  win.addEventListener("pagehide", onHide, { once: true });
-  void (async () => {
-    const { playerClient } = await import("./client");
-    await runWatch({
-      open: (signal) =>
-        playerClient.watch({ topics: WATCH_TOPICS }, { signal }),
-      sink,
-      signal: abort.signal,
-    });
-  })();
-  return () => {
-    win.removeEventListener("pagehide", onHide);
-    abort.abort();
-  };
+  return whileShown(
+    (signal) =>
+      void (async () => {
+        const { playerClient } = await import("./client");
+        await runWatch({
+          open: (signal) =>
+            playerClient.watch({ topics: WATCH_TOPICS }, { signal }),
+          sink,
+          signal,
+        });
+      })(),
+    () => sink.disconnected(null),
+    win,
+  );
 }

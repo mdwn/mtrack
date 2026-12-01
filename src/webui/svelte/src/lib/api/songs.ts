@@ -196,9 +196,14 @@ export async function fetchTempoGuess(
   }
 }
 
-export async function fetchWaveform(name: string): Promise<Waveform> {
+export async function fetchWaveform(
+  name: string,
+  signal?: AbortSignal,
+): Promise<Waveform> {
   try {
-    return mapWaveform(await configClient.getSongWaveform({ name }));
+    return mapWaveform(
+      await configClient.getSongWaveform({ name }, { signal }),
+    );
   } catch (e) {
     throw songCallError(e, "Failed to fetch waveform");
   }

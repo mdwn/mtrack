@@ -22,7 +22,7 @@
   import { t } from "svelte-i18n";
   import { get } from "svelte/store";
   import { showConfirm } from "../../lib/dialog.svelte";
-  import { registerDirtyGuard } from "../../lib/dirtyGuard";
+  import { guardUnsaved } from "../../lib/dirtyGuard";
   import { playbackStore } from "../../lib/ws/stores";
   import { ConflictError } from "../../lib/api/config";
   import {
@@ -70,19 +70,7 @@
   );
   let selectEl: HTMLSelectElement | undefined = $state();
 
-  $effect(() => {
-    return registerDirtyGuard(() => dirty, get(t)("config.discardUnsaved"));
-  });
-
-  $effect(() => {
-    if (dirty) {
-      const handler = (e: BeforeUnloadEvent) => {
-        e.preventDefault();
-      };
-      window.addEventListener("beforeunload", handler);
-      return () => window.removeEventListener("beforeunload", handler);
-    }
-  });
+  $effect(() => guardUnsaved(() => dirty, get(t)("config.discardUnsaved")));
 
   function hashFor(name: string): string {
     return `#/lighting/groups?profile=${encodeURIComponent(name)}`;
@@ -200,6 +188,7 @@
     savedNotice = null;
     saveOk = false;
     try {
+      const sent = JSON.stringify(profile);
       const written = await writeProfile(
         selected.ref,
         profile,
@@ -214,7 +203,8 @@
         set.checksum = snapshot.checksum;
         set.inline = parseProfileYaml(snapshot.yaml).inline;
       }
-      dirty = false;
+      // An edit made while the save was in flight stays unsaved.
+      dirty = JSON.stringify(profile) !== sent;
       savedNotice = reloadNotice(written.reload);
       if (!savedNotice) {
         saveOk = true;

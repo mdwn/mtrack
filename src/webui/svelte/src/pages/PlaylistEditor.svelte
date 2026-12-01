@@ -30,7 +30,7 @@
     type PlaylistAmbient,
   } from "../lib/api/config";
   import { playbackStore } from "../lib/ws/stores";
-  import { registerDirtyGuard } from "../lib/dirtyGuard";
+  import { guardUnsaved } from "../lib/dirtyGuard";
   import { entrySummary } from "../lib/playlistEntry";
   import FadeFields from "../components/playlists/FadeFields.svelte";
   import AmbientFields from "../components/playlists/AmbientFields.svelte";
@@ -202,6 +202,18 @@
     try {
       saving = true;
       error = "";
+      // The edits as sent: one made while the save is in flight keeps the
+      // editor dirty, unsaved.
+      const edits = () =>
+        JSON.stringify([
+          editSongs,
+          editAutoPlay,
+          editFades,
+          editEntryAmbient,
+          editEntryPalette,
+          editAmbient,
+        ]);
+      const sent = edits();
       await savePlaylist(selected, editSongs, {
         auto_play: editAutoPlay,
         fades: editFades,
@@ -209,7 +221,7 @@
         entry_palette: editEntryPalette,
         ambient: editAmbient,
       });
-      dirty = false;
+      dirty = edits() !== sent;
       await loadPlaylists();
       // Re-fetch to get updated available_songs
       detail = await fetchPlaylist(selected);
@@ -434,19 +446,7 @@
     }
   });
 
-  $effect(() => {
-    return registerDirtyGuard(() => dirty, get(t)("playlists.discardUnsaved"));
-  });
-
-  $effect(() => {
-    if (dirty) {
-      const handler = (e: BeforeUnloadEvent) => {
-        e.preventDefault();
-      };
-      window.addEventListener("beforeunload", handler);
-      return () => window.removeEventListener("beforeunload", handler);
-    }
-  });
+  $effect(() => guardUnsaved(() => dirty, get(t)("playlists.discardUnsaved")));
 </script>
 
 <div class="playlist-editor">

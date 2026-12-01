@@ -615,3 +615,44 @@ fn an_override_takes_a_cmy_colour() {
     let error = crate::lighting::parser::palette::parse_overrides(&bad).unwrap_err();
     assert!(error.contains("cmy(c%, m%, y%)"), "{error}");
 }
+
+/// A song's slots as a play settles them: the entry over the song over the
+/// show, and the overrides naming no declared slot apart (#845: the web
+/// UI's strip reads this, not a copy of it).
+#[test]
+fn a_played_palette_lays_the_entry_over_the_song_over_the_show() {
+    let rgb = |r, g, b| Color::new(r, g, b);
+    let mut declared = Palette::new();
+    declared.insert("front".to_string(), rgb(255, 0, 0));
+    declared.insert("back".to_string(), rgb(0, 255, 0));
+    declared.insert("side".to_string(), rgb(0, 0, 255));
+    let song = HashMap::from([
+        ("back".to_string(), rgb(1, 1, 1)),
+        ("side".to_string(), rgb(2, 2, 2)),
+        ("ghost".to_string(), rgb(3, 3, 3)),
+    ]);
+    let entry = HashMap::from([
+        ("side".to_string(), rgb(4, 4, 4)),
+        ("phantom".to_string(), rgb(5, 5, 5)),
+    ]);
+
+    let (slots, unknown) = resolve_palette(&declared, &song, Some(&entry));
+    let seen: Vec<(&str, Color, ColorSource)> = slots
+        .iter()
+        .map(|s| (s.name.as_str(), s.color, s.source))
+        .collect();
+    assert_eq!(
+        seen,
+        [
+            ("front", rgb(255, 0, 0), ColorSource::Show),
+            ("back", rgb(1, 1, 1), ColorSource::Song),
+            ("side", rgb(4, 4, 4), ColorSource::Entry),
+        ]
+    );
+    assert_eq!(unknown, ["ghost", "phantom"]);
+
+    // With no entry, the song's own.
+    let (slots, unknown) = resolve_palette(&declared, &song, None);
+    assert_eq!(slots[2].source, ColorSource::Song);
+    assert_eq!(unknown, ["ghost"]);
+}

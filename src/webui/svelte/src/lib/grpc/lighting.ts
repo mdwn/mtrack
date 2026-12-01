@@ -1216,6 +1216,8 @@ export function mapVenueScene(s: VenueSceneMessage): VenueScene {
           beam_angle: f.beamAngle ?? null,
           rig: f.rig ?? null,
           mode: f.mode ?? null,
+          // The player's names for what it can do (`pan_tilt`: a mover).
+          capabilities: f.capabilities as Capability[],
         },
       ]),
     ),

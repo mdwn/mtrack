@@ -359,4 +359,8 @@ pub struct SceneFixture {
     #[serde(flatten)]
     pub placement: FixturePlacement,
     pub mode: Option<String>,
+    /// What it can do, as the fit endpoint names it (`FitFixture::
+    /// capability_names`): a fixture with `pan_tilt` is a mover. Empty when
+    /// its type does not resolve.
+    pub capabilities: Vec<crate::lighting::fit::Capability>,
 }

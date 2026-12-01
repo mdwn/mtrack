@@ -45,6 +45,7 @@ import type {
   TransitionConfig,
 } from "../../gen/rules/mtrack_rules";
 import { callError } from "./library";
+import { rules } from "../rules";
 
 /** The metadata key of an `ALREADY_EXISTS` refusal of a song name another
  *  song holds: the name, as bytes (src/controller/grpc/config_songs.rs). */
@@ -186,7 +187,7 @@ export function mapTempoGuess(r: GuessSongTempoResponse): TempoGuess {
 
   const config: TempoConfig = {
     bpm: c?.bpm ?? 0,
-    time_signature: c?.timeSignature ?? "4/4",
+    time_signature: c?.timeSignature ?? defaultSignature(),
   };
   if (c?.start !== undefined) config.start = c.start;
   if (c && c.changes.length > 0) {
@@ -208,4 +209,10 @@ export function mapTempoGuess(r: GuessSongTempoResponse): TempoGuess {
     tempo,
     config,
   };
+}
+
+/** The player's default metre as a `tempo:` block writes it. */
+function defaultSignature(): string {
+  const [numerator, denominator] = rules.tempo_defaults().time_signature;
+  return `${numerator}/${denominator}`;
 }

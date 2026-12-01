@@ -68,3 +68,47 @@ test.describe("Tempo start unit", () => {
     expect(await startOf()).toContain("start: 500ms\n");
   });
 });
+
+// A light show's time signature is held to the player's rule (#845): any
+// numerator over a denominator up to 64, which the inputs had capped at 32
+// and the editor then wrote past it unchecked.
+test.describe("Light show time signature", () => {
+  test("takes what the player takes, and says why it refuses the rest", async ({
+    page,
+  }) => {
+    await page.goto("/#/songs/Test%20Song%20Alpha/lighting");
+    await expect(page.locator(".lighting-section")).toBeVisible();
+    const raw = page.locator(".tab-btn", { hasText: "Raw DSL" });
+    const timeline = page.locator(".tab-btn", { hasText: "Timeline" });
+    const textarea = page.locator(".raw-textarea");
+    await raw.click();
+    await textarea.fill(
+      'tempo {\n    bpm: 120\n    time_signature: 4/4\n}\nshow "S" {\n    @1/1\n    a: static, color: "red", duration: 1s\n}\n',
+    );
+    await timeline.click();
+    await page.locator(".tempo-lane-clickable").click();
+    const [numerator, denominator] = await page.locator(".ts-input").all();
+    const written = async () => {
+      await raw.click();
+      const text = await textarea.inputValue();
+      await timeline.click();
+      await page.locator(".tempo-lane-clickable").click();
+      return text;
+    };
+
+    // 7/64: past the old cap, inside the player's range.
+    await numerator.fill("7");
+    await numerator.dispatchEvent("change");
+    await denominator.fill("64");
+    await denominator.dispatchEvent("change");
+    await expect(page.locator(".ts-row ~ .error-text")).toHaveCount(0);
+    expect(await written()).toContain("7/64");
+
+    // 65 over: the parser's words, and nothing written.
+    const [, again] = await page.locator(".ts-input").all();
+    await again.fill("65");
+    await again.dispatchEvent("change");
+    await expect(page.getByRole("alert")).toContainText("64");
+    expect(await written()).toContain("7/64");
+  });
+});

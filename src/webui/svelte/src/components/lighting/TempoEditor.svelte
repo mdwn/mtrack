@@ -109,10 +109,19 @@
     });
   }
 
+  /** Why the signature last typed was not taken: the parser's own words
+   *  (`rules.light_signature_error`). */
+  let signatureError = $state<string | null>(null);
+  /** The light show's denominator bound, the player's. */
+  const denominatorMax = rules.limits().light_signature_denominator_max;
+
   function updateTimeSignature(num: string, den: string) {
     if (!tempo) return;
     const n = parseInt(num) || tempo.time_signature[0];
     const d = parseInt(den) || tempo.time_signature[1];
+    // A show the parser would refuse is not written.
+    signatureError = rules.light_signature_error(n, d) ?? null;
+    if (signatureError) return;
     onchange({ ...tempo, time_signature: [n, d] });
   }
 
@@ -254,7 +263,6 @@
               type="number"
               class="input ts-input"
               min="1"
-              max="32"
               value={tempo.time_signature[0]}
               onchange={(e) =>
                 updateTimeSignature(
@@ -267,7 +275,7 @@
               type="number"
               class="input ts-input"
               min="1"
-              max="32"
+              max={denominatorMax}
               value={tempo.time_signature[1]}
               onchange={(e) =>
                 updateTimeSignature(
@@ -276,6 +284,9 @@
                 )}
             />
           </div>
+          {#if signatureError}
+            <span class="error-text" role="alert">{signatureError}</span>
+          {/if}
         </label>
         <label class="field">
           <span class="field-label">{$t("tempo.startOffset")}</span>
@@ -485,6 +496,10 @@
     display: flex;
     flex-direction: column;
     gap: 3px;
+  }
+  .error-text {
+    color: var(--red);
+    font-size: 12px;
   }
   .field-label {
     font-size: 11px;

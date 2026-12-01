@@ -41,7 +41,7 @@
   import { rules } from "../../lib/rules";
   import type { TempoSection } from "../../lib/lighting/types";
   import { showConfirm } from "../../lib/dialog.svelte";
-  import { registerDirtyGuard } from "../../lib/dirtyGuard";
+  import { guardUnsaved } from "../../lib/dirtyGuard";
   import { playbackStore } from "../../lib/ws/stores";
   import FileBrowser from "./FileBrowser.svelte";
   import FileUpload from "./FileUpload.svelte";
@@ -669,9 +669,12 @@
       // new name (#680), where the next save or delete goes.
       let savedName: string | null = null;
       if (configDirty) {
-        await updateSong(songName, editedYaml);
-        savedName = declaredName(editedYaml);
-        rawYaml = editedYaml;
+        // What is sent is what is saved: text typed while it is in flight
+        // stays unsaved, and dirty.
+        const sent = editedYaml;
+        await updateSong(songName, sent);
+        savedName = declaredName(sent);
+        rawYaml = sent;
       }
 
       // The song's other lighting files, and the removed ones' deletion,
@@ -797,24 +800,10 @@
   let configDirty = $derived(editedYaml !== rawYaml);
   let anyDirty = $derived(configDirty || lightingDirty || sectionsDirty);
 
-  $effect(() => {
-    // Block in-app hash navigation while edits are pending.
-    return registerDirtyGuard(
-      () => anyDirty,
-      get(t)("songs.detail.discardUnsaved"),
-    );
-  });
-
-  $effect(() => {
-    // Backstop for tab close / refresh.
-    if (anyDirty) {
-      const handler = (e: BeforeUnloadEvent) => {
-        e.preventDefault();
-      };
-      window.addEventListener("beforeunload", handler);
-      return () => window.removeEventListener("beforeunload", handler);
-    }
-  });
+  // In-app navigation and the browser's leave prompt, one predicate.
+  $effect(() =>
+    guardUnsaved(() => anyDirty, get(t)("songs.detail.discardUnsaved")),
+  );
   let midiFile = $derived(
     parsedConfig
       ? ((parsedConfig.midi_playback as { file?: string })?.file ??

@@ -57,7 +57,7 @@ fn sorted_names(channels: &crate::lighting::names::NameMap<u8>) -> Vec<String> {
 }
 
 /// A capability as the JSON names it, from the same serialization.
-fn capability_name(capability: &crate::lighting::fit::Capability) -> String {
+pub(super) fn capability_name(capability: &crate::lighting::fit::Capability) -> String {
     match serde_json::to_value(capability) {
         Ok(serde_json::Value::String(name)) => name,
         _ => String::new(),

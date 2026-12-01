@@ -49,30 +49,18 @@ export function overrideColor(text: string | undefined): string | null {
   return rules.color_hex(text) ?? null;
 }
 
-/** The slots of a song as they play with `entry` laid over it. A song the
- *  player has no palette for (none declared, none overridden) has none. */
+/** The slots of a song as they play with `entry` laid over it, by the
+ *  player's own rule (`rules.palette_resolve`). A song the player has no
+ *  palette for (none declared, none overridden) has none. */
 export function resolvePalette(
   palette: SongPalette | undefined,
   entry: Record<string, string> = {},
 ): ResolvedPalette {
-  const declared = palette?.slots ?? [];
-  const song = palette?.overrides ?? {};
-  const names = new Set(declared.map((s) => s.name));
-  const slots = declared.map((slot): ResolvedSlot => {
-    const fromEntry = overrideColor(entry[slot.name]);
-    if (fromEntry !== null) {
-      return { name: slot.name, color: fromEntry, source: "entry" };
-    }
-    const fromSong = overrideColor(song[slot.name]);
-    if (fromSong !== null) {
-      return { name: slot.name, color: fromSong, source: "song" };
-    }
-    return { name: slot.name, color: slot.color, source: "show" };
-  });
-  const unknown = [...new Set([...Object.keys(song), ...Object.keys(entry)])]
-    .filter((slot) => !names.has(slot))
-    .sort();
-  return { slots, unknown };
+  const played = rules.palette_resolve(
+    palette ?? { slots: [], overrides: {} },
+    entry,
+  );
+  return played ?? { slots: [], unknown: [] };
 }
 
 /** The slots of a song as they play before any entry: the show's colour
@@ -87,10 +75,10 @@ export function unknownOverrides(
   palette: SongPalette | undefined,
   entry: Record<string, string>,
 ): string[] {
-  const names = new Set((palette?.slots ?? []).map((s) => s.name));
-  return Object.keys(entry)
-    .filter((slot) => !names.has(slot))
-    .sort();
+  return resolvePalette(
+    palette && { slots: palette.slots, overrides: {} },
+    entry,
+  ).unknown;
 }
 
 /** One playlist entry in the strip. */

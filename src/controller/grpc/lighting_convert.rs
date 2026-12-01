@@ -1040,6 +1040,11 @@ pub(super) fn venue_scene(s: &types_wire::VenueScene) -> proto::VenueScene {
                         beam_angle: f.placement.beam_angle,
                         rig: f.placement.rig.clone(),
                         mode: f.mode.clone(),
+                        capabilities: f
+                            .capabilities
+                            .iter()
+                            .map(super::stage::capability_name)
+                            .collect(),
                     },
                 )
             })

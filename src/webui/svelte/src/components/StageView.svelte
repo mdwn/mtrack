@@ -14,8 +14,8 @@
      * -->
 <script lang="ts">
   import type {
+    Capability,
     FixtureMetadata,
-    FixtureTypeEntry,
     PoseSnapshot,
     StageValues,
     Vec3,
@@ -40,10 +40,11 @@
   } from "../lib/ws/stores";
   import {
     ConflictError,
-    fetchFixtureTypes,
     fetchVenue,
+    fetchVenueScene,
     saveVenue,
   } from "../lib/api/config";
+  import { latestLoad } from "../lib/util/latest";
   import { testOutput, venueFailure } from "../lib/ws/status";
   import TestOutputLine from "./lighting/TestOutputLine.svelte";
   import { deckFootprint } from "../lib/stage/aim";
@@ -296,16 +297,26 @@
     version: string | null;
   } | null>(null);
   let fileError = $state("");
-  let fileTypes = $state<Record<string, FixtureTypeEntry>>({});
+  /** What each of the file's fixtures can do, by the player's rule (the
+   *  server's scene of the file): `pan_tilt` is a mover, a GDTF one
+   *  included. */
+  let fileCapabilities = $state<Record<string, Capability[]>>({});
   /** The version of the file the plot was loaded from; a save made against
    *  another one is refused by the server. */
   let fileVersion: string | null = null;
+  /** Only the newest read of the file is shown: an older one answering
+   *  last would show the venue as it was, and its version would refuse
+   *  the next edit as a conflict. */
+  const fileLoad = latestLoad();
+  const capabilitiesLoad = latestLoad();
 
   async function loadFileView(name: string) {
     fileError = "";
+    const current = fileLoad();
+    void loadFileCapabilities(name);
     try {
       const got = await fetchVenue(name, venuesDir || undefined);
-      if (shownFile !== name) return;
+      if (shownFile !== name || !current()) return;
       fileView = {
         name,
         venue: { ...got.venue, name },
@@ -313,7 +324,7 @@
       };
       fileVersion = got.version ?? null;
     } catch (e: unknown) {
-      if (shownFile !== name) return;
+      if (shownFile !== name || !current()) return;
       fileView = null;
       fileError = e instanceof Error ? e.message : String(e);
     }
@@ -346,20 +357,36 @@
     });
   });
 
+  async function loadFileCapabilities(name: string) {
+    const current = capabilitiesLoad();
+    try {
+      const scene = await fetchVenueScene(
+        name,
+        venuesDir || undefined,
+        fixtureTypesDir || undefined,
+      );
+      if (shownFile !== name || !current()) return;
+      fileCapabilities = Object.fromEntries(
+        Object.entries(scene.fixtures).map(([fixture, f]) => [
+          fixture,
+          f.capabilities,
+        ]),
+      );
+    } catch {
+      // Without them every fixture counts as fixed.
+      if (current()) fileCapabilities = {};
+    }
+  }
+
+  // A change to the types can make a fixture a mover, or not.
   $effect(() => {
     if (!viewingFile) return;
     void $fixtureTypeChanges;
-    fetchFixtureTypes(fixtureTypesDir || undefined)
-      .then((r) => (fileTypes = r.fixture_types))
-      .catch(() => {
-        // Without types every fixture counts as fixed.
-      });
+    void fixtureTypesDir;
+    untrack(() => {
+      if (shownFile) void loadFileCapabilities(shownFile);
+    });
   });
-
-  function isMoverType(type: string): boolean {
-    const ch = fileTypes[type]?.fixture_type?.channels ?? {};
-    return "pan" in ch && "tilt" in ch;
-  }
 
   let fileFixtures = $derived.by<Record<string, FixtureMetadata>>(() => {
     if (!fileView) return {};
@@ -373,7 +400,7 @@
           rotation: f.rotation ?? null,
           beam_angle: f.beam_angle ?? null,
           rig: null,
-          capabilities: isMoverType(f.fixture_type) ? ["pan_tilt"] : [],
+          capabilities: fileCapabilities[f.name ?? key] ?? [],
           cells: [],
         } satisfies FixtureMetadata,
       ]),

@@ -50,16 +50,13 @@
   // The import wizard has no tab of its own: it is part of Venues.
   let activeTab = $derived(route.sub === "import" ? "venues" : route.sub);
 
-  // The fixture type and venue directories are a profile setting, so the
-  // project-file pages read them from the profile the player is running.
+  // The profile the player is running, named on the overview. The pages
+  // name no directory: the server reads this host's, as the engine does
+  // (`Player::lighting_dirs`), rather than this page picking a profile.
   let running = $state<Awaited<ReturnType<typeof loadRunningLighting>>>(null);
   $effect(() => {
     loadRunningLighting().then((r) => (running = r));
   });
-  let ftDir = $derived<string>(
-    running?.lighting?.directories?.fixture_types ?? "",
-  );
-  let venueDir = $derived<string>(running?.lighting?.directories?.venues ?? "");
 </script>
 
 <div class="lighting page">
@@ -86,16 +83,12 @@
     <LightingOverview profileName={running?.profileName ?? null} />
   {:else if route.sub === "fixtures"}
     <FixtureTypesPanel
-      dir={ftDir}
-      venuesDir={venueDir}
       open={route.item}
       as={route.as}
       creating={route.creating}
     />
   {:else if route.sub === "venues"}
     <VenuesPanel
-      fixtureTypesDir={ftDir}
-      venuesDir={venueDir}
       selected={route.item}
       edit={route.edit}
       creating={route.creating}
@@ -104,8 +97,6 @@
     <div class="lighting__stage">
       <StageView
         editable
-        fixtureTypesDir={ftDir}
-        venuesDir={venueDir}
         fileVenue={route.item}
         view={route.view}
         previewMode={route.mode}
@@ -121,7 +112,7 @@
       profileName={running?.profileName ?? null}
     />
   {:else if route.sub === "import"}
-    <MvrImportWizard fixtureTypesDir={ftDir} venuesDir={venueDir} />
+    <MvrImportWizard />
   {/if}
 </div>
 

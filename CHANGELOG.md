@@ -370,6 +370,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The song list reads waveforms as their rows come into view**: it asked for every song's at
+  once, and on a cold cache each one decoded the song's audio on the player, which may be
+  playing. They load two at a time, and leaving the page drops what has not been read.
+
 - **The first save to a legacy `mtrack.yaml` moves it into the profile layout**: a config with
   top-level `audio`, `midi`, `track_mappings` and the rest and no `profiles:` had any save (a
   playlist switch, a track gain, an edit from the web UI, gRPC or MCP) add a `profiles:` block,
@@ -709,6 +713,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   did. See [gRPC](docs/src/interfaces/grpc.md).
 
 ### Fixed
+
+- **An edit made while a save is in flight is no longer marked saved**: the song config editor,
+  the playlist editor, the Config page's profiles, samples and metronome, and the Groups page took
+  what they held after the save answered as saved, so text typed or a song moved meanwhile was
+  never sent, and leaving the page asked nothing. Now what was sent is what is saved, and a later
+  edit stays, unsaved. A save of one section of the Config page also no longer reads the config
+  back over another section's unsaved edits.
+
+- **Leaving the Config page with only a metronome edit asks first**: the browser's leave prompt
+  had its own copy of what counts as unsaved, without the metronome.
+
+- **The dashboard is live again after Back**: a page restored from the browser's back/forward
+  cache kept its playback and stage streams closed while showing them connected. They now say
+  they are closed when the page is hidden, and open again when it is shown.
+
+- **A venue file shows its moving heads as movers**: the stage plot and 3D view of a venue that
+  is not running decided which fixtures move by a rule of their own (written `pan` and `tilt`
+  channels), so a GDTF moving head or a pan-only fixture drew as fixed, with fixed-fixture
+  controls. They now take what each fixture can do from the player. A newer read of the file
+  also always wins over an older one answering late.
+
+- **A profile's empty lighting directory means the default, for every host**: editing another
+  host's profile listed this host's venues for its current venue. The Lighting pages now leave
+  the directory to the player, which reads this host's as the engine does.
+
+- **A light show's time signature is held to the player's rule**: the tempo editor capped both
+  numbers at 32, though a show may have any numerator over a denominator up to 64, and wrote a
+  signature the parser refuses without a word. It now takes what the player takes, and says why
+  it refuses the rest.
 
 - **No save can take a lighting layer from a show that uses it**: a profile update refused one,
   but a DMX section update (gRPC `UpdateDmx`, MCP `update_dmx`), removing a profile, or deleting
