@@ -136,7 +136,6 @@ where
 
 /// MIDI beat clock survives being enabled, written, and reloaded.
 pub async fn midi_beat_clock_persists() -> CheckOutcome {
-    let _evidence: Vec<String> = Vec::new();
     crate::runner::require_area("midi-config")?;
     let caps = Capabilities::get();
     let Some(midi) = caps.midi_out.clone() else {

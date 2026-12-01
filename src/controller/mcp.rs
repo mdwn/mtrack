@@ -334,18 +334,32 @@ async fn require_bearer_token(
     Ok(next.run(req).await)
 }
 
-/// Constant-time byte-slice equality. Always inspects every byte of the
-/// shorter input regardless of mismatch so an attacker can't time-distinguish
-/// "wrong prefix" from "wrong suffix".
-fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
-    if a.len() != b.len() {
-        return false;
+/// Whether `provided` equals `expected`, in a time that depends on
+/// `expected`'s length alone: neither where the first difference is nor how
+/// long `provided` is shows in the timing.
+fn constant_time_eq(provided: &[u8], expected: &[u8]) -> bool {
+    let mut diff = provided.len() ^ expected.len();
+    for (i, y) in expected.iter().enumerate() {
+        let x = provided.get(i).copied().unwrap_or(0);
+        diff |= usize::from(x ^ y);
     }
-    let mut diff = 0u8;
-    for (x, y) in a.iter().zip(b.iter()) {
-        diff |= x ^ y;
+    std::hint::black_box(diff) == 0
+}
+
+#[cfg(test)]
+mod constant_time_eq_tests {
+    use super::constant_time_eq;
+
+    #[test]
+    fn equal_only_when_every_byte_and_the_length_match() {
+        assert!(constant_time_eq(b"token", b"token"));
+        assert!(constant_time_eq(b"", b""));
+        assert!(!constant_time_eq(b"tokex", b"token"));
+        assert!(!constant_time_eq(b"toke", b"token"));
+        assert!(!constant_time_eq(b"token\0", b"token"));
+        assert!(!constant_time_eq(b"", b"token"));
+        assert!(!constant_time_eq(b"token", b""));
     }
-    diff == 0
 }
 
 #[cfg(test)]

@@ -782,57 +782,24 @@ fn test_random_chase_pattern_visibility() {
     engine.start_effect(bed).unwrap();
     engine.start_effect(random_chase).unwrap();
 
-    // Update engine and check that we get DMX commands
-    let mut total_commands = 0;
-    let mut active_fixtures: std::collections::HashSet<usize> = std::collections::HashSet::new();
-
-    // Check over multiple time points to see if pattern is advancing
-    for _step in 0..20 {
+    // The fixtures lit, in the order each first lights: one at a time.
+    let mut first_lit: Vec<u16> = Vec::new();
+    for _ in 0..20 {
         let cmds = engine.update(Duration::from_millis(50), None).unwrap();
-        total_commands += cmds.len();
-
-        // Track which fixtures have non-zero values (active)
-        // For PixelBrick, red channel is at address, green at address+1, blue at address+2
-        for cmd in cmds {
-            if cmd.value > 0 {
-                // Find which fixture this command belongs to
-                for i in 1..=8 {
-                    let expected_address = (i - 1) * 4 + 1;
-                    // Check if this command is for any channel of this fixture
-                    if cmd.universe == 1
-                        && cmd.channel >= expected_address
-                        && cmd.channel < expected_address + 4
-                    {
-                        active_fixtures.insert(i as usize);
-                    }
-                }
-            }
+        // Brick n's red, green and blue are channels 4n-3 to 4n-1.
+        let lit: std::collections::BTreeSet<u16> = cmds
+            .iter()
+            .filter(|c| c.universe == 1 && c.value > 0)
+            .map(|c| (c.channel - 1) / 4 + 1)
+            .collect();
+        assert_eq!(lit.len(), 1, "one brick at a time: {lit:?}");
+        let brick = *lit.first().unwrap();
+        if !first_lit.contains(&brick) {
+            first_lit.push(brick);
         }
     }
-
-    // Verify that we got some commands
-    assert!(
-        total_commands > 0,
-        "Expected some DMX commands, got {}",
-        total_commands
-    );
-
-    // Verify that multiple fixtures were activated (pattern should advance)
-    assert!(
-        active_fixtures.len() > 1,
-        "Expected multiple fixtures to be active (pattern advancing), but only {} fixture(s) were active: {:?}",
-        active_fixtures.len(),
-        active_fixtures
-    );
-
-    // Verify that the pattern order is not sequential (should be random)
-    // The shuffle for 8 fixtures produces [6, 7, 0, 1, 2, 3, 4, 5]
-    // So we should see Brick7, Brick8, Brick1, etc. - not just Brick1, Brick2, etc.
-    let fixture_order: Vec<usize> = active_fixtures.iter().copied().collect();
-    let is_sequential = fixture_order.windows(2).all(|w| w[1] == w[0] + 1);
-    assert!(
-        !is_sequential || fixture_order.len() < 3,
-        "Pattern appears to be sequential (not random). Active fixtures: {:?}",
-        fixture_order
-    );
+    assert!(first_lit.len() >= 6, "the chase moved on: {first_lit:?}");
+    let mut sorted = first_lit.clone();
+    sorted.sort_unstable();
+    assert_ne!(first_lit, sorted, "a random chase is not in patch order");
 }

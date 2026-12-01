@@ -51,9 +51,11 @@ pub const LIFETIME: Duration = Duration::from_secs(10 * 60);
 /// How often the sweeper looks for what has expired.
 const SWEEP_EVERY: Duration = Duration::from_secs(30);
 
-/// The most a GDTF or MVR upload may declare: the archive layer refuses
-/// anything past 256 MiB, and the transport allowed a little over that.
-pub const ARCHIVE_MAX_SIZE: u64 = 272 * 1024 * 1024;
+/// The most a GDTF upload may declare: what the GDTF archive layer opens.
+pub const GDTF_MAX_SIZE: u64 = crate::lighting::gdtf::MAX_ARCHIVE_BYTES as u64;
+
+/// The most an MVR upload may declare: what the MVR archive layer opens.
+pub const MVR_MAX_SIZE: u64 = crate::lighting::mvr::MAX_ARCHIVE_BYTES as u64;
 
 /// What an upload is for. The id is good for this alone.
 #[derive(Clone, Debug, PartialEq, Eq)]

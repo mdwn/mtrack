@@ -592,7 +592,7 @@ show "test" {
     }
 
     #[test]
-    fn resolve_effect_groups_with_system() {
+    fn a_group_the_lighting_system_does_not_know_resolves_to_no_fixtures() {
         let tmp_dir = tempfile::tempdir().unwrap();
         let engine = test_engine(
             Some(&crate::config::Lighting::new(None, None, None)),
@@ -612,7 +612,12 @@ show "test" {
             None,
         );
 
-        let _resolved = engine.resolve_effect_groups(effect);
+        assert!(
+            engine
+                .resolve_effect_groups(effect)
+                .target_fixtures
+                .is_empty()
+        );
     }
 
     #[test]

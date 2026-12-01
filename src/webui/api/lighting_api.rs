@@ -757,16 +757,8 @@ pub(crate) fn validate_lighting_name_to_write(
     if SafePath::validate_name_to_write(name, exists).is_err() {
         return Err(lighting_writes::Answer::bad("Invalid name"));
     }
-    if RESERVED_NAMES.contains(&name) {
-        return Err(lighting_writes::Answer::bad(format!(
-            "`{name}` is reserved: it is the name of an API route, so a file called that could not be addressed"
-        )));
-    }
     Ok(())
 }
-
-/// Names refused for a lighting file.
-const RESERVED_NAMES: &[&str] = &["lock", "validate", "activate"];
 
 /// Every fixture type of the directory `dir` (else this host's), its files
 /// that did not read, and, for a GDTF type, what its archive says and the
@@ -2734,11 +2726,10 @@ mod test {
     }
 
     #[test]
-    fn validate_lighting_name_rejects_route_segments() {
-        for name in ["lock", "validate", "activate"] {
-            assert!(validate_lighting_name(name).is_err(), "{name}");
+    fn any_plain_name_is_a_lighting_name() {
+        for name in ["lock", "validate", "activate", "locker"] {
+            assert!(validate_lighting_name(name).is_ok(), "{name}");
         }
-        assert!(validate_lighting_name("locker").is_ok());
     }
 
     #[test]

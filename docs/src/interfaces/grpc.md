@@ -163,7 +163,7 @@ call it to announce the upload and to use it (see [Files](#files)).
 | `BrowseDirectory` | Lists a folder of the project (`path`, relative to the folder holding `mtrack.yaml`; empty for the folder itself), directories first, then files by name, hidden ones left out. `NOT_FOUND` for a path that is not a folder within the project, symlinks that leave it included. Open while locked. |
 | `CreateSongInDirectory` | Makes a song of a project folder: scans it for audio, MIDI and lighting files, splits stereo and multichannel files into a track per channel, writes the `song.yaml` and reloads the songs. `name` is optional (the folder's, past the names taken). `ALREADY_EXISTS` when the folder has a config or `name` is another song's (with `x-taken-name-bin`); `INVALID_ARGUMENT` for a path that is not a folder; `NOT_FOUND` for one outside the project. Refused while locked. |
 | `BulkImportSongs` | Makes a song of each song folder below a project folder that has no config, and reloads the songs once. Folders with a config are `skipped`; a folder that fails is in `failed`, not an error. Errors as `CreateSongInDirectory`. Refused while locked. |
-| `BeginUpload` | Announces a file about to be sent to the web server: its `purpose` (`TRACK` of a `song`, `SAMPLE`, `GDTF_IMPORT`, `MVR_INSPECT` or `MVR_IMPORT`), its `file_name` and its `size` in bytes (required). Answers an `upload_id` (128 random bits, hex) and the `path` to `PUT` the bytes to, `/uploads/<upload_id>`. The name is checked here by the rules the claiming call holds it to, which checks it again: a track's by a song's file name rules, a sample's by the sample rules, a GDTF's or an MVR's reduced to its final component (an MVR's must end in `.mvr`). A GDTF or an MVR may declare at most 272 MiB; a track or a sample has no cap beyond its declared size. `INVALID_ARGUMENT` for a purpose, name, song or size that is not valid; `RESOURCE_EXHAUSTED` when 32 uploads and staged downloads are pending. Every purpose but `MVR_INSPECT` (a pure read) is refused while locked, with the lock's `FAILED_PRECONDITION`. |
+| `BeginUpload` | Announces a file about to be sent to the web server: its `purpose` (`TRACK` of a `song`, `SAMPLE`, `GDTF_IMPORT`, `MVR_INSPECT` or `MVR_IMPORT`), its `file_name` and its `size` in bytes (required). Answers an `upload_id` (128 random bits, hex) and the `path` to `PUT` the bytes to, `/uploads/<upload_id>`. The name is checked here by the rules the claiming call holds it to, which checks it again: a track's by a song's file name rules, a sample's by the sample rules, a GDTF's or an MVR's reduced to its final component (an MVR's must end in `.mvr`). A GDTF may declare at most 256 MiB and an MVR 512 MiB, what the importers open; a track or a sample has no cap beyond its declared size. `INVALID_ARGUMENT` for a purpose, name, song or size that is not valid; `RESOURCE_EXHAUSTED` when 32 uploads and staged downloads are pending. Every purpose but `MVR_INSPECT` (a pure read) is refused while locked, with the lock's `FAILED_PRECONDITION`. |
 | `AddTrackFiles` | Adds the uploaded files (`upload_ids`, begun as `TRACK` of this `song`) to a song, which is made, with its config, when it is new, then reloads the songs. A file of that name already in the song is replaced (`replaced`). Answers the name the song has (a new one's is not the one asked for when that is taken) and each file. An id that is not known or has expired is `NOT_FOUND`; one for another purpose or song, not sent whole, or not as long as announced is `FAILED_PRECONDITION`; a name or file type that is not valid is `INVALID_ARGUMENT`. Each upload is spent whatever the outcome. Refused while locked. |
 | `AddSampleFile` | Stores the uploaded file (`SAMPLE`) in the project's `samples/` directory, made if need be, and answers the `path` a sample definition names it by (`samples/<file>`). Errors as `AddTrackFiles`. Refused while locked. |
 | `GetBluetooth` | The Bluetooth controller as it is now, as a `BluetoothStatus`: `configured` (the running config has a `ble` controller), `running` (it is up), `error` (why it is not running, or what the adapter refused when listing phones), the `pairing` window (`open`, `seconds_left`, rounded up, 0 when closed) and the paired `devices` (`address`, `name` when the phone gave one, `connected`). A device the owner trusts in BlueZ (a BLE MIDI pedal, say) is not listed. Open while locked. |
@@ -207,8 +207,8 @@ are still the web API's.
 The fixture type calls take a name and, optionally, the directories to work in: `dir` is the fixture
 types directory and `venues_dir` the venues directory (where a GDTF type's users are found, and a
 rename's venue lines), both project-relative, defaulting to this host's profile (a config that does
-not load is `INTERNAL`). A name is a plain file name (`INVALID_ARGUMENT` for one with a path in it, `..`
-or a reserved name such as `lock`); a directory that leaves the project by `..`, an absolute path or
+not load is `INTERNAL`). A name is a plain file name (`INVALID_ARGUMENT` for one with a path in it or
+`..`); a directory that leaves the project by `..`, an absolute path or
 a link is `INVALID_ARGUMENT` or `PERMISSION_DENIED`, and a save never makes a directory beneath such
 a link.
 
@@ -225,8 +225,7 @@ a link.
 The venue calls take a name and, optionally, the directories to work in, with the same meaning and
 the same checks as the fixture type calls: `dir` (the venues directory; `venues_dir` on the calls
 that also act on another directory) and `fixture_types_dir` are project-relative and default to this
-host's profile. A name is a plain file name (the words `lock`, `validate` and `activate` are kept
-for the web API's own routes and are refused as names), and a directory that leaves the project is
+host's profile. A name is a plain file name, and a directory that leaves the project is
 refused as above.
 
 | RPC | Description |

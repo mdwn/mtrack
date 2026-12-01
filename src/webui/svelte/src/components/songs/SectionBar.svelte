@@ -13,6 +13,7 @@
      *
      * -->
 <script lang="ts">
+  import { measureStride } from "../../lib/measureStride";
   import type { Section } from "../../gen/rules/mtrack_rules";
   import { t } from "svelte-i18n";
   import { SECTION_COLORS, sectionColor } from "../../lib/sectionColors";
@@ -21,7 +22,6 @@
     sections: Section[];
     pixelsPerMs: number;
     scrollLeft: number;
-    viewportWidth: number;
     /** Beat grid measure start times in ms (0-indexed) */
     measureTimesMs: number[];
     /** Time (ms) of a measure/beat position, for beat-precise boundaries. */
@@ -42,8 +42,6 @@
     sections,
     pixelsPerMs,
     scrollLeft,
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- kept for API consistency
-    viewportWidth,
     measureTimesMs,
     beatToMs,
     snapBoundary,
@@ -65,21 +63,8 @@
     return 0;
   }
 
-  // Snap stride: matches the label stride in SectionRuler so snap targets
-  // correspond to visible measure labels. Zoom in for finer control.
-  const MIN_LABEL_GAP = 32;
-  let snapStride = $derived.by(() => {
-    if (measureTimesMs.length < 2) return 1;
-    const avgGapMs =
-      (measureTimesMs[measureTimesMs.length - 1] - measureTimesMs[0]) /
-      (measureTimesMs.length - 1);
-    const avgGapPx = avgGapMs * pixelsPerMs;
-    let s = 1;
-    while (avgGapPx * s < MIN_LABEL_GAP) {
-      s *= 2;
-    }
-    return s;
-  });
+  // Edges snap to labeled measures; zoom in for finer control.
+  let snapStride = $derived(measureStride(measureTimesMs, pixelsPerMs));
 
   // Find nearest measure (1-indexed) at the current snap stride.
   function snapToMeasure(ms: number): number {

@@ -1141,17 +1141,12 @@ mod test {
             let mut detectors: Vec<Option<TriggerDetector>> =
                 vec![Some(make_detector(44100)), None];
 
-            // Feed enough loud samples to get through scan phase.
-            // With scan_time_ms=0, a single above-threshold sample should trigger.
+            // With no scan time, one sample over the threshold fires.
             let frame = [0.9f32, 0.0];
             let fired = process_frame(&frame, &mut detectors, &Events::new(tx.clone()), None);
 
-            // The detector fires on the transition from scanning→lockout.
-            // With scan_time_ms=0 and retrigger_time_ms=0, one sample should do it.
-            if fired != 0 {
-                assert_eq!(fired, 1); // channel 0
-                assert!(rx.try_recv().is_ok());
-            }
+            assert_eq!(fired, 1, "channel 0 fired, channel 1 has no detector");
+            assert!(rx.try_recv().is_ok());
         }
 
         #[test]

@@ -13,6 +13,7 @@
      *
      * -->
 <script lang="ts">
+  import { measureStride } from "../../lib/measureStride";
   interface Props {
     name: string;
     peaks: number[];
@@ -63,17 +64,7 @@
 
     // Draw measure grid lines with density-based thinning.
     if (measureTimesMs.length > 1) {
-      const avgGapMs =
-        (measureTimesMs[measureTimesMs.length - 1] - measureTimesMs[0]) /
-        (measureTimesMs.length - 1);
-      const avgGapPx = avgGapMs * pixelsPerMs;
-
-      // Same stride logic as SectionRuler so lines stay aligned with labels.
-      const MIN_LABEL_GAP = 32;
-      let stride = 1;
-      while (avgGapPx * stride < MIN_LABEL_GAP) {
-        stride *= 2;
-      }
+      const stride = measureStride(measureTimesMs, pixelsPerMs);
 
       ctx.lineWidth = 1;
 

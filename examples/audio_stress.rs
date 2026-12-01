@@ -187,7 +187,8 @@ impl<S: Subscriber + for<'a> LookupSpan<'a>> Layer<S> for MetricsCollector {
 // Sine wave generation
 // ---------------------------------------------------------------------------
 
-/// Generates a 1-second stereo sine wave buffer at the given frequency.
+/// A second of a sine wave at `frequency`, the same in each of `channels`
+/// interleaved channels.
 fn generate_sine_buffer(frequency: f32, sample_rate: u32, channels: u16) -> Arc<Vec<f32>> {
     let num_frames = sample_rate as usize;
     let mut samples = Vec::with_capacity(num_frames * channels as usize);

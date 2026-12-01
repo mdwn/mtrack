@@ -28,6 +28,33 @@
 import type { Vec3 } from "../../gen/rules/mtrack_rules";
 import type { BeamLook } from "./rig";
 
+/** The plot's stage, fixture outlines, labels and focus points in the dark
+ *  or light theme. The stage stays darker than the light page so colored fixture
+ *  glows still stand out against it. */
+export function stageChrome(dark: boolean): {
+  stageFill: string;
+  stageStroke: string;
+  fixtureStroke: string;
+  labelFill: string;
+  focusFill: string;
+} {
+  return dark
+    ? {
+        stageFill: "#1a1a1a",
+        stageStroke: "#3a3a3e",
+        fixtureStroke: "#555",
+        labelFill: "#888",
+        focusFill: "#d9a441",
+      }
+    : {
+        stageFill: "#efeeee", // gray-100
+        stageStroke: "#c9c7c8", // gray-300
+        fixtureStroke: "#9a9a9a", // gray-400
+        labelFill: "#4a4849", // gray-600
+        focusFill: "#b8801f",
+      };
+}
+
 export interface Pt {
   x: number;
   y: number;

@@ -1173,19 +1173,22 @@ metronome: {}
     }
 
     #[tokio::test]
-    async fn playback_poller_skips_no_subscribers() {
+    async fn the_playback_poller_outlives_a_time_with_no_subscribers() {
         let player = test_player(&["Song A"]);
-        let (tx, _) = broadcast::channel::<wire::SocketMessage>(16);
+        let (tx, rx) = broadcast::channel::<wire::SocketMessage>(16);
+        drop(rx);
+        let handle = tokio::spawn(playback_poller(player, tx.clone()));
 
-        // Drop the only receiver — poller should not panic
-        let handle = tokio::spawn(playback_poller(player, tx));
+        // Several ticks with nobody to send to.
+        tokio::time::sleep(Duration::from_millis(600)).await;
+        assert!(!handle.is_finished());
 
-        // Let it tick a few times with no subscribers
-        tokio::time::sleep(Duration::from_millis(500)).await;
-
-        // Now subscribe and verify it sends when we have a subscriber
-        // (can't easily test from here since tx was moved, but at least
-        // we verified it doesn't panic)
+        let mut rx = tx.subscribe();
+        let message = tokio::time::timeout(Duration::from_secs(5), rx.recv())
+            .await
+            .expect("a subscriber is sent the playback")
+            .unwrap();
+        assert!(matches!(message, wire::SocketMessage::Playback(_)));
         handle.abort();
     }
 
@@ -1304,24 +1307,6 @@ metronome: {}
         assert!(result.is_ok(), "prewarmer should complete within timeout");
         // Should have attempted to cache Song A (even if peaks are empty)
         assert!(cache.lock().contains_key("Song A"));
-    }
-
-    #[tokio::test]
-    async fn playback_poller_no_subscribers_does_not_panic() {
-        let player = test_player(&["Song A"]);
-        let (tx, _rx) = broadcast::channel::<wire::SocketMessage>(16);
-
-        // Drop the receiver immediately so receiver_count() == 0
-        drop(_rx);
-
-        let handle = tokio::spawn(playback_poller(player, tx));
-
-        // Let it tick several times with zero subscribers
-        tokio::time::sleep(Duration::from_millis(600)).await;
-
-        // It should still be running without panicking
-        assert!(!handle.is_finished());
-        handle.abort();
     }
 
     #[tokio::test]

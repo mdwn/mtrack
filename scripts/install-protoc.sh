@@ -23,23 +23,23 @@
 # deprecated node20 runtime.
 #
 # Usage:
-#   scripts/install-protoc.sh [version]
+#   scripts/install-protoc.sh
 #
-# The version may also come from $PROTOC_VERSION; the argument wins. Installs
-# under $PROTOC_PREFIX, default /usr/local.
+# Installs protoc 29.6 under $PROTOC_PREFIX, default /usr/local.
 
 set -euo pipefail
 
-# Pinned rather than floating, so the protoc that compiles a release is known
-# rather than whichever 29.x was newest that day.
-PROTOC_VERSION="${1:-${PROTOC_VERSION:-29.6}}"
+if [ "$#" -gt 0 ]; then
+    echo "install-protoc: takes no arguments; it installs the pinned 29.6" >&2
+    exit 2
+fi
+
+# Pinned, with its digests below: a new version means new digests.
+PROTOC_VERSION="29.6"
 PROTOC_PREFIX="${PROTOC_PREFIX:-/usr/local}"
 
-# The release assets do not name architectures the way uname does: aarch64 is
-# published as "aarch_64".
-#
-# The release assets' SHA-256 digests for 29.6. A new version means new
-# digests here, and this fails until they are added.
+# The release assets' SHA-256 digests for $PROTOC_VERSION. The assets do not
+# name architectures the way uname does: aarch64 is published as "aarch_64".
 case "$(uname -s)-$(uname -m)" in
     Linux-x86_64)
         asset_platform="linux-x86_64"
@@ -58,11 +58,6 @@ case "$(uname -s)-$(uname -m)" in
         exit 1
         ;;
 esac
-
-if [ "$PROTOC_VERSION" != "29.6" ]; then
-    echo "install-protoc: no pinned digest for ${PROTOC_VERSION}; add it to this script" >&2
-    exit 1
-fi
 
 asset="protoc-${PROTOC_VERSION}-${asset_platform}.zip"
 url="https://github.com/protocolbuffers/protobuf/releases/download/v${PROTOC_VERSION}/${asset}"

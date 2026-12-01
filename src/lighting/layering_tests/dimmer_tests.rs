@@ -661,13 +661,20 @@ fn test_static_with_dimmer_parameter() {
 
     engine.start_effect(static_effect).unwrap();
 
-    let commands = engine.update(Duration::from_secs(0), None).unwrap();
-    println!("Static effect with dimmer parameter:");
-    for cmd in commands {
-        println!("  Channel {}: {}", cmd.channel, cmd.value);
-    }
+    // A fixture with no dimmer channel carries its level on its colour.
+    let rgb = |commands: &[DmxCommand]| -> Vec<u8> {
+        (1..=3)
+            .map(|ch| {
+                commands
+                    .iter()
+                    .find(|c| c.channel == ch)
+                    .map_or(0, |c| c.value)
+            })
+            .collect()
+    };
+    let commands = engine.update(Duration::ZERO, None).unwrap();
+    assert_eq!(rgb(commands), vec![0, 0, 255]);
 
-    // Now add a dimmer effect with multiply blend mode
     let dimmer_effect = create_effect_with_layering(
         "dimmer_multiply".to_string(),
         EffectType::Dimmer {
@@ -683,25 +690,9 @@ fn test_static_with_dimmer_parameter() {
 
     engine.start_effect(dimmer_effect).unwrap();
 
-    // Check what happens with the dimmer effect
-    let commands = engine.update(Duration::from_secs(500), None).unwrap(); // 50% through dimmer
-    println!("\nWith dimmer effect (50% through):");
-    for cmd in commands {
-        println!("  Channel {}: {}", cmd.channel, cmd.value);
-    }
-
-    // The issue: static effect sets dimmer channel to 1.0, but dimmer effect only affects RGB channels
-    // So the dimmer channel stays at 1.0 while RGB channels get dimmed
-    let red_cmd = commands.iter().find(|cmd| cmd.channel == 1);
-    let green_cmd = commands.iter().find(|cmd| cmd.channel == 2);
-    let blue_cmd = commands.iter().find(|cmd| cmd.channel == 3);
-
-    if let (Some(red), Some(green), Some(blue)) = (red_cmd, green_cmd, blue_cmd) {
-        println!("\nAnalysis:");
-        println!("  Red: {} (should be 0)", red.value);
-        println!("  Green: {} (should be 0)", green.value);
-        println!("  Blue: {} (should be dimmed)", blue.value);
-    }
+    // Halfway through 1.0 to 0.5: 0.75 of full blue.
+    let commands = engine.update(Duration::from_millis(500), None).unwrap();
+    assert_eq!(rgb(commands), vec![0, 0, 191]);
 }
 #[test]
 fn test_dimmer_replace_vs_multiply() {

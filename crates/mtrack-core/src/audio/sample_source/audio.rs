@@ -35,6 +35,23 @@ use super::traits::SampleSource;
 #[cfg(test)]
 use super::traits::SampleSourceTestExt;
 
+#[cfg(test)]
+thread_local! {
+    /// Whether this thread's sources detect their channel count from the
+    /// decoded audio even where the container states it.
+    static FORCE_DETECT_CHANNELS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Runs `f` with this thread's sources detecting their channel count from
+/// the decoded audio, as for a container that does not state it.
+#[cfg(test)]
+pub(crate) fn with_channels_detected<T>(f: impl FnOnce() -> T) -> T {
+    FORCE_DETECT_CHANNELS.set(true);
+    let result = f();
+    FORCE_DETECT_CHANNELS.set(false);
+    result
+}
+
 /// A sample source that reads audio files (WAV, MP3, FLAC, etc.) and provides scaled samples
 /// This uses symphonia to decode various audio formats - no transcoding logic
 pub struct AudioSampleSource {
@@ -223,11 +240,10 @@ impl AudioSampleSource {
         // never construct an AudioSampleSource with channel_count == 0.
         let channels = channels_meta;
 
-        // In tests we sometimes want to exercise the channel‑detection path
-        // even for formats where the container/codec already reports the
-        // channel count. This is controlled by an env var so production
-        // behaviour is unaffected.
-        let force_detect = cfg!(test) && std::env::var("MTRACK_FORCE_DETECT_CHANNELS").is_ok();
+        #[cfg(test)]
+        let force_detect = FORCE_DETECT_CHANNELS.get();
+        #[cfg(not(test))]
+        let force_detect = false;
 
         let (channels, initial_leftover) = if channels > 0 && !force_detect {
             (channels, Vec::new())
@@ -930,17 +946,13 @@ mod tests {
     }
 
     #[test]
-    fn detect_channels_via_env_var() {
+    fn a_source_can_detect_its_channel_count_from_the_audio() {
         let dir = tempfile::tempdir().unwrap();
         let wav_path = dir.path().join("detect.wav");
         write_wav(wav_path.clone(), vec![vec![0.5f32; 200]], 44100).unwrap();
 
-        // Set the env var to force channel detection path
-        // FIXME: Audit that the environment access only happens in single-threaded code.
-        unsafe { std::env::set_var("MTRACK_FORCE_DETECT_CHANNELS", "1") };
-        let source = AudioSampleSource::from_file(&wav_path, None, 1024).unwrap();
-        // FIXME: Audit that the environment access only happens in single-threaded code.
-        unsafe { std::env::remove_var("MTRACK_FORCE_DETECT_CHANNELS") };
+        let source =
+            with_channels_detected(|| AudioSampleSource::from_file(&wav_path, None, 1024).unwrap());
 
         assert_eq!(source.channel_count(), 1);
         // Should still be able to read samples

@@ -27,7 +27,7 @@ use crate::lighting::gdtf;
 
 /// The largest whole archive accepted. Real venue files run tens to a few
 /// hundred MB depending on embedded models.
-const MAX_ARCHIVE_BYTES: usize = 512 * 1024 * 1024;
+pub const MAX_ARCHIVE_BYTES: usize = 512 * 1024 * 1024;
 
 /// The most entries a plausible MVR holds.
 const MAX_ARCHIVE_ENTRIES: usize = 8192;

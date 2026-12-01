@@ -125,37 +125,6 @@ fn test_dsl_blend_mode_parsing() {
     );
 }
 #[test]
-fn test_dsl_parsing_debug() {
-    use super::super::parser::parse_light_shows;
-
-    let dsl = r#"show "Test" {
-    @00:00.000
-    front_wash: static color: "blue", duration: 5s, dimmer: 100%, layer: background, blend_mode: replace
-
-    @00:02.000
-    front_wash: dimmer start_level: 1.0, end_level: 0.5, duration: 5s, layer: midground, blend_mode: multiply
-}"#;
-
-    match parse_light_shows(dsl) {
-        Ok(shows) => {
-            for (show_name, show) in shows {
-                println!("Show: {}", show_name);
-                for cue in &show.cues {
-                    println!("  Cue at {:?}: {:?}", cue.time, cue.time);
-                    for effect in &cue.effects {
-                        println!("    Effect: {:?}", effect.effect_type);
-                        println!("    Layer: {:?}", effect.layer);
-                        println!("    Blend Mode: {:?}", effect.blend_mode);
-                    }
-                }
-            }
-        }
-        Err(e) => {
-            println!("Error parsing DSL: {}", e);
-        }
-    }
-}
-#[test]
 fn test_dsl_layering_parsing() {
     use super::super::parser::parse_light_shows;
 

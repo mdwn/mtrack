@@ -281,14 +281,14 @@ async fn a_song_is_for_a_track_and_a_track_needs_one() {
 }
 
 #[tokio::test]
-async fn a_gdtf_or_mvr_may_declare_the_most_the_transport_allowed_and_no_more() {
+async fn a_gdtf_or_mvr_may_declare_the_most_its_archive_opens_and_no_more() {
     let p = project();
-    let cap = 272 * 1024 * 1024;
-    for (purpose, file) in [
-        (UploadPurpose::GdtfImport, "a.gdtf"),
-        (UploadPurpose::MvrInspect, "a.mvr"),
-        (UploadPurpose::MvrImport, "a.mvr"),
+    for (purpose, file, mib) in [
+        (UploadPurpose::GdtfImport, "a.gdtf", 256),
+        (UploadPurpose::MvrInspect, "a.mvr", 512),
+        (UploadPurpose::MvrImport, "a.mvr", 512),
     ] {
+        let cap = mib * 1024 * 1024;
         p.begin(purpose, file, Some(cap), None).await.unwrap();
         let refused = p
             .begin(purpose, file, Some(cap + 1), None)
@@ -296,7 +296,7 @@ async fn a_gdtf_or_mvr_may_declare_the_most_the_transport_allowed_and_no_more() 
             .unwrap_err();
         assert_eq!(refused.code(), Code::InvalidArgument, "{purpose:?}");
         assert!(
-            refused.message().contains("272 MiB"),
+            refused.message().contains(&format!("{mib} MiB")),
             "{}",
             refused.message()
         );

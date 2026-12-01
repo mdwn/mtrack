@@ -159,7 +159,7 @@
     border-bottom: 1px solid var(--card-border);
   }
   .group-label {
-    width: 100px;
+    width: var(--lane-label-width);
     flex-shrink: 0;
     display: flex;
     flex-direction: column;

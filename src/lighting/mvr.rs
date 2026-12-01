@@ -40,7 +40,9 @@ mod scene;
 #[cfg(test)]
 pub(crate) use scene::tests::SYNTHETIC_SCENE;
 
-pub use archive::{MvrArchive, list_entries, list_gdtf_entries, read_gdtf_entry, read_scene_xml};
+pub use archive::{
+    MAX_ARCHIVE_BYTES, MvrArchive, list_entries, list_gdtf_entries, read_gdtf_entry, read_scene_xml,
+};
 pub use scene::{
     IDENTITY, Matrix, MvrFixture, MvrFocusPoint, MvrMesh, MvrSceneObject, Scene, parse_scene,
 };

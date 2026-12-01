@@ -2026,10 +2026,10 @@ service ConfigService {
     // purpose (AddTrackFiles, AddSampleFile, ImportGdtf, InspectMvr,
     // ImportMvr). The name is checked here by the same rules the claiming
     // call holds it to (and the claim checks it again), and `size` is
-    // required. A TRACK names its `song`. A GDTF or an MVR may declare at
-    // most 272 MiB, and an MVR's name must end in `.mvr`; for them the name
-    // is the final component of what is sent. INVALID_ARGUMENT for a purpose,
-    // name, song or size that is not valid; RESOURCE_EXHAUSTED when 32
+    // required. A TRACK names its `song`. A GDTF may declare at most 256 MiB
+    // and an MVR 512 MiB, and an MVR's name must end in `.mvr`; for them the
+    // name is the final component of what is sent. INVALID_ARGUMENT for a
+    // purpose, name, song or size that is not valid; RESOURCE_EXHAUSTED when 32
     // uploads and staged downloads are pending. An upload not yet sent is
     // dropped 10 minutes after this call, a received one nobody claimed 10
     // minutes after its last byte. Refused while locked for every purpose

@@ -404,20 +404,6 @@ export const COMMON_BIT_DEPTHS = [16, 24, 32];
 
 // Lighting fixture type & venue API
 
-/** `?dir=…&venues_dir=…`, each only when given, then `more`. */
-export function dirParams(
-  dir?: string,
-  venuesDir?: string,
-  more: Record<string, string> = {},
-): string {
-  const params = new URLSearchParams();
-  if (dir) params.set("dir", dir);
-  if (venuesDir) params.set("venues_dir", venuesDir);
-  for (const [key, value] of Object.entries(more)) params.set(key, value);
-  const query = params.toString();
-  return query ? `?${query}` : "";
-}
-
 export async function fetchFixtureTypes(
   dir?: string,
   venuesDir?: string,

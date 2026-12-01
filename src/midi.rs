@@ -229,11 +229,14 @@ mod test {
         let received = rx.recv().await.unwrap();
         assert_eq!(received, vec![0x90, 60, 100]);
 
-        // Stop watching
+        // A stopped watch hears no more, and the device can be watched afresh.
         midi_device.stop_watch_events();
-
-        // Second watch_events should fail since the closed flag is set
-        // (the old connection's thread exited)
+        assert_eq!(rx.recv().await, None);
+        let (tx, mut rx) = tokio::sync::mpsc::channel(10);
+        midi_device.watch_events(tx).unwrap();
+        device.mock_event(&[0x80, 60, 0]);
+        assert_eq!(rx.recv().await.unwrap(), vec![0x80, 60, 0]);
+        midi_device.stop_watch_events();
     }
 
     #[tokio::test]
