@@ -162,11 +162,12 @@ fn literals(code: &str) -> Vec<&str> {
             b'/' if bytes.get(i + 1) == Some(&b'/') => {
                 i = code[i..].find('\n').map_or(bytes.len(), |n| i + n);
             }
-            // A char literal: '"' must not open a string.
-            b'\'' if bytes.get(i + 2) == Some(&b'\'') => i += 3,
+            // A char literal: '"' must not open a string. An escaped one
+            // ('\'', '\n') first, as its third byte may be a quote.
             b'\'' if bytes.get(i + 1) == Some(&b'\\') => {
-                i = code[i + 2..].find('\'').map_or(bytes.len(), |n| i + 3 + n);
+                i = code[i + 3..].find('\'').map_or(bytes.len(), |n| i + 4 + n);
             }
+            b'\'' if bytes.get(i + 2) == Some(&b'\'') => i += 3,
             b'r' if matches!(bytes.get(i + 1), Some(b'#') | Some(b'"'))
                 && (i == 0 || !bytes[i - 1].is_ascii_alphanumeric() && bytes[i - 1] != b'_') =>
             {
@@ -201,6 +202,10 @@ fn literals(code: &str) -> Vec<&str> {
 fn literals_are_read_as_rust_writes_them() {
     let code = "let a = \"venue \\\"x\\\" {{\"; // \"fixture \\\"no\"\nlet b = '\"'; let c = r#\"from gdtf(\"x\")\"#;";
     assert_eq!(literals(code), ["venue \\\"x\\\" {{", "from gdtf(\"x\")"]);
+    // An escaped char literal, then one holding a quote: neither opens a
+    // string.
+    let code = "let d = ['\\'','\"']; let e = \"from gdtf(\";";
+    assert_eq!(literals(code), ["from gdtf("]);
 }
 
 #[test]
