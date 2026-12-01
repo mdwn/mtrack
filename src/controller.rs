@@ -1072,11 +1072,10 @@ mod test {
         Ok(player)
     }
 
-    /// Two MIDI controllers on the one MIDI device: the second's watch
-    /// failed, so it read as an error, every later update retried it, and
-    /// as MIDI controllers restart together, the working first one was torn
-    /// down with it each time. The second is refused, says why, and is left
-    /// refused.
+    /// Two MIDI controllers on the one MIDI device: the second is refused,
+    /// says why, and is left refused. Retried as an error by every later
+    /// update, it would tear down the working first one each time, as MIDI
+    /// controllers restart together.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_second_midi_controller_is_refused_and_left_alone() -> Result<(), Box<dyn Error>> {
         let player = make_midi_player(vec![], "mock-second-midi-controller").await?;
@@ -1149,11 +1148,11 @@ mod test {
         Ok(())
     }
 
-    /// Two saves in quick succession, both of the same MIDI config. The
-    /// first round took the device and was cancelled before it reached
-    /// MIDI, and the second, finding none to keep, opened one anew and
-    /// restarted the MIDI controllers. The device waits for a round that
-    /// gets that far.
+    /// Two saves in quick succession, both of the same MIDI config, the
+    /// first round cancelled after taking the device and before it reaches
+    /// MIDI. The device waits for a round that gets that far, so the second
+    /// keeps it rather than opening one anew and restarting the MIDI
+    /// controllers.
     #[tokio::test(flavor = "multi_thread")]
     async fn two_quick_reloads_of_the_same_midi_config_keep_the_midi_device()
     -> Result<(), Box<dyn Error>> {
@@ -1199,8 +1198,7 @@ mod test {
     }
 
     /// A device that cannot be opened afresh, unplugged say, is not kept:
-    /// a new one is opened, and the MIDI controllers restart on it, as a
-    /// reload did before it kept the device.
+    /// a new one is opened, and the MIDI controllers restart on it.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_reload_opens_a_midi_device_gone_anew() -> Result<(), Box<dyn Error>> {
         let midi = "mock-reload-gone-midi";
@@ -1221,10 +1219,10 @@ mod test {
         Ok(())
     }
 
-    /// A changed controller was stopped before its replacement started, but
-    /// a stop is an abort, which drops the old listener later, on its
-    /// worker: the replacement bound the same port at once, and lost the
-    /// race for it. It now starts once the old one is gone.
+    /// A changed controller's replacement starts once the old one is gone: a
+    /// stop is an abort, which drops the old listener later, on its worker,
+    /// and a replacement binding the same port at once would lose the race
+    /// for it.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_changed_controller_binds_the_port_it_had() -> Result<(), Box<dyn Error>> {
         let player = make_controllerless_player().await?;
@@ -1296,8 +1294,8 @@ mod test {
     }
 
     /// Three updates: A is stuck, B gives up waiting on it and ends, and C
-    /// waits on B. C took B's end for A's and started while A still held
-    /// the port. It waits on A too, and gives up in turn.
+    /// waits on B. C does not take B's end for A's and start while A still
+    /// holds the port: it waits on A too, and gives up in turn.
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
     async fn a_wait_past_a_timed_out_one_waits_for_the_stuck_controller() {
         use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -1544,8 +1542,8 @@ mod test {
     }
 
     /// A controller whose listener could not bind its port, which happens on
-    /// its task after it has started, read as running, and so was never
-    /// retried. It reads as the error, and the next update starts it again.
+    /// its task after it has started, reads as the error, not as running, and
+    /// the next update starts it again.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_controller_that_cannot_bind_its_port_is_retried() -> Result<(), Box<dyn Error>> {
         let player = make_controllerless_player().await?;

@@ -2154,10 +2154,9 @@ mod test {
         Ok(())
     }
 
-    /// What the web UI's playlist activation did, now that it is this call:
-    /// an unknown playlist is not found, a song playing refuses the switch
-    /// (told apart from not found by its code, as the web UI's was by its
-    /// status), and the lock does not stand in its way.
+    /// An unknown playlist is not found, a song playing refuses the switch
+    /// (told apart from not found by its code), and the lock does not stand
+    /// in its way.
     #[tokio::test(flavor = "multi_thread")]
     async fn switching_playlists_answers_as_the_web_ui_did() -> Result<(), Box<dyn Error>> {
         let (player, mut client, device) = setup_grpc().await?;
@@ -2533,8 +2532,8 @@ mod test {
         assert!(migrated.contains("mtrack.yaml.bak"), "{migrated}");
     }
 
-    /// A config change deferred under a song answered as one applied: the
-    /// reply says whether the hardware reload ran, and why not when not.
+    /// A config change deferred under a song does not answer as one applied:
+    /// the reply says whether the hardware reload ran, and why not when not.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_config_update_says_whether_it_was_applied() -> Result<(), Box<dyn Error>> {
         use crate::proto::player::v1::{UpdateAudioRequest, player_service_server::PlayerService};
@@ -2621,8 +2620,8 @@ mod test {
     }
 
     /// A config change the next start would refuse, a second MIDI
-    /// controller, was saved and applied, and mtrack then failed to start.
-    /// It is refused as an invalid argument, and the file is left as it was.
+    /// controller, is refused as an invalid argument, and the file is left as
+    /// it was.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_config_update_that_would_not_load_is_an_invalid_argument()
     -> Result<(), Box<dyn Error>> {

@@ -1146,8 +1146,8 @@ async fn the_patch_of_a_venue_comes_from_its_files_with_each_fixture_s_mode() {
 /// The engine and this service find a project's lighting files in the same
 /// directories for every shape of config. The web UI sends a profile's
 /// configured directory as `dir` and nothing otherwise; the engine resolves
-/// through `config::lighting`. A first-run project (no `directories`) used
-/// to have the UI save where the engine never read.
+/// through `config::lighting`, so a first-run project (no `directories`) is
+/// not saved where the engine never reads.
 #[tokio::test]
 async fn the_engine_and_the_service_resolve_the_same_directories() {
     use crate::config::lighting::{Directories, Lighting};

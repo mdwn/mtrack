@@ -205,10 +205,9 @@ async fn lighting_groups_come_from_the_config_without_a_dmx_engine() {
 
 /// A config that will not load is reported, not answered as "no groups".
 ///
-/// The fallback exists because an empty list was indistinguishable from a
-/// rig with nothing declared. Swallowing a parse error with `.ok()` put that
-/// exact ambiguity back one layer down — a missing `dmx.universes` read as
-/// an empty autocomplete with no explanation.
+/// An empty list is indistinguishable from a rig with nothing declared, so a
+/// parse error swallowed with `.ok()` would read, for a missing
+/// `dmx.universes`, as an empty autocomplete with no explanation.
 #[tokio::test]
 async fn a_config_that_does_not_load_is_reported_not_answered_empty() {
     let p = project();

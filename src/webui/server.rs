@@ -551,8 +551,8 @@ mod test {
         assert_eq!(resp.status(), 404);
     }
 
-    /// Nothing is served under `/api`: every route that was is answered as
-    /// any unknown path is, whether that is the SPA's shell (a path without
+    /// Nothing is served under `/api`: a path there is answered as any
+    /// unknown path is, whether that is the SPA's shell (a path without
     /// an extension) or a plain 404 (one with).
     #[tokio::test]
     async fn nothing_is_served_under_api() {
