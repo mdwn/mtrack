@@ -804,7 +804,7 @@
 {#snippet reloadNoticeSpan(notice: ReloadNotice)}
   <span
     class="save-msg"
-    class:save-notice={notice.kind === "deferred"}
+    class:save-notice={notice.kind !== "failed"}
     class:save-error={notice.kind === "failed"}
     role="status"
   >

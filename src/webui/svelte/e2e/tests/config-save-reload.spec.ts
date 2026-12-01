@@ -200,6 +200,30 @@ test.describe("Config Save and Reload", () => {
       "no store",
     );
   });
+
+  // The first save to a legacy mtrack.yaml moves it into the profile
+  // layout: applied, it still says so, and where the old file is kept.
+  test("a save that moved a legacy config says so", async ({ page }) => {
+    const rpc = await mockRpc(page);
+    rpc.unary(
+      PlayerService.method.updateProfile,
+      savedReply(
+        { yaml: NEW_YAML, checksum: "updated-checksum-1" },
+        {
+          migrated:
+            "The config was in the legacy layout and is now in the profile layout; the file as it was is kept at /p/mtrack.yaml.bak",
+        },
+      ),
+    );
+
+    await page.locator("#profile-hostname").fill("new-hostname");
+    await page.getByRole("button", { name: "Save" }).click();
+
+    const notice = page.locator(".save-msg.save-notice");
+    await expect(notice).toContainText("Saved.");
+    await expect(notice).toContainText("legacy layout");
+    await expect(notice).toContainText("/p/mtrack.yaml.bak");
+  });
 });
 
 let wsCounter = 0;

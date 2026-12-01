@@ -77,3 +77,75 @@ pub const OPERATIONS: &[Operation] = &{
     }
     all
 };
+
+#[cfg(test)]
+mod parts_test {
+    use std::collections::BTreeSet;
+
+    /// The fields `T`'s derived `Deserialize` reads, as serde names them:
+    /// asked of the derive itself, so the list is never written out again.
+    fn struct_fields<T: serde::de::DeserializeOwned>() -> BTreeSet<&'static str> {
+        struct Fields(Option<&'static [&'static str]>);
+        impl<'de> serde::Deserializer<'de> for &mut Fields {
+            type Error = serde::de::value::Error;
+            fn deserialize_struct<V: serde::de::Visitor<'de>>(
+                self,
+                _: &'static str,
+                fields: &'static [&'static str],
+                _: V,
+            ) -> Result<V::Value, Self::Error> {
+                self.0 = Some(fields);
+                Err(serde::de::Error::custom("asked"))
+            }
+            fn deserialize_any<V: serde::de::Visitor<'de>>(
+                self,
+                _: V,
+            ) -> Result<V::Value, Self::Error> {
+                Err(serde::de::Error::custom("not a struct"))
+            }
+            serde::forward_to_deserialize_any! {
+                bool i8 i16 i32 i64 i128 u8 u16 u32 u64 u128 f32 f64 char str string
+                bytes byte_buf option unit unit_struct newtype_struct seq tuple
+                tuple_struct map enum identifier ignored_any
+            }
+        }
+        let mut fields = Fields(None);
+        let _ = T::deserialize(&mut fields);
+        fields.0.expect("a struct").iter().copied().collect()
+    }
+
+    /// Each part enum names every key its file's struct has (but those a
+    /// part does not cover, named here with why), and each part's key is
+    /// its name as serde writes it: a new field without a part made every
+    /// save that changed it fail as not meant.
+    #[test]
+    fn every_part_enum_matches_its_files_fields() {
+        fn keys<P: Copy + Into<&'static str> + serde::Serialize>(
+            all: &[P],
+        ) -> BTreeSet<&'static str> {
+            all.iter()
+                .map(|&part| {
+                    let key: &'static str = part.into();
+                    assert_eq!(serde_json::to_value(part).unwrap(), key);
+                    key
+                })
+                .collect()
+        }
+        assert_eq!(
+            keys(super::config::ConfigPart::ALL),
+            struct_fields::<crate::config::Player>()
+        );
+        // `kind` is the file's tag, which no save sets.
+        assert_eq!(
+            keys(super::profile::ProfilePart::ALL),
+            &struct_fields::<crate::config::Profile>() - &BTreeSet::from(["kind"])
+        );
+        // A song's sections, tracks, tempo map and palette have operations
+        // of their own; `kind` is the file's tag, which no save sets.
+        assert_eq!(
+            keys(super::song::SongPart::ALL),
+            &struct_fields::<crate::config::Song>()
+                - &BTreeSet::from(["sections", "tracks", "tempo", "palette", "kind"])
+        );
+    }
+}

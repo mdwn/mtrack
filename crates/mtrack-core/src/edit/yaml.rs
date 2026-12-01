@@ -17,13 +17,11 @@
 //! has its entries found by their indent, each with the comments written
 //! above it, so one is put in, changed or taken out and the rest of the
 //! file, comments and all, is left as it was written. What is written anew
-//! is written as mtrack writes YAML, a map's keys in the order its type
-//! declares them ([`ORDER`]).
+//! is written as mtrack writes YAML ([`crate::util::to_yaml_string`]).
 
 use std::ops::Range;
 
 use serde::Serialize;
-use yaml_rust2::{Yaml, YamlEmitter};
 
 /// A part of a song's file: a key written at the start of a line, and what
 /// is written under it.
@@ -77,7 +75,9 @@ pub(super) fn top_key(line: &str) -> Option<String> {
 pub(super) fn comments_above(text: &str, at: usize) -> usize {
     let mut start = at;
     for (line_start, line) in lines(&text[..at]).into_iter().rev() {
-        if !line.trim_start().starts_with('#') {
+        // At the margin only: an indented comment is the last line of the
+        // part above, as `blocks` reads it, not this part's.
+        if indent(line) > 0 || !line.starts_with('#') {
             break;
         }
         start = line_start;
@@ -310,6 +310,26 @@ pub(super) fn fit(text: &str, found: &[Entry], entry: &str) -> String {
     }
 }
 
+/// The list `key` written anew as `items`, an entry a `- `, in its place:
+/// what a list part falls back to when an entry cannot be put in, changed
+/// or taken out where it is written.
+pub(super) fn rewritten_list<T: Serialize>(
+    text: &str,
+    key: &str,
+    items: &[T],
+) -> Result<String, String> {
+    let block = if items.is_empty() {
+        format!("{key}: []\n")
+    } else {
+        let mut block = format!("{key}:\n");
+        for item in items {
+            block.push_str(&indented(&item_text(item)?, 2));
+        }
+        block
+    };
+    Ok(put_block(text, key, &block))
+}
+
 /// The part `key` of the file made `block` (taken out, when empty): in its
 /// place, or, when the file has no such part, last.
 pub(super) fn put_block(text: &str, key: &str, block: &str) -> String {
@@ -332,62 +352,9 @@ pub(super) fn put_block(text: &str, key: &str, block: &str) -> String {
     format!("{text}{gap}{block}")
 }
 
-/// The order a section's, a tempo map's and a tempo change's fields are
-/// written in: as their types declare them, and as people write them, name
-/// and bounds first. A field not here goes after these.
-pub(super) const ORDER: &[&str] = &[
-    "song",
-    "name",
-    "start_measure",
-    "end_measure",
-    "start_beat",
-    "end_beat",
-    "color",
-    "measure",
-    "beat",
-    "bpm",
-    "time_signature",
-    "start",
-    "changes",
-    "transition",
-    "fade_out",
-    "fade_in",
-    "auto_play",
-    "ambient",
-    "palette",
-];
-
-/// `value` as YAML, its maps' keys in [`ORDER`].
-pub(super) fn ordered(value: &serde_json::Value) -> Yaml {
-    match value {
-        serde_json::Value::Null => Yaml::Null,
-        serde_json::Value::Bool(b) => Yaml::Boolean(*b),
-        serde_json::Value::Number(n) => match n.as_i64() {
-            Some(i) => Yaml::Integer(i),
-            None => Yaml::Real(n.to_string()),
-        },
-        serde_json::Value::String(s) => Yaml::String(s.clone()),
-        serde_json::Value::Array(items) => Yaml::Array(items.iter().map(ordered).collect()),
-        serde_json::Value::Object(fields) => {
-            let mut fields: Vec<_> = fields.iter().collect();
-            fields.sort_by_key(|(k, _)| ORDER.iter().position(|o| o == k).unwrap_or(ORDER.len()));
-            Yaml::Hash(
-                fields
-                    .into_iter()
-                    .map(|(k, v)| (Yaml::String(k.clone()), ordered(v)))
-                    .collect(),
-            )
-        }
-    }
-}
-
 /// `value` written as mtrack writes YAML, at column 0.
 pub(super) fn yaml(value: &impl Serialize) -> Result<String, String> {
-    let value = serde_json::to_value(value).map_err(|e| e.to_string())?;
-    let mut text = String::new();
-    YamlEmitter::new(&mut text)
-        .dump(&ordered(&value))
-        .map_err(|e| e.to_string())?;
+    let text = crate::util::to_yaml_string(value).map_err(|e| e.to_string())?;
     let text = text.strip_prefix("---\n").unwrap_or(&text);
     Ok(format!("{}\n", text.trim_end_matches('\n')))
 }
@@ -484,8 +451,102 @@ pub(super) fn part_brought(
     was: &serde_json::Value,
     want: &serde_json::Value,
 ) -> Option<String> {
-    let (was, want) = (was.as_object()?, want.as_object()?);
-    within(text, key, |inner| brought(inner, was, want))
+    match (was, want) {
+        (serde_json::Value::Array(was), serde_json::Value::Array(want)) => {
+            list_brought(text, key, was, want)
+        }
+        _ => {
+            let (was, want) = (was.as_object()?, want.as_object()?);
+            within(text, key, |inner| brought(inner, was, want))
+        }
+    }
+}
+
+/// The part `key` of `text`, a list of maps written an entry a `- `, with
+/// each entry that differs brought as a map is ([`brought`]): only what
+/// changed in it changes, its comments and the keys it leaves unwritten
+/// staying as they are. `None` (for the caller to write the part anew)
+/// unless both lists have the same entries, each a map written so.
+fn list_brought(
+    text: &str,
+    key: &str,
+    was: &[serde_json::Value],
+    want: &[serde_json::Value],
+) -> Option<String> {
+    if was.len() != want.len() {
+        return None;
+    }
+    let block = blocks(text).into_iter().find(|b| b.key == key)?;
+    let head = &text[block.span.start..block.body];
+    let after = head[head.find(':')? + 1..].trim();
+    if !(after.is_empty() || after.starts_with('#')) {
+        return None;
+    }
+    let body = &text[block.body..block.span.end];
+    let by = lines(body)
+        .into_iter()
+        .filter(|(_, line)| !is_blank_or_comment(line))
+        .map(|(_, line)| indent(line))
+        .min()?;
+    let starts_entry = |line: &str| {
+        !is_blank_or_comment(line) && indent(line) == by && line[by..].starts_with("- ")
+    };
+    // What comes before the first entry, then each entry's lines.
+    let mut before = String::new();
+    let mut entries: Vec<Vec<&str>> = Vec::new();
+    for (_, line) in lines(body) {
+        if starts_entry(line) {
+            entries.push(vec![line]);
+        } else if let Some(entry) = entries.last_mut() {
+            if !is_blank_or_comment(line) && indent(line) < by + 2 {
+                return None;
+            }
+            entry.push(line);
+        } else if is_blank_or_comment(line) {
+            before.push_str(line);
+        } else {
+            return None;
+        }
+    }
+    if entries.len() != was.len() {
+        return None;
+    }
+    let mut out = before;
+    for (entry, (was, want)) in entries.iter().zip(was.iter().zip(want)) {
+        if was == want {
+            entry.iter().for_each(|line| out.push_str(line));
+            continue;
+        }
+        // The entry as a map at column 0, brought, and put back.
+        let mut map = entry[0][by + 2..].to_string();
+        for line in &entry[1..] {
+            map.push_str(&line[indent(line).min(by + 2)..]);
+        }
+        let map = brought(&map, was.as_object()?, want.as_object()?)?;
+        // Its first line goes after the `- `: a comment or a blank there
+        // would make the entry nothing.
+        if lines(&map)
+            .first()
+            .is_none_or(|(_, line)| is_blank_or_comment(line))
+        {
+            return None;
+        }
+        for (i, (_, line)) in lines(&map).into_iter().enumerate() {
+            if i == 0 {
+                out.push_str(&" ".repeat(by));
+                out.push_str("- ");
+            } else if !line.trim().is_empty() {
+                out.push_str(&" ".repeat(by + 2));
+            }
+            out.push_str(line);
+        }
+    }
+    let head = if head.ends_with('\n') {
+        head.to_string()
+    } else {
+        format!("{head}\n")
+    };
+    Some(format!("{head}{out}"))
 }
 
 /// The part `key` of `text`, a map written a key a line, with what is under
@@ -679,7 +740,7 @@ pub(super) fn set_whole<T: Serialize + serde::de::DeserializeOwned>(
     gap: Option<usize>,
 ) -> Result<PartSet, PartError> {
     let unended = !text.is_empty() && !text.ends_with('\n');
-    let mut edited = if unended {
+    let edited = if unended {
         format!("{text}\n")
     } else {
         text.to_string()
@@ -696,33 +757,45 @@ pub(super) fn set_whole<T: Serialize + serde::de::DeserializeOwned>(
     let meant: T =
         serde_json::from_value(meant).map_err(|e| PartError::NotASetting(e.to_string()))?;
     let want = serde_json::to_value(&meant).map_err(|e| PartError::Unwritable(e.to_string()))?;
-    let block = match (value, given) {
-        (None, _) => None,
-        (Some(_), Some(given)) => Some(given.clone()),
-        (Some(value), None) => Some(
-            yaml(&std::collections::BTreeMap::from([(key, value)]))
-                .map_err(PartError::Unwritable)?,
-        ),
+    let blocks = match (value, given) {
+        (None, _) => vec![None],
+        (Some(_), Some(given)) => vec![Some(given.clone())],
+        // Written anew, its unset options left out, as a part brought key by
+        // key leaves them out; with them, when that does not read back as
+        // meant (a null that says what its absence does not).
+        (Some(value), None) => {
+            let whole = yaml(&std::collections::BTreeMap::from([(key, value)]))
+                .map_err(PartError::Unwritable)?;
+            written_part(key, value)
+                .into_iter()
+                .chain([whole])
+                .map(Some)
+                .collect()
+        }
     };
-    let (old_text, next, next_gap) = set_part(&mut edited, key, block, before, gap);
-    let got = read_as::<T>(&edited)
-        .ok()
-        .and_then(|after| serde_json::to_value(after).ok());
-    if got.as_ref() != Some(&want) {
-        return Err(PartError::NotAsMeant);
+    for block in blocks {
+        let mut tried = edited.clone();
+        let (old_text, next, next_gap) = set_part(&mut tried, key, block, before, gap);
+        let got = read_as::<T>(&tried)
+            .ok()
+            .and_then(|after| serde_json::to_value(after).ok());
+        if got.as_ref() != Some(&want) {
+            continue;
+        }
+        if unended && tried.ends_with('\n') {
+            tried.pop();
+        }
+        return Ok(PartSet {
+            text: tried,
+            // As it was written, when it was: what is not there reads as its
+            // default, which taking it out gives back.
+            old: old_text.as_ref().and(old),
+            old_text,
+            next,
+            gap: next_gap,
+        });
     }
-    if unended && edited.ends_with('\n') {
-        edited.pop();
-    }
-    Ok(PartSet {
-        text: edited,
-        // As it was written, when it was: what is not there reads as its
-        // default, which taking it out gives back.
-        old: old_text.as_ref().and(old),
-        old_text,
-        next,
-        gap: next_gap,
-    })
+    Err(PartError::NotAsMeant)
 }
 
 /// A new file that says `value`, as mtrack writes one: what a service that
@@ -867,6 +940,26 @@ pub(super) fn list_steps<T: PartialEq>(from: &[T], to: &[T]) -> Vec<Step> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn taking_out_the_last_part_leaves_the_comment_indented_in_the_one_above() {
+        // The indented comment is the part above's (its last line), as
+        // `blocks` reads it: taking out the part after it panicked
+        // (start > end) or took the comment with it.
+        let mut text = "songs: songs\nmidi:\n  device: x\n  # the port\ntempo: 120\n".to_string();
+        let (old, next, _) = set_part(&mut text, "tempo", None, None, None);
+        assert_eq!(old.as_deref(), Some("tempo: 120\n"));
+        assert_eq!(next, None);
+        assert_eq!(text, "songs: songs\nmidi:\n  device: x\n  # the port\n");
+    }
+
+    #[test]
+    fn a_comment_at_the_margin_above_a_part_goes_with_it() {
+        let mut text = "songs: songs\n# the tempo\ntempo: 120\n".to_string();
+        let (old, _, _) = set_part(&mut text, "tempo", None, None, None);
+        assert_eq!(old.as_deref(), Some("# the tempo\ntempo: 120\n"));
+        assert_eq!(text, "songs: songs\n");
+    }
 
     /// `from` with `steps` taken.
     fn take<T: Clone>(from: &[T], to: &[T], steps: &[Step]) -> Vec<T> {

@@ -61,6 +61,11 @@ pub struct ConfigReload {
     /// reloads from none, and has loaded the saved config.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub awaits_process: Option<String>,
+    /// When the save moved a legacy `mtrack.yaml` into the profile layout,
+    /// as the first save to one does: that it did, and where the file as it
+    /// was is kept.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub migrated: Option<String>,
 }
 
 /// A config or profile file saved or deleted, with what became of the

@@ -425,6 +425,10 @@ message UpdateConfigResponse {
     // The process whose generation that is. A restarted mtrack counts its
     // reloads from none, and has loaded the saved config.
     optional string awaits_process = 8;
+    // When the save moved an mtrack.yaml in the legacy layout into the
+    // profile layout, as the first save to one does: that it did, and where
+    // the file as it was is kept.
+    optional string migrated = 9;
 }
 
 // LoopSectionRequest activates section looping for a named section.

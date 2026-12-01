@@ -25,7 +25,7 @@
   let {
     song,
     sections = $bindable([]),
-    dirty = $bindable(false), // eslint-disable-line no-useless-assignment -- consumed by parent via bind:dirty
+    dirty = $bindable(false), // consumed by parent via bind:dirty
   }: Props = $props();
 
   function addSection() {

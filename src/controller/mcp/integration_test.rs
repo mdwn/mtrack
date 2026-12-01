@@ -5591,7 +5591,16 @@ async fn mcp_config_update_reloads_the_hardware() -> Result<(), Box<dyn Error>> 
         .await,
     );
     assert_eq!(updated["applied"], json!(true), "{updated}");
+    // Applied: no word of a reload.
     assert!(updated.get("message").is_none(), "{updated}");
+    // The fixture's config is in the legacy layout, so this first save says
+    // it moved it into the profile layout.
+    assert!(
+        updated["migrated"]
+            .as_str()
+            .is_some_and(|m| m.contains("legacy layout")),
+        "{updated}"
+    );
 
     tokio::time::timeout(PATIENCE, player.await_hardware_ready())
         .await

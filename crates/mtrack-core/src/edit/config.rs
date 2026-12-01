@@ -40,8 +40,19 @@ pub const OPERATIONS: &[Operation] = &[Operation {
 
 /// A part of the player's config that is set whole ([`ConfigOp::SetPart`]):
 /// every key `mtrack.yaml` has.
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(
+    Serialize,
+    Deserialize,
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    strum::VariantArray,
+    strum::IntoStaticStr,
+)]
 #[serde(rename_all = "snake_case")]
+#[strum(serialize_all = "snake_case")]
 pub enum ConfigPart {
     Songs,
     Playlist,
@@ -68,55 +79,12 @@ pub enum ConfigPart {
 
 impl ConfigPart {
     /// Every part, in the order the type declares them.
-    pub const ALL: &[ConfigPart] = &[
-        ConfigPart::Songs,
-        ConfigPart::Playlist,
-        ConfigPart::PlaylistsDir,
-        ConfigPart::ActivePlaylist,
-        ConfigPart::Profiles,
-        ConfigPart::ProfilesDir,
-        ConfigPart::Samples,
-        ConfigPart::SamplesFile,
-        ConfigPart::SampleTriggers,
-        ConfigPart::MaxSampleVoices,
-        ConfigPart::Metronome,
-        ConfigPart::Controller,
-        ConfigPart::Controllers,
-        ConfigPart::AudioDevice,
-        ConfigPart::Audio,
-        ConfigPart::TrackMappings,
-        ConfigPart::MidiDevice,
-        ConfigPart::Midi,
-        ConfigPart::Dmx,
-        ConfigPart::Trigger,
-        ConfigPart::StatusEvents,
-    ];
+    pub const ALL: &[ConfigPart] = <ConfigPart as strum::VariantArray>::VARIANTS;
 
-    /// Its key in the file.
+    /// The part's key in the file: its name as serde writes it (a test
+    /// holds the two, and the struct's fields, together).
     pub fn key(self) -> &'static str {
-        match self {
-            ConfigPart::Songs => "songs",
-            ConfigPart::Playlist => "playlist",
-            ConfigPart::PlaylistsDir => "playlists_dir",
-            ConfigPart::ActivePlaylist => "active_playlist",
-            ConfigPart::Profiles => "profiles",
-            ConfigPart::ProfilesDir => "profiles_dir",
-            ConfigPart::Samples => "samples",
-            ConfigPart::SamplesFile => "samples_file",
-            ConfigPart::SampleTriggers => "sample_triggers",
-            ConfigPart::MaxSampleVoices => "max_sample_voices",
-            ConfigPart::Metronome => "metronome",
-            ConfigPart::Controller => "controller",
-            ConfigPart::Controllers => "controllers",
-            ConfigPart::AudioDevice => "audio_device",
-            ConfigPart::Audio => "audio",
-            ConfigPart::TrackMappings => "track_mappings",
-            ConfigPart::MidiDevice => "midi_device",
-            ConfigPart::Midi => "midi",
-            ConfigPart::Dmx => "dmx",
-            ConfigPart::Trigger => "trigger",
-            ConfigPart::StatusEvents => "status_events",
-        }
+        self.into()
     }
 }
 
@@ -275,6 +243,33 @@ pub fn checked(text: &str) -> Result<Player, Vec<String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_change_to_one_inline_profile_leaves_the_rest_as_written() {
+        // Before, the whole profiles block was written anew: its comments
+        // went, `~` was written for every unset field, and `kind:
+        // hardware_profile` appeared.
+        let text = "songs: songs\nprofiles:\n  # the stage machine\n  - hostname: stage\n    # its interface\n    audio:\n      device: UMC404HD\n      track_mappings:\n        click: [1]\n  - hostname: spare\n    audio:\n      device: spare-card\n      track_mappings:\n        click: [1]\n";
+        let mut player: crate::config::Player = super::super::yaml::read_as(text).unwrap();
+        let profile = &mut player.profiles_mut().as_mut().unwrap()[1];
+        profile
+            .audio_config_mut()
+            .unwrap()
+            .set_track_gains([("click".to_string(), -3.0)].into_iter().collect());
+        let brought = bring(text, &player).unwrap();
+        assert!(brought.contains("# the stage machine"), "{brought}");
+        assert!(brought.contains("# its interface"), "{brought}");
+        assert!(!brought.contains('~'), "{brought}");
+        assert!(!brought.contains("kind:"), "{brought}");
+        assert!(brought.contains("-3"), "{brought}");
+        // The first profile, unchanged, reads exactly as written.
+        assert!(
+            brought.contains(
+                "  - hostname: stage\n    # its interface\n    audio:\n      device: UMC404HD\n"
+            ),
+            "{brought}"
+        );
+    }
 
     const TEXT: &str = "# The rig.\nsongs: songs\n# kept\nplaylists_dir: playlists\n";
 

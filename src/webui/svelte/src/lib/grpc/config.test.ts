@@ -107,6 +107,26 @@ describe("a config save's answer", () => {
     });
   });
 
+  it("carries a legacy config's move into the profile layout", () => {
+    expect(
+      mapConfigSaved(
+        create(UpdateConfigResponseSchema, {
+          yaml: "y",
+          checksum: "c",
+          applied: true,
+          reload: "applied",
+          migrated: "moved; kept at mtrack.yaml.bak",
+        }),
+      ),
+    ).toEqual({
+      yaml: "y",
+      checksum: "c",
+      applied: true,
+      reload: "applied",
+      migrated: "moved; kept at mtrack.yaml.bak",
+    });
+  });
+
   it("is read by applied when the server does not say which reload it was", () => {
     const reload = (applied: boolean) =>
       mapConfigSaved(create(UpdateConfigResponseSchema, { applied })).reload;

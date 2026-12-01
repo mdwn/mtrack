@@ -52,31 +52,7 @@ struct FileWrite {
     new: bool,
 }
 
-/// The suffix a backup of a file takes ([`crate::util::kept_names`]):
-/// `<file>.bak`, then `<file>.bak-2`, `-3`… Appended to the whole file
-/// name, so a backup is never taken for a config, profile, playlist or
-/// venue file.
-const BACKUP_SUFFIX: &str = ".bak";
-
-/// The backup [`back_up`] would make of `path` now: its first free name.
-fn next_backup(path: &Path) -> PathBuf {
-    crate::util::kept_names(path, BACKUP_SUFFIX)
-        .map(|(_, backup)| backup)
-        .find(|backup| std::fs::symlink_metadata(backup).is_err())
-        .unwrap_or_else(|| unreachable!("the names run out only with the integers"))
-}
-
-/// Copies `path` to its first free backup name, made new, so no earlier
-/// backup is written over: the one rule for every file a migration
-/// overwrites (#671). Answers the backup.
-fn back_up(path: &Path) -> Result<PathBuf, Box<dyn Error>> {
-    let contents = crate::util::read_file(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    crate::util::make_first_free(path, BACKUP_SUFFIX, |backup| {
-        crate::util::write_new_file(backup, &contents)
-    })
-    .map(|(_, backup)| backup)
-    .map_err(|e| format!("backing up {}: {e}", path.display()).into())
-}
+use crate::util::{back_up, next_backup};
 
 /// Collected migration results that can be applied or reported.
 struct MigrationPlan {
@@ -299,6 +275,11 @@ pub fn migrate(path: &str, apply: bool) -> Result<(), Box<dyn Error>> {
     // Step C: Inline fixtures → venue file
     migrate_fixtures(&raw_player, &config_path, &config_dir, &mut plan)?;
 
+    // Step D runs before A so a top-level status_events moved into the
+    // inline profiles is in them when they are written out.
+    // Step D: Legacy fields → clear (implicit via normalize + step A)
+    migrate_legacy_fields(&mut player, &mut plan);
+
     // Step A: Profiles → profiles_dir
     migrate_profiles(&raw_player, &mut player, &config_dir, &mut plan)?;
 
@@ -310,9 +291,6 @@ pub fn migrate(path: &str, apply: bool) -> Result<(), Box<dyn Error>> {
         &config_path,
         &mut plan,
     )?;
-
-    // Step D: Legacy fields → clear (implicit via normalize + step A)
-    migrate_legacy_fields(&raw_player, &mut player, &mut plan);
 
     if !plan.has_changes() {
         println!("Nothing to migrate. Config is already using directory-based files.");
@@ -595,20 +573,15 @@ fn migrate_fixtures(
 }
 
 /// Step D: Clear legacy top-level fields (they've already been normalized into profiles).
-fn migrate_legacy_fields(
-    raw: &config::Player,
-    player: &mut config::Player,
-    plan: &mut MigrationPlan,
-) {
-    if !raw.has_legacy_fields() {
+fn migrate_legacy_fields(player: &mut config::Player, plan: &mut MigrationPlan) {
+    let cleared = player.clear_legacy_fields();
+    if cleared.is_empty() {
         return;
     }
-
     plan.add_action(
         "Legacy Fields",
-        "Clear legacy top-level fields (audio, midi, dmx, trigger, track_mappings, controllers, sample_triggers)".to_string(),
+        format!("Clear legacy top-level fields ({})", cleared.join(", ")),
     );
-    player.clear_legacy_fields();
 }
 
 /// The player's config at `path` brought to `player` by mtrack-core's
@@ -798,6 +771,61 @@ midi:
         assert!(rewritten.contains("profiles_dir"));
         assert!(!rewritten.contains("mock-device"));
         assert!(!rewritten.contains("mock-midi"));
+    }
+
+    #[test]
+    fn test_migrate_moves_a_top_level_status_events() {
+        // The loader's warning tells the operator to move it, and the
+        // migration used to leave it where it was.
+        let (dir, _config_path) = setup_migration(
+            "songs: songs\naudio:\n  device: mock-device\ntrack_mappings:\n  click: [1]\n\
+             status_events:\n  off_events: []\n  idling_events: []\n  playing_events: []\n",
+            &[],
+        );
+        migrate(dir.path().to_str().unwrap(), true).unwrap();
+        let rewritten = std::fs::read_to_string(dir.path().join("mtrack.yaml")).unwrap();
+        assert!(!rewritten.contains("status_events"), "{rewritten}");
+        let profile = std::fs::read_dir(dir.path().join("profiles"))
+            .unwrap()
+            .filter_map(|e| e.ok())
+            .map(|e| std::fs::read_to_string(e.path()).unwrap())
+            .next()
+            .unwrap();
+        assert!(profile.contains("status_events"), "{profile}");
+    }
+
+    #[test]
+    fn test_migrate_moves_a_top_level_status_events_into_the_profiles_without() {
+        // Beside profiles it is the status events of a profile with none, so
+        // the migration moves it into those, not away.
+        let (dir, _config_path) = setup_migration(
+            "songs: songs\n\
+             status_events:\n  off_events: []\n  idling_events: []\n  playing_events: []\n\
+             profiles:\n  - hostname: stage\n    audio:\n      device: mock-device\n",
+            &[],
+        );
+        migrate(dir.path().to_str().unwrap(), true).unwrap();
+        let rewritten = std::fs::read_to_string(dir.path().join("mtrack.yaml")).unwrap();
+        assert!(!rewritten.contains("status_events"), "{rewritten}");
+        let profile = std::fs::read_to_string(dir.path().join("profiles/stage.yaml")).unwrap();
+        assert!(profile.contains("off_events"), "{profile}");
+    }
+
+    #[test]
+    fn test_migrate_leaves_a_top_level_status_events_beside_a_profiles_dir() {
+        // The profiles' own files are not rewritten, so it stays what a
+        // profile with none of its own sends.
+        let (dir, _config_path) = setup_migration(
+            "songs: songs\nprofiles_dir: profiles/\n\
+             status_events:\n  off_events: []\n  idling_events: []\n  playing_events: []\n",
+            &[(
+                "profiles/stage.yaml",
+                "hostname: stage\naudio:\n  device: mock-device\n",
+            )],
+        );
+        migrate(dir.path().to_str().unwrap(), true).unwrap();
+        let rewritten = std::fs::read_to_string(dir.path().join("mtrack.yaml")).unwrap();
+        assert!(rewritten.contains("off_events"), "{rewritten}");
     }
 
     #[test]

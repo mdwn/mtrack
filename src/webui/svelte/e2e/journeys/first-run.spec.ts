@@ -60,7 +60,11 @@ test("a GDTF, a venue, made current on Groups: the engine drives it, and again a
   await page.locator("#groups-profile").selectOption({ index: 1 });
   await page.locator("#lighting-venue").selectOption("rig");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  // The config is in the legacy layout, as a new install's is: its first
+  // save moves it into the profile layout, and says so.
+  await expect(page.locator(".save-msg")).toContainText("Saved.");
+  await expect(page.locator(".save-msg")).toContainText("legacy layout");
+  expect(project.exists("mtrack.yaml.bak")).toBe(true);
 
   // No directory was written (the config's writer spells an unset one
   // `directories: ~`): the defaults are where it is.

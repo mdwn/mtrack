@@ -68,7 +68,7 @@
     song,
     waveformTracks,
     sections = $bindable([]),
-    dirty = $bindable(false), // eslint-disable-line no-useless-assignment -- consumed by parent via bind:dirty
+    dirty = $bindable(false), // consumed by parent via bind:dirty
     tempo = null,
     pilot = null,
     metronome = null,

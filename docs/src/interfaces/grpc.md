@@ -121,7 +121,8 @@ deferred until the player is idle; `awaits_reload` is then the generation of the
 for, which has started once the `Watch` stream's `hardware_reload_started` reaches it, and
 `awaits_process` the process that counts it (a restarted mtrack counts from none, and has loaded the
 saved config). `songs_error` says why the songs could not be reloaded beside it, when they could
-not.
+not. `migrated` is set when the save moved an `mtrack.yaml` in the legacy layout into the profile
+layout, as the first save to one does: it says so, and where the file as it was is kept.
 
 ## ConfigService
 
