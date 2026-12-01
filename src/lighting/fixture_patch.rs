@@ -13,12 +13,11 @@
 //
 
 //! A GDTF fixture's record, patched in place (venue-exchange design §22,
-//! lighting UI design §12.4): the two things in it that are the user's —
+//! lighting UI design §12.4): the three things in it that are the user's —
 //! the type's name, its movement limits and its strobe curve — are changed
-//! where they are
-//! written, and nothing else moves. The leading
-//! comments, the archive path as written, other types in the file and any
-//! body the settings do not own survive byte for byte. The result is parsed
+//! where they are written, and nothing else moves. The leading comments,
+//! the archive path as written, other types in the file and any body the
+//! settings do not own survive byte for byte. The result is parsed
 //! back before it is handed over, so a patch that would not load is an
 //! error, never a file.
 

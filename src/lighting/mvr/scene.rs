@@ -686,7 +686,7 @@ pub(super) mod tests {
 
     /// A small venue: two patched fixtures on different universes (one
     /// dotted, one absolute address), one with a transform, plus scenery
-    /// and a truss the parser must pass over.
+    /// (a deck and a truss), which is not fixtures.
     pub(crate) const SYNTHETIC_SCENE: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <GeneralSceneDescription verMajor="1" verMinor="6">
   <UserData/>
