@@ -92,7 +92,7 @@ impl LightingServer {
     }
 }
 
-/// A refused call as a status, keeping the message the web API gave. A
+/// A refused call as a status, by its HTTP status, keeping its message. A
 /// refusal that names its reason (a fixture test's) carries it in
 /// [`REFUSAL_REASON_KEY`].
 pub(super) fn answer_status(answer: Answer) -> Status {
@@ -116,10 +116,9 @@ pub(super) fn answer_status(answer: Answer) -> Status {
     status
 }
 
-/// A refused fixture settings call as a status. The settings' conflicts are
-/// all `ABORTED`, as the web API's were all `conflict`: the files are not as
-/// the form had them, so it reloads. A stale record carries the revision it
-/// is at in [`CURRENT_VERSION_KEY`].
+/// A refused fixture settings call as a status. The settings' conflicts are all
+/// `ABORTED`: the files are not as the form had them, so it reloads. A stale
+/// record carries the revision it is at in [`CURRENT_VERSION_KEY`].
 fn settings_status(answer: Answer) -> Status {
     if answer.status != StatusCode::CONFLICT {
         return answer_status(answer);
@@ -136,9 +135,9 @@ fn settings_status(answer: Answer) -> Status {
 
 /// A refused venue save (or aim point addition) as a status: a save made
 /// against a revision that is no longer the file's is `ABORTED`, carrying the
-/// revision the file is at in [`CURRENT_VERSION_KEY`], as the web API's 409
-/// with `conflict` was; every other refusal (the file is not the venue's
-/// alone, a name is taken) is as [`answer_status`] has it.
+/// revision the file is at in [`CURRENT_VERSION_KEY`]; every other refusal (the
+/// file is not the venue's alone, a name is taken) is as [`answer_status`] has
+/// it.
 fn venue_status(answer: Answer) -> Status {
     if answer.body["conflict"] != serde_json::Value::Bool(true) {
         return answer_status(answer);

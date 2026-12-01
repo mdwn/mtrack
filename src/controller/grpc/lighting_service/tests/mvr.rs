@@ -15,7 +15,7 @@
 //! The MVR export calls (`GetMvrExportSummary`, `KeepMvrExport`) and the
 //! aim points (`AddVenueAimPoints`), on a venue imported from a synthetic
 //! MVR (imported through the plain import), and the venue save and
-//! read of such a venue: each held by a test that was the REST route's.
+//! read of such a venue.
 
 use serde_json::{Value, json};
 use tonic::{Code, Request, Status};

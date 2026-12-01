@@ -14,13 +14,13 @@
 
 //! The venue and fixture type writers of the web UI and MCP: the one rule's
 //! plan and write ([`crate::lighting::writes`]) with their refusals answered
-//! as the web API answers them ([`Answer`]), and the listings' owners. Both
+//! as an HTTP status and body ([`Answer`]), and the listings' owners. Both
 //! kinds, and both surfaces, go through here ([`save_venue`],
 //! [`save_fixture_type`], [`delete_venue`], [`delete_fixture_type`]), so a
 //! venue and a fixture type are saved, renamed and deleted alike, whoever
 //! asks.
 
-// A refusal is an answer, as across the web API.
+// A refusal is an [`Answer`], which is large.
 #![allow(clippy::result_large_err)]
 
 use std::path::{Path, PathBuf};
@@ -40,9 +40,9 @@ use crate::webui::wire::fixture_types::{LightingOwner, Rename};
 
 type Response = axum::response::Response;
 
-/// A refusal or failure of a venue or fixture type write: the status the
-/// web API answers with and its body, `{error, ...}`. MCP gives the same
-/// `error` and the same body.
+/// A refusal or failure of a venue or fixture type write: an HTTP status
+/// and a body, `{error, ...}`. MCP gives the same `error` and the same body;
+/// gRPC maps the status to a code.
 #[derive(Debug)]
 pub(crate) struct Answer {
     pub status: StatusCode,
@@ -77,8 +77,8 @@ impl Answer {
         }
     }
 
-    /// A web API writer's answer, as its response carries it: for a
-    /// surface that is not HTTP (MCP) to give the same refusal.
+    /// A writer's answer, as its HTTP response carries it: for a surface
+    /// that is not HTTP to give the same refusal.
     pub(crate) async fn of_response(response: Response) -> Self {
         let status = response.status();
         let body = axum::body::to_bytes(response.into_body(), usize::MAX)
@@ -90,7 +90,7 @@ impl Answer {
     }
 }
 
-/// A path that is not safe, as the web API answered it.
+/// A path that is not safe, as an answer.
 impl From<super::super::safe_path::SafePathError> for Answer {
     fn from(e: super::super::safe_path::SafePathError) -> Self {
         use super::super::safe_path::SafePathError;
@@ -203,17 +203,16 @@ pub(crate) fn write_status(e: &WriteError) -> StatusCode {
     }
 }
 
-/// An importer's error (GDTF or MVR, an inspection too) as the web API
-/// answers it: the status, by [`refused_status`], [`claim_status`] and
-/// [`write_status`] for a refusal of the one rule or a write, 409 for a
-/// library archive of the same name with other bytes, and 400 for anything
-/// else; and `{error, kind}`, `kind` saying which refusal it is so a client
-/// can offer the right way on, never guessing from the status: `venue` (the
-/// venue's name or file: another name may do), `record` (an embedded GDTF's
-/// record file), `library` (an archive file name), `name` (a fixture type
-/// name or its file), `write` (a file that could not be written), and
-/// `unreadable` (a file or directory that could not be read, which no
-/// other name gets past).
+/// An importer's error (GDTF or MVR, an inspection too) as an answer: the
+/// status, by [`refused_status`], [`claim_status`] and [`write_status`] for a
+/// refusal of the one rule or a write, 409 for a library archive of the same
+/// name with other bytes, and 400 for anything else; and `{error, kind}`,
+/// `kind` saying which refusal it is so a client can offer the right way on,
+/// never guessing from the status: `venue` (the venue's name or file: another
+/// name may do), `record` (an embedded GDTF's record file), `library` (an
+/// archive file name), `name` (a fixture type name or its file), `write` (a
+/// file that could not be written), and `unreadable` (a file or directory that
+/// could not be read, which no other name gets past).
 pub(crate) fn import_error(
     e: &(dyn std::error::Error + 'static),
 ) -> (StatusCode, serde_json::Value) {
@@ -250,7 +249,7 @@ pub(crate) fn import_error(
     (status, body)
 }
 
-/// [`Save::plan`], a refusal answered as the web API answers it, with the
+/// [`Save::plan`], a refusal as an [`Answer`], with the
 /// status [`refused_status`] gives; a read-only file's 409 also carries the
 /// file and what else is in it.
 pub(super) fn plan(save: &Save<'_>) -> Result<Plan, Answer> {
@@ -673,7 +672,7 @@ pub(crate) fn save_fixture_type(save: TypeSave) -> Result<Saved, Answer> {
 /// Deletes the venue `name`'s file: only one that is the venue's alone
 /// (409 otherwise, with the file and why; 404 when no file declares it).
 /// Holds the venue write lock from reading the files to deleting one: a
-/// save adding another venue to it between the two would be lost (#578).
+/// save adding another venue to it between the two would be lost.
 /// Called from a blocking task.
 pub(crate) fn delete_venue(dir: &Path, name: &str) -> Result<PathBuf, Answer> {
     validate_lighting_name(name)?;

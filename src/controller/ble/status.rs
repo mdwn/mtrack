@@ -124,8 +124,6 @@ mod tests {
         }
     }
 
-    /// The poll tells a phone the ambient light's mode and state, and of a
-    /// change to the mode without being asked.
     #[test]
     fn a_long_name_is_cut_so_the_status_fits_one_attribute() {
         let mut status = playing_at(1);

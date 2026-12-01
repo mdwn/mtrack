@@ -621,12 +621,11 @@ impl AllowedFiles {
     }
 }
 
-/// The song file `text` (read as `config`) with the settings `req` sets,
-/// each part it changes set by mtrack-core's song operations (decision 0402
-/// of the mtrack hub): what it does not set, and what it sets to what the
-/// file has, stays as the file has it, comments and all. The text unchanged
-/// when nothing changed. Not checked beyond the files named: the save checks
-/// the result as the web UI's does.
+/// The song file `text` (read as `config`) with the settings `req` sets, each
+/// part it changes set by mtrack-core's song operations: what it does not set,
+/// and what it sets to what the file has, stays as the file has it, comments
+/// and all. The text unchanged when nothing changed. Not checked beyond the
+/// files named: the save checks the result as the web UI's does.
 #[allow(clippy::result_large_err)]
 fn apply(
     text: &str,

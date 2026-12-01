@@ -206,7 +206,7 @@ impl<E> TransportBindings<E> {
 #[cfg(not(test))]
 const STOP_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
 /// In tests, the test patience: those replaced always go, if slowly on a
-/// loaded runner, and one that gave up waiting on them never started.
+/// loaded runner, and one that gave up waiting on them would never start.
 /// Tests of a stuck controller give their own wait to [`Entry::run`].
 #[cfg(test)]
 const STOP_WAIT: std::time::Duration = crate::testutil::PATIENCE;
@@ -977,8 +977,8 @@ mod test {
         Ok(())
     }
 
-    /// Only the controllers whose config changed start or stop; the rest,
-    /// the one carrying the request that made the change included, keep
+    /// A change to one controller starts or stops only those whose config
+    /// changed; the rest, the one carrying the request included, keep
     /// running, until a forced restart.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_change_to_one_controller_leaves_the_others_running() -> Result<(), Box<dyn Error>> {
@@ -1074,8 +1074,9 @@ mod test {
     }
 
     /// Two MIDI controllers on the one MIDI device: the second is refused,
-    /// says why, and is left refused, so no later update retries it and,
-    /// as MIDI controllers restart together, tears the first down with it.
+    /// says why, and is left refused. Retried as an error by every later
+    /// update, it would tear down the working first one each time, as MIDI
+    /// controllers restart together.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_second_midi_controller_is_refused_and_left_alone() -> Result<(), Box<dyn Error>> {
         let player = make_midi_player(vec![], "mock-second-midi-controller").await?;
@@ -1148,9 +1149,10 @@ mod test {
     }
 
     /// Two saves in quick succession, both of the same MIDI config, the
-    /// first round cancelled before it reaches MIDI: the device waits for a
-    /// round that gets that far, which keeps it, and the MIDI controllers
-    /// are not restarted.
+    /// first round cancelled after taking the device and before it reaches
+    /// MIDI. The device waits for a round that gets that far, so the second
+    /// keeps it rather than opening one anew and restarting the MIDI
+    /// controllers.
     #[tokio::test(flavor = "multi_thread")]
     async fn two_quick_reloads_of_the_same_midi_config_keep_the_midi_device()
     -> Result<(), Box<dyn Error>> {
@@ -1539,8 +1541,8 @@ mod test {
     }
 
     /// A controller whose listener could not bind its port, which happens on
-    /// its task after it has started, reads as the error, and the next update
-    /// starts it again.
+    /// its task after it has started, reads as the error, not as running, and
+    /// the next update starts it again.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_controller_that_cannot_bind_its_port_is_retried() -> Result<(), Box<dyn Error>> {
         let player = make_controllerless_player().await?;

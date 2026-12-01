@@ -13,9 +13,8 @@
 //
 
 //! The venue calls (`ListVenues`, `GetVenue`, `SaveVenue`, `DeleteVenue`,
-//! `GetVenuePatch`, `GetVenueScene`), called as the service: each held by a
-//! test that was the REST route's. The answers are read back as the JSON the
-//! routes sent ([`super::json`]), so the assertions are the routes' own.
+//! `GetVenuePatch`, `GetVenueScene`), called as the service. The answers are
+//! read back as the web UI's wire JSON ([`super::json`]).
 
 use serde_json::{Value, json};
 use tonic::{Code, Request, Status};
@@ -35,10 +34,10 @@ pub(super) fn venue_dsl(name: &str) -> String {
     )
 }
 
-/// The structured venue a save asks for, from the JSON the web UI used to
-/// send: `fixtures` rows (`name`, `fixture_type`, `universe`,
-/// `start_channel`, and optionally `tags`, `position`, `rotation`, `mode`,
-/// `beam_angle`), `focus_points` and `source`.
+/// The structured venue a save asks for, from a JSON form of it: `fixtures`
+/// rows (`name`, `fixture_type`, `universe`, `start_channel`, and optionally
+/// `tags`, `position`, `rotation`, `mode`, `beam_angle`), `focus_points` and
+/// `source`.
 pub(super) fn form(json: &Value) -> proto::LightingVenueForm {
     let point = |v: &Value| proto::LightingVec3 {
         x: v[0].as_f64().unwrap(),
@@ -1147,8 +1146,8 @@ async fn the_patch_of_a_venue_comes_from_its_files_with_each_fixture_s_mode() {
 /// The engine and this service find a project's lighting files in the same
 /// directories for every shape of config. The web UI sends a profile's
 /// configured directory as `dir` and nothing otherwise; the engine resolves
-/// through `config::lighting`. A first-run project (no `directories`) used
-/// to have the UI save where the engine never read.
+/// through `config::lighting`, so a first-run project (no `directories`) is
+/// not saved where the engine never reads.
 #[tokio::test]
 async fn the_engine_and_the_service_resolve_the_same_directories() {
     use crate::config::lighting::{Directories, Lighting};
@@ -1261,12 +1260,8 @@ async fn the_scene_of_a_venue_comes_from_its_files_with_each_fixture_s_rig() {
     assert_eq!(status.code(), Code::NotFound);
 }
 
-// ---- GetVenueScene ----
-
 /// A venue file's scene says what each fixture can do by the player's rule,
-/// so a page drawing the file knows its movers: a pan-only fixture is one,
-/// which the web UI's own rule (pan and tilt, in written channels) missed
-/// (#845).
+/// so a page drawing the file knows its movers: a pan-only fixture is one.
 #[tokio::test]
 async fn a_venue_files_scene_names_each_fixtures_capabilities() {
     let p = super::project();

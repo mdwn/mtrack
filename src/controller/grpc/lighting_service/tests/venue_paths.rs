@@ -92,8 +92,8 @@ impl Outside {
         ]
     }
 
-    /// Every spelling of a name that is not a plain name, and the words the
-    /// API keeps for its own routes.
+    /// Every spelling of a name that is not a plain name, and the reserved
+    /// names.
     fn names() -> Vec<&'static str> {
         vec![
             "..",
@@ -145,8 +145,8 @@ fn refused(status: &Status) -> bool {
 }
 
 /// A directory under a link out that is not there: nothing is read from it
-/// (it holds nothing), so a read of it may answer with nothing, as it always
-/// has; a write is held by the tests below.
+/// (it holds nothing), so a read of it may answer with nothing; a write is
+/// held by the tests below.
 fn unmade(dir: &str) -> bool {
     dir.ends_with("/sub")
 }
@@ -249,7 +249,7 @@ async fn a_new_name_that_is_not_new_enough_is_refused() {
             .unwrap_err();
         assert_eq!(status.code(), Code::InvalidArgument, "{name:?}");
     }
-    // The directory was made on the way, as it always was; no file was.
+    // The directory was made on the way; no file was.
     let made = std::fs::read_dir(p.dir.path().join("t")).map(|d| d.count());
     assert_eq!(made.unwrap_or(0), 0);
 }

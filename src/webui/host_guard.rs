@@ -15,7 +15,7 @@
 //! The web server answers only requests addressed to it by a name that is
 //! its own: a DNS-rebinding page on any browser that reaches the show
 //! network would otherwise drive the player under the attacker's own domain
-//! name, and the browser, seeing one origin, would let it (#842). The MCP
+//! name, and the browser, seeing one origin, would let it. The MCP
 //! server guards the same way.
 //!
 //! A request is let through when its `Host` is an IP address (any: one is

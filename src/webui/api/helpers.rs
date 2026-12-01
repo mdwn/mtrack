@@ -131,8 +131,8 @@ pub(crate) fn written(
 /// Ordering matters: [`resolve_named_file`] verifies the root by
 /// canonicalizing it, which fails outright when the directory is not there. A
 /// creation placed after that call can never run -- the request has already
-/// failed with "Root directory not found", which is also what a fresh install
-/// used to meet instead of having the directory made for it.
+/// failed with "Root directory not found", which is what a fresh install
+/// would meet instead of having the directory made for it.
 ///
 /// A path outside the project or blocked by a file is the operator's to fix, so
 /// it answers 400 rather than 500.

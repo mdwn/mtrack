@@ -163,14 +163,15 @@ pub async fn start_or_unlock(webui_state: WebUiState, config: &WebConfig) -> Opt
 ///
 /// The server serves:
 /// - `/` — Web UI SPA (dashboard, config editor, etc.)
-/// - `/player.v1.PlayerService/*` — gRPC-Web endpoints for player control
+/// - `/player.v1.PlayerService/*`, `/player.v1.ConfigService/*`,
+///   `/player.v1.LightingService/*` — the gRPC services, over gRPC-Web
 /// - `/grpc.health.v1.Health/*` — the standard gRPC health service, over gRPC-Web
 /// - `/lighting-assets/*` — the lighting asset store (models, thumbnails)
 /// - `/uploads/{id}`, `/downloads/{id}` — file bytes (see `transfers`)
+/// - Static assets from the embedded Svelte dist directory
 ///
 /// There is no REST API: nothing is served under `/api`, and a request for
 /// it gets what any unknown path gets.
-/// - Static assets from the embedded Svelte dist directory
 pub async fn start(
     webui_state: WebUiState,
     address: String,
@@ -215,7 +216,7 @@ pub async fn start_with(
         .fallback(get(static_handler))
         .with_state(webui_state)
         // Every route: only requests addressed to this player by a name of
-        // its own (DNS-rebinding protection, #842).
+        // its own (DNS-rebinding protection).
         .layer(axum::middleware::from_fn_with_state(
             allowed,
             super::host_guard::guard,
@@ -550,8 +551,8 @@ mod test {
         assert_eq!(resp.status(), 404);
     }
 
-    /// Nothing is served under `/api`: every route that was is answered as
-    /// any unknown path is, whether that is the SPA's shell (a path without
+    /// Nothing is served under `/api`: a path there is answered as any
+    /// unknown path is, whether that is the SPA's shell (a path without
     /// an extension) or a plain 404 (one with).
     #[tokio::test]
     async fn nothing_is_served_under_api() {
@@ -1277,8 +1278,8 @@ mod test {
         }
     }
 
-    /// Only the web UI can release the lock, so a player whose web UI
-    /// cannot start is left unlocked rather than refusing every write.
+    /// A player whose web UI cannot start is left unlocked rather than
+    /// refusing every write: there may be nothing else to unlock it with.
     #[tokio::test]
     async fn a_web_ui_that_cannot_start_leaves_the_player_unlocked() {
         let (state, _dir) = test_webui_state();
