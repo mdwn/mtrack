@@ -775,7 +775,7 @@ pub enum StrobeMap<'a> {
     /// `offset..=1` of the channel, as many fixtures map it.
     Period { min: f64, max: f64, offset: f64 },
     /// No range to speak of: the rate as a fraction of the maximum, over
-    /// `offset..=1` of the channel (a period curve with no minimum, #633).
+    /// `offset..=1` of the channel (a period curve with no minimum).
     Ratio { max: f64, offset: f64 },
 }
 
@@ -1196,7 +1196,7 @@ mod tests {
         assert_eq!(map.normalized(-5.0), 0.2);
         assert!((map.normalized(10.0) - 0.6).abs() < 1e-9);
         assert_eq!(map.normalized(40.0), 1.0);
-        // Not a number is full rate, as before the fraction was clamped below.
+        // Not a number is full rate.
         assert_eq!(map.normalized(f64::NAN), 1.0);
     }
 

@@ -228,7 +228,7 @@ pub struct EffectEngine {
     /// Last computed merged fixture states (for preview/debugging)
     last_merged_states: crate::lighting::names::NameTable<FixtureState>,
     /// While another engine's frame is crossed into this one's (a loop
-    /// crossfade or a loop break's fade, #555): the blend of the two, which
+    /// crossfade or a loop break's fade): the blend of the two, which
     /// is what the rig shows -- fixture states and poses -- rather than this
     /// engine's own.
     shown: Option<(
@@ -825,7 +825,7 @@ impl EffectEngine {
         // frame is.
         let (old_resolved, new_resolved) = (
             // What the outgoing engine shows: mid-crossfade itself (a loop
-            // break during a pass crossfade, #560), its own blend.
+            // break during a pass crossfade), its own blend.
             self.resolved_states(outgoing.shown_fixture_states()),
             self.resolved_states(onto_states),
         );
@@ -951,7 +951,7 @@ impl EffectEngine {
     }
 
     /// The fixture states the rig shows: this engine's, or mid-crossfade the
-    /// blend going out (#555).
+    /// blend going out.
     pub fn shown_fixture_states(&self) -> &crate::lighting::names::NameTable<FixtureState> {
         self.shown
             .as_ref()
@@ -1009,7 +1009,7 @@ impl EffectEngine {
     }
 
     /// A move takes its heads from any move already on them, on any layer:
-    /// the latest move wins (#599). The head carries on from where it is,
+    /// the latest move wins. The head carries on from where it is,
     /// since the new move starts from pose memory; the move it took them
     /// from runs on its other fixtures, and ends if it has none left.
     fn take_heads(&mut self, effect: &EffectInstance) {
@@ -1338,7 +1338,7 @@ impl EffectEngine {
         // order then puts the one started later on top. Not the id: compared
         // as strings, `song_effect_10000` sorted before `song_effect_9999`,
         // so same-time cues swapped when the id counter crossed a power of
-        // ten (#669).
+        // ten.
         for effect_ids in effects_by_layer.values_mut() {
             effect_ids.sort_by(|a, b| {
                 let ea = self.active_effects.get(a).unwrap();
@@ -1389,9 +1389,9 @@ impl EffectEngine {
 
                 // Expire on the time the effect renders on: score time, less
                 // its time frozen, for a cued effect at normal speed, so it
-                // ends exactly on its musical end (#536); a frozen or slowed
+                // ends exactly on its musical end; a frozen or slowed
                 // one on its own elapsed, as song time runs on through a
-                // freeze and ignores the speed master (#586).
+                // freeze and ignores the speed master.
                 let is_expired =
                     effect.start_time.is_some() && effect.has_reached_terminal_state(elapsed);
 
@@ -1705,9 +1705,9 @@ impl EffectEngine {
     /// runs up to a frame ahead of it (the effect is stamped before an
     /// update adds `dt`, and its cue lands part way through a tick), and an
     /// effect rendered past its end on engine time before it expired on
-    /// score time went dark for a frame at a hand-over (#551). Engine time,
+    /// score time would go dark for a frame at a hand-over. Engine time,
     /// which steps a fixed frame a tick, falls behind the song where frames
-    /// run long, and an effect timed on it after an unfreeze ended late.
+    /// run long, and an effect timed on it after an unfreeze would end late.
     pub fn elapsed_at(&self, effect: &EffectInstance, song_time: Option<Duration>) -> Duration {
         self.layer_state.clock(effect.layer).elapsed(
             effect,

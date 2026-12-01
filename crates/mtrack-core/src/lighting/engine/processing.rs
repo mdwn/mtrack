@@ -802,7 +802,7 @@ fn apply_chase(
     }
 
     // Where the venue places every target, the direction means what it
-    // says on the stage plot; otherwise it is group-list order, as before.
+    // says on the stage plot; otherwise it is group-list order.
     let targets = spatial_order(fixture_registry, &effect.target_fixtures, direction);
 
     // Calculate fixture order based on pattern and direction
@@ -821,7 +821,7 @@ fn apply_chase(
     // for a pattern that repeats, the previous lap's last for a random one.
     let mut previous_lap_last = fixture_order.last().copied();
     if matches!(pattern, ChasePattern::Random) {
-        // A fresh shuffle every lap (#532): one order reused on every lap made
+        // A fresh shuffle every lap: one order reused on every lap would make
         // a "random" chase a fixed loop. Seeded by the cue time and the lap, so
         // the same moment always renders the same order.
         let lap = (elapsed.as_secs_f64() / pattern_cycle_period)
@@ -986,7 +986,7 @@ fn spatial_order(
 /// A random chase's fixture order for one lap: a shuffle seeded by the cue
 /// time (the song time the effect was meant to start), the fixture count and
 /// the lap number. Deterministic, so seeking to a moment renders the order
-/// that moment always had; a different shuffle on every lap (#532).
+/// that moment always had; a different shuffle on every lap.
 fn random_lap_order(fixture_count: usize, cue_time: Option<Duration>, lap: u64) -> Vec<usize> {
     use rand::rngs::StdRng;
     use rand::{RngExt, SeedableRng};
@@ -1645,7 +1645,7 @@ mod random_chase_tests {
             .collect()
     }
 
-    /// #532: every lap is a fresh permutation, not the first one repeated.
+    /// Every lap is a fresh permutation, not the first one repeated.
     #[test]
     fn a_random_chase_reshuffles_every_lap() {
         let (registry, effect) = rig();

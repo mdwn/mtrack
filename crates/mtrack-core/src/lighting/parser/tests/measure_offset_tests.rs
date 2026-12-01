@@ -963,8 +963,8 @@ show "Esaweg" {
 
 /// A tempo-aware rate is the rate at the instant, not the average over the
 /// next N beats: a `3beats` chase one second before a tempo change runs at
-/// the tempo in force, rather than already blending in the next one (the
-/// rest of #525 -- Esaweg's chase still sped up ~1.5 s early).
+/// the tempo in force, rather than already blending in the next one and
+/// speeding up early.
 #[test]
 fn test_beat_rates_use_the_instantaneous_tempo() {
     let content = r#"tempo {
@@ -1102,8 +1102,8 @@ fn cues_of(body: &str) -> Vec<(f64, Vec<String>)> {
 
 #[test]
 fn an_effect_after_an_offset_in_the_same_cue_keeps_both() {
-    // #549: the effect used to swallow `offset 1 measures` into its group
-    // name, so the offset never applied.
+    // The effect must not swallow `offset 1 measures` into its group name,
+    // which would leave the offset unapplied.
     let effect = r##"all_wash: static, color: "#0000FF", duration: 1measure"##;
     for between in [
         "\n",

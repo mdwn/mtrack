@@ -170,9 +170,9 @@ venue "built-in" {
 
 #[test]
 fn multiple_venue_groups_are_rejected() {
-    // This shape used to fail for an unrelated reason: `identifier` was not
-    // atomic, so a member list ran past the end of its line and swallowed the
-    // next keyword (#387). It now fails deliberately, and says why.
+    // Refused by name, and saying why: a non-atomic `identifier` would fail
+    // this shape for an unrelated reason, a member list running past the
+    // end of its line and swallowing the next keyword.
     let content = r#"venue "v" {
     fixture "P1" RGBW_Par @ 1:1
     fixture "P2" RGBW_Par @ 1:7
@@ -190,9 +190,9 @@ fn multiple_venue_groups_are_rejected() {
 
 #[test]
 fn a_venue_of_only_fixtures_still_parses() {
-    // The shape every real venue uses. This also covers the `identifier`
-    // atomicity fix from #387: without it a fixture's type name could run past
-    // the end of its line and swallow the next `fixture` keyword.
+    // The shape every real venue uses. This also covers `identifier` being
+    // atomic: without it a fixture's type name could run past the end of its
+    // line and swallow the next `fixture` keyword.
     let content = r#"venue "v" {
     fixture "P1" RGBW_Par @ 1:1 tags ["wash", "left"]
     fixture "P2" RGBW_Par @ 1:7 tags ["wash", "right"]

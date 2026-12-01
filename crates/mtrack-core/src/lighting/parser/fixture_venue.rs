@@ -1302,9 +1302,9 @@ fixture_type "TypeB" {
 
     #[test]
     fn venue_group_is_rejected_with_migration_advice() {
-        // Venue groups were superseded by fixture tags (#104, one release after
-        // they landed) and are gone. The error has to be actionable: this is a
-        // rig file someone may be reading at soundcheck.
+        // Venue groups are refused in favour of fixture tags. The error has
+        // to be actionable: this is a rig file someone may be reading at
+        // soundcheck.
         let content = r#"venue "Stage" {
     fixture "L1" Par @ 1:1
     fixture "L2" Par @ 1:5

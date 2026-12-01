@@ -337,10 +337,7 @@ mod sample_source_tests {
 
             match converter {
                 Ok(converter) => {
-                    // Transcoding is now handled internally by AudioSampleSource
-                    // The old needs_resampling check is no longer needed
                     let _needs_resampling = should_need_resampling;
-                    // Test that the converter was created successfully
                     assert!(converter.source_rate == source_rate);
                     assert!(converter.target_rate == target_rate);
                 }

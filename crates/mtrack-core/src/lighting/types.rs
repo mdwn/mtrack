@@ -1021,7 +1021,7 @@ mod tests {
             f.to_string(),
             "fixture \"Brick8\" Astera-PixelBrick mode \"9: RGBWS\" @ 1:29"
         );
-        // Serialized only when present: a venue without modes reads as before.
+        // Serialized only when present: a venue without modes has no `mode`.
         let plain = Fixture::new("A".into(), "Par".into(), 1, 1, vec![]);
         assert!(serde_json::to_value(&plain).unwrap().get("mode").is_none());
         assert_eq!(serde_json::to_value(&f).unwrap()["mode"], "9: RGBWS");

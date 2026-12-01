@@ -385,8 +385,8 @@ fn test_stop_all_effects_clears_midi_dmx_store() {
 }
 
 /// MIDI DMX writes a channel as the show does: a 16-bit channel's fine
-/// byte and a ganged channel's mirrors go out with the coarse byte. The
-/// fast path used to write the coarse byte alone.
+/// byte and a ganged channel's mirrors go out with the coarse byte, not
+/// the coarse byte alone.
 #[test]
 fn midi_dmx_store_values_reach_fine_bytes_and_mirrors() {
     use crate::lighting::types::ChannelDef;

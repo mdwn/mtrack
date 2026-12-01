@@ -598,9 +598,8 @@ mod tests {
         assert_eq!(next_trigger, expected_final);
     }
 
-    /// Demonstrates that the old trigger scheduling approach (next = elapsed +
-    /// section_duration) would accumulate drift of one crossfade_duration per
-    /// iteration. This is a regression-detection test.
+    /// Scheduling the next trigger at `elapsed + section_duration` would
+    /// accumulate drift of one crossfade_duration per iteration.
     #[test]
     fn old_trigger_scheduling_would_drift() {
         let section_start = Duration::from_secs(10);

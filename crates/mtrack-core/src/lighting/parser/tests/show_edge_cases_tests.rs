@@ -1289,8 +1289,8 @@ show "Test" {
 
 #[test]
 fn test_release_command_is_rejected() {
-    // `release` was removed once every effect gained a mandatory finite duration
-    // (#342). A show still using it should fail loudly rather than silently no-op.
+    // `release` is refused: every effect has a mandatory finite duration, and
+    // a show still using it should fail loudly rather than silently no-op.
     let content = r#"
 show "Test" {
     @0.000
@@ -1712,8 +1712,8 @@ show "Mixed Times" {
     let shows = result.unwrap();
     let show = shows.get("Mixed Times").unwrap();
     assert_eq!(show.cues.len(), 3);
-    // Every effect on `wash`: a stray `s` after a time used to run into the
-    // next line's group name as `s wash` (#549).
+    // Every effect on `wash`: a stray `s` after a time must not run into the
+    // next line's group name as `s wash`.
     for cue in &show.cues {
         for effect in &cue.effects {
             assert_eq!(effect.groups, ["wash".to_string()]);
@@ -2027,8 +2027,8 @@ show "S" {{
 }
 
 // ===================================================================
-// A `#` or `//` inside a quoted show or sequence name is part of the name
-// (#656), as it is inside any other quoted string.
+// A `#` or `//` inside a quoted show or sequence name is part of the name,
+// as it is inside any other quoted string.
 // ===================================================================
 
 #[test]

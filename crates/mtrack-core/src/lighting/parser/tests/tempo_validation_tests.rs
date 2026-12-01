@@ -581,8 +581,8 @@ fn test_tempo_change_with_ss_mmm_format() {
 
 #[test]
 fn a_huge_signature_denominator_is_refused_by_name() {
-    // #635: a measure under 1/4294967295 rounded to nothing, and the show
-    // failed saying the effect needed a duration, after ~15 s.
+    // A measure under 1/4294967295 rounds to nothing; the denominator is
+    // refused by name instead of the show failing elsewhere.
     let content = r#"tempo {
     start: 0.0s
     bpm: 120

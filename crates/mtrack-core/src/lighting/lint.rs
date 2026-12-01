@@ -313,7 +313,7 @@ pub fn lint_shows(shows: &[LightShow], ctx: &LintContext) -> Vec<Warning> {
     }
     // Across all shows at once, for the same reason the stomp check is: a
     // `clear` in one show of a file ends effects in its siblings. Each
-    // effect's real end, as the show plays (#595).
+    // effect's real end, as the show plays.
     let cues: Vec<&Cue> = shows.iter().flat_map(|show| show.cues.iter()).collect();
     let ends = crate::lighting::timeline::effect_ends(cues.iter().copied());
     effects_past_end_of_song(&cues, &ends, ctx, &mut warnings);
@@ -646,14 +646,14 @@ fn effects_past_end_of_song(
 
 /// How far past the end of the song an effect may run before it is reported:
 /// one frame of the 44 Hz engine. A last effect sized in beats routinely ends
-/// a few milliseconds after the audio does (#541).
+/// a few milliseconds after the audio does.
 const PAST_END_TOLERANCE: Duration = Duration::from_millis(25);
 
 /// Overlaps and dark windows shorter than this are not reported.
 ///
 /// A gap or overlap of a few nanoseconds is rounding, not authoring: a frame is
 /// tens of milliseconds, so nothing that short can be seen, and a list padded
-/// with them hides the one window that matters (#534). A millisecond is well
+/// with them hides the one window that matters. A millisecond is well
 /// under a frame and well over any rounding.
 pub const MIN_REPORTED_SPAN: Duration = Duration::from_millis(1);
 
@@ -709,7 +709,7 @@ fn stomping_replace_effects(
             }
             // A restatement changes nothing on stage: the padding cue that
             // re-sends the colour already showing, so a sequence lasts the
-            // length it should, is not something being stomped (#541).
+            // length it should, is not something being stomped.
             if restates(first, second) {
                 continue;
             }
@@ -1358,7 +1358,7 @@ show "T" {
     }
 
     /// Running past the end by less than a frame is rounding, not an effect
-    /// cut short (#541); a tenth of a second past is still reported.
+    /// cut short; a tenth of a second past is still reported.
     #[test]
     fn an_overrun_under_a_frame_is_not_reported() {
         let ctx = LintContext {
@@ -1392,8 +1392,8 @@ show "T" {
         assert!(lint_shows(&shows(source), &ctx).is_empty());
     }
 
-    /// By the effect's real end, as the show plays (the lint used to cap
-    /// the written end by clears and stops alone): a layer slowed to half
+    /// By the effect's real end, as the show plays (not the written end
+    /// capped by clears and stops alone): a layer slowed to half
     /// speed carries a bed past the song, and a move another takes the heads
     /// from ends there.
     #[test]
@@ -1475,7 +1475,7 @@ show "T" {
         assert!(lint_shows(&shows(stopped), &LintContext::default()).is_empty());
     }
 
-    /// An overlap shorter than a millisecond is rounding, not a stomp (#534).
+    /// An overlap shorter than a millisecond is rounding, not a stomp.
     #[test]
     fn a_sub_millisecond_overlap_is_not_reported() {
         let source = r#"
@@ -1489,8 +1489,8 @@ show "T" {
         assert!(lint_shows(&shows(source), &LintContext::default()).is_empty());
     }
 
-    /// A padding cue that re-sends the colour already showing is not a stomp
-    /// (#541): it changes nothing on stage. A different colour, or the same
+    /// A padding cue that re-sends the colour already showing is not a
+    /// stomp: it changes nothing on stage. A different colour, or the same
     /// one fading in, still is.
     #[test]
     fn a_restatement_is_not_an_overlap() {
@@ -1711,7 +1711,7 @@ show "T" {
     #[test]
     fn a_12_8_block_matching_a_dotted_quarter_click_is_quiet() {
         // 12/8 at 169 (quarter-note BPM): six quarters a bar, clicked on the
-        // dotted quarter, so four clicks a bar at 112.67 (#515).
+        // dotted quarter, so four clicks a bar at 112.67.
         let source = r#"
 tempo {
     start: 0ms
@@ -2026,8 +2026,7 @@ show "T" {
     fn a_parameter_the_effect_does_not_use_is_reported() {
         // `EffectType::Rainbow` has no direction. This parses, the direction is
         // dropped, and the author has written a setting that will never do
-        // anything — which is what the web UI's own rainbow direction control
-        // used to produce before it was removed.
+        // anything.
         let source = r#"
 show "T" {
     @00:00.000

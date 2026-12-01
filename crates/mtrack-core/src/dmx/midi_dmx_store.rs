@@ -252,7 +252,7 @@ impl MidiDmxStore {
 
     /// Puts a channel back where the MIDI writes before a playback's start
     /// point left it: at `current`, still moving toward `target` by `rate`
-    /// a tick if a dim had not finished (#583). Counts as a MIDI write.
+    /// a tick if a dim had not finished. Counts as a MIDI write.
     pub fn restore(&self, universe: u16, channel: u16, current: f64, target: f64, rate: f64) {
         if let Some(&slot_index) = self.channel_to_slot.get(&(universe, channel)) {
             let slot = &self.slots[slot_index];

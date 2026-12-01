@@ -455,7 +455,7 @@ fn a_move_refuses_a_missing_or_mixed_target_and_a_unitless_angle() {
     }
 }
 
-/// #538: an unparseable colour is a parse error naming the value and its
+/// An unparseable colour is a parse error naming the value and its
 /// line, not silently dropped (a `static` with no colour, a `cycle` short a
 /// colour, and a show that validated clean).
 #[test]

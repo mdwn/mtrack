@@ -11,7 +11,7 @@
 // You should have received a copy of the GNU General Public License along with
 // this program. If not, see <https://www.gnu.org/licenses/>.
 //
-//! `include "file.light"`: sequences shared between files (#540).
+//! `include "file.light"`: sequences shared between files.
 
 use crate::lighting::effects::LayerSet;
 use crate::lighting::parser::*;

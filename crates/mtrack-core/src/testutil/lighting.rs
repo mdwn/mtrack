@@ -63,7 +63,7 @@ pub fn create_test_fixture(name: &str, universe: u16, address: u16) -> FixtureIn
 }
 
 /// The command written to `channel`. A level with no colour beneath it shows
-/// white (design 3.4, rule 7), so the dimmer is no longer the only command.
+/// white (design 3.4, rule 7), so the dimmer is not the only command.
 pub fn on_channel(commands: &[DmxCommand], channel: u16) -> &DmxCommand {
     commands
         .iter()

@@ -1093,10 +1093,10 @@ show "Test Show" {
     );
 }
 
-/// #529: a sequence parsed at the opening tempo and expanded in a faster
+/// A sequence parsed at the opening tempo and expanded in a faster
 /// section resolves its beat and measure durations at the expansion tempo,
-/// as its cue times are, and leaves durations in seconds alone. Esaweg's
-/// shape: 110 BPM at the top, 160 from bar 3.
+/// as its cue times are, and leaves durations in seconds alone: 110 BPM
+/// at the top, 160 from bar 3.
 #[test]
 fn test_sequence_durations_resolve_at_the_expansion_tempo() {
     let content = r#"
@@ -1393,8 +1393,8 @@ show \"Test\" {{
 #[test]
 fn test_stop_sequence_stops_an_inner_sequence_inside_an_outer() {
     // An effect belongs to every sequence it is started through, so `stop
-    // sequence "inner"` names it as `stop sequence "outer"` does. Expanding
-    // the outer used to rename every effect to the outer's, leaving nothing
+    // sequence "inner"` names it as `stop sequence "outer"` does: expanding
+    // the outer must not rename every effect to the outer's, leaving nothing
     // for the inner's stop.
     let content = r#"
 sequence "inner" {
@@ -1470,9 +1470,8 @@ show "Test" {
 fn test_nested_cue_merges_the_sequences_it_references_into_itself() {
     // A cue holding effects of its own and references merges each
     // reference's same-time cue into itself, inside a sequence as in a show:
-    // one cue, the cue's own effects first. The nested expansion used to
-    // append the cue's effects to the first reference's first cue and keep
-    // the second reference's apart.
+    // one cue, the cue's own effects first, not appended to the first
+    // reference's first cue with the second reference's kept apart.
     let content = r#"
 sequence "i1" {
     @0.000
@@ -1516,8 +1515,7 @@ show "Test" {
 #[test]
 fn test_sequence_without_effects_passes_last_cue_to_last_cue() {
     // A pass with no effect in it lasts until its last cue, as an inline
-    // loop's always has; a sequence's used to last no time, stacking every
-    // pass on the first.
+    // loop's does; one lasting no time would stack every pass on the first.
     let content = r#"
 sequence "clears" {
     @0.000

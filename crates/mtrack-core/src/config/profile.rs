@@ -190,11 +190,11 @@ impl Profile {
     /// The profile a whole-profile update means: `body` laid over `current`.
     ///
     /// A section `body` does not mention keeps its current value; a section
-    /// it sets to `null` is removed. Deserializing `body` on its own read
-    /// every section it left out as absent, so a client that sent the
-    /// sections it was editing -- adding a controller, say -- wiped the rest:
-    /// `trigger`, `status_events` and `notifications` came back as `~` and
-    /// the audio trigger silently stopped (#523).
+    /// it sets to `null` is removed. Deserializing `body` on its own would
+    /// read every section it leaves out as absent, so a client that sent the
+    /// sections it was editing -- adding a controller, say -- would wipe the
+    /// rest: `trigger`, `status_events` and `notifications` would come back
+    /// as `~` and the audio trigger silently stop.
     pub fn from_update(
         current: Option<&Profile>,
         body: serde_json::Value,
@@ -473,7 +473,7 @@ mod tests {
         .unwrap()
     }
 
-    /// #523: an update naming only the controllers keeps every other section.
+    /// An update naming only the controllers keeps every other section.
     #[test]
     fn an_update_keeps_the_sections_it_leaves_out() {
         let current = rig_with_trigger();

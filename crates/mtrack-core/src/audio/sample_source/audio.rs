@@ -799,7 +799,8 @@ mod tests {
         // For each lossy tone fixture, compare seeking to sample T against
         // decoding linearly to T. The same decoder runs both ways, so general
         // lossy compression error cancels and the streams must match closely;
-        // without the fix the post-seek head diverges (warmup) or is offset.
+        // a seek that mishandles the decoder's warmup diverges at its head,
+        // or comes out offset.
         let read_n = |src: &mut AudioSampleSource, n: usize| -> Vec<f32> {
             let mut v = Vec::with_capacity(n);
             while v.len() < n {

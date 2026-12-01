@@ -506,7 +506,7 @@ mod to_tempo_map_tests {
 
     #[test]
     fn a_short_bar_becomes_a_meter_change_and_back() {
-        // The shape from #337: 4/4 throughout with one 2/4 bar in the middle.
+        // 4/4 throughout with one 2/4 bar in the middle.
         let map = grid(0.0, 80.0, &[4, 4, 4, 2, 4, 4])
             .to_tempo_map()
             .expect("map");

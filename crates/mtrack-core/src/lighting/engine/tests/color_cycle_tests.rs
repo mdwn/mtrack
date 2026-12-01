@@ -593,7 +593,7 @@ fn test_single_color_cycle() {
 #[test]
 fn test_color_cycle_hue_transition_stays_saturated() {
     // Yellow to blue: halfway, a straight fade is grey and a hue fade a
-    // full-strength colour (#541).
+    // full-strength colour.
     let midpoint = |transition: CycleTransition| {
         let mut engine = EffectEngine::new();
         engine.register_fixture(create_test_fixture("test_fixture", 1, 1));
