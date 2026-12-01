@@ -302,16 +302,7 @@ fn entry_text(entry: &PlaylistEntry) -> Result<String, OpError> {
 
 /// The playlist's `songs:` written anew as `entries`, in place.
 fn rewrite(text: &str, entries: &[PlaylistEntry]) -> Result<String, OpError> {
-    let block = if entries.is_empty() {
-        "songs: []\n".to_string()
-    } else {
-        let mut block = "songs:\n".to_string();
-        for entry in entries {
-            block.push_str(&super::yaml::indented(&entry_text(entry)?, 2));
-        }
-        block
-    };
-    Ok(put_block(text, SONGS, &block))
+    super::yaml::rewritten_list(text, SONGS, entries).map_err(OpError::Unwritable)
 }
 
 /// The text `op` makes of `text` (which reads as `playlist`), and its inverse.

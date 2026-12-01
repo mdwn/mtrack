@@ -312,6 +312,26 @@ pub(super) fn fit(text: &str, found: &[Entry], entry: &str) -> String {
 
 /// The part `key` of the file made `block` (taken out, when empty): in its
 /// place, or, when the file has no such part, last.
+/// The list `key` written anew as `items`, an entry a `- `, in its place:
+/// what a list part falls back to when an entry cannot be put in, changed
+/// or taken out where it is written.
+pub(super) fn rewritten_list<T: Serialize>(
+    text: &str,
+    key: &str,
+    items: &[T],
+) -> Result<String, String> {
+    let block = if items.is_empty() {
+        format!("{key}: []\n")
+    } else {
+        let mut block = format!("{key}:\n");
+        for item in items {
+            block.push_str(&indented(&item_text(item)?, 2));
+        }
+        block
+    };
+    Ok(put_block(text, key, &block))
+}
+
 pub(super) fn put_block(text: &str, key: &str, block: &str) -> String {
     let found = blocks(text);
     let mut block = block.to_string();

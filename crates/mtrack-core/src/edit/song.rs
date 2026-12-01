@@ -40,9 +40,9 @@ use crate::config::{Section, Song, TempoConfig, Track};
 
 use super::Operation;
 use super::yaml::{
-    Kind, PartError, Step, blocks, default_of, entries, indented, insert_entry, item_text,
-    list_steps, part_brought, put_block, read_as, remove_entry, replace_entry, set_part, top_key,
-    whole_file, yaml,
+    Kind, PartError, Step, blocks, default_of, entries, insert_entry, item_text, list_steps,
+    part_brought, put_block, read_as, remove_entry, replace_entry, set_part, top_key, whole_file,
+    yaml,
 };
 
 /// The song's operations, by name.
@@ -744,7 +744,7 @@ fn edit(text: &str, song: &Song, op: &SongOp) -> Result<(String, SongOp), OpErro
                     None => entry_text(section, key)?,
                 };
                 edited = insert_entry(&edited, key, Kind::Sequence, *at, &entry)
-                    .map_or_else(|| rewrite_sections(&edited, &sections), Ok)?;
+                    .map_or_else(|| rewrite_list(&edited, "sections", &sections), Ok)?;
             }
             (
                 serde_json::to_value(&sections),
@@ -767,7 +767,7 @@ fn edit(text: &str, song: &Song, op: &SongOp) -> Result<(String, SongOp), OpErro
                         taken = Some(entry);
                         rest
                     }
-                    None => rewrite_sections(&edited, &sections)?,
+                    None => rewrite_list(&edited, "sections", &sections)?,
                 };
             }
             (
@@ -802,7 +802,7 @@ fn edit(text: &str, song: &Song, op: &SongOp) -> Result<(String, SongOp), OpErro
                         taken = Some(entry);
                         rest
                     }
-                    None => rewrite_sections(&edited, &sections)?,
+                    None => rewrite_list(&edited, "sections", &sections)?,
                 };
             }
             (
@@ -958,19 +958,6 @@ fn block_text(key: &'static str, value: &impl Serialize) -> Result<String, OpErr
     yaml(&BTreeMap::from([(key, value)])).map_err(|e| OpError::Unwritable(key, e))
 }
 
-fn rewrite_sections(text: &str, sections: &[Section]) -> Result<String, OpError> {
-    let block = if sections.is_empty() {
-        "sections: []\n".to_string()
-    } else {
-        let mut block = "sections:\n".to_string();
-        for section in sections {
-            block.push_str(&indented(&entry_text(section, "sections")?, 2));
-        }
-        block
-    };
-    Ok(put_block(text, "sections", &block))
-}
-
 /// `item` put at place `at` of the list `key` (which, with it, is
 /// `items`): as written when `given`, in place among the others when they
 /// are written a line an entry, or the list written anew.
@@ -1030,17 +1017,7 @@ fn rewrite_list<T: Serialize>(
     key: &'static str,
     items: &[T],
 ) -> Result<String, OpError> {
-    let block = if items.is_empty() {
-        format!("{key}: []\n")
-    } else {
-        let mut block = format!("{key}:\n");
-        for item in items {
-            let entry = item_text(item).map_err(|e| OpError::Unwritable(key, e))?;
-            block.push_str(&indented(&entry, 2));
-        }
-        block
-    };
-    Ok(put_block(text, key, &block))
+    super::yaml::rewritten_list(text, key, items).map_err(|e| OpError::Unwritable(key, e))
 }
 
 fn rewrite_palette(text: &str, palette: &BTreeMap<String, String>) -> Result<String, OpError> {
