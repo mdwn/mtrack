@@ -168,9 +168,8 @@ mod tests {
 
     /// A play let go of finishes stopping on its own thread, which can be
     /// after the next play has started: it counts itself out, and leaves the
-    /// next playing. One flag, cleared by the play stopping, read as stopped
-    /// a song that was playing (`test_grpc_pause_resume_and_stop`, under a
-    /// loaded runner).
+    /// next playing. One flag, cleared by the play stopping, would read as
+    /// stopped a song that was playing.
     #[test]
     fn a_play_that_stops_under_the_next_leaves_it_playing() {
         use crate::audio::Device as DeviceTrait;
