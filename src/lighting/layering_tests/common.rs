@@ -21,7 +21,7 @@ pub fn create_test_fixture(name: &str, universe: u16, address: u16) -> FixtureIn
     channels.insert("red".to_string(), 1);
     channels.insert("green".to_string(), 2);
     channels.insert("blue".to_string(), 3);
-    channels.insert("strobe".to_string(), 4); // Add strobe channel
+    channels.insert("strobe".to_string(), 4);
 
     FixtureInfo::new(
         name.to_string(),
@@ -33,7 +33,6 @@ pub fn create_test_fixture(name: &str, universe: u16, address: u16) -> FixtureIn
     )
 }
 
-// Helper function to create EffectInstance with layering
 pub fn create_effect_with_layering(
     id: String,
     effect_type: EffectType,
@@ -51,7 +50,6 @@ pub fn create_effect_with_layering(
     effect
 }
 
-// Helper function to create EffectInstance with timing
 pub fn create_effect_with_timing(
     id: String,
     effect_type: EffectType,

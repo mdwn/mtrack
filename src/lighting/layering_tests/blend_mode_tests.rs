@@ -21,7 +21,6 @@ use std::time::Duration;
 
 #[test]
 fn test_channel_state_blending() {
-    // Test the ChannelState blending logic directly
     let base_state = ChannelState::new(0.8, EffectLayer::BACKGROUND, BlendMode::Replace);
     let overlay_state = ChannelState::new(0.5, EffectLayer::FOREGROUND, BlendMode::Multiply);
 
@@ -81,9 +80,6 @@ fn test_blend_mode_loss_debug() {
     use super::super::parser::parse_light_shows;
     use std::collections::HashMap;
 
-    // Initialize tracing
-
-    // Test DSL that should use multiply blend mode
     let dsl_with_multiply = r#"show "Blend Mode Loss Test" {
     @00:00.000
     front_wash: static color: "blue", duration: 10s, layer: background, blend_mode: replace
@@ -92,7 +88,6 @@ fn test_blend_mode_loss_debug() {
     front_wash: dimmer start_level: 1.0, end_level: 0.5, duration: 5s, layer: midground, blend_mode: multiply
 }"#;
 
-    // Parse the DSL
     let result = parse_light_shows(dsl_with_multiply);
     assert!(
         result.is_ok(),
@@ -112,10 +107,8 @@ fn test_blend_mode_loss_debug() {
         dimmer_effect.blend_mode
     );
 
-    // Create effect engine and register fixtures
     let mut engine = EffectEngine::new();
 
-    // Create a test fixture
     let mut channels = HashMap::new();
     channels.insert("red".to_string(), 1);
     channels.insert("green".to_string(), 2);
@@ -133,7 +126,6 @@ fn test_blend_mode_loss_debug() {
 
     engine.register_fixture(fixture);
 
-    // Create effect instances from the DSL effects
     let static_effect = create_effect_with_layering(
         "static_blue".to_string(),
         EffectType::Static {
@@ -174,21 +166,15 @@ fn test_blend_mode_loss_debug() {
         dimmer_effect.blend_mode
     );
 
-    // Start the static effect
     engine.start_effect(static_effect).unwrap();
 
-    // Update to apply static effect
     let _commands = engine.update(Duration::from_secs(0), None).unwrap();
     println!("✅ Applied static effect");
 
-    // Start the dimmer effect
     engine.start_effect(dimmer_effect).unwrap();
 
-    // Update to apply dimmer effect
     let _commands = engine.update(Duration::from_secs(2), None).unwrap();
     println!("✅ Applied dimmer effect");
-
-    // The debug output should show where the blend mode is being lost
 }
 #[test]
 fn test_timeline_blend_mode_loss() {
@@ -198,9 +184,6 @@ fn test_timeline_blend_mode_loss() {
     use super::super::timeline::LightingTimeline;
     use std::collections::HashMap;
 
-    // Initialize tracing
-
-    // Test DSL that should use multiply blend mode
     let dsl_with_multiply = r#"show "Timeline Blend Mode Test" {
     @00:00.000
     front_wash: static color: "blue", duration: 10s, layer: background, blend_mode: replace
@@ -209,7 +192,6 @@ fn test_timeline_blend_mode_loss() {
     front_wash: dimmer start_level: 1.0, end_level: 0.5, duration: 5s, layer: midground, blend_mode: multiply
 }"#;
 
-    // Parse the DSL
     let result = parse_light_shows(dsl_with_multiply);
     assert!(
         result.is_ok(),
@@ -229,14 +211,11 @@ fn test_timeline_blend_mode_loss() {
         dimmer_effect.blend_mode
     );
 
-    // Create timeline from the show
     let mut timeline = LightingTimeline::new_with_cues(show.cues.clone());
     println!("✅ Created timeline with {} cues", show.cues.len());
 
-    // Create effect engine and register fixtures
     let mut engine = EffectEngine::new();
 
-    // Create a test fixture
     let mut channels = HashMap::new();
     channels.insert("red".to_string(), 1);
     channels.insert("green".to_string(), 2);
@@ -254,7 +233,6 @@ fn test_timeline_blend_mode_loss() {
 
     engine.register_fixture(fixture);
 
-    // Start the timeline
     timeline.start();
     println!("✅ Started timeline");
 
@@ -283,31 +261,24 @@ fn test_timeline_blend_mode_loss() {
         );
     }
 
-    // Start the effects from timeline
     for effect in result_at_0s.effects().cloned() {
         engine.start_effect(effect).unwrap();
     }
 
-    // Update to apply static effect
     let _commands = engine.update(Duration::from_secs(0), None).unwrap();
     println!("✅ Applied static effect from timeline");
 
-    // Start the dimmer effect from timeline
     for effect in result_at_2s.effects().cloned() {
         engine.start_effect(effect).unwrap();
     }
 
-    // Update to apply dimmer effect
     let _commands = engine.update(Duration::from_secs(2), None).unwrap();
     println!("✅ Applied dimmer effect from timeline");
-
-    // The debug output should show where the blend mode is being lost
 }
 #[test]
 fn test_blend_mode_compatibility_matrix() {
     let mut engine = EffectEngine::new();
 
-    // Create test fixture
     let mut channels = HashMap::new();
     channels.insert("red".to_string(), 1);
     channels.insert("green".to_string(), 2);
@@ -323,7 +294,7 @@ fn test_blend_mode_compatibility_matrix() {
     );
     engine.register_fixture(fixture);
 
-    // Test Replace mode conflicts with everything
+    // Replace and Multiply on one layer.
     let replace_effect = create_effect_with_layering(
         "replace_effect".to_string(),
         EffectType::Static {
@@ -357,12 +328,12 @@ fn test_blend_mode_compatibility_matrix() {
     engine.start_effect(replace_effect).unwrap();
     engine.start_effect(multiply_effect).unwrap();
 
-    // Effects now always coexist (no conflict resolution)
+    // Effects coexist: there is no conflict resolution.
     assert_eq!(engine.active_effects_count(), 2);
     assert!(engine.has_effect("replace_effect"));
     assert!(engine.has_effect("multiply_effect"));
 
-    // Test compatible blend modes can layer
+    // Add and Overlay on that layer too.
     let add_effect = create_effect_with_layering(
         "add_effect".to_string(),
         EffectType::Dimmer {

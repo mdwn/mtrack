@@ -23,7 +23,6 @@ use std::time::Duration;
 fn test_chase_pattern_linear_left_to_right() {
     let mut engine = EffectEngine::new();
 
-    // Create 4 fixtures for testing
     for i in 1..=4 {
         let mut channels = HashMap::new();
         channels.insert("dimmer".to_string(), 1);
@@ -93,7 +92,6 @@ fn test_chase_pattern_linear_left_to_right() {
 fn test_chase_pattern_linear_right_to_left() {
     let mut engine = EffectEngine::new();
 
-    // Create 4 fixtures for testing
     for i in 1..=4 {
         let mut channels = HashMap::new();
         channels.insert("dimmer".to_string(), 1);
@@ -158,7 +156,6 @@ fn test_chase_pattern_linear_right_to_left() {
 fn test_chase_pattern_snake() {
     let mut engine = EffectEngine::new();
 
-    // Create 4 fixtures for testing
     for i in 1..=4 {
         let mut channels = HashMap::new();
         channels.insert("dimmer".to_string(), 1);
@@ -200,7 +197,7 @@ fn test_chase_pattern_snake() {
 
     // Test snake pattern: fixture_1 -> fixture_2 -> fixture_3 -> fixture_4 -> fixture_3 -> fixture_2 -> fixture_1
     // Snake pattern has 6 positions: [0,1,2,3,2,1] for 4 fixtures
-    // Each position lasts 500ms/6 = 83.33ms
+    // Each position lasts 125ms, as a linear chase's do: a pass is 750ms.
 
     // At t=0ms (start) - fixture_1 should be ON
     let commands = engine.update(Duration::from_millis(0), None).unwrap();
@@ -241,7 +238,6 @@ fn test_chase_pattern_snake() {
 fn test_chase_pattern_random() {
     let mut engine = EffectEngine::new();
 
-    // Create 4 fixtures for testing
     for i in 1..=4 {
         let mut channels = HashMap::new();
         channels.insert("dimmer".to_string(), 1);
@@ -311,7 +307,6 @@ fn test_chase_pattern_random() {
 fn test_chase_direction_vertical() {
     let mut engine = EffectEngine::new();
 
-    // Create 4 fixtures for testing
     for i in 1..=4 {
         let mut channels = HashMap::new();
         channels.insert("dimmer".to_string(), 1);
@@ -361,7 +356,6 @@ fn test_chase_direction_vertical() {
 fn test_chase_direction_circular() {
     let mut engine = EffectEngine::new();
 
-    // Create 4 fixtures for testing
     for i in 1..=4 {
         let mut channels = HashMap::new();
         channels.insert("dimmer".to_string(), 1);
@@ -411,7 +405,6 @@ fn test_chase_direction_circular() {
 fn test_chase_speed_variations() {
     let mut engine = EffectEngine::new();
 
-    // Create 3 fixtures for testing
     for i in 1..=3 {
         let mut channels = HashMap::new();
         channels.insert("dimmer".to_string(), 1);
@@ -470,7 +463,6 @@ fn test_chase_speed_variations() {
 fn test_chase_single_fixture() {
     let mut engine = EffectEngine::new();
 
-    // Create single fixture
     let mut channels = HashMap::new();
     channels.insert("dimmer".to_string(), 1);
     channels.insert("red".to_string(), 2);
@@ -557,7 +549,6 @@ fn rgb_only_chase() -> EffectInstance {
 /// A chase on a fixture with no dimmer channel is a level, not a colour of its
 /// own: with no colour bed underneath it shows white at its level (design 3.4,
 /// rule 7) -- the active fixture white, the others dark, never a colour.
-/// Regression test for #345.
 #[test]
 fn test_chase_rgb_only_fixtures_emit_no_color_of_their_own() {
     let mut engine = EffectEngine::new();
@@ -589,8 +580,7 @@ fn test_chase_rgb_only_fixtures_emit_no_color_of_their_own() {
 }
 
 /// With a colour bed underneath, the chase modulates that colour instead of
-/// replacing it: the active fixture shows the bed's colour, not white. Regression
-/// test for #345.
+/// replacing it: the active fixture shows the bed's colour, not white.
 #[test]
 fn test_chase_rgb_only_fixtures_modulate_the_layer_beneath() {
     let mut engine = EffectEngine::new();
@@ -656,7 +646,6 @@ fn test_chase_rgb_only_fixtures_modulate_the_layer_beneath() {
 fn test_chase_effect_crossfade() {
     let mut engine = EffectEngine::new();
 
-    // Create test fixtures
     for i in 1..=4 {
         let mut channels = HashMap::new();
         channels.insert("dimmer".to_string(), i);
@@ -726,10 +715,10 @@ fn test_chase_effect_crossfade() {
 }
 #[test]
 fn test_random_chase_pattern_visibility() {
-    // Test to replicate the issue where random pattern chase doesn't show up
+    // A random pattern chase shows up and moves.
     let mut engine = EffectEngine::new();
 
-    // Register 8 fixtures like in the user's setup
+    // Eight fixtures.
     for i in 1..=8 {
         let mut channels = HashMap::new();
         channels.insert("red".to_string(), 1);
@@ -773,7 +762,7 @@ fn test_random_chase_pattern_visibility() {
     random_chase.layer = EffectLayer::MIDGROUND;
     random_chase.blend_mode = BlendMode::Replace;
 
-    // A chase modulates the colour beneath it rather than supplying its own (#345),
+    // A chase modulates the colour beneath it rather than supplying its own,
     // so the visibility this test measures needs a bed on a lower layer.
     let mut parameters = HashMap::new();
     parameters.insert("red".to_string(), 1.0);
