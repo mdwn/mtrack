@@ -395,7 +395,7 @@ pub(crate) async fn save(
     let file_path = file.path().to_path_buf();
     // Held to the rule every save is: a layer a show uses cannot be removed
     // or renamed out from under it.
-    held_to_changes(&disk_write, &file_path, Some(&profile))?;
+    held_to_changes(&disk_write, &profiles_dir, filename, Some(&profile)).await?;
 
     // Write the file off the async runtime. The version check and the write
     // happen under one lock so two saves cannot both pass the check. A new
@@ -476,7 +476,7 @@ pub(crate) async fn delete(
             "Profile '{filename}' not found"
         )));
     }
-    held_to_changes(&disk_write, target.path(), None)?;
+    held_to_changes(&disk_write, profiles_dir, filename, None).await?;
     blocking_io("delete profile", move || {
         std::fs::remove_file(target.path())
     })
@@ -486,37 +486,39 @@ pub(crate) async fn delete(
     Ok(player.apply_config_change().await)
 }
 
-/// Whether the config, with the profile file at `file` made `profile` (taken
-/// out, with none), passes the store's change check, as a mutation of the
-/// store's own is held to it. Nothing to check without a store.
-fn held_to_changes(
+/// Whether the config, with the profile file `filename` addresses made
+/// `profile` (taken out, with none), passes the store's change check, as a
+/// mutation of the store's own is held to it: the config as the loader
+/// would read it then ([`Player::deserialize_with_profile_file`]), its
+/// files in their order and the inline profiles back when the directory is
+/// left empty. Nothing to check without a store.
+async fn held_to_changes(
     disk_write: &Option<crate::config::store::DiskWrite<'_>>,
-    file: &Path,
+    profiles_dir: &Path,
+    filename: &str,
     profile: Option<&Profile>,
 ) -> Result<(), ProfileFileError> {
     let Some(disk_write) = disk_write else {
         return Ok(());
     };
-    let name = file.file_name().and_then(|n| n.to_str());
-    disk_write
-        .check(|config| {
-            let list = config.profiles_mut().get_or_insert_with(Vec::new);
-            let at = list.iter().position(|p| p.source_file() == name);
-            match (at, profile) {
-                (Some(i), Some(profile)) => list[i] = profile.clone(),
-                (None, Some(profile)) => list.push(profile.clone()),
-                (Some(i), None) => {
-                    list.remove(i);
-                }
-                (None, None) => {}
-            }
-        })
-        .map_err(|e| match e {
-            crate::config::ConfigError::LayersInUse(message) => {
-                ProfileFileError::LayersInUse(message)
-            }
-            e => ProfileFileError::Internal(e.to_string()),
-        })
+    // By the name the directory lists it under: a symlinked file's own, as
+    // the loader names it, not its target's.
+    let listed = crate::config::profile_file(profiles_dir, filename)
+        .map_err(|e| ProfileFileError::CaseClash(e.to_string()))?;
+    let (config, file, profile) = (
+        disk_write.config_path().to_path_buf(),
+        listed.path().to_path_buf(),
+        profile.cloned(),
+    );
+    let after = blocking_io("read the config", move || {
+        crate::config::Player::deserialize_with_profile_file(&config, &file, profile.as_ref())
+            .map_err(|e| e.to_string())
+    })
+    .await?;
+    disk_write.check(&after).map_err(|e| match e {
+        crate::config::ConfigError::LayersInUse(message) => ProfileFileError::LayersInUse(message),
+        e => ProfileFileError::Internal(e.to_string()),
+    })
 }
 
 /// The store's copy is what the hardware reload re-initialises from, and

@@ -1978,9 +1978,7 @@ impl McpServer {
         let canonical = candidate.canonicalize().map_err(|e| {
             McpError::invalid_params(format!("cannot resolve {relative}: {e}"), None)
         })?;
-        let canonical_project = project.canonicalize().map_err(|e| {
-            McpError::internal_error(format!("cannot resolve project dir: {e}"), None)
-        })?;
+        let canonical_project = self.project_root()?;
         if !canonical.starts_with(&canonical_project) {
             return Err(McpError::invalid_params(
                 format!("{relative} escapes the project directory"),

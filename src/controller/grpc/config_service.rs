@@ -77,8 +77,9 @@ impl ConfigServer {
             .await
             .resolved_profiles_dir(store.path())
             .ok_or_else(none)?;
-        let keep = |path: PathBuf| path.canonicalize().unwrap_or(path);
-        Ok((keep(dir), keep(crate::util::project_dir_of(store.path()))))
+        let project = crate::util::project_root(store.path())
+            .unwrap_or_else(|_| crate::util::project_dir_of(store.path()));
+        Ok((dir.canonicalize().unwrap_or(dir), project))
     }
 }
 
@@ -1421,6 +1422,48 @@ mod tests {
         }
         assert_eq!(served.player.layers().names(), ["accents", "background"]);
         assert!(served.player.songs().get("One").is_ok());
+
+        // Held to the same rule by what the loader would make of the files,
+        // not by the one file alone (#844):
+        let refused = |result: SaveResult| {
+            let refusal = result.unwrap_err();
+            assert_eq!(refusal.code(), tonic::Code::FailedPrecondition);
+            assert!(
+                refusal.message().contains("'accents'"),
+                "{}",
+                refusal.message()
+            );
+        };
+        let host = crate::config::resolve_hostname();
+        let for_host = |host: &str, names: &[&str]| serde_json::json!({"hostname": host, "dmx": {"universes": [], "lighting": {"layers": names}}});
+        // A new file for this host that loads ahead of rig.yaml would run
+        // here without `accents`.
+        refused(
+            served
+                .save_with("00-here", for_host(&host, &["background"]), None, true)
+                .await,
+        );
+        assert!(!served.dir.path().join("profiles/00-here.yaml").exists());
+        // Deleting rig.yaml, the only file, leaves this host the defaults.
+        let refusal = served.delete("rig").await.unwrap_err();
+        assert_eq!(refusal.code(), tonic::Code::FailedPrecondition);
+        assert!(served.dir.path().join("profiles/rig.yaml").exists());
+        // Another host's own profile is held to it too: changed to drop the
+        // layer, refused; taken out, so that host runs rig.yaml's, let be.
+        served
+            .save_with(
+                "a-other",
+                for_host("other-host", &["accents", "background"]),
+                None,
+                true,
+            )
+            .await?;
+        refused(
+            served
+                .save("a-other", for_host("other-host", &["background"]))
+                .await,
+        );
+        served.delete("a-other").await?;
         Ok(())
     }
 

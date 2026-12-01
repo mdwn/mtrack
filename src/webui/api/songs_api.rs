@@ -457,14 +457,11 @@ pub(crate) async fn import_file_to_song(
     source: &str,
     filename: Option<&str>,
 ) -> Result<ImportedFile, SongError> {
-    // Determine the project root (parent of mtrack.yaml).
-    let config_canonical = config_path
-        .canonicalize()
-        .map_err(|e| SongError::Internal(format!("Failed to resolve config path: {e}")))?;
+    // The project root, as the file browser that named the source gives it
+    // ([`crate::util::project_root`]).
     let project_root = VerifiedRoot::new(
-        config_canonical
-            .parent()
-            .ok_or_else(|| SongError::Internal("Unable to determine project root".to_string()))?,
+        &crate::util::project_root(config_path)
+            .map_err(|e| SongError::Internal(format!("Failed to resolve config path: {e}")))?,
     )?;
 
     // Resolve the source file path under the project root.

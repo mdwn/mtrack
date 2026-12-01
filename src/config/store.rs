@@ -952,13 +952,16 @@ pub struct DiskWrite<'a> {
 }
 
 impl DiskWrite<'_> {
-    /// Whether the config made `change` passes the store's change check:
-    /// what a write of the files under this lock is held to before it
-    /// writes, as a mutation is.
-    pub fn check(&self, change: impl FnOnce(&mut Player)) -> Result<(), ConfigError> {
-        let mut after = self.guard.clone();
-        change(&mut after);
-        self.store.check_change(&self.guard, &after)
+    /// Whether the change from the config as it is to `after` passes the
+    /// store's change check: what a write of the files under this lock is
+    /// held to before it writes, as a mutation is.
+    pub fn check(&self, after: &Player) -> Result<(), ConfigError> {
+        self.store.check_change(&self.guard, after)
+    }
+
+    /// The config file the store reads.
+    pub fn config_path(&self) -> &std::path::Path {
+        &self.store.path
     }
 
     /// Re-reads the config from disk into the store, and lets go of it.

@@ -761,6 +761,36 @@ fn get_venue_fixture_tags(
     result
 }
 
+/// The section loop playing, as every surface says it.
+pub(crate) fn active_section(section: &crate::player::SectionBounds) -> wire::ActiveSection {
+    wire::ActiveSection {
+        name: section.name.clone(),
+        start_ms: section.start_time.as_millis() as u64,
+        end_ms: section.end_time.as_millis() as u64,
+    }
+}
+
+/// The reactive section loop's state, as every surface says it.
+pub(crate) fn loop_state(state: &crate::player::ReactiveLoopState) -> wire::LoopState {
+    use crate::player::ReactiveLoopState;
+    let section_name = |b: &crate::player::SectionBounds| b.name.clone();
+    match state {
+        ReactiveLoopState::Idle => wire::LoopState::Idle,
+        ReactiveLoopState::SectionOffered(b) => wire::LoopState::SectionOffered {
+            section_name: section_name(b),
+        },
+        ReactiveLoopState::LoopArmed(b) => wire::LoopState::LoopArmed {
+            section_name: section_name(b),
+        },
+        ReactiveLoopState::Looping(b) => wire::LoopState::Looping {
+            section_name: section_name(b),
+        },
+        ReactiveLoopState::BreakRequested(b) => wire::LoopState::BreakRequested {
+            section_name: section_name(b),
+        },
+    }
+}
+
 #[cfg(test)]
 mod test {
     use super::*;
@@ -1638,35 +1668,5 @@ metronome: {}
         // Should complete quickly since there's no store.
         let result = tokio::time::timeout(crate::testutil::PATIENCE, handle).await;
         assert!(result.is_ok(), "config_watcher should exit when no store");
-    }
-}
-
-/// The section loop playing, as every surface says it.
-pub(crate) fn active_section(section: &crate::player::SectionBounds) -> wire::ActiveSection {
-    wire::ActiveSection {
-        name: section.name.clone(),
-        start_ms: section.start_time.as_millis() as u64,
-        end_ms: section.end_time.as_millis() as u64,
-    }
-}
-
-/// The reactive section loop's state, as every surface says it.
-pub(crate) fn loop_state(state: &crate::player::ReactiveLoopState) -> wire::LoopState {
-    use crate::player::ReactiveLoopState;
-    let section_name = |b: &crate::player::SectionBounds| b.name.clone();
-    match state {
-        ReactiveLoopState::Idle => wire::LoopState::Idle,
-        ReactiveLoopState::SectionOffered(b) => wire::LoopState::SectionOffered {
-            section_name: section_name(b),
-        },
-        ReactiveLoopState::LoopArmed(b) => wire::LoopState::LoopArmed {
-            section_name: section_name(b),
-        },
-        ReactiveLoopState::Looping(b) => wire::LoopState::Looping {
-            section_name: section_name(b),
-        },
-        ReactiveLoopState::BreakRequested(b) => wire::LoopState::BreakRequested {
-            section_name: section_name(b),
-        },
     }
 }

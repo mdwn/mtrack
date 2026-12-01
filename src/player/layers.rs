@@ -45,40 +45,40 @@ pub fn layer_loss_message(losses: &[LayerLoss]) -> String {
     )
 }
 
-/// The layer names `profile` gives its lighting, bottom to top.
-fn profile_layers(profile: &config::Profile) -> Vec<String> {
-    config::lighting::layer_set(profile.dmx().and_then(|d| d.lighting()))
-        .names()
-        .to_vec()
-}
-
 /// The layers a change of the config from `before` to `after` removes or
-/// renames: from the set this host runs, and, when no profile was added or
-/// taken out, from any one profile. A profile not run here is checked too:
-/// the songs are the same on every host, so a show that needs a layer there
-/// needs it everywhere.
+/// renames from the set some host runs: this one, each host a profile of
+/// either names, and any other (which runs the profiles that name none).
+/// The songs are the same on every host, so a show that needs a layer on
+/// one needs it on all: an edit, a removed profile and a profile put in
+/// ahead of another are all held to it alike.
 fn removed_layers(before: &config::Player, after: &config::Player) -> BTreeSet<String> {
-    let lacking = |was: Vec<String>, now: Vec<String>| {
-        was.into_iter()
-            .filter(move |name| !now.contains(name))
-            .collect::<Vec<_>>()
+    // A name no host has: what a host no profile names runs.
+    const ANY_OTHER_HOST: &str = "\0";
+    let named = |config: &config::Player| -> Vec<String> {
+        config
+            .profile_list()
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|p| p.hostname().map(String::from))
+            .collect()
     };
-    let mut removed: BTreeSet<String> = lacking(
-        before.layer_set().names().to_vec(),
-        after.layer_set().names().to_vec(),
-    )
-    .into_iter()
-    .collect();
-    let (was, now) = (
-        before.profile_list().unwrap_or_default(),
-        after.profile_list().unwrap_or_default(),
-    );
-    if was.len() == now.len() {
-        for (old, new) in was.iter().zip(now) {
-            removed.extend(lacking(profile_layers(old), profile_layers(new)));
-        }
-    }
-    removed
+    let mut hosts: BTreeSet<String> = named(before).into_iter().chain(named(after)).collect();
+    hosts.insert(config::resolve_hostname());
+    hosts.insert(ANY_OTHER_HOST.to_string());
+    let layers = |config: &config::Player, host: &str| -> Vec<String> {
+        config::lighting::layer_set(config.lighting_for_host(host))
+            .names()
+            .to_vec()
+    };
+    hosts
+        .iter()
+        .flat_map(|host| {
+            let kept = layers(after, host);
+            layers(before, host)
+                .into_iter()
+                .filter(move |name| !kept.contains(name))
+        })
+        .collect()
 }
 
 /// The one rule every save of the config is held to (design §3.5): the
@@ -312,6 +312,15 @@ mod tests {
         let refused = store.update_dmx(Some(dmx), &checksum).await.unwrap_err();
         assert!(
             matches!(refused, config::ConfigError::LayersInUse(ref m) if m.contains("'accents'")),
+            "{refused}"
+        );
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), yaml);
+
+        // Taking the profile out, which leaves this host the defaults, is
+        // refused the same way.
+        let refused = store.remove_profile(0, &checksum).await.unwrap_err();
+        assert!(
+            matches!(refused, config::ConfigError::LayersInUse(_)),
             "{refused}"
         );
         assert_eq!(std::fs::read_to_string(&path).unwrap(), yaml);

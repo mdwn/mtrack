@@ -713,8 +713,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **No save can take a lighting layer from a show that uses it**: a profile update refused one,
   but a DMX section update (gRPC `UpdateDmx`, MCP `update_dmx`), removing a profile, or deleting
   a profile file did not, and the songs whose shows named the layer then failed to load. Every
-  save of the config is now held to the one check, which also counts a removed profile that gave
-  this host its layers. The refusal is `FAILED_PRECONDITION` over gRPC, as before.
+  save of the config is now held to the one check, against the layers each host would run after
+  it: this one, each host a profile names, and any other. So a new profile file that would load
+  ahead of the one a host runs, or a removed profile a host fell back from, is checked too. The
+  refusal is `FAILED_PRECONDITION` over gRPC, as before.
 
 - **A symlinked `mtrack.yaml` keeps every surface in one project**: the web UI's lighting
   editor, its file browser and gRPC's lighting service followed the link to the directory it

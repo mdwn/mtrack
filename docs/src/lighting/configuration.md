@@ -100,9 +100,12 @@ needs the layers its shows use on each.
 
 A change to `layers` is taken up when the config is saved: the engine and the songs' shows are
 loaded again against the new list. The web UI's Groups page edits the list (add, rename, reorder
-and remove, top layer first), and **refuses to save a list that removes or renames a layer some
-show uses**, naming those shows. Reordering and adding layers are always allowed; a reordered list
-changes which layer draws over which. The timeline draws one lane for each layer, top layer on
+and remove, top layer first). **A save that removes or renames a layer some show uses is
+refused**, naming those shows, from every surface that saves the config: the web UI, gRPC and MCP,
+and whether it edits the layer list, a profile's DMX section, or adds, removes or deletes a
+profile. Each host the config names is checked, and any other host, since the shows are the same
+on every one. Reordering and adding layers are always allowed; a reordered list changes which layer
+draws over which. The timeline draws one lane for each layer, top layer on
 top, labelled by name, and an effect's layer is a dropdown of the player's layers.
 
 ### The universe must exist in olad
