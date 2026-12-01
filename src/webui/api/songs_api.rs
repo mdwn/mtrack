@@ -437,7 +437,7 @@ pub(crate) struct ImportedFile {
     /// The file's name in the song.
     pub(crate) file: String,
     /// The name the song has: a new one's may not be the one asked for,
-    /// when that is taken (#674).
+    /// when that is taken.
     pub(crate) song: String,
 }
 
@@ -499,7 +499,7 @@ pub(crate) async fn import_file_to_song(
 /// Held by each write of a song's `song.yaml` or one of its lighting files,
 /// here and over MCP, and by an MCP edit from reading the file to writing
 /// it back, so the edit is not made on a copy a save has replaced since:
-/// that save would be lost (#578).
+/// that save would be lost.
 pub(crate) static SONG_WRITES: super::write_lock::WriteLock = super::write_lock::WriteLock::new();
 
 /// Creates the new song `name` with the config `body` and reloads the songs
@@ -535,7 +535,7 @@ pub(crate) async fn create_song(
     // Validate the YAML before creating any directories so we don't leave
     // orphan directories on disk when validation fails.
     let declared = validate_song_body(&body)?.name().to_string();
-    // Not under a name another song holds (#674): the song is new, so
+    // Not under a name another song holds: the song is new, so
     // only the names taken matter.
     let taken = taken_names(player);
     let free = blocking_io("read the songs folder", {
@@ -586,9 +586,9 @@ pub(crate) async fn save_song_and_reload(
 /// of the web UI's save and MCP's `write_song`, `patch_song` and the song
 /// light show tools' `lighting:` edits: to the file the song was loaded
 /// from, in its folder, which must be there (not found otherwise); never
-/// another song's config ([`songs::check_song_config_for`], #680); the body
+/// another song's config ([`songs::check_song_config_for`]); the body
 /// validated; and not renamed onto a name another song holds
-/// ([`songs::check_song_name_free`], #689). The caller holds
+/// ([`songs::check_song_name_free`]). The caller holds
 /// [`SONG_WRITES`] and reloads the songs after. Answers the config
 /// written.
 pub(crate) async fn save_song(
@@ -605,7 +605,7 @@ pub(crate) async fn save_song(
     let writing = parsed.as_ref().ok().map(|config| config.name());
     let config_path = song_config_path(player, songs_path, name, writing)?;
     let declared = parsed?.name().to_string();
-    // Not renamed onto a name another song holds (#689).
+    // Not renamed onto a name another song holds.
     let taken = taken_names(player);
     let songs_root = songs_path.to_path_buf();
     let free = blocking_io("read the songs folder", {
@@ -876,7 +876,7 @@ fn remove_song_from_playlists(
 /// ([`songs::song_config_to_write`]), named by the one rule for a new
 /// song's name ([`songs::new_song`], as the bulk import names them): its
 /// folder's, unless a song loaded, failed or configured under the songs
-/// root has it (#674). One already there (`song.yaml`, `song.yml`, or one
+/// root has it. One already there (`song.yaml`, `song.yml`, or one
 /// of another kind) is left untouched so that manual edits (track names,
 /// lighting config, etc.) are preserved. Answers the new song's name, which
 /// is the one it is loaded as; `None` when the folder had a config.

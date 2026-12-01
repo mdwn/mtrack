@@ -45,7 +45,7 @@ pub trait Driver: Send + Sync + 'static {
 /// The address a listening driver's socket is bound to, once it is: for a
 /// configured port of 0, the one the OS picked. A test starts its server on
 /// port 0 and reads the port here; one picked free beforehand could be taken
-/// by another test before the server bound it (#668).
+/// by another test before the server bound it.
 #[derive(Clone)]
 pub struct BoundAddr(Arc<tokio::sync::watch::Sender<Option<SocketAddr>>>);
 
@@ -206,7 +206,7 @@ impl<E> TransportBindings<E> {
 #[cfg(not(test))]
 const STOP_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
 /// In tests, the test patience: those replaced always go, if slowly on a
-/// loaded runner, and one that gave up waiting on them never started (#622).
+/// loaded runner, and one that gave up waiting on them would never start.
 /// Tests of a stuck controller give their own wait to [`Entry::run`].
 #[cfg(test)]
 const STOP_WAIT: std::time::Duration = crate::testutil::PATIENCE;
@@ -353,8 +353,8 @@ impl Entry {
     /// cancelled once they are all gone, and so are the controllers they
     /// waited on, for those starting to wait on. One that gave up waiting
     /// on a controller stuck holding its port ends long before that one
-    /// does: taking its end for the stuck one's started the next on top of
-    /// it (#578).
+    /// does: taking its end for the stuck one's would start the next on top
+    /// of it.
     fn stop_all(entries: Vec<Entry>) -> Option<CancellationToken> {
         let mut afters = Vec::new();
         let handles: Vec<_> = entries
@@ -425,7 +425,7 @@ impl Controller {
     /// with the same config as they are, and stops the rest. Restarting one
     /// tears down its transport, and a config change asked for over MCP or
     /// gRPC is answered on the transport of a controller that is running:
-    /// restarting them all for a change to another dropped the reply (#578).
+    /// restarting them all for a change to another would drop the reply.
     ///
     /// A controller that failed to start, or failed since, is started again,
     /// as nothing else would retry it. So is a MIDI controller started on
@@ -976,9 +976,9 @@ mod test {
         Ok(())
     }
 
-    /// A change to one controller restarted them all, the one carrying the
-    /// request that made it included (#578). Only those whose config changed
-    /// start or stop; the rest keep running, until a forced restart.
+    /// A change to one controller starts or stops only those whose config
+    /// changed; the rest, the one carrying the request included, keep
+    /// running, until a forced restart.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_change_to_one_controller_leaves_the_others_running() -> Result<(), Box<dyn Error>> {
         let player = crate::testutil::player::assets_player()

@@ -263,7 +263,7 @@ async fn a_gdtf_is_imported_through_the_shared_importer() {
     );
 }
 
-/// #673: the import's name check and its pinned record go to the fixture
+/// The import's name check and its pinned record go to the fixture
 /// types directory this host's profile sets, as the CLI and MCP put them,
 /// not the default one the player does not read; and the other calls that
 /// default a directory read it there too.

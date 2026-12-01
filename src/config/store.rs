@@ -383,9 +383,10 @@ impl ConfigStore {
             return Err(ConfigError::Validation(e));
         }
 
-        // Checked as the next start will check it. The running player took
-        // a section on its own, so two MIDI controllers in one profile, say,
-        // were written, applied, and then refused at the next load (#578).
+        // Checked as the next start will check it. The running player takes
+        // a section on its own, so a change it accepts (two MIDI controllers
+        // in one profile, say) would otherwise be written, applied, and then
+        // refused at the next load.
         if let Err(e) = Self::validate(&guard).and_then(|()| self.check_change(&rollback, &guard)) {
             *guard = rollback;
             return Err(e);
@@ -426,8 +427,8 @@ impl ConfigStore {
     }
 
     /// Folds a legacy-layout mtrack.yaml into the profile layout before the
-    /// save that writes it, the file backed up first (design/audit.md,
-    /// #843): written as it was, a save would add `profiles:` beside the
+    /// save that writes it, the file backed up first (design/audit.md):
+    /// written as it was, a save would add `profiles:` beside the
     /// legacy keys, which that makes dead. Every write to the main config
     /// comes through here. Answers the backup when it folded: what the save,
     /// once written, says it did ([`Self::folded`]), and, when it could not
@@ -542,7 +543,7 @@ impl ConfigStore {
         write_config(&self.path, &main)?;
 
         // In turn with the web UI's profile saves, which read a file to keep
-        // what their editor does not send (#578).
+        // what their editor does not send.
         let _writing = crate::webui::api::profiles::PROFILE_WRITES
             .lock()
             .unwrap_or_else(|e| e.into_inner());
@@ -696,7 +697,7 @@ impl ConfigStore {
                 // Nothing configured yet: the update starts the one profile,
                 // for any host. Written to the legacy top-level keys, it
                 // would read back as the legacy layout, and the next save
-                // would fold it (design/audit.md, #843).
+                // would fold it (design/audit.md).
                 let mut profile = Profile::new(None, None, None, None);
                 update.apply_to_profile(&mut profile);
                 *config.profiles_mut() = Some(vec![profile]);
@@ -1004,7 +1005,7 @@ fn persist_gains_to_profile_file(
     let yaml_paths = super::player::list_profile_files(dir)?;
 
     // Held from reading the file to writing it back, as the web UI's profile
-    // saves hold it, or a save between the two would be lost (#578).
+    // saves hold it, or a save between the two would be lost.
     let _writing = crate::webui::api::profiles::PROFILE_WRITES
         .lock()
         .unwrap_or_else(|e| e.into_inner());
@@ -1078,11 +1079,10 @@ fn write_brought<E: std::fmt::Display>(
 }
 
 /// A project's file, `old` as it is at `path` (none when there is none),
-/// brought to its new value by mtrack-core's operations (`bring`), so what
-/// does not change stays as written, comments and all (decision 0402 of the
-/// mtrack hub). Written anew (`new_file`) when there is no file, or when the
-/// operations cannot bring this one, which is said: its comments, and keys
-/// mtrack does not know, are not kept then.
+/// brought to its new value by mtrack-core's operations (`bring`), so what does
+/// not change stays as written, comments and all. Written anew (`new_file`)
+/// when there is no file, or when the operations cannot bring this one, which
+/// is said: its comments, and keys mtrack does not know, are not kept then.
 pub(crate) fn brought_text<E: std::fmt::Display>(
     path: &std::path::Path,
     old: Option<&str>,
@@ -1136,9 +1136,8 @@ profiles:
             .unwrap()
     }
 
-    /// A write changes only what it changes: the rest of the file, its
-    /// comments with it, is as it was written, as mtrack-core's operations
-    /// bring it (decision 0402 of the mtrack hub). It was rewritten whole.
+    /// A write changes only what it changes: the rest of the file, its comments
+    /// with it, is as it was written, as mtrack-core's operations bring it.
     #[tokio::test]
     async fn a_write_keeps_the_rest_of_the_file_and_its_comments() {
         let yaml = "# Where the songs are.\nsongs: songs # beside this file\n\n# The set we open with.\nactive_playlist: playlist\n";
@@ -1458,7 +1457,7 @@ profiles:
         );
     }
 
-    /// #523: a whole-profile update that names only the controllers -- the
+    /// A whole-profile update that names only the controllers -- the
     /// shape of an MCP `update_profile` call adding a controller -- keeps the
     /// trigger in the profile file instead of writing `trigger: ~`.
     #[tokio::test]

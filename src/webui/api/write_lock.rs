@@ -12,8 +12,7 @@
 // this program. If not, see <https://www.gnu.org/licenses/>.
 //
 
-//! The locks the web UI's and MCP's writes of one kind of file take turns
-//! by (#578).
+//! The locks the web UI's and MCP's writes of one kind of file take turns by.
 
 use tokio::sync::{Mutex, MutexGuard};
 

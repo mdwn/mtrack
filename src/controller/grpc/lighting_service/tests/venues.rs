@@ -1263,9 +1263,7 @@ async fn the_scene_of_a_venue_comes_from_its_files_with_each_fixture_s_rig() {
 // ---- GetVenueScene ----
 
 /// A venue file's scene says what each fixture can do by the player's rule,
-/// so a page drawing the file knows its movers: a pan-only fixture is one,
-/// which the web UI's own rule (pan and tilt, in written channels) missed
-/// (#845).
+/// so a page drawing the file knows its movers: a pan-only fixture is one.
 #[tokio::test]
 async fn a_venue_files_scene_names_each_fixtures_capabilities() {
     let p = super::project();

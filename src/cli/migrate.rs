@@ -585,9 +585,8 @@ fn migrate_legacy_fields(player: &mut config::Player, plan: &mut MigrationPlan) 
 }
 
 /// The player's config at `path` brought to `player` by mtrack-core's
-/// operations, so what the migration does not change, comments and all,
-/// stays as written (decision 0402 of the hub); a new file when there is
-/// none that reads.
+/// operations, so what the migration does not change, comments and all, stays
+/// as written; a new file when there is none that reads.
 fn config_text(
     path: &std::path::Path,
     player: &config::Player,
@@ -928,7 +927,7 @@ profiles:
         assert_eq!(original, backup);
     }
 
-    /// #671: a profile file already in the profiles directory is backed up
+    /// A profile file already in the profiles directory is backed up
     /// before it is overwritten, and one there as `.yml` is the file the
     /// profile goes to, never a `.yaml` beside it.
     #[test]
@@ -960,7 +959,7 @@ profiles:
         assert_eq!(read("profiles/pi-b.yaml"), None, "no second file for pi-b");
     }
 
-    /// #671: the legacy playlist goes to the file the playlists directory
+    /// The legacy playlist goes to the file the playlists directory
     /// has for its name (`set.yml` takes a `set.yaml`), backed up first.
     #[test]
     fn test_migrate_playlist_resolves_and_backs_up_the_existing_file() {
@@ -994,7 +993,7 @@ profiles:
         assert_eq!(read("playlists/set.yaml.bak"), None);
     }
 
-    /// #671: a venue named `inline_migrated` already there, and its file,
+    /// A venue named `inline_migrated` already there, and its file,
     /// are left alone: the fixtures go to a new venue with a free name.
     #[test]
     fn test_migrate_fixtures_take_a_free_venue_name() {

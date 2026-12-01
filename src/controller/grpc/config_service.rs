@@ -980,9 +980,9 @@ mod tests {
         Ok(())
     }
 
-    /// A save in an auto play's gap reset the hardware, and the song failed to
-    /// start when the gap ended (#578): the gap counts as playing. The save
-    /// is made, and its reload waits for the song; the reply says so.
+    /// A save in an auto play's gap is made, and its reload waits for the
+    /// song, as it would while playing: a hardware reset in the gap would
+    /// fail the song's start when the gap ends. The reply says so.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_save_while_an_auto_play_waits_is_saved_and_waits() -> Fallible {
         let served =
@@ -1005,8 +1005,8 @@ mod tests {
     /// A paused song is a show in progress, which a reload waits for, as for a
     /// playing one. The save is made, the reply says the reload waits (for
     /// the generation a client clears its notice by), and it runs once the
-    /// song is stopped; a play landing before a save's reload is no different
-    /// (#578).
+    /// song is stopped; a play landing before a save's reload is no
+    /// different.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_save_while_a_song_is_paused_is_saved_and_applied_once_stopped() -> Fallible {
         let served = served_with_audio(None).await?;
@@ -1280,10 +1280,10 @@ mod tests {
     ///
     /// `Player::deserialize` copies `profiles_dir` files into the in-memory
     /// config at startup, and the hardware reload re-initialises from that
-    /// copy. Writing the file alone left the save acknowledged, followed by a
-    /// hardware reload that rebuilt everything from the profile as it was at
-    /// boot -- so a trigger disabled through the editor stayed live until the
-    /// process restarted, which is what #380 was reported as.
+    /// copy. Writing the file alone would leave the save acknowledged,
+    /// followed by a hardware reload that rebuilt everything from the profile
+    /// as it was at boot -- so a trigger disabled through the editor would
+    /// stay live until the process restarted.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_saved_profile_file_updates_the_config_the_reload_reads() -> Fallible {
         let served = served().await?;
@@ -1424,7 +1424,7 @@ mod tests {
         assert!(served.player.songs().get("One").is_ok());
 
         // Held to the same rule by what the loader would make of the files,
-        // not by the one file alone (#844):
+        // not by the one file alone:
         let refused = |result: SaveResult| {
             let refusal = result.unwrap_err();
             assert_eq!(refusal.code(), tonic::Code::FailedPrecondition);
@@ -1467,7 +1467,7 @@ mod tests {
         Ok(())
     }
 
-    /// #523: a save that leaves sections out keeps them in the file; a
+    /// A save that leaves sections out keeps them in the file; a
     /// section sent as `null` is removed.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_save_keeps_omitted_sections_and_removes_null_ones() -> Fallible {

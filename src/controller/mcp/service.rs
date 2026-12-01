@@ -82,9 +82,9 @@ const RESOURCE_CONFIG_URI: &str = "mtrack://config";
 const RESOURCE_LIGHTING_URI: &str = "mtrack://lighting/state";
 
 /// Fastest a lighting subscriber is woken. The sampler runs at 20Hz; sending
-/// every tick is more than a monitoring client needs and is the load the
-/// polling in #338 was standing in for. Ticks between notifications are
-/// coalesced — the next payload sent is the current state, not a backlog.
+/// every tick is more than a monitoring client needs. Ticks between
+/// notifications are coalesced — the next payload sent is the current state,
+/// not a backlog.
 const LIGHTING_NOTIFY_INTERVAL_MS: u64 = 100;
 
 /// The coalescing window, in milliseconds.
@@ -3043,7 +3043,7 @@ struct Registration {
 
 /// Removes the `lighting:` entry referencing `relative_path`, and the whole
 /// part if that was its last entry, by mtrack-core's song operations, so the
-/// rest of the hand-written file stays as written (decision 0402 of the hub).
+/// rest of the hand-written file stays as written.
 ///
 /// Returns `None` when nothing referenced it.
 pub(crate) fn unregister_lighting_file(yaml: &str, relative_path: &str) -> Option<String> {
@@ -3173,7 +3173,7 @@ fn compute_bpm_from_intervals(intervals: &[f64]) -> Option<f64> {
 /// A click is not always a quarter note: in 12/8 it is usually the dotted
 /// quarter, and a click track may switch to eighths for a bar or two. Read
 /// raw, those report the click rate (112 for a 12/8 song at 169) rather than
-/// the tempo a `tempo` block is written in (#515). Bars come from the accented
+/// the tempo a `tempo` block is written in. Bars come from the accented
 /// clicks, so each bar's length is known whatever its clicks subdivide into;
 /// a click in a bar of `n` clicks is worth `beats_per_measure / n` quarters.
 /// Clicks before the first downbeat or after the last take the nearest bar's
@@ -3518,7 +3518,7 @@ async fn build_status_snapshot(player: &Player) -> Result<Value, McpError> {
         .map_err(internal_err)?
         .unwrap_or_default();
     // Whether the lighting will actually fire, answerable here rather than by
-    // polling for effects and inferring from their absence (#332). A timeout
+    // polling for effects and inferring from their absence. A timeout
     // or a panicked read is reported as such, not silently flattened into
     // "no show loaded" -- that is the one field meant to tell those apart.
     let lighting = match &status.lighting {
@@ -4144,8 +4144,8 @@ pub(crate) fn find_song_lighting_path(
 /// [`find_song_lighting_path`], except that an unreferenced file at the root
 /// of a directory-layout song is not reused. That is a stray (an old draft
 /// beside `song.yaml`), not a location anyone chose for this show — reusing it
-/// put one song's show at the root while every other new show went under
-/// `lighting/` (#516). A referenced root-level file is still reused: it was
+/// would put one song's show at the root while every other new show goes
+/// under `lighting/`. A referenced root-level file is still reused: it was
 /// loaded. In flat layout the root-level file is the documented way to pick
 /// a location, so it is kept.
 fn find_song_lighting_write_path(
@@ -4509,8 +4509,8 @@ mod read_text_tests {
 
     #[tokio::test(flavor = "multi_thread")]
     async fn read_text_never_sees_a_file_midway_through_a_save() {
-        // #578: a plain read, between a save truncating the file and
-        // writing it back, found it empty or short.
+        // A plain read, between a save truncating the file and writing it
+        // back, would find it empty or short.
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("song.yaml");
         let body =
@@ -5031,7 +5031,7 @@ mod bpm_tests {
 
     #[test]
     fn a_dotted_quarter_click_reports_the_quarter_note_tempo() {
-        // 12/8 at 169: four dotted-quarter clicks a bar at 112.67 (#515).
+        // 12/8 at 169: four dotted-quarter clicks a bar at 112.67.
         let grid = bar_grid(16, 4, 60.0 / (169.0 / 1.5), None);
         let (intervals, weights) = quarter_note_intervals(&grid, &twelve_eight()).unwrap();
         let bpm = compute_bpm_from_intervals(&intervals).unwrap();
@@ -5285,7 +5285,7 @@ profiles:
         drop(fixture);
     }
 
-    /// #689: `write_song` refuses a rename onto a name another song holds,
+    /// `write_song` refuses a rename onto a name another song holds,
     /// by the web UI's rule, and leaves the file; a save that keeps the
     /// name, or renames onto a free one, is written.
     #[tokio::test(flavor = "multi_thread")]
@@ -5319,7 +5319,7 @@ profiles:
                              by name, on the Lighting page or with MCP's venue tools; this endpoint \
                              is for song light shows";
 
-    /// #675: `write_song` creates a new song as the web UI's create does:
+    /// `write_song` creates a new song as the web UI's create does:
     /// a name the YAML declares that another song holds, or a body that is
     /// not a song config, is refused before any folder is made.
     #[tokio::test(flavor = "multi_thread")]
@@ -5369,7 +5369,7 @@ profiles:
         }
     }
 
-    /// #675: `patch_song` saves as the song editor does: a patch renaming
+    /// `patch_song` saves as the song editor does: a patch renaming
     /// the song onto another's name is refused and leaves the file.
     #[tokio::test(flavor = "multi_thread")]
     async fn patch_song_saves_by_the_web_rules() {
@@ -5406,7 +5406,7 @@ profiles:
 
     const SET: &str = "kind: playlist\nsongs:\n- DSL Light Show Song\n";
 
-    /// #675: `write_playlist` names and finds its file as the web UI's
+    /// `write_playlist` names and finds its file as the web UI's
     /// playlist save does: the reserved name is refused with its message,
     /// and a playlist whose file is a `.yml` is written there.
     #[tokio::test(flavor = "multi_thread")]
@@ -5461,7 +5461,7 @@ profiles:
         );
     }
 
-    /// #675: `patch_playlist` checks and writes as `write_playlist` does.
+    /// `patch_playlist` checks and writes as `write_playlist` does.
     #[tokio::test(flavor = "multi_thread")]
     async fn patch_playlist_saves_by_the_web_rules() {
         let (server, fixture) = server(&[("playlists/set.yml", SET)]).await;
@@ -5513,7 +5513,7 @@ profiles:
         }
     }
 
-    /// #675: `write_song_lighting` saves as the web UI's light show save
+    /// `write_song_lighting` saves as the web UI's light show save
     /// does: never into the venues directory, and checked first.
     #[tokio::test(flavor = "multi_thread")]
     async fn write_song_lighting_saves_by_the_web_rules() {
@@ -5553,7 +5553,7 @@ profiles:
         );
     }
 
-    /// #675: `patch_song_lighting` saves as `write_song_lighting` does.
+    /// `patch_song_lighting` saves as `write_song_lighting` does.
     #[tokio::test(flavor = "multi_thread")]
     async fn patch_song_lighting_saves_by_the_web_rules() {
         let (server, fixture) = light_show_server().await;
@@ -5589,7 +5589,7 @@ profiles:
         );
     }
 
-    /// #675: `delete_song_lighting` deletes as the web UI's light show
+    /// `delete_song_lighting` deletes as the web UI's light show
     /// delete does: never a file in the venues directory, refused before
     /// the song's config is touched.
     #[tokio::test(flavor = "multi_thread")]
@@ -6192,8 +6192,8 @@ mod status_snapshot_tests {
     use crate::testutil::player::{assets_player_with_devices, no_devices};
 
     /// `status` says what its subscription wakes on: the lock, which every
-    /// write tool is refused under, and the section loop (#844). It said
-    /// neither, so a notification of either change read as the last one.
+    /// write tool is refused under, and the section loop, so a notification
+    /// of either change does not read as the last one.
     #[tokio::test]
     async fn status_says_whether_the_player_is_locked_and_the_section_loop() {
         let player = assets_player_with_devices(no_devices()).unwrap();

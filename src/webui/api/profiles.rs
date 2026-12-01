@@ -358,7 +358,7 @@ pub(crate) async fn save(
     };
 
     // Sections the body leaves out keep the values in the file it replaces;
-    // `null` removes one (#523). The existing file is read the way the
+    // `null` removes one. The existing file is read the way the
     // profile read does; a missing or unreadable one has nothing to keep.
     let existing = existing_profile(profiles_dir, filename).await;
     let mut profile: Profile = Profile::from_update(existing.as_ref(), body)

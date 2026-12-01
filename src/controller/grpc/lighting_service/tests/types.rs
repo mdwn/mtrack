@@ -1320,7 +1320,7 @@ async fn a_library_gdtf_with_no_record_has_details_drawn_in_its_first_mode() {
 
 #[tokio::test]
 async fn the_default_directories_are_the_hosts_profiles() {
-    // #673: the listing with no directory named reads where this host's
+    // The listing with no directory named reads where this host's
     // profile says the types are, as the engine does.
     let p = super::project();
     p.write_config(

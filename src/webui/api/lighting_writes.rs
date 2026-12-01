@@ -672,7 +672,7 @@ pub(crate) fn save_fixture_type(save: TypeSave) -> Result<Saved, Answer> {
 /// Deletes the venue `name`'s file: only one that is the venue's alone
 /// (409 otherwise, with the file and why; 404 when no file declares it).
 /// Holds the venue write lock from reading the files to deleting one: a
-/// save adding another venue to it between the two would be lost (#578).
+/// save adding another venue to it between the two would be lost.
 /// Called from a blocking task.
 pub(crate) fn delete_venue(dir: &Path, name: &str) -> Result<PathBuf, Answer> {
     validate_lighting_name(name)?;

@@ -998,7 +998,7 @@ impl PlayerService for PlayerServer {
         let req = request.into_inner();
         let body: serde_json::Value = serde_json::from_str(&req.profile_json)
             .map_err(|e| Status::invalid_argument(format!("invalid profile JSON: {}", e)))?;
-        // Sections the request leaves out keep their current values (#523).
+        // Sections the request leaves out keep their current values.
         let profile = store
             .profile_from_update(req.index as usize, body)
             .await

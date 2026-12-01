@@ -310,7 +310,7 @@ fn next_up(playlist: &crate::playlist::Playlist, is_playing: bool) -> Option<wir
     let Some(position) = playlist.next_entry() else {
         // A looping song playing at the end of the list: Next (or Previous
         // on the first entry) ends it over its entry's `fade_out`, which the
-        // dashboard offers and names (#579).
+        // dashboard offers and names.
         if is_playing && current.loop_playback() {
             return Some(wire::NextUp {
                 ends_loop: Some(true),
@@ -1043,8 +1043,8 @@ metronome: {}
 
     #[test]
     fn next_says_a_looping_song_at_the_end_ends_over_its_fade() {
-        // #579: "End of playlist" alone, though Next there ends the song
-        // over its fade out, and the dashboard turned Next off.
+        // Not "End of playlist" alone: Next there ends the song over its
+        // fade out, and the dashboard offers it.
         let mut map = std::collections::HashMap::new();
         map.insert(
             "Opener".to_string(),

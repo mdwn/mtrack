@@ -600,7 +600,7 @@ async fn a_track_sent_again_replaces_the_first_and_says_so() {
     assert!(added.files[0].replaced);
 }
 
-/// #674: an upload's new song is named by the bulk import's rule: its
+/// An upload's new song is named by the bulk import's rule: its
 /// folder's name, unless a song configured under the songs root has it
 /// (here one written since the last reload), then the first free suffix.
 #[tokio::test]
