@@ -43,7 +43,7 @@ pub use file_kind::{
 /// it again once its modified time or size moves, so an edit made outside mtrack (an
 /// editor, `git pull`), or one the engine's hot reload picked up during a
 /// playback, is what the song plays next rather than the show it was loaded
-/// with (#585).
+/// with.
 pub struct DslLightingShow {
     /// The absolute path to the DSL file
     file_path: PathBuf,
@@ -101,7 +101,6 @@ fn lighting_tempo(
         .or_else(|| beat_grid.and_then(|grid| grid.to_tempo_map()))
 }
 
-/// Reads and parses a DSL file.
 fn parse_dsl_file(
     layers: &LayerSet,
     file_path: &Path,
@@ -141,7 +140,6 @@ impl DslLightingShow {
             start_path.join(config.file())
         };
 
-        // Validate file exists
         if !file_path.exists() {
             return Err(format!(
                 "DSL lighting show file does not exist: {}",
@@ -153,7 +151,6 @@ impl DslLightingShow {
         Self::load(layers, file_path, tempo_map)
     }
 
-    /// Reads and parses the DSL file at `file_path`.
     pub(crate) fn load(
         layers: &LayerSet,
         file_path: PathBuf,
@@ -189,7 +186,6 @@ impl DslLightingShow {
         }
     }
 
-    /// Gets the absolute file path
     pub fn file_path(&self) -> &Path {
         &self.file_path
     }
@@ -255,7 +251,6 @@ pub struct ResolvedPilotHint {
 /// - An optional MIDI event, which will be played when the song is selected in a playlist.
 /// - An optional MIDI file, which will be played along with the audio tracks.
 pub struct Song {
-    /// The name of the song.
     name: String,
     /// The base path of the song (directory containing the song config).
     base_path: PathBuf,
@@ -266,9 +261,7 @@ pub struct Song {
     config_path: Option<PathBuf>,
     /// The MIDI event to play when the song is selected in a playlist.
     midi_event: Option<LiveEvent<'static>>,
-    /// The MIDI playback configuration.
     midi_playback: Option<MidiPlayback>,
-    /// The light show configurations
     light_shows: Vec<LightShow>,
     /// The DSL lighting shows (resolved to absolute paths)
     dsl_lighting_shows: Vec<DslLightingShow>,
@@ -279,21 +272,15 @@ pub struct Song {
     lighting_end: parking_lot::Mutex<(u64, Duration)>,
     /// The number of channels required to play this song.
     num_channels: u16,
-    /// The sample rate of this song.
     sample_rate: u32,
-    /// The sample format.
     sample_format: SampleFormat,
-    /// The total duration of the song.
+    /// The duration of the song's audio: zero for a song with none.
     duration: Duration,
-    /// The individual audio tracks.
     tracks: Vec<Track>,
-    /// Per-song samples configuration.
     samples_config: config::SamplesConfig,
     /// The explicit tempo map from the song config, when present.
     tempo_map: Option<crate::tempo::TempoMap>,
-    /// The metronome configuration, when present.
     metronome: Option<config::MetronomeConfig>,
-    /// The pilot configuration, when present.
     pilot: Option<config::PilotConfig>,
     /// Pilot hints resolved to absolute song times, sorted by anchor.
     pilot_hints: Vec<ResolvedPilotHint>,
@@ -309,7 +296,6 @@ pub struct Song {
     loop_crossfade_cut: Vec<String>,
     /// Named sections defined by measure boundaries.
     sections: Vec<config::Section>,
-    /// Per-song notification audio overrides.
     notification_audio: Option<config::SongNotificationConfig>,
     /// The song's own lighting palette overrides, their colours read.
     palette: HashMap<String, crate::lighting::effects::Color>,
@@ -358,10 +344,7 @@ pub struct ResolvedFade {
     pub exclude: Vec<String>,
 }
 
-/// A simple sample for songs. Boils down to i32 or f32, which we can be reasonably assured that
-/// symphonia is able to read.
 impl Song {
-    // Create a new song.
     pub fn new(start_path: &Path, config: &config::Song) -> Result<Song, Box<dyn Error>> {
         Self::new_in(LayerSet::standard(), start_path, config)
     }
@@ -396,7 +379,6 @@ impl Song {
 
         let mut sample_format: Option<SampleFormat> = None;
         for track in tracks.iter() {
-            // Set the sample rate and formatif it's not already set.
             if sample_rate == 0 {
                 sample_rate = track.sample_rate;
             } else if sample_rate != track.sample_rate {
@@ -605,7 +587,6 @@ impl Song {
             .iter()
             .find(|t| t.name == "click")
             .and_then(|click_track| {
-                // Try loading from cache first.
                 if let Some(cached) = crate::song_cache::load_cached_beat_grid(
                     start_path,
                     &click_track.file,
@@ -614,7 +595,6 @@ impl Song {
                     return Some(cached);
                 }
 
-                // Analyze and cache the result.
                 let map = crate::audio::click_analysis::analyze_click_track_default(
                     &click_track.file,
                     click_track.file_channel,
@@ -645,7 +625,7 @@ impl Song {
         song_directory: &PathBuf,
     ) -> Result<Self, Box<dyn Error>> {
         // By name: a directory lists its files in no set order, and a song's
-        // light shows fire same-time cues in the order its files come (#597).
+        // light shows fire same-time cues in the order its files come.
         let mut song_files: Vec<_> = fs::read_dir(song_directory)?.collect::<Result<_, _>>()?;
         song_files.sort_by_key(|entry: &fs::DirEntry| entry.file_name());
         let name = filename_display(song_directory).to_string();
@@ -827,12 +807,11 @@ impl Song {
         crate::lighting::parser::unknown_slots(&shows, overrides)
     }
 
-    /// Gets the name of the song.
     pub fn name(&self) -> &str {
         &self.name
     }
 
-    /// Gets the base path of the song (directory containing the song config).
+    /// The directory containing the song config.
     pub fn base_path(&self) -> &Path {
         &self.base_path
     }
@@ -854,22 +833,20 @@ impl Song {
             .unwrap_or_else(|| song_config_file(&self.base_path))
     }
 
-    /// Gets the per-song samples configuration.
     pub fn samples_config(&self) -> &config::SamplesConfig {
         &self.samples_config
     }
 
-    /// Gets the MIDI event.
+    /// The MIDI event to play when the song is selected in a playlist.
     pub fn midi_event(&self) -> Option<LiveEvent<'static>> {
         self.midi_event
     }
 
-    /// Gets the sample format.
     pub fn sample_format(&self) -> SampleFormat {
         self.sample_format
     }
 
-    /// Gets the duration of the song's audio: zero for a song with none.
+    /// The duration of the song's audio: zero for a song with none.
     pub fn duration(&self) -> Duration {
         self.duration
     }
@@ -895,27 +872,23 @@ impl Song {
         }
     }
 
-    /// Gets the number of channels.
+    /// The number of channels required to play this song.
     pub fn num_channels(&self) -> u16 {
         self.num_channels
     }
 
-    /// Gets the MIDI playback info.
     pub fn midi_playback(&self) -> Option<&MidiPlayback> {
         self.midi_playback.as_ref()
     }
 
-    /// Gets the song light shows.
     pub fn light_shows(&self) -> &[LightShow] {
         &self.light_shows
     }
 
-    /// Gets the DSL lighting shows.
     pub fn dsl_lighting_shows(&self) -> &[DslLightingShow] {
         &self.dsl_lighting_shows
     }
 
-    /// Gets the song tracks.
     pub fn tracks(&self) -> &[Track] {
         &self.tracks
     }
@@ -935,13 +908,13 @@ impl Song {
             )
     }
 
-    /// Gets the beat grid (from the explicit tempo map when configured,
-    /// otherwise from click track analysis), if available.
+    /// The beat grid: from the explicit tempo map when configured, otherwise
+    /// from click track analysis.
     pub fn beat_grid(&self) -> Option<&crate::audio::click_analysis::BeatGrid> {
         self.beat_grid.as_ref()
     }
 
-    /// Gets the explicit tempo map from the song config, if configured.
+    /// The explicit tempo map from the song config.
     pub fn tempo_map(&self) -> Option<&crate::tempo::TempoMap> {
         self.tempo_map.as_ref()
     }
@@ -994,24 +967,19 @@ impl Song {
             .unwrap_or_else(|| self.base_path().join("draft.light"))
     }
 
-    /// Gets the metronome configuration, if configured.
     pub fn metronome(&self) -> Option<&config::MetronomeConfig> {
         self.metronome.as_ref()
     }
 
-    /// Gets the pilot configuration, if configured.
     pub fn pilot(&self) -> Option<&config::PilotConfig> {
         self.pilot.as_ref()
     }
 
-    /// Gets the pilot hints resolved to absolute song times.
+    /// The pilot hints, resolved to absolute song times.
     pub fn pilot_hints(&self) -> &[ResolvedPilotHint] {
         &self.pilot_hints
     }
 
-    /// Names of all output tracks this song produces: real audio tracks plus
-    /// virtual tracks (metronome, pilot). These are the names that can appear
-    /// in `track_mappings` and carry per-track gains.
     /// Resolves the metronome tri-state against the player-wide default:
     /// `enabled: false` blocks turn the metronome off, absent blocks follow
     /// the default (a plain default metronome for songs with a tempo map).
@@ -1027,6 +995,9 @@ impl Song {
         }
     }
 
+    /// Names of all output tracks this song produces: real audio tracks plus
+    /// virtual tracks (metronome, pilot). These are the names that can appear
+    /// in `track_mappings` and carry per-track gains.
     pub fn output_track_names(&self) -> Vec<String> {
         let mut names: Vec<String> = self.tracks.iter().map(|t| t.name.clone()).collect();
         if let Some(metronome) = &self.metronome {
@@ -1038,7 +1009,6 @@ impl Song {
         names
     }
 
-    /// Returns whether this song should loop when it finishes playing.
     pub fn loop_playback(&self) -> bool {
         self.loop_playback
     }
@@ -1137,7 +1107,7 @@ impl Song {
     /// The longest a fade playing under `under` may last: the song's length,
     /// as a loop crossfade is bound by its song. Past it the song a fade
     /// hands over to is over, and the one fading drones on under whatever
-    /// comes next (#577). `None` for a song with no length to measure by.
+    /// comes next. `None` for a song with no length to measure by.
     fn fade_bound(under: &Song) -> Option<Duration> {
         Some(under.length()).filter(|length| !length.is_zero())
     }
@@ -1258,12 +1228,10 @@ impl Song {
         Ok(Some(length))
     }
 
-    /// Gets the named sections of this song.
     pub fn sections(&self) -> &[config::Section] {
         &self.sections
     }
 
-    /// Gets the per-song notification audio overrides.
     pub fn notification_audio(&self) -> Option<&config::SongNotificationConfig> {
         self.notification_audio.as_ref()
     }
@@ -1277,7 +1245,7 @@ impl Song {
 
         // Measures are 1-indexed in config, 0-indexed in beat grid. Beats
         // are 1-based within their measure and may be fractional; omitted
-        // beats mean the measure boundary, matching the pre-beat behavior.
+        // beats mean the measure boundary.
         let start_measure = section.start_measure.checked_sub(1)?;
         let end_measure = section.end_measure.checked_sub(1)?;
 
@@ -1320,18 +1288,14 @@ impl Song {
         ))
     }
 
-    /// Checks if this song requires transcoding for the given target format
     pub fn needs_transcoding(&self, target_format: &TargetFormat) -> bool {
-        // Check if any track has different sample rate, format, or bit depth
         self.tracks.iter().any(|track| {
-            // Use the generic SampleSource infrastructure to check transcoding needs
             match crate::audio::sample_source::create_sample_source_from_file(
                 &track.file,
                 None,
                 1024,
             ) {
                 Ok(sample_source) => {
-                    // Create source format from the SampleSource metadata
                     let source_format = TargetFormat::new(
                         sample_source.sample_rate(),
                         track.sample_format,
@@ -1339,7 +1303,6 @@ impl Song {
                     );
 
                     if let Ok(source_format) = source_format {
-                        // Check if any format parameter differs
                         source_format.sample_rate != target_format.sample_rate
                             || source_format.sample_format != target_format.sample_format
                             || source_format.bits_per_sample != target_format.bits_per_sample
@@ -1375,7 +1338,6 @@ impl Song {
 
         let mut sources = Vec::new();
 
-        // Group tracks by file (like the old SongSource did)
         let mut files_to_tracks = HashMap::<PathBuf, Vec<&Track>>::new();
         for track in &self.tracks {
             files_to_tracks
@@ -1384,9 +1346,8 @@ impl Song {
                 .push(track);
         }
 
-        // Sort files by path to ensure deterministic processing order
-        // This ensures all tracks are processed in the same order every time,
-        // which is critical for synchronization when seeking
+        // By path, so the tracks are processed in the same order every time,
+        // which keeps them in sync when seeking.
         let mut sorted_files: Vec<_> = files_to_tracks.into_iter().collect();
         sorted_files.sort_by_key(|(path, _)| path.clone());
 
@@ -1424,18 +1385,14 @@ impl Song {
                 context.buffer_size,
             )?;
 
-            // Get the channel count from the source we just created
             let wav_channels = sample_source.channel_count();
 
-            // Create channel mappings for each channel in the WAV file
             let mut channel_mappings = Vec::new();
             for channel in 0..wav_channels {
                 let mut labels = Vec::new();
 
-                // Find tracks that use this channel
                 for track in &tracks {
                     if track.file_channel == (channel + 1) {
-                        // Check if this track name is in the track mappings
                         if track_mappings.contains_key(&track.name) {
                             labels.push(track.name.clone());
                         }
@@ -1732,12 +1689,10 @@ pub struct MidiPlayback {
     /// The path to the MIDI file.
     file: PathBuf,
 
-    /// The MIDI channels to exclude from playback.
     exclude_midi_channels: Vec<u8>,
 }
 
 impl MidiPlayback {
-    /// Creates a new MIDI playback object.
     pub fn new(
         start_path: &Path,
         config: config::MidiPlayback,
@@ -1753,23 +1708,20 @@ impl MidiPlayback {
         })
     }
 
-    /// Returns a MIDI sheet for the song.
-    /// Gets the path to the MIDI file.
     pub fn file_path(&self) -> &Path {
         &self.file
     }
 
+    /// The MIDI file, parsed.
     pub fn midi_sheet(&self) -> Result<MidiSheet, Box<dyn Error>> {
         parse_midi(&self.file)
     }
 
-    /// Gets the MIDI channels to exclude.
     pub fn exclude_midi_channels(&self) -> Vec<u8> {
         self.exclude_midi_channels.clone()
     }
 }
 
-/// Returns a MIDI sheet for the given file.
 fn parse_midi(midi_file: &PathBuf) -> Result<MidiSheet, Box<dyn Error>> {
     let buf: Vec<u8> = fs::read(midi_file)
         .map_err(|e| format!("Failed to read MIDI file {}: {}", midi_file.display(), e))?;
@@ -1825,22 +1777,19 @@ impl LightShow {
         })
     }
 
-    /// Gets the absolute file path of the DMX MIDI file.
+    /// The absolute path of the DMX MIDI file.
     pub fn dmx_file_path(&self) -> &Path {
         &self.dmx_file
     }
 
-    /// Gets the universe name associated with the DMX playback.
     pub fn universe_name(&self) -> String {
         self.universe_name.clone()
     }
 
-    /// Returns a MIDI sheet for the DMX file.
     pub fn dmx_midi_sheet(&self) -> Result<MidiSheet, Box<dyn Error>> {
         parse_midi(&self.dmx_file)
     }
 
-    /// Gets the MIDI channels to include.
     pub fn midi_channels(&self) -> Vec<u8> {
         self.midi_channels.clone()
     }
@@ -1854,25 +1803,20 @@ impl LightShow {
     }
 }
 
-/// Track is an individual audio track to play.
+/// An individual audio track to play.
 #[derive(Clone)]
 pub struct Track {
-    /// The name of the audio track.
     name: String,
     /// The file that contains the contents of this audio track.
     file: PathBuf,
     /// The channel to use in the file for this audio track.
     file_channel: u16,
-    /// The sample rate of the track.
     sample_rate: u32,
-    /// The sample format of the track.
     sample_format: SampleFormat,
-    /// The duration of the track.
     duration: Duration,
 }
 
 impl Track {
-    /// Creates a new track.
     pub fn new(start_path: &Path, config: &config::Track) -> Result<Track, Box<dyn Error>> {
         let track_file = start_path.join(config.file());
         let file_channel = config.file_channel();
@@ -1989,22 +1933,20 @@ impl Track {
         Ok(tracks)
     }
 
-    /// Gets the track name.
     pub fn name(&self) -> &str {
         &self.name
     }
 
-    /// Sets the track name.
     fn set_name(&mut self, name: String) {
         self.name = name;
     }
 
-    /// Gets the path to the audio file for this track.
+    /// The audio file this track is read from.
     pub fn file(&self) -> &Path {
         &self.file
     }
 
-    /// Gets the channel index within the audio file for this track.
+    /// The channel within the audio file this track is read from.
     pub fn file_channel(&self) -> u16 {
         self.file_channel
     }
@@ -2097,7 +2039,6 @@ impl SongLoadFailure {
         &self.name
     }
 
-    /// Returns the base path of the failed song.
     pub fn base_path(&self) -> &Path {
         &self.base_path
     }
@@ -2108,7 +2049,6 @@ impl SongLoadFailure {
         &self.config_path
     }
 
-    /// Returns the error message describing the failure.
     pub fn error(&self) -> &str {
         &self.error
     }
@@ -2126,12 +2066,10 @@ impl SongLoadFailure {
 pub struct Songs {
     /// A mapping of the songs in the repository.
     songs: HashMap<String, Arc<Song>>,
-    /// Songs that failed to load.
     failures: Vec<SongLoadFailure>,
 }
 
 impl Songs {
-    /// Creates a new songs registry.
     pub fn new(songs: HashMap<String, Arc<Song>>) -> Songs {
         Songs {
             songs,
@@ -2139,7 +2077,6 @@ impl Songs {
         }
     }
 
-    /// Creates a new songs registry with load failures.
     pub fn with_failures(
         songs: HashMap<String, Arc<Song>>,
         failures: Vec<SongLoadFailure>,
@@ -2147,7 +2084,6 @@ impl Songs {
         Songs { songs, failures }
     }
 
-    /// Returns true if the song registry is empty.
     pub fn is_empty(&self) -> bool {
         self.songs.is_empty()
     }
@@ -2167,7 +2103,7 @@ impl Songs {
         })
     }
 
-    /// Returns an unsorted list of songs in the song registry.
+    /// The songs, unsorted.
     pub fn list(&self) -> Vec<Arc<Song>> {
         self.songs
             .iter()
@@ -2175,19 +2111,17 @@ impl Songs {
             .collect::<Vec<Arc<Song>>>()
     }
 
-    /// Returns a sorted list of the songs in the song registry.
+    /// The songs, sorted by name.
     pub fn sorted_list(&self) -> Vec<Arc<Song>> {
         let mut sorted_songs = self.list();
         sorted_songs.sort_by_key(|song| song.name.clone());
         sorted_songs
     }
 
-    /// Returns the length of the songs in the song registry.
     pub fn len(&self) -> usize {
         self.songs.len()
     }
 
-    /// Returns the list of songs that failed to load.
     pub fn failures(&self) -> &[SongLoadFailure] {
         &self.failures
     }
@@ -2347,7 +2281,7 @@ pub fn new_songs(root: &Path, taken: HashSet<String>) -> std::io::Result<SongDir
 /// has a config to keep ([`song_config_to_write`]). Both paths are taken as
 /// the file system has them, for the folder's path below `root`, which a
 /// contested name is given. What a track upload to a new song and the
-/// create-song endpoint write (#674).
+/// create-song endpoint write.
 pub fn new_song(
     root: &Path,
     dir: &Path,
@@ -2431,7 +2365,7 @@ fn name_new_songs(
 /// cannot read ([`song_config_files`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Unreadable {
-    /// The walk fails: the player's loader, as it always has.
+    /// The walk fails: the player's loader.
     Fail,
     /// The folder is passed over with a warning: the names init and the
     /// bulk import read ([`configured_song_names`]).
@@ -2534,9 +2468,9 @@ impl std::fmt::Display for AnotherSongsConfig {
 impl Error for AnotherSongsConfig {}
 
 /// Whether the config at `path` may be written or deleted as song `name`'s:
-/// not when it is a song config the loader names another song (#680: with
-/// `Foo/song.yaml` declaring `name: Bar`, saving "Foo" fell back to the
-/// folder and overwrote Bar). No file there, a file that is no song's, or
+/// not when it is a song config the loader names another song (with
+/// `Foo/song.yaml` declaring `name: Bar`, saving "Foo" falling back to the
+/// folder would overwrite Bar). No file there, a file that is no song's, or
 /// one that does not read and so goes by its folder's name, as the loader
 /// records it, is no other song's. A write whose config declares the same
 /// song the file does (`writing`) is that song's own edit, as after a
@@ -2567,8 +2501,7 @@ pub fn check_song_config_for(
     }
 }
 
-/// A song name another song holds, refused to a new song or a rename
-/// (#674, #689).
+/// A song name another song holds, refused to a new song or a rename.
 #[derive(Debug)]
 pub struct SongNameTaken(pub String);
 
@@ -2806,7 +2739,7 @@ pub fn has_song_config(dir: &Path) -> bool {
 /// The file the config of the song in `dir` is read from and written to:
 /// its `song.yaml`, else its `song.yml`, else a new `song.yaml`
 /// ([`crate::util::yaml_file_at`]). A new `song.yaml` beside a `Song.yaml`
-/// (a case clash) is still `song.yaml`, as it always was.
+/// (a case clash) is still `song.yaml`.
 pub fn song_config_file(dir: &Path) -> PathBuf {
     crate::util::yaml_file_at(dir, SONG_CONFIG_STEM)
         .map(|file| file.path().to_path_buf())
@@ -2958,7 +2891,7 @@ mod test {
     #[test]
     fn a_fade_is_no_longer_than_the_song_it_plays_under() -> Result<(), Box<dyn Error>> {
         use std::time::Duration;
-        // #577: a million measures on the next song's grid made a 33-day
+        // A million measures on the next song's grid would make a 33-day
         // fade, the prelude droning on under everything after it.
         let prelude = song_with("loop_playback: true\n")?;
         let song = song_with("tempo:\n  bpm: 120\n  time_signature: 4/4\n")?;
@@ -3276,11 +3209,9 @@ mod test {
         let tempdir = tempdir().unwrap();
         let wav_path = tempdir.path().join("test.wav");
 
-        // Create a test WAV file
         let samples: Vec<i32> = vec![1000, 2000, 3000, 4000, 5000];
         write_wav_with_bits(wav_path.clone(), vec![samples], 44100, 16).unwrap();
 
-        // Create a test song with the WAV file
         let song = super::Song {
             sample_rate: 44100,
             sample_format: SampleFormat::Int,
@@ -3318,14 +3249,12 @@ mod test {
         let tempdir = tempdir().unwrap();
         let wav_path = tempdir.path().join("test.wav");
 
-        // Create a test WAV file
         let samples: Vec<i32> = vec![1000, 2000, 3000, 4000, 5000];
         write_wav_with_bits(wav_path.clone(), vec![samples], 44100, 16).unwrap();
 
         // Test that identical formats don't trigger transcoding
         let target_format = TargetFormat::new(44100, SampleFormat::Int, 16).unwrap();
 
-        // Create a song with identical format
         let song = super::Song {
             sample_rate: 44100,
             sample_format: SampleFormat::Int,
@@ -3362,7 +3291,6 @@ mod test {
             duration_samples
         );
 
-        // Generate a sine wave
         let sine_wave: Vec<f32> = (0..duration_samples)
             .map(|i| {
                 (i as f32 * 440.0 * 2.0 * std::f32::consts::PI / sample_rate as f32).sin()
@@ -3398,7 +3326,6 @@ mod test {
             source.channel_count()
         );
 
-        // Read all samples
         let mut samples_read = 0;
         while let Ok(Some(_)) = source.next_sample() {
             samples_read += 1;
@@ -3441,8 +3368,6 @@ mod test {
 
         Ok(())
     }
-
-    // Removed test_buffer_fill_performance - not relevant with Crossbeam channels
 
     // ── Pure function tests (no I/O) ─────────────────────────────────
 
@@ -3709,7 +3634,6 @@ mod test {
 
     #[test]
     fn midi_playback_midi_sheet_valid() -> Result<(), Box<dyn Error>> {
-        // Create a minimal valid MIDI file
         let tempdir = tempfile::tempdir()?;
         let midi_path = tempdir.path().join("test.mid");
         // Standard MIDI File: header chunk + one empty track
@@ -3958,7 +3882,7 @@ mod test {
             Ok(())
         }
 
-        /// No tempo anywhere: no clock, as before.
+        /// No tempo anywhere: no clock.
         #[test]
         fn without_any_tempo_there_is_no_clock() -> Result<(), Box<dyn Error>> {
             assert!(song(None).beat_clock(None).is_none());
@@ -3969,7 +3893,6 @@ mod test {
 
     #[test]
     fn midi_sheet_with_tempo_has_beat_clock() -> Result<(), Box<dyn Error>> {
-        // Create a MIDI file with an explicit tempo event
         let tempdir = tempfile::tempdir()?;
         let midi_path = tempdir.path().join("test.mid");
         let midi_bytes: Vec<u8> = vec![
@@ -4006,7 +3929,6 @@ mod test {
 
     #[test]
     fn midi_playback_exclude_channels() -> Result<(), Box<dyn Error>> {
-        // Create a minimal valid MIDI file for the test
         let tempdir = tempfile::tempdir()?;
         let midi_path = tempdir.path().join("test.mid");
         let midi_bytes: Vec<u8> = vec![
@@ -4524,7 +4446,6 @@ sections:
             44100,
         )?;
 
-        // Create a float WAV file
         let float_path = tempdir.path().join("track_float.wav");
         let spec = hound::WavSpec {
             channels: 1,
@@ -4636,10 +4557,9 @@ sections:
             return Ok(());
         }
         let dirs = super::song_dirs(root);
-        // On main, init failed here: it read each folder under the root.
         let count = initialize_songs(root, crate::lighting::effects::LayerSet::standard());
         let locked = super::song_dirs(&root.join("Locked"));
-        // The player's loader still fails on it, as on main.
+        // The player's loader fails on it.
         let loaded = get_all_songs(root);
         fs::set_permissions(root.join("Locked"), fs::Permissions::from_mode(0o755))?;
         assert_eq!(dirs?, [root.join("Foo")]);
@@ -4829,7 +4749,7 @@ sections:
         Ok(())
     }
 
-    /// `songs --init` does not follow a symlinked folder, as on main: a song
+    /// `songs --init` does not follow a symlinked folder: a song
     /// outside the tree is not written into.
     #[cfg(unix)]
     #[test]
@@ -5314,7 +5234,6 @@ pilot:
     #[test]
     fn get_all_songs_skips_non_song_files() -> Result<(), Box<dyn Error>> {
         let tempdir = tempfile::tempdir()?;
-        // Create a regular file that's not a song config
         fs::write(tempdir.path().join("readme.txt"), "not a song")?;
         // Create a WAV file at the top level (should be skipped — no .yaml)
         crate::testutil::write_wav(
@@ -5340,9 +5259,7 @@ pilot:
 
     #[test]
     fn a_show_file_edited_on_disk_is_what_the_song_plays_next() -> Result<(), Box<dyn Error>> {
-        // #585: a show was parsed once, at load; an edit outside mtrack
-        // never took effect, and one hot-reloaded during a playback was
-        // gone at the next play.
+        // An edit made outside mtrack is what the song plays next.
         let tempdir = tempfile::tempdir()?;
         let path = tempdir.path().join("show.light");
         let show = |name: &str, end: &str| {
@@ -5413,7 +5330,6 @@ pilot:
             44100,
         )?;
 
-        // Create a valid .light DSL file.
         let dsl = r#"show "test" {
     @00:00.000
     front: static color: "blue", duration: 5s
@@ -5510,9 +5426,8 @@ pilot:
     }
 
     /// With every case counted, the last MIDI file by name is the playback:
-    /// `notes.mid` and `old.MID` give `old.MID` (main passed it over and
-    /// took `notes.mid`). A corrupt `Bad.WAV` now fails the song's init, as
-    /// a corrupt `bad.wav` already did.
+    /// `notes.mid` and `old.MID` give `old.MID`. A corrupt `Bad.WAV` fails
+    /// the song's init, as a corrupt `bad.wav` does.
     #[test]
     fn initialize_counts_every_case_when_picking_and_reading() -> Result<(), Box<dyn Error>> {
         let tempdir = tempfile::tempdir()?;
@@ -5552,7 +5467,7 @@ pilot:
     }
 
     /// A song config's name stays lowercase (`is_yaml_config`): the loader
-    /// passes over a `song.YAML`, as on main.
+    /// passes over a `song.YAML`.
     #[test]
     fn get_all_songs_passes_over_uppercase_yaml() -> Result<(), Box<dyn Error>> {
         let tempdir = tempfile::tempdir()?;
@@ -5602,7 +5517,8 @@ pilot:
     }
 
     /// A new config leaves hidden files out: a hidden track, a draft light
-    /// show, and an AppleDouble file, which is no audio and failed the init.
+    /// show, and an AppleDouble file, which is no audio and would fail the
+    /// init.
     #[test]
     fn initialize_leaves_hidden_files_out() -> Result<(), Box<dyn Error>> {
         let tempdir = tempfile::tempdir()?;
@@ -5743,23 +5659,19 @@ pilot:
 
         let song = super::Song::initialize(&song_dir)?;
 
-        // Should have one audio track from the WAV file.
         assert_eq!(song.tracks().len(), 1, "Expected one audio track");
 
-        // Should have MIDI playback from song.mid.
         assert!(
             song.midi_playback().is_some(),
             "Expected MIDI playback from song.mid"
         );
 
-        // Should have one MIDI DMX light show from dmx_light.mid.
         assert_eq!(
             song.light_shows().len(),
             1,
             "Expected one MIDI DMX light show from dmx_light.mid"
         );
 
-        // Should have one DSL lighting show from show.light.
         assert_eq!(
             song.dsl_lighting_shows().len(),
             1,
@@ -5828,14 +5740,12 @@ pilot:
     fn test_valid_and_invalid_songs_mixed() -> Result<(), TestError> {
         let temp_dir = tempfile::tempdir()?;
 
-        // Create a valid song.
         create_mono_song(temp_dir.path())?;
         initialize_songs(
             temp_dir.path(),
             crate::lighting::effects::LayerSet::standard(),
         )?;
 
-        // Create an invalid song with kind: song.
         let broken_dir = create_song_dir(temp_dir.path(), "broken-song")?;
         fs::write(
             broken_dir.join("song.yaml"),
@@ -6188,7 +6098,7 @@ pilot:
 mod song_config_for_test {
     use super::check_song_config_for;
 
-    /// #680: a folder's config may be written or deleted as a song's only
+    /// A folder's config may be written or deleted as a song's only
     /// when it is that song's, or no song's at all.
     #[test]
     fn a_config_is_written_only_as_the_song_it_declares() {
