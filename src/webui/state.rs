@@ -221,31 +221,8 @@ pub async fn current_playback(player: &Player) -> wire::Playback {
     let available_playlists = player.list_playlists();
     let persisted_playlist_name = player.persisted_playlist_name();
 
-    let active_section = status.active_section.as_ref().map(|s| wire::ActiveSection {
-        name: s.name.clone(),
-        start_ms: s.start_time.as_millis() as u64,
-        end_ms: s.end_time.as_millis() as u64,
-    });
-
-    let reactive_loop_state = {
-        use crate::player::ReactiveLoopState;
-        let section_name = |b: &crate::player::SectionBounds| b.name.clone();
-        match &status.reactive_loop_state {
-            ReactiveLoopState::Idle => wire::LoopState::Idle,
-            ReactiveLoopState::SectionOffered(b) => wire::LoopState::SectionOffered {
-                section_name: section_name(b),
-            },
-            ReactiveLoopState::LoopArmed(b) => wire::LoopState::LoopArmed {
-                section_name: section_name(b),
-            },
-            ReactiveLoopState::Looping(b) => wire::LoopState::Looping {
-                section_name: section_name(b),
-            },
-            ReactiveLoopState::BreakRequested(b) => wire::LoopState::BreakRequested {
-                section_name: section_name(b),
-            },
-        }
-    };
+    let active_section = status.active_section.as_ref().map(active_section);
+    let reactive_loop_state = loop_state(&status.reactive_loop_state);
     // Current tempo and meter from the song's tempo map, sampled at the
     // playhead so tempo changes show live.
     let tempo = status.current_song.as_ref().and_then(|song| {
@@ -782,6 +759,36 @@ fn get_venue_fixture_tags(
         }
     }
     result
+}
+
+/// The section loop playing, as every surface says it.
+pub(crate) fn active_section(section: &crate::player::SectionBounds) -> wire::ActiveSection {
+    wire::ActiveSection {
+        name: section.name.clone(),
+        start_ms: section.start_time.as_millis() as u64,
+        end_ms: section.end_time.as_millis() as u64,
+    }
+}
+
+/// The reactive section loop's state, as every surface says it.
+pub(crate) fn loop_state(state: &crate::player::ReactiveLoopState) -> wire::LoopState {
+    use crate::player::ReactiveLoopState;
+    let section_name = |b: &crate::player::SectionBounds| b.name.clone();
+    match state {
+        ReactiveLoopState::Idle => wire::LoopState::Idle,
+        ReactiveLoopState::SectionOffered(b) => wire::LoopState::SectionOffered {
+            section_name: section_name(b),
+        },
+        ReactiveLoopState::LoopArmed(b) => wire::LoopState::LoopArmed {
+            section_name: section_name(b),
+        },
+        ReactiveLoopState::Looping(b) => wire::LoopState::Looping {
+            section_name: section_name(b),
+        },
+        ReactiveLoopState::BreakRequested(b) => wire::LoopState::BreakRequested {
+            section_name: section_name(b),
+        },
+    }
 }
 
 #[cfg(test)]

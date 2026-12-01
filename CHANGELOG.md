@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **MCP `status` says whether the player is locked, and the section loop**: `locked`,
+  `section_loop` and `loop_state`, which the `mtrack://status` subscription already woke an agent
+  for without saying. An agent can now see the lock before a write is refused.
+
 - **A file brought to a new value through the operations**: `edit::song`, `edit::playlist`,
   `edit::config` and `edit::profile` each have `bring`, which brings a file's text to a new value
   through that kind's operations, changing only what differs: a list entry by entry, a map key by
@@ -705,6 +709,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   did. See [gRPC](docs/src/interfaces/grpc.md).
 
 ### Fixed
+
+- **No save can take a lighting layer from a show that uses it**: a profile update refused one,
+  but a DMX section update (gRPC `UpdateDmx`, MCP `update_dmx`), removing a profile, or deleting
+  a profile file did not, and the songs whose shows named the layer then failed to load. Every
+  save of the config is now held to the one check, against the layers each host would run after
+  it: this one, each host a profile names, and any other. So a new profile file that would load
+  ahead of the one a host runs, or a removed profile a host fell back from, is checked too. The
+  refusal is `FAILED_PRECONDITION` over gRPC, as before.
+
+- **A symlinked `mtrack.yaml` keeps every surface in one project**: the web UI's lighting
+  editor, its file browser and gRPC's lighting service followed the link to the directory it
+  points into, while the player, MCP and sample uploads used the directory the link is in. A
+  venue saved from the web UI could land where the rig never loads it. All of them now use the
+  directory the config path names, as the player does.
 
 - **Saving a config change no longer crashes when a comment is indented under the part before
   it**: taking out a file's last part, when the part above it ended in an indented comment line,

@@ -524,19 +524,65 @@ impl Player {
         }
     }
 
+    /// The config at `path` as it would load were the profile file `file`
+    /// (in its profiles directory, by the name it is listed under) made
+    /// `profile`, or taken out with none: in the order the files load in,
+    /// the directory's profiles replacing the inline ones, or the inline
+    /// ones back when it is left empty. What a save of a profile file is
+    /// checked against before it is written. Not validated.
+    pub fn deserialize_with_profile_file(
+        path: &Path,
+        file: &Path,
+        profile: Option<&Profile>,
+    ) -> Result<Player, ConfigError> {
+        let mut player = Config::builder()
+            .add_source(crate::util::yaml_source(path)?)
+            .build()?
+            .try_deserialize::<Player>()?;
+        player.load_profiles_dir_with(path, Some((file, profile)))?;
+        player.normalize_with(Warnings::Withhold);
+        Ok(player)
+    }
+
     /// Loads profiles from the profiles_dir, if configured.
     /// Directory profiles replace inline profiles entirely. If the directory is
     /// empty, inline profiles are kept as a fallback.
     fn load_profiles_dir(&mut self, config_path: &Path) -> Result<(), ConfigError> {
+        self.load_profiles_dir_with(config_path, None)
+    }
+
+    /// [`Self::load_profiles_dir`], with the file `.0` read as `.1` (taken
+    /// out with none, put in among the others by name if it is not there).
+    fn load_profiles_dir_with(
+        &mut self,
+        config_path: &Path,
+        change: Option<(&Path, Option<&Profile>)>,
+    ) -> Result<(), ConfigError> {
         let dir_path = match self.resolved_profiles_dir(config_path) {
             Some(dir) => dir,
             None => return Ok(()),
         };
 
-        let yaml_paths = list_profile_files(&dir_path)?;
+        let mut yaml_paths = list_profile_files(&dir_path)?;
+        let changed_name = change.and_then(|(file, _)| file.file_name());
+        if let Some((_, profile)) = change {
+            yaml_paths.retain(|path| path.file_name() != changed_name);
+            if let (Some(name), Some(_)) = (changed_name, profile) {
+                yaml_paths.push(dir_path.join(name));
+                yaml_paths.sort_by(|a, b| a.file_name().cmp(&b.file_name()));
+            }
+        }
 
         let mut dir_profiles: Vec<Profile> = Vec::new();
         for path in &yaml_paths {
+            if let Some((_, Some(changed))) = change
+                && path.file_name() == changed_name
+            {
+                let mut profile = changed.clone();
+                profile.set_source_file(changed_name.and_then(|n| n.to_str()).map(String::from));
+                dir_profiles.push(profile);
+                continue;
+            }
             let profile = crate::util::yaml_source(path)
                 .and_then(|source| Config::builder().add_source(source).build())
                 .and_then(|c| c.try_deserialize::<Profile>())

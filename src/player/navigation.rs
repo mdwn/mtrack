@@ -383,14 +383,7 @@ impl Player {
 
     /// Returns the song registry from the all-songs playlist.
     pub fn songs(&self) -> Arc<Songs> {
-        let playlists = self.playlists.read();
-        match playlists.get(crate::playlist::ALL_SONGS) {
-            Some(playlist) => playlist.registry().clone(),
-            None => {
-                error!("all_songs playlist missing from player state");
-                Arc::new(Songs::new(std::collections::HashMap::new()))
-            }
-        }
+        all_songs(&self.playlists.read())
     }
 
     /// Reinitializes all song-related state by rescanning songs from disk and
@@ -564,5 +557,16 @@ impl Player {
             "Auto play called off: the playlist edit took it away."
         );
         self.cancel_auto_play()
+    }
+}
+
+/// The song registry of the all-songs playlist among `playlists`.
+pub(super) fn all_songs(playlists: &HashMap<String, Arc<Playlist>>) -> Arc<Songs> {
+    match playlists.get(crate::playlist::ALL_SONGS) {
+        Some(playlist) => playlist.registry().clone(),
+        None => {
+            error!("all_songs playlist missing from player state");
+            Arc::new(Songs::new(HashMap::new()))
+        }
     }
 }

@@ -37,16 +37,11 @@ fn validate_sample_filename(filename: &str) -> Result<(), SongError> {
     Ok(())
 }
 
-/// The canonical project root, from which the samples directory is built, so
-/// that all filesystem operations use a verified base.
-///
-/// `project_dir_of`, not `parent()`: the latter answers Some("") for a bare
-/// filename, so the fallback never fires and the empty path fails to
-/// canonicalize -- a 500 for every sample upload whenever mtrack was started
-/// as `mtrack start mtrack.yaml`.
+/// The canonical project root ([`crate::util::project_root`]), from which
+/// the samples directory is built, so that all filesystem operations use a
+/// verified base.
 fn canonical_project_root(config_path: &std::path::Path) -> Result<std::path::PathBuf, SongError> {
-    crate::util::project_dir_of(config_path)
-        .canonicalize()
+    crate::util::project_root(config_path)
         .map_err(|e| SongError::Internal(format!("Failed to resolve project root: {e}")))
 }
 

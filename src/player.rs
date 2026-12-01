@@ -1021,6 +1021,7 @@ impl Player {
                 self.cli_playlist.read().as_deref(),
             ));
         }
+        store.set_change_check(self.layer_check());
         *self.config_store.lock() = Some(store);
     }
 

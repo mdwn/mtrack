@@ -74,17 +74,16 @@ impl LightingServer {
         Self { player }
     }
 
-    /// The player config's path, canonical when it can be: what the files
-    /// the lighting pages write are found from. A player with no config
-    /// store has none.
+    /// The player config's path, its directory canonical when it can be
+    /// ([`crate::util::canonical_config_path`]): what the files the lighting
+    /// pages write are found from. A player with no config store has none.
     #[allow(clippy::result_large_err)]
     fn config_path(&self) -> Result<PathBuf, Status> {
         let store = self
             .player
             .config_store()
             .ok_or_else(|| Status::unimplemented("config store not available"))?;
-        let path = store.path().to_path_buf();
-        Ok(path.canonicalize().unwrap_or(path))
+        Ok(crate::util::canonical_config_path(store.path()))
     }
 
     /// The songs directory, as the player last resolved it.

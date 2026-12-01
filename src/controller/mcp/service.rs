@@ -599,7 +599,12 @@ impl McpServer {
         song fading out after a stop (or next or previous at the end of the \
         list) over its entry's `fade_out`, the player stopped under it: its \
         `song` and `remaining_seconds`, `null` when none is; a second `stop` \
-        cuts it.")]
+        cuts it. `locked` is whether the player is locked, which refuses \
+        every write tool until it is unlocked from the web UI. \
+        `section_loop` is the section looping (`name`, `start_ms`, `end_ms`), \
+        `null` when none is; `loop_state` is the reactive section loop's \
+        `state` (`idle`, `section_offered`, `loop_armed`, `looping` or \
+        `break_requested`) and, but when idle, its `section_name`.")]
     async fn status(&self) -> Result<CallToolResult, McpError> {
         Ok(ok_json(self.status_snapshot().await?))
     }
@@ -1038,16 +1043,6 @@ impl McpServer {
             .profile_from_update(args.index as usize, args.body)
             .await
             .map_err(|e| McpError::invalid_params(e.to_string(), None))?;
-        let losses = self
-            .player
-            .layer_losses_at(args.index as usize, &profile)
-            .await;
-        if !losses.is_empty() {
-            return Err(McpError::invalid_params(
-                crate::player::layer_loss_message(&losses),
-                None,
-            ));
-        }
         let snapshot = store
             .update_profile(args.index as usize, profile, &args.expected_checksum)
             .await
@@ -1983,9 +1978,7 @@ impl McpServer {
         let canonical = candidate.canonicalize().map_err(|e| {
             McpError::invalid_params(format!("cannot resolve {relative}: {e}"), None)
         })?;
-        let canonical_project = project.canonicalize().map_err(|e| {
-            McpError::internal_error(format!("cannot resolve project dir: {e}"), None)
-        })?;
+        let canonical_project = self.project_root()?;
         if !canonical.starts_with(&canonical_project) {
             return Err(McpError::invalid_params(
                 format!("{relative} escapes the project directory"),
@@ -3564,6 +3557,15 @@ async fn build_status_snapshot(player: &Player) -> Result<Value, McpError> {
             "remaining_seconds": remaining.as_secs_f64(),
         })),
         "transitions": transitions_json(playlist),
+        // What the subscription also wakes on (`TransportSnapshot`): the
+        // lock, which refuses every write tool while it is on, and the
+        // section loop, as the web UI's playback message says them.
+        "locked": status.locked,
+        "section_loop": status
+            .active_section
+            .as_ref()
+            .map(crate::webui::state::active_section),
+        "loop_state": crate::webui::state::loop_state(&status.reactive_loop_state),
     }))
 }
 
@@ -3829,7 +3831,7 @@ impl McpServer {
     /// The project root, canonical, as the web UI's lighting writes take it.
     fn project_root(&self) -> Result<std::path::PathBuf, McpError> {
         let project = self.project_dir()?;
-        project.canonicalize().map_err(|e| {
+        crate::util::project_root(self.config_store()?.path()).map_err(|e| {
             McpError::internal_error(
                 format!("cannot resolve the project {}: {e}", project.display()),
                 None,
@@ -6182,5 +6184,27 @@ profiles:
         );
         assert_eq!(read(&root, "rig/types/wash.fixture"), None);
         assert!(!root.join("other").exists());
+    }
+}
+
+#[cfg(test)]
+mod status_snapshot_tests {
+    use crate::testutil::player::{assets_player_with_devices, no_devices};
+
+    /// `status` says what its subscription wakes on: the lock, which every
+    /// write tool is refused under, and the section loop (#844). It said
+    /// neither, so a notification of either change read as the last one.
+    #[tokio::test]
+    async fn status_says_whether_the_player_is_locked_and_the_section_loop() {
+        let player = assets_player_with_devices(no_devices()).unwrap();
+        player.set_locked(true);
+        let status = super::build_status_snapshot(&player).await.unwrap();
+        assert_eq!(status["locked"], true, "{status}");
+        assert!(status["section_loop"].is_null(), "{status}");
+        assert_eq!(status["loop_state"]["state"], "idle", "{status}");
+
+        player.set_locked(false);
+        let status = super::build_status_snapshot(&player).await.unwrap();
+        assert_eq!(status["locked"], false, "{status}");
     }
 }

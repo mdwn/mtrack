@@ -1031,6 +1031,7 @@ impl Player {
         let layers_changed = new_layers
             .as_ref()
             .is_some_and(|new| new != self.layers().as_ref());
+        let old_layers = self.layers();
         if let Some(new) = new_layers.filter(|_| layers_changed) {
             info!("The lighting layers changed: reloading the songs");
             self.set_layers(new);
@@ -1060,6 +1061,13 @@ impl Player {
                 };
                 reloaded.err().inspect(|e| {
                     warn!("Reloading songs after a config change failed: {}", e);
+                    // The songs kept were parsed against the layers as they
+                    // were, which is what the player's set says (what the
+                    // layer check names their shows' layers by); the next
+                    // change takes the new set up again.
+                    if layers_changed {
+                        self.set_layers((*old_layers).clone());
+                    }
                 })
             }
             _ => None,
