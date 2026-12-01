@@ -2565,8 +2565,9 @@ async fn mcp_write_song_lighting_ignores_an_unreferenced_root_file() -> Result<(
 // diff_shows
 // ---------------------------------------------------------------------------
 
-/// Ending a section a beat early opens a blackout. A text diff shows a one-character duration edit; the useful answer
-/// is that a dark window appeared.
+/// Ending a section a beat early opens a blackout. A text diff shows a
+/// one-character duration edit; the useful answer is that a dark window
+/// appeared.
 #[tokio::test(flavor = "multi_thread")]
 async fn mcp_diff_shows_reports_resolved_changes() -> Result<(), Box<dyn Error>> {
     let fixture = setup_standalone_fixture()?;

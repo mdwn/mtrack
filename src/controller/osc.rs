@@ -1113,22 +1113,25 @@ mod test {
         )
         .await
         {
-            Ok(Ok((size, _))) => match rosc::decoder::decode_udp(&recv_buf[..size]) {
-                Ok((_, packet)) => {
-                    if let OscPacket::Message(msg) = packet {
-                        assert_eq!(msg.addr, "/status");
-                        assert_eq!(msg.args.len(), 1);
-                        if let OscType::String(s) = &msg.args[0] {
-                            assert_eq!(s, "test");
+            Ok(Ok((size, _))) => {
+                // The status message sent above, as it was broadcast.
+                match rosc::decoder::decode_udp(&recv_buf[..size]) {
+                    Ok((_, packet)) => {
+                        if let OscPacket::Message(msg) = packet {
+                            assert_eq!(msg.addr, "/status");
+                            assert_eq!(msg.args.len(), 1);
+                            if let OscType::String(s) = &msg.args[0] {
+                                assert_eq!(s, "test");
+                            } else {
+                                panic!("Expected string argument");
+                            }
                         } else {
-                            panic!("Expected string argument");
+                            panic!("Expected OSC message");
                         }
-                    } else {
-                        panic!("Expected OSC message");
                     }
+                    Err(e) => panic!("Failed to decode received packet: {}", e),
                 }
-                Err(e) => panic!("Failed to decode received packet: {}", e),
-            },
+            }
             Ok(Err(e)) => panic!("Failed to receive broadcast: {}", e),
             Err(_) => panic!("Timeout waiting for broadcast message"),
         }
