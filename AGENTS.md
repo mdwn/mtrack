@@ -61,10 +61,14 @@ today, not the way it happened to be written the first time.
   issue or PR that changed it, the alternative tried and dropped, who decided.
   That story goes in the commit message and the PR description, where
   `git blame` finds it beside the change it explains and where it stays true. In
-  a comment it is read on every visit and goes stale as the code moves. A hazard
-  that only the story explained is kept, said as the hazard ("a slow client must
-  not stall the callback"), not as the incident. A test says what it holds, not
-  which regression it was written after. `design/` docs and the CHANGELOG are
+  a comment it is read on every visit and goes stale as the code moves. What
+  only the story explained is kept, said in the present or as a condition, not
+  as an event: a hazard ("a slow client would stall the callback"), an
+  alternative whose danger the code does not show ("don't redirect the
+  process's stdout: other threads' output in that window is lost"), a legacy
+  form still accepted ("old bookmarks naming a stem still resolve"). A test
+  says what it holds, the inputs and the expected outcome, not which
+  regression it was written after. `design/` docs and the CHANGELOG are
   records, and keep their history.
 - **Refactor freely.** A refactor is cheap here because the tests catch what it
   breaks. That holds only where tests exist: if the area you are reshaping is
