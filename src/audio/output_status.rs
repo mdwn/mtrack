@@ -66,9 +66,9 @@ impl OutputStatus {
     /// broken for its first moments. A device that never calls back is reported
     /// as `Stalled` once that window passes, which is a fault.
     ///
-    /// Kept in step with `StatusPage.audioFault()` deliberately — the two used to
-    /// disagree about `NeverStarted`, so the first caller to reach for this
-    /// helper would have contradicted the UI sitting next to it.
+    /// Kept in step with `StatusPage.audioFault()` deliberately: were the two to
+    /// disagree about `NeverStarted`, a caller of this helper would contradict
+    /// the UI sitting next to it.
     pub fn is_fault(&self) -> bool {
         matches!(self, OutputStatus::Recovering | OutputStatus::Stalled)
     }

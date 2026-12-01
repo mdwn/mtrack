@@ -53,7 +53,6 @@ pub(super) struct Voice {
 }
 
 impl Voice {
-    /// Creates a new voice.
     pub(super) fn new(
         sample_name: String,
         release_group: Option<String>,
@@ -101,7 +100,6 @@ pub(super) struct VoiceManager {
 }
 
 impl VoiceManager {
-    /// Creates a new voice manager.
     pub(super) fn new(max_voices: u32) -> Self {
         Self {
             voices: Vec::new(),

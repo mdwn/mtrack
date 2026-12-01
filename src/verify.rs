@@ -65,7 +65,6 @@ impl VerificationReport {
         self.issues.iter().any(|i| i.severity == Severity::Error)
     }
 
-    /// Merge another report into this one.
     pub fn merge(&mut self, other: VerificationReport) {
         self.issues.extend(other.issues);
     }
@@ -127,7 +126,6 @@ pub fn print_report(report: &VerificationReport, songs: &Songs) {
         return;
     }
 
-    // Group issues by song name.
     let mut by_song: BTreeMap<&str, Vec<&Issue>> = BTreeMap::new();
     for issue in &report.issues {
         by_song.entry(&issue.song_name).or_default().push(issue);

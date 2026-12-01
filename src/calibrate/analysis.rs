@@ -336,7 +336,6 @@ mod tests {
     ) -> Vec<f32> {
         let mut samples = vec![0.0; total_samples];
 
-        // Fill with noise
         for (i, s) in samples.iter_mut().enumerate() {
             // Simple deterministic "noise" pattern
             *s = noise_level * ((i as f32 * 0.7).sin() * 0.5 + (i as f32 * 1.3).cos() * 0.5);
@@ -676,8 +675,8 @@ mod tests {
     #[test]
     fn test_detect_hits_oscillating_signal_counts_as_one() {
         // Simulates what a condenser mic tap looks like: the signal oscillates
-        // above and below threshold many times as it rings down.  Before the
-        // holdoff fix this would produce dozens of spurious hits.
+        // above and below threshold many times as it rings down. Without the
+        // holdoff this would produce dozens of spurious hits.
         let sample_rate: u32 = 44100;
         let total = sample_rate as usize * 2;
         let noise = 0.001;
@@ -732,7 +731,7 @@ mod tests {
 
     #[test]
     fn test_analyze_noise_floor_short_samples() {
-        // Fewer samples than window_size (44100/100 = 441), triggers line 206
+        // Fewer samples than window_size (44100/100 = 441): the short-buffer branch
         let samples: Vec<f32> = (0..200).map(|i| 0.002 * (i as f32 * 0.1).sin()).collect();
         let stats = analyze_noise_floor(&samples, 44100);
         assert!(stats.peak > 0.0);

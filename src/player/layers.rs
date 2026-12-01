@@ -267,8 +267,7 @@ mod tests {
     }
 
     /// Taking out a profile that gave this host its layers, so another one
-    /// with fewer runs here, loses what the shows use: the remove_profile
-    /// the per-surface checks skipped (#844).
+    /// with fewer runs here, loses what the shows use.
     #[test]
     fn removing_the_profile_that_gave_this_host_its_layers_is_a_loss() {
         let dir = songs_dir();

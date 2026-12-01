@@ -376,12 +376,10 @@ fn device_holding(name: &str, tempo: Option<Duration>) -> Device {
     device
 }
 
-/// A device opened afresh started its beat clock knowing no tempo, so
-/// one free-running the tempo held between songs went silent until the
-/// next song. The fresh one is opened holding it.
-/// The fresh device starts its beat clock free-running the held tempo,
-/// so the old one's is stopped before it opens: both at once would send
-/// timing clocks to the same port.
+/// A device opened afresh starts its beat clock free-running the tempo
+/// held between songs, rather than knowing none and going silent until the
+/// next song; the old one's is stopped before it opens: both at once would
+/// send timing clocks to the same port.
 #[test]
 fn reopen_stops_the_old_beat_clock_before_the_fresh_one_runs() {
     let (tx, rx) = mpsc::channel();
@@ -467,7 +465,7 @@ fn a_failed_reopen_keeps_the_held_tempo_for_the_device_opened_instead() {
 }
 
 /// The playback delay counts from the playback clock's start, as the
-/// notes count it, not from when the engine noticed the start (#600): an
+/// notes count it, not from when the engine noticed the start: an
 /// engine told of a song well after its clock started still has its first
 /// clock out a delay after that start.
 #[test]
@@ -755,9 +753,8 @@ fn reopen_carries_the_held_tempo_over() {
     assert_eq!(device.current().held_tempo(), Some(held));
 }
 
-/// The device a reopen replaces was dropped under the device and watch
-/// locks, so its beat clock's thread was joined holding both. It is let
-/// go of once they are released.
+/// The device a reopen replaces is let go of once the device and watch
+/// locks are released: its beat clock's thread is not joined holding both.
 #[test]
 fn reopen_drops_the_old_device_outside_its_locks() {
     let reopenable: Arc<std::sync::OnceLock<std::sync::Weak<Reopenable>>> = Arc::default();
@@ -784,10 +781,9 @@ fn reopen_drops_the_old_device_outside_its_locks() {
     assert_eq!(*free.lock().unwrap(), Some(true), "dropped under its locks");
 }
 
-/// A reopen whose fresh device could not take over the watch returned
-/// the error with the sender still kept, so the controller read as
-/// running while nothing watched. The sender is dropped, and the
-/// controller hears its channel close.
+/// A reopen whose fresh device cannot take over the watch drops the
+/// sender, and the controller hears its channel close, rather than
+/// reading as running while nothing watches.
 #[test]
 fn reopen_that_cannot_watch_lets_the_watch_go() {
     use crate::midi::Device as _;
@@ -1375,10 +1371,10 @@ mod run_playback_tests {
         // the half second, as the audio's does, rather than as soon as
         // the last note has played.
         //
-        // In virtual time: on the wall clock a loaded runner (CI under
-        // coverage) started the thread 277ms late, and both of the first
-        // pass's notes went out at once, outside any bound that still
-        // tells a late pass from a wrong one.
+        // In virtual time: on the wall clock a loaded runner can start the
+        // thread hundreds of ms late, and both of the first pass's notes go
+        // out at once, outside any bound that still tells a late pass from a
+        // wrong one.
         let time = VirtualTime::new(&[], 1);
         let loop_break = AtomicBool::new(false);
         let wall = SetsAt {
@@ -1625,9 +1621,8 @@ mod run_playback_tests {
     /// A looping song's pass plays all of its own notes: one on the
     /// pass's end (a MIDI-only song's length is its last event, and a
     /// DAW export's last note-off lands on the audio's end) or past it
-    /// (a release tail) still goes out, as `play_looping_passes` and the
-    /// restart loop sent it; dropping it leaves the note hanging every
-    /// pass.
+    /// (a release tail) still goes out; dropping it would leave the note
+    /// hanging every pass.
     #[test]
     fn a_pass_plays_its_notes_on_and_past_its_end() {
         // A 200 ms song looping without a crossfade, its MIDI 60 at 0,
@@ -1752,7 +1747,7 @@ mod run_playback_tests {
         sender.sent.into_inner()
     }
 
-    /// REVIEW: the cut's note-off goes before the new stream's note-on of
+    /// The cut's note-off goes before the new stream's note-on of
     /// the same key at the seam.
     #[test]
     fn review_cut_off_precedes_restart_on() {
@@ -1762,7 +1757,7 @@ mod run_playback_tests {
         assert_eq!(shape, vec![(0x90, 60), (0x80, 60), (0x90, 60)]);
     }
 
-    /// REVIEW: notes on an excluded channel are never sent, so never let go.
+    /// Notes on an excluded channel are never sent, so never let go.
     #[test]
     fn review_cut_skips_excluded_channels() {
         use crate::midi::playback::TimedMidiEvent;
@@ -1832,8 +1827,8 @@ mod run_playback_tests {
         // A 1 s looping song with the section 0-0.3 s armed: its notes at
         // 0 and 0.1 s repeat every 0.3 s, and the song's loop is broken at
         // 0.75 s. The first play stops at the note past the section (0.5
-        // s), long before the clock reaches the section end; MIDI used to
-        // take that as the end of the song.
+        // s), long before the clock reaches the section end, which is not
+        // the end of the song.
         let stage = Stage::new(
             Some((0, 300)),
             None,
@@ -1852,8 +1847,7 @@ mod run_playback_tests {
     }
     /// Once a section loop is broken (as `stop_section_loop` breaks it:
     /// the break set, the section cleared), the notes play on from the
-    /// section's end, as the audio and beat clock do; they used to stop
-    /// there for good.
+    /// section's end, as the audio and beat clock do.
     #[test]
     fn notes_play_on_after_a_section_loop_is_broken() {
         // Notes at 0, 100 and 400ms; the section 0-300ms loops once
@@ -1864,9 +1858,8 @@ mod run_playback_tests {
         assert_eq!(keys(&sent), vec![60, 61, 60, 61, 62], "{sent:?}");
         assert!((sent[4].0 - 0.7).abs() < 0.001, "{sent:?}");
     }
-    /// Runs `run_playback` over notes at `at_ms` (60, 61, ...) with
-    /// `section` armed from the top, while `driver` changes the section
-    /// loop state on the clock; returns the notes sent.
+    /// After the last note, a jump committed while the log is open takes
+    /// the notes back and plays them again.
     #[test]
     fn notes_replay_after_their_last_note_while_the_log_is_open() {
         // Notes at 0 and 50ms; a jump back from 300ms committed at 200ms,
@@ -1899,7 +1892,7 @@ mod run_playback_tests {
     /// A section armed in a song looping with a crossfade loops on its
     /// own seam, the notes with it, whether it reaches into the
     /// crossfade's tail or ends on the song's end: the whole-song pass
-    /// never starts under it (it used to be refused in such a song). The
+    /// never starts under it. The
     /// jumps come from the playback's publisher, deciding as the audio
     /// does.
     #[test]
@@ -2743,8 +2736,7 @@ mod run_playback_tests {
     /// the counter about each move due and as they wake, not every
     /// millisecond. And the first note goes out with the beat clock's
     /// Start, here 200ms in: the notes go on the wall clock until they
-    /// have measured the audio (they were held a couple of periods
-    /// behind Start, bounded by the moves they had seen).
+    /// have measured the audio.
     #[test]
     fn notes_follow_a_jittery_audio_clock_running_slow_or_fast() {
         let times = every(250, 4_500);
@@ -2949,10 +2941,7 @@ mod run_playback_tests {
     /// The beat clock's Start and the first note, each on its own thread
     /// as on a rig (the beat clock engine announcing its Start to the
     /// notes), with a 200ms playback delay, on a sound card and on a
-    /// jittery device 9% slow: the note goes out just after Start. Before
-    /// it had measured the audio, the notes' clock took the jittery
-    /// device's moves for the audio held up, and bounded itself by them,
-    /// and the note went out a couple of periods after Start.
+    /// jittery device 9% slow: the note goes out just after Start.
     #[test]
     fn the_first_note_follows_the_beat_clocks_start() {
         type Log = Arc<parking_lot::Mutex<Vec<(Vec<u8>, std::time::Instant)>>>;
@@ -3047,8 +3036,7 @@ mod run_playback_tests {
                 .expect("no Start");
             let note = notes.lock().first().map(|(_, at)| *at).expect("no note");
             // Generous for a loaded machine, whose threads can wake tens of
-            // milliseconds late: the note's time itself (it was 26ms late)
-            // is tested in virtual time, in
+            // milliseconds late: the note's time itself is tested in virtual time, in
             // notes_follow_a_jittery_audio_clock_running_slow_or_fast. Nor is
             // the order asserted here: the note waits for Start only
             // TRANSPORT_WAIT, so a beat clock thread woken later than that
@@ -3316,7 +3304,6 @@ mod run_beat_clock_tests {
     /// A looping song's passes are jumps in the log, which the clock
     /// follows as it does a section's: back to the top at each, its
     /// pulses switching to the new pass there, the overlap no matter.
-    /// (It used to keep a pass grid of its own.)
     #[test]
     fn the_clock_follows_a_looping_songs_passes_from_the_log() {
         // 500ms of clocks; passes start 100ms before the end (at 400ms
@@ -3466,7 +3453,7 @@ mod run_beat_clock_tests {
 
     /// A section loop takes the clock back to the section's start at its
     /// end, as it takes the notes and audio, until it is broken; then the
-    /// clock plays on from the section's end (#604).
+    /// clock plays on from the section's end.
     #[test]
     fn a_section_loop_takes_the_clock_back_until_it_is_broken() {
         // 10ms clocks to 500ms; the section is 100-300ms. 30 clocks to
@@ -3615,12 +3602,12 @@ mod run_beat_clock_tests {
         assert_eq!(sent, 70);
     }
 
-    /// a section with no pulse in it at all, past the last one
-    /// (a clock that stops before the song does), can never be followed,
-    /// yet the clock out of ticks waits for its jump for as long as the
-    /// section stays armed: no Stop at the clock's end, and the engine
-    /// cannot go on to hold the tempo. Here the section is broken after
-    /// 1.5s; the clock (ticks to 490ms) should have stopped long before.
+    /// A section with no pulse in it at all, past the last one (a clock
+    /// that stops before the song does), can never be followed: the clock
+    /// out of ticks does not wait for its jump, but sends Stop at its end
+    /// with the section still armed, so the engine can go on to hold the
+    /// tempo. Here the section is broken only after 1.5s; the clock (ticks
+    /// to 490ms) stops long before.
     #[test]
     fn a_section_past_the_last_pulse_does_not_hold_the_clock() {
         let (sections, section_loop_break) = section(600, 800);
@@ -3657,8 +3644,6 @@ mod run_beat_clock_tests {
     /// A section ending on the song's end, past its last pulse (as one in
     /// a looping song may, which no pass interrupts: the section takes
     /// precedence), goes back at its end with no silence and no spin.
-    /// The clock used to keep passes of its own, which had rolled into
-    /// the next when the jump came.
     #[test]
     fn a_section_ending_on_a_looping_songs_end_goes_back_in_its_pass() {
         let (sections, section_loop_break) = section(300, 500);
@@ -3973,8 +3958,7 @@ mod run_beat_clock_tests {
 
     /// A section shorter than a pulse, with none in it, is not gone back
     /// to, but the song is put back all the same: each time round, the
-    /// pulses after it fall due later by its length. The clock used to
-    /// keep running ahead of the audio from there on.
+    /// pulses after it fall due later by its length.
     #[test]
     fn a_section_with_no_pulse_puts_the_clock_back() {
         let ticks = every_10ms(500);
@@ -4049,8 +4033,8 @@ mod run_beat_clock_tests {
     /// Relocating, a section with a pulse but no MIDI beat in it (here
     /// 108-118ms, its one pulse 110ms) is gone round as it runs through:
     /// relocating to the next MIDI beat, 120ms, past its end, the next
-    /// jump fell due at once, and only Stop, the pointer and Continue
-    /// went out each time round, never a clock.
+    /// jump would fall due at once, and only Stop, the pointer and Continue
+    /// would go out each time round, never a clock.
     #[test]
     fn a_section_with_no_midi_beat_runs_through_when_relocating() {
         let ticks = every_10ms(500);
@@ -4142,9 +4126,9 @@ mod run_beat_clock_tests {
     }
 
     /// At a tempo whose pulse is a whole number of audio buffers (or
-    /// near one), readings taken at the ticks fell at one place in the
-    /// playback clock's steps, which wandered as the two drifted, and a
-    /// clock keeping perfect time was steered milliseconds off. Readings
+    /// near one), readings taken at the ticks would fall at one place in
+    /// the playback clock's steps, which wander as the two drift, and a
+    /// clock keeping perfect time would be steered milliseconds off. Readings
     /// are taken at random points in each wait, as `sleep_until` takes
     /// them, and the steering holds to the true drift.
     #[test]
@@ -4431,7 +4415,7 @@ mod beat_clock_engine_tests {
     }
 
     /// Builds a `BeatClockPlay` whose clock has already been started, so the
-    /// engine's `wait_for_start_or_cancel` returns immediately.
+    /// engine's `wait_for_start_holding_tempo` returns immediately.
     fn ready_play(ticks: Vec<Duration>, cancel: CancelHandle) -> BeatClockPlay {
         let clock = PlaybackClock::wall();
         clock.start();
@@ -4590,9 +4574,8 @@ mod beat_clock_engine_tests {
     /// These tests assert that a free-running clock keeps running at all,
     /// not that it hits a precise count in a precise window. A shared CI
     /// runner can starve this thread for tens of milliseconds at a time, so
-    /// a fixed sleep plus an exact count is a flake waiting to happen --
-    /// which is exactly how both of these first landed. Polling makes a slow
-    /// machine slower rather than red.
+    /// a fixed sleep plus an exact count is a flake waiting to happen.
+    /// Polling makes a slow machine slower rather than red.
     fn wait_for(mut cond: impl FnMut() -> bool) -> bool {
         let deadline = std::time::Instant::now() + crate::testutil::PATIENCE;
         while std::time::Instant::now() < deadline {
@@ -5016,7 +4999,7 @@ mod beat_clock_engine_tests {
     #[test]
     fn withholds_start_until_the_clock_go_signal() {
         // Every other test uses `ready_play`, whose clock is already
-        // started, so the engine's `wait_for_start_or_cancel` returns
+        // started, so the engine's `wait_for_start_holding_tempo` returns
         // immediately and the wait window is zero. This exercises a
         // non-zero window: the engine must take the Play command, then emit
         // nothing until the shared clock is started, so its Start lands with
@@ -5044,7 +5027,7 @@ mod beat_clock_engine_tests {
         .unwrap();
 
         // While the clock is unstarted the engine blocks in
-        // `wait_for_start_or_cancel` and must emit nothing — not even Start.
+        // `wait_for_start_holding_tempo` and must emit nothing — not even Start.
         thread::sleep(Duration::from_millis(40));
         assert_eq!(sender.len(), 0, "engine emitted before the go signal");
 

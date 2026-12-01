@@ -450,14 +450,13 @@ fn print_device_list<T: Display>(devices: Vec<T>, empty_msg: &str) {
     println!("{}", format_device_list(&devices, empty_msg));
 }
 
-/// Renders the systemd service template with the given executable path.
 /// A path `systemd` will accept in `ReadWritePaths=`, or why it will not.
 ///
 /// systemd does not fail on a bad value here — it logs and drops the assignment
 /// while leaving `ProtectSystem=strict` in force, so the service starts with
 /// nothing writable and dies on its first write with `Read-only file system
-/// (os error 30)`. That is the cryptic failure this whole change exists to
-/// remove, so a path that cannot work is refused at generation time instead.
+/// (os error 30)`. So a path that cannot work is refused at generation time
+/// instead.
 fn checked_writable_path(path: &str) -> Result<String, String> {
     let trimmed = path.trim();
     if trimmed.is_empty() {
@@ -494,7 +493,7 @@ fn checked_writable_path(path: &str) -> Result<String, String> {
 /// With at least one path the unit can name what must stay writable, so the
 /// filesystem is locked down with `ProtectSystem=strict`. With none it cannot,
 /// and `strict` would leave mtrack unable to write its own config — so it falls
-/// back to `full`, which is what the unit shipped before this.
+/// back to `full`.
 fn render_systemd_service(
     executable_path: &str,
     writable_paths: &[String],
@@ -563,8 +562,7 @@ pub async fn run(tui_mode: bool) -> Result<(), Box<dyn Error>> {
         }
         // `list_device_info` rather than `list_devices`: the latter builds every
         // device, and each one holds an ALSA handle that stops its siblings
-        // being described, so it under-reports itself -- 8 of 19 on the test
-        // rig.
+        // being described, so it under-reports itself.
         Commands::Devices {} => print_device_list(audio::list_device_info()?, "No devices found."),
         Commands::MidiDevices {} => print_device_list(midi::list_devices()?, "No devices found."),
         Commands::TestAudio { config, hostname } => local::test_audio(&config, hostname)?,
@@ -795,12 +793,12 @@ mod tests {
         /// The unit has to say that the mtrack user needs access to the
         /// library, whether or not the path is known.
         ///
-        /// #351: the generated unit creates a system user and points at
+        /// The generated unit creates a system user and points at
         /// `$MTRACK_PATH`, but a freshly created user owns none of that
         /// directory. `ProtectSystem=full` leaves it writable as far as the
         /// sandbox is concerned, which is a different thing from the user being
-        /// permitted to write it, and nothing pointed at permissions as the
-        /// cause when the service then failed.
+        /// permitted to write it, and nothing else points at permissions as the
+        /// cause when the service then fails.
         #[test]
         fn documents_the_library_permissions_without_a_path() {
             let result = render_systemd_service("/usr/local/bin/mtrack", &[]).unwrap();
@@ -815,11 +813,11 @@ mod tests {
             );
         }
 
-        /// `Alias=mtrack.service` on a unit whose file *is* mtrack.service made
+        /// `Alias=mtrack.service` on a unit whose file *is* mtrack.service makes
         /// systemd try to create the alias symlink over the unit itself.
-        /// `systemctl enable mtrack` then printed "Failed to enable unit, file
-        /// /etc/systemd/system/mtrack.service already exists" and exited 1 --
-        /// after creating the WantedBy symlink, so it had in fact worked. That
+        /// `systemctl enable mtrack` then prints "Failed to enable unit, file
+        /// /etc/systemd/system/mtrack.service already exists" and exits 1 --
+        /// after creating the WantedBy symlink, so it has in fact worked. That
         /// is the exact sequence the deployment guide tells operators to run,
         /// and an exit 1 aborts any `set -e` caller that automates it, an image
         /// build among them.
@@ -871,8 +869,8 @@ mod tests {
         /// systemd refuses to start a unit whose `ReadWritePaths` does not
         /// exist, and this unit is generated before the library necessarily
         /// does — the deployment guide has the operator create the user, then
-        /// generate the unit. Without the leading `-` this change would have
-        /// introduced the same class of cryptic startup failure #351 is about.
+        /// generate the unit. Without the leading `-`, a unit generated first
+        /// would not start, with nothing saying why.
         #[test]
         fn a_missing_library_does_not_fail_the_unit() {
             let result =
@@ -889,9 +887,7 @@ mod tests {
         /// systemd does not fail on a bad `ReadWritePaths=`: it logs, drops the
         /// assignment, and leaves `ProtectSystem=strict` in force — so the
         /// service starts with nothing writable and dies on its first write.
-        /// Emitting such a unit would reintroduce the cryptic failure this
-        /// change removes. All three were confirmed against
-        /// `systemd-analyze verify`.
+        /// All three are ones `systemd-analyze verify` reports.
         #[test]
         fn refuses_a_path_systemd_would_drop() {
             let relative = render_systemd_service("/usr/bin/mtrack", &["songs".to_string()]);
@@ -1051,8 +1047,8 @@ mod tests {
 
         #[test]
         fn does_not_contain_protect_home() {
-            // ProtectHome was removed because the project directory is often
-            // under /home and mtrack needs write access to it.
+            // No ProtectHome: the project directory is often under /home and
+            // mtrack needs write access to it.
             let result = render_systemd_service("/usr/bin/mtrack", &[]).unwrap();
             assert!(
                 !result.contains("ProtectHome"),
@@ -1682,7 +1678,7 @@ mod tests {
 
         #[test]
         fn parse_verify_refuses_an_unknown_check() {
-            // A typo used to run no checks and exit 0.
+            // A typo is refused, rather than running no checks and exiting 0.
             let err = Cli::try_parse_from([
                 "mtrack",
                 "verify",
