@@ -3335,26 +3335,26 @@ mod run_beat_clock_tests {
         assert!(near(clocks[80] - clocks[79], ms(10)), "{clocks:?}");
     }
 
-    /// DIAGNOSTIC (no assertion; prints timing): a plain loop's pass jump
-    /// lies past the last pulse (pulses stop short of the song's end), so
-    /// the clock reaches it through the out-of-ticks wait, which polls the
-    /// wall clock every 5ms instead of sleeping until the jump's `at`.
+    /// A plain loop's pulses stop short of the song's end, so its jump lies
+    /// past the last pulse: each pass's first pulse still goes out at its
+    /// jump, and the pass runs on time after it.
     #[test]
-    #[ignore]
-    fn diagnostic_first_pulse_of_a_plain_loops_pass() {
+    fn a_plain_loops_pass_starts_at_its_jump() {
         // 120 BPM: a pulse every 20.833ms; a 500ms song, 24 pulses.
         let ticks: Vec<Duration> = (0..24)
             .map(|i| Duration::from_nanos(i * 500_000_000 / 24))
             .collect();
         let jumps: Vec<(u64, u64)> = (1..=10).map(|k| (k * 500, 0)).collect();
-        let clocks = play_passes_on(&ticks, &jumps, 24 * 11, false);
-        let late: Vec<Duration> = (1..=10)
-            .map(|k| clocks[24 * k].saturating_sub(ms(500 * k as u64)))
-            .collect();
-        let mid: Vec<Duration> = (1..=10)
-            .map(|k| clocks[24 * k + 12].saturating_sub(ms(500 * k as u64 + 250)))
-            .collect();
-        eprintln!("seam lateness {late:?}\nmid-pass lateness {mid:?}");
+        let clocks = play_passes(&ticks, &jumps, 24 * 11);
+        let near = |a: Duration, b: Duration| a.abs_diff(b) < Duration::from_micros(1);
+        for k in 1..=10u64 {
+            let pass = 24 * k as usize;
+            assert!(near(clocks[pass], ms(500 * k)), "pass {k}: {clocks:?}");
+            assert!(
+                near(clocks[pass + 12], ms(500 * k + 250)),
+                "pass {k}: {clocks:?}"
+            );
+        }
     }
 
     /// A broken loop ends the clock with a Stop, as the player ends the

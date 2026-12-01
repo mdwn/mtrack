@@ -394,15 +394,16 @@ show "Complex Tempo Test" {
     // Measure 4 at 120 BPM = 6.0s
     assert!((show.cues[1].time.as_secs_f64() - 6.0).abs() < 0.001);
 
-    // Measure 8 at 140 BPM = 6.0s + (4 measures * 4 beats/measure * 60/140) = 6.0s + 6.857s = 12.857s
-    // (Actually, we need to calculate more carefully: measures 4-8 at 140 BPM)
-    // Let's verify it's reasonable
-    assert!(show.cues[2].time.as_secs_f64() > 12.0);
-    assert!(show.cues[2].time.as_secs_f64() < 14.0);
+    // Measures 4-7 at 140 BPM: 6s + 16 beats * 60/140 s = 12.857s.
+    let measure_8 = 6.0 + 16.0 * 60.0 / 140.0;
+    assert!((show.cues[2].time.as_secs_f64() - measure_8).abs() < 0.001);
 
-    // Measure 12 and 13 should be after the time signature change
-    assert!(show.cues[3].time.as_secs_f64() > show.cues[2].time.as_secs_f64());
-    assert!(show.cues[4].time.as_secs_f64() > show.cues[3].time.as_secs_f64());
+    // Measures 8-11 at 100 BPM: 16 beats * 0.6s = 9.6s more.
+    let measure_12 = measure_8 + 16.0 * 0.6;
+    assert!((show.cues[3].time.as_secs_f64() - measure_12).abs() < 0.001);
+
+    // Measure 12 in 3/4 at 100 BPM: 3 beats * 0.6s = 1.8s more.
+    assert!((show.cues[4].time.as_secs_f64() - (measure_12 + 1.8)).abs() < 0.001);
 }
 
 #[test]
@@ -795,9 +796,13 @@ show "Beat Duration During Transition" {
     let duration = effect.effect_type.duration();
     // The duration should be less than 1.0s (which would be at constant 120 BPM)
     // and more than 0.667s (which would be at constant 180 BPM)
+    // The tempo rises linearly in time over the ramp's 1.6s (4 beats at a
+    // mean 150 BPM), so beats by t are 2t + t^2/3.2: 2 beats at
+    // t = (-6.4 + sqrt(6.4^2 + 4 * 6.4)) / 2.
+    let expected = (-6.4 + (6.4f64 * 6.4 + 4.0 * 6.4).sqrt()) / 2.0;
     assert!(
-        duration.as_secs_f64() > 0.85 && duration.as_secs_f64() < 0.95,
-        "2 beats during transition should integrate through curve: expected ~0.899s, got {}s",
+        (duration.as_secs_f64() - expected).abs() < 0.001,
+        "2 beats into the ramp: expected {expected}s, got {}s",
         duration.as_secs_f64()
     );
 }
@@ -839,16 +844,11 @@ show "Absolute Time Tempo Change" {
     // Measure 8 calculation: measures 1-6 at 120 BPM = 6.0s, measures 7-8 at 60 BPM = 8.0s, total = 14.0s
     // Note: When tempo changes are at absolute time, the calculation becomes more complex
     // because measure positions need to be converted to absolute time first
+    // Measures 4-7 at 60 BPM: 16 beats of 1s after 6s.
     let measure8_time = show.cues[2].time.as_secs_f64();
-    println!(
-        "Measure 8 time: {}s (expected ~14.0s, but calculation may vary with absolute time tempo changes)",
-        measure8_time
-    );
-    // The calculation is complex with absolute time tempo changes, so we just verify it's after measure 4
     assert!(
-        measure8_time > show.cues[1].time.as_secs_f64(),
-        "Measure 8 should be after measure 4, got {}s",
-        measure8_time
+        (measure8_time - 22.0).abs() < 0.001,
+        "measure 8 at 22s, got {measure8_time}s"
     );
 
     // Verify the tempo change is at the correct time
@@ -1605,21 +1605,23 @@ show "Transition Spanning Changes" {
     // During first transition (early): should be interpolating 120 -> 140
     let early_time = change1_time + Duration::from_secs(1); // 1 second into 4-second transition
     let bpm_early = tempo_map.bpm_at_time(early_time, 0.0);
-    // At 25% through transition: 120 + (140-120)*0.25 = 125
+    // The ramp is 8 beats at a mean 130 BPM: 8 * 60/130 s long, and the
+    // tempo rises linearly in time across it.
+    let ramp = 8.0 * 60.0 / 130.0;
+    let bpm_at = |secs: f64| 120.0 + 20.0 * secs / ramp;
     assert!(
-        (bpm_early - 125.0).abs() < 2.0,
-        "BPM early in transition should be ~125, got {}",
-        bpm_early
+        (bpm_early - bpm_at(1.0)).abs() < 0.01,
+        "1s into the ramp: expected {}, got {bpm_early}",
+        bpm_at(1.0)
     );
 
     // During first transition (midway): should be interpolating
     let mid_time = change1_time + Duration::from_secs(2); // 2 seconds into 4-second transition
     let bpm_mid = tempo_map.bpm_at_time(mid_time, 0.0);
-    // At 50% through transition: 120 + (140-120)*0.5 = 130
     assert!(
-        (bpm_mid - 130.0).abs() < 2.0,
-        "BPM at transition midpoint should be ~130, got {}",
-        bpm_mid
+        (bpm_mid - bpm_at(2.0)).abs() < 0.01,
+        "2s into the ramp: expected {}, got {bpm_mid}",
+        bpm_at(2.0)
     );
 
     // After first transition completes but before second change: should be 140
