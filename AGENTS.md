@@ -49,11 +49,34 @@ today, not the way it happened to be written the first time.
   the constants they restate, and the rules crate compiles the player's sources
   rather than copying them. Do the same when you add something like it.
 - **"It is already like this" is not a reason to keep it.** But understand
-  _why_ it is like this before you change it: read `git log`/`git blame`, the
-  `design/` doc, the CHANGELOG entry, the comment above it. The comments in this
-  codebase usually say why. Then change it if the reason no longer holds. What
-  you may not do is change it without having looked, or keep it without having
-  a reason.
+  _why_ it is like this before you change it: the comment above it says the
+  reason it holds now, and `git log`/`git blame`, the `design/` doc and the
+  CHANGELOG entry say how it came to be. Then change it if the reason no longer
+  holds. What you may not do is change it without having looked, or keep it
+  without having a reason.
+- **A comment says what the code cannot.** Write one where a reader, a
+  person or an agent new to the code, would not see it from the code and its
+  names: why it is this way (the constraint, invariant or hazard that holds
+  today), a contract the signature does not show (units, ranges, ordering,
+  which thread, what a caller must not do), or how the piece fits a whole the
+  file does not show (who calls it, where the rest of the rule lives). Nothing
+  else. A doc comment that repeats the item's name, a line that narrates the
+  next, a paraphrase of a plain loop: delete it, and rename what needs a
+  comment to be understood. An item with nothing to add has no doc comment.
+  Say it once and plainly; a sentence the reader would not miss goes.
+- **The history is git's, not the comment's.** How the code got here (what it
+  used to do, the bug or incident behind it, the issue or PR, the alternative
+  dropped, who decided) goes in the commit message and the PR description,
+  where `git blame` finds it beside the change it explains. In a comment it is
+  read on every visit and goes stale as the code moves. No issue or PR numbers
+  in comments. What only the story explained is kept, said in the present or
+  as a condition, not as an event: a hazard ("a slow client would stall the
+  callback"), an alternative whose danger the code does not show ("don't
+  redirect the process's stdout: other threads' output in that window is
+  lost"), a legacy form still accepted ("old bookmarks naming a stem still
+  resolve"). A test says what it holds, its inputs and expected outcome, not
+  which regression it was written after. `design/` docs and the CHANGELOG are
+  records, and keep their history.
 - **Refactor freely.** A refactor is cheap here because the tests catch what it
   breaks. That holds only where tests exist: if the area you are reshaping is
   not covered, write the tests first, against the current behaviour, then
@@ -178,7 +201,9 @@ check it_.
 - **Commit and PR titles** follow the log, a conventional-commit prefix and
   scope, then a sentence saying what is true after the change:
   `feat(core): a playlist's entries as operations that take themselves back`.
-  Reference the issue.
+  Reference the issue. The body carries the history a comment leaves out: what
+  was wrong, how it showed, why this fix and not another. PRs are
+  squash-merged, so the PR description is that body.
 
 ## Reviewing
 
@@ -206,7 +231,8 @@ a new lens turns up nothing new, not when you are tired of looking.
 - **Code quality.** Duplicated knowledge (principle 1). Names that say what a
   thing is. Errors that tell the user what went wrong and what to do, instead of
   a panic or a swallowed `Result`. Dead code, stale comments, a comment that
-  says _what_ where the code already does and is silent on _why_.
+  restates the code, or tells its history instead of its reason (principle
+  1).
 - **Code organization.** Does each piece live where it belongs? Logic that needs
   no hardware belongs in `mtrack-core`, not the player. A rule the web UI also
   needs is shared through the rules crate, not rewritten in TypeScript. Module
@@ -216,9 +242,9 @@ a new lens turns up nothing new, not when you are tired of looking.
   callback does not allocate, lock, log synchronously or touch the disk; the
   mixer (`src/audio/mixer.rs`) shows how, with reused buffers and a lock-free
   log queue. Watch cost that grows with a project's size (a long show, a big
-  library): the `pest` `line_col` ban in `clippy.toml` is what one quadratic
-  call did (#788). `benches/` covers
-  the mixer and lighting evaluation; run them when you touch either.
+  library): `clippy.toml` bans `pest`'s `line_col`, which is quadratic over a
+  file. `benches/` covers the mixer and lighting evaluation; run them when you
+  touch either.
 - **On stage.** In front of an audience a partial failure is worse than a full
   one: lights out of time with the music, a missing stem, or a click drifting
   from the tracks is more visible than a stop. Ask what happens when a device
@@ -237,7 +263,7 @@ a new lens turns up nothing new, not when you are tired of looking.
     consistent, not whether anything went wrong.
   - After a stop, the operator sees what failed, and the next song still plays.
   - On a stop the lights fall back to the ambient look if one is configured,
-    and go dark if not (decided in `design/audit.md`, #840).
+    and go dark if not (`design/audit.md`).
 - **Contracts.** Does the change touch anything in the contracts list? If so,
   is there a way through, and does the CHANGELOG say so?
 - **Tests.** Does the new test run (not skip, not get filtered out by a
