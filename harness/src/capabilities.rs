@@ -247,43 +247,15 @@ impl Capabilities {
     }
 }
 
-/// Lists output devices the player can actually open.
-///
-/// Deliberately intersects the two enumerations. `list_device_info` is what the
-/// web UI offers, but `list_devices` is what `Device::get` searches when
-/// opening, and on real hardware the first is a superset of the second. Picking
-/// from the advertised list alone produces a profile naming a device the player
-/// then refuses with "no device found" -- which is exactly what happened
-/// against a WING console, wasting a full run on 45-second timeouts.
-///
-/// The discrepancy itself is a defect, reported by the `devices` area; this is
-/// the harness declining to trip over it.
+/// Lists output devices the player can actually open: each advertised
+/// device that [`mtrack::audio::can_open_device`] resolves as playback does.
+/// The advertised list alone can name a device playback then refuses, and a
+/// profile naming one wastes a run on timeouts.
 fn probe_audio_outputs(skips: &mut Vec<Skip>) -> Vec<AudioOutput> {
-    let openable: Vec<String> = match mtrack::audio::list_devices() {
-        Ok(devices) => devices
-            .into_iter()
-            .map(|d| {
-                let display = d.to_string();
-                display
-                    .split(" (Channels=")
-                    .next()
-                    .unwrap_or(&display)
-                    .to_string()
-            })
-            .collect(),
-        Err(e) => {
-            skips.push(Skip {
-                area: "audio",
-                reason: format!("could not list openable audio devices: {e}"),
-            });
-            Vec::new()
-        }
-    };
-
     match mtrack::audio::list_device_info() {
         Ok(infos) => infos
             .into_iter()
-            .filter(|i| openable.iter().any(|o| o == &i.name))
+            .filter(|i| mtrack::audio::can_open_device(&i.name))
             .map(|i| AudioOutput {
                 name: i.name,
                 max_channels: i.max_channels,
@@ -532,7 +504,8 @@ fn probe_ola_http(skips: &mut Vec<Skip>) -> Option<u16> {
             skips.push(Skip {
                 area: "dmx-output",
                 reason: format!(
-                    "olad's web server is not on 127.0.0.1:{port} ({e}); frames reach olad                      but cannot be read back, so DMX output is not verified"
+                    "olad's web server is not on 127.0.0.1:{port} ({e}); frames reach olad \
+                     but cannot be read back, so DMX output is not verified"
                 ),
             });
             None

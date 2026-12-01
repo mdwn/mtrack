@@ -3239,13 +3239,11 @@ mod tests {
             .logical_groups
             .insert("movers".to_string(), movers_group);
 
-        // Test multiple group resolution
-        let _group_names = ["front_wash".to_string(), "movers".to_string()];
-        let results = system.resolve_logical_group_graceful("front_wash");
-
-        // front_wash should have fixtures
-        assert_eq!(results.len(), 1);
-        assert!(results.iter().any(|i| i == "Wash1"));
+        assert_eq!(
+            system.resolve_logical_group_graceful("front_wash"),
+            vec!["Wash1".to_string()]
+        );
+        assert!(system.resolve_logical_group_graceful("movers").is_empty());
     }
 
     // ── FallbackTo constraint ────────────────────────────────────────

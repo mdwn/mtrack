@@ -61,6 +61,7 @@
     hasGeometry,
     nextFocusName,
     positionalLayout,
+    stageChrome,
     tagLayout,
     toPx,
     toStage,
@@ -648,16 +649,17 @@
     const h = canvasEl.clientHeight;
     ctx.clearRect(0, 0, w, h);
 
-    // Theme-aware stage chrome.
     const isDark = document.documentElement.classList.contains("nc--dark");
-    const stageFill = isDark ? "#1a1a1a" : "#efeeee"; // gray-100
-    const stageStroke = isDark ? "#3a3a3e" : "#c9c7c8"; // gray-300
+    const {
+      stageFill,
+      stageStroke,
+      fixtureStroke,
+      labelFill: fixtureLabel,
+      focusFill,
+    } = stageChrome(isDark);
     const stageCaption = isDark ? "#333" : "#9a9a9a"; // gray-400
     const gridLine = isDark ? "#242426" : "#e2e0e1";
     const axisLine = isDark ? "#3a3a3e" : "#cfcdce";
-    const fixtureStroke = isDark ? "#555" : "#9a9a9a"; // gray-400
-    const fixtureLabel = isDark ? "#888" : "#4a4849"; // gray-600
-    const focusFill = isDark ? "#d9a441" : "#b8801f";
     const ringMember = isDark ? "#5aa9ff" : "#1c65c4";
     const ringSelected = isDark ? "#f0c040" : "#a86400";
     const testMark = isDark ? "#ffb020" : "#b06a00";

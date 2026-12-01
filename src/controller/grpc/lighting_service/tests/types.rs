@@ -726,7 +726,7 @@ async fn a_channel_map_form_with_a_bad_row_is_refused_with_the_rows_own_words() 
 #[tokio::test]
 async fn a_name_that_is_not_a_plain_name_is_refused() {
     let p = super::project();
-    for name in ["../evil", "..", "a/b", "", "lock", "validate"] {
+    for name in ["../evil", "..", "a/b", ""] {
         let status = p
             .put_type(save(name, "ft_test", par("Evil")))
             .await

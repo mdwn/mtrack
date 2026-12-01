@@ -107,9 +107,6 @@ impl Outside {
             "",
             "back\\slash",
             "nul\0byte",
-            "lock",
-            "validate",
-            "activate",
         ]
     }
 

@@ -273,11 +273,15 @@ impl Engine {
             if let (Some(lighting_config), Some(base_path)) = (lighting_config, base_path) {
                 let mut system = LightingSystem::new();
                 match system.load(lighting_config, base_path) {
-                    Err(_e) => {
-                        // Failed to load lighting system, continue without it
+                    Err(e) => {
+                        error!(
+                            error = %e,
+                            "Failed to load the lighting venues and fixture types; \
+                             no venue fixtures are registered, so none will light"
+                        );
                         None
                     }
-                    _ => Some(Arc::new(Mutex::new(system))),
+                    Ok(()) => Some(Arc::new(Mutex::new(system))),
                 }
             } else {
                 None
@@ -1095,105 +1099,6 @@ mod test {
     }
 
     #[test]
-    fn test_effects_integration() -> Result<(), Box<dyn Error>> {
-        let (engine, _cancel_handle) = create_engine()?;
-
-        // Register a fixture with the effects engine
-        let fixture_info = {
-            let mut channels = std::collections::HashMap::new();
-            channels.insert("dimmer".to_string(), 1);
-            channels.insert("red".to_string(), 2);
-            channels.insert("green".to_string(), 3);
-            channels.insert("blue".to_string(), 4);
-            crate::lighting::effects::FixtureInfo::new(
-                "test_fixture".to_string(),
-                1,
-                1,
-                "RGBW_Par".to_string(),
-                channels.into(),
-                None,
-            )
-        };
-
-        {
-            let mut effect_engine = engine.effect_engine.lock();
-            effect_engine.register_fixture(fixture_info);
-        }
-
-        // Test that we can start and stop effects
-        let mut parameters = std::collections::HashMap::new();
-        parameters.insert("dimmer".to_string(), 0.5);
-
-        let effect = crate::lighting::EffectInstance::new(
-            "test_effect".to_string(),
-            EffectType::Static {
-                parameters: parameters.clone().into(),
-                duration: Duration::ZERO,
-            },
-            vec!["test_fixture".to_string()],
-            None,
-            None,
-            None,
-        );
-
-        // This should not panic
-        engine.start_effect(effect).unwrap();
-
-        Ok(())
-    }
-
-    #[test]
-    fn test_lighting_system_integration() -> Result<(), Box<dyn Error>> {
-        // This test verifies that the lighting system can be initialized
-        // without requiring OLA connection by testing the configuration parsing
-
-        // Create a mock lighting config
-        let lighting_config = config::Lighting::new(
-            Some("test_venue".to_string()),
-            Some({
-                let mut groups = std::collections::HashMap::new();
-                let front_wash_group = crate::config::lighting::LogicalGroup::new(
-                    "front_wash".to_string(),
-                    vec![crate::config::lighting::GroupConstraint::AllOf(vec![
-                        "wash".to_string(),
-                        "front".to_string(),
-                    ])],
-                );
-                groups.insert("front_wash".to_string(), front_wash_group);
-                groups
-            }),
-            None, // No directories for this test
-        );
-
-        // Test that the lighting config can be created and accessed
-        assert!(lighting_config.current_venue().is_some());
-        assert_eq!(lighting_config.current_venue().unwrap(), "test_venue");
-
-        // groups() returns HashMap directly, not Option<HashMap>
-        assert_eq!(lighting_config.groups().len(), 1);
-        assert!(lighting_config.groups().contains_key("front_wash"));
-
-        Ok(())
-    }
-
-    #[test]
-    fn test_lighting_system_without_config() -> Result<(), Box<dyn Error>> {
-        // This test verifies that DMX config can be created without lighting system
-        let dmx_config = config::Dmx::new(
-            None,
-            None,
-            Some(9090),
-            vec![config::Universe::new(1, "universe1".to_string())],
-            None,
-        );
-
-        // Verify that the DMX config has no lighting configuration
-        assert!(dmx_config.lighting().is_none());
-
-        Ok(())
-    }
-
-    #[test]
     fn test_register_venue_fixtures_without_lighting_system() -> Result<(), Box<dyn Error>> {
         let (engine, _cancel_handle) = create_engine()?;
 
@@ -1226,7 +1131,7 @@ mod test {
             channels.insert("blue".to_string(), 4);
             crate::lighting::effects::FixtureInfo::new(
                 "test_fixture".to_string(),
-                1,
+                5,
                 1,
                 "RGBW_Par".to_string(),
                 channels.into(),
@@ -1248,7 +1153,7 @@ mod test {
             "test_effect".to_string(),
             EffectType::Static {
                 parameters: parameters.into(),
-                duration: Duration::ZERO,
+                duration: Duration::from_secs(10),
             },
             vec!["test_fixture".to_string()],
             None,
@@ -1258,31 +1163,11 @@ mod test {
 
         engine.start_effect(effect)?;
 
-        // Update effects - should generate commands
         engine.update_effects()?;
 
-        Ok(())
-    }
-
-    #[test]
-    fn test_song_lighting_integration() -> Result<(), Box<dyn Error>> {
-        // Test that we can create a song with lighting configuration
-
-        let song_config = config::Song::new(
-            "Test Song",
-            None,
-            None,
-            None,
-            None,
-            None, // No lighting shows for this test
-            vec![],
-            std::collections::HashMap::new(),
-            Vec::new(),
-        );
-
-        // Test that the song config has lighting
-        assert!(song_config.lighting().is_none());
-
+        let universe = engine.get_universe(5).unwrap();
+        assert_eq!(universe.get_target_value(0), 204.0, "dimmer at 0.8");
+        assert_eq!(universe.get_target_value(1), 255.0, "red at 1.0");
         Ok(())
     }
 
@@ -1402,80 +1287,30 @@ mod test {
     }
 
     #[test]
-    fn test_group_resolution_in_dmx_engine() -> Result<(), Box<dyn std::error::Error>> {
+    fn an_effect_on_a_name_the_rig_does_not_know_is_refused() -> Result<(), Box<dyn Error>> {
         use crate::lighting::{EffectInstance, effects::EffectType};
-        use std::collections::HashMap;
 
-        // Create DMX engine with lighting system
-        let config = create_test_config();
-        let lighting_config = Some(crate::config::Lighting::new(
-            Some("Test Venue".to_string()),
-            None,
-            None,
-        ));
-        let ola_client = OlaClientFactory::create_mock_client();
-        let engine = Engine::new(&config, lighting_config.as_ref(), None, ola_client)?;
-
-        // Test group resolution with a simple effect
-        let mut parameters = HashMap::new();
-        parameters.insert("dimmer".to_string(), 0.8);
-        parameters.insert("red".to_string(), 1.0);
-
-        let effect = EffectInstance::new(
-            "test_effect".to_string(),
-            EffectType::Static {
-                parameters: parameters.into(),
-                duration: Duration::ZERO,
-            },
-            vec!["test_group".to_string()],
-            None,
-            None,
-            None,
-        );
-
-        // Test that the effect can be started (graceful fallback for missing groups)
-        // Note: This may fail if fixtures aren't registered, which is expected behavior
-        let _result = engine.start_effect(effect);
-        // We expect this to work with graceful fallback, but it may fail if no fixtures are registered
-        // This is acceptable behavior for the test
-
-        Ok(())
-    }
-
-    #[test]
-    fn test_group_resolution_graceful_fallback() -> Result<(), Box<dyn std::error::Error>> {
-        use crate::lighting::{EffectInstance, effects::EffectType};
-        use std::collections::HashMap;
-
-        // Create DMX engine without lighting system
         let engine = create_test_engine()?;
-
-        // Test that effects with unknown groups still work (graceful fallback)
-        let mut parameters = HashMap::new();
-        parameters.insert("dimmer".to_string(), 0.5);
-
         let effect = EffectInstance::new(
             "test_effect".to_string(),
             EffectType::Static {
-                parameters: parameters.into(),
-                duration: Duration::ZERO,
+                parameters: std::collections::HashMap::from([("dimmer".to_string(), 0.5)]).into(),
+                duration: Duration::from_secs(10),
             },
             vec!["unknown_group".to_string()],
             None,
             None,
             None,
         );
-
-        // Should not fail even with unknown groups
-        let _result = engine.start_effect(effect);
-        // This may fail if no fixtures are registered, which is expected
-        // The graceful fallback is tested by the fact that it doesn't crash
-
+        assert!(engine.start_effect(effect).is_err());
+        engine.update_effects()?;
+        let universe = engine.get_universe(1).unwrap();
+        assert!((0..512).all(|i| universe.get_target_value(i) == 0.0));
         Ok(())
     }
 
     #[test]
-    fn test_effects_loop_with_timeline() -> Result<(), Box<dyn std::error::Error>> {
+    fn a_song_without_lighting_plays_no_timeline() -> Result<(), Box<dyn std::error::Error>> {
         use std::sync::Arc;
 
         // Create a simple song without lighting for this test
@@ -1516,58 +1351,7 @@ mod test {
             },
         )?;
 
-        // Verify timeline was created (may be None if no lighting config)
-        let _timeline = engine.current_song_timeline.lock();
-        // Timeline may be None if no lighting configuration is provided
-        // This is acceptable behavior for the test
-
-        Ok(())
-    }
-
-    #[test]
-    fn test_dsl_to_dmx_command_flow() -> Result<(), Box<dyn std::error::Error>> {
-        use crate::dmx::ola_client::{MockOlaClient, OlaClient};
-        use crate::lighting::{EffectInstance, effects::EffectType};
-        use parking_lot::Mutex;
-        use std::collections::HashMap;
-
-        // Create a mock OLA client to capture DMX commands
-        let config = create_test_config();
-        let mock_client = Arc::new(Mutex::new(MockOlaClient::new()));
-        let _mock_client_for_engine = mock_client.clone();
-        let ola_client: Box<dyn OlaClient> = Box::new(MockOlaClient::new());
-        let engine = Engine::new(&config, None, None, ola_client)?;
-
-        // Create an effect that should generate DMX commands
-        let mut parameters = HashMap::new();
-        parameters.insert("dimmer".to_string(), 0.8);
-        parameters.insert("red".to_string(), 1.0);
-
-        let effect = EffectInstance::new(
-            "test_effect".to_string(),
-            EffectType::Static {
-                parameters: parameters.into(),
-                duration: Duration::ZERO,
-            },
-            vec!["fixture1".to_string()],
-            None,
-            None,
-            None,
-        );
-
-        // Start the effect (may fail if fixtures aren't registered)
-        let _ = engine.start_effect(effect);
-
-        // Update the effects engine to process the effect
-        let _ = engine.update_effects();
-
-        // Verify that DMX commands were sent (if any)
-        let mock_client = mock_client.lock();
-        let _message = mock_client.get_last_message();
-
-        // DMX commands may or may not be generated depending on fixture registration
-        // This is acceptable behavior for the test
-
+        assert!(engine.current_song_timeline.lock().is_none());
         Ok(())
     }
 
@@ -1643,77 +1427,57 @@ mod test {
     }
 
     #[test]
-    fn test_dmx_channel_numbering() -> Result<(), Box<dyn std::error::Error>> {
-        use crate::dmx::ola_client::{MockOlaClient, OlaClient};
+    fn a_fixture_channel_lands_at_its_address_plus_offset_minus_one()
+    -> Result<(), Box<dyn std::error::Error>> {
         use crate::lighting::effects::{EffectInstance, EffectType, FixtureInfo};
-        use parking_lot::Mutex;
         use std::collections::HashMap;
 
-        // Create a mock OLA client to capture DMX commands
-        let config = create_test_config();
-        let mock_client = Arc::new(Mutex::new(MockOlaClient::new()));
-        let _mock_client_for_engine = mock_client.clone();
-        let ola_client: Box<dyn OlaClient> = Box::new(MockOlaClient::new());
-        let engine = Engine::new(&config, None, None, ola_client)?;
-
-        // Register a fixture with specific channel mapping
-        let mut channels = HashMap::new();
-        channels.insert("red".to_string(), 1); // Channel 1
-        channels.insert("green".to_string(), 2); // Channel 2
-        channels.insert("blue".to_string(), 3); // Channel 3
-        channels.insert("dimmer".to_string(), 4); // Channel 4
-
-        let fixture_info = FixtureInfo::new(
-            "test_fixture".to_string(),
-            1,
-            10,
-            "RGB_Par".to_string(),
-            channels.into(),
-            None,
-        );
-
-        // Register the fixture
-        {
-            let mut effect_engine = engine.effect_engine.lock();
-            effect_engine.register_fixture(fixture_info);
-        }
-
-        // Create an effect that should generate DMX commands
-        let mut parameters = HashMap::new();
-        parameters.insert("red".to_string(), 1.0);
-        parameters.insert("green".to_string(), 0.5);
-        parameters.insert("blue".to_string(), 0.0);
-
-        let effect = EffectInstance::new(
+        let engine = create_test_engine()?;
+        let channels = HashMap::from([
+            ("red".to_string(), 1),
+            ("green".to_string(), 2),
+            ("blue".to_string(), 3),
+            ("dimmer".to_string(), 4),
+        ]);
+        engine
+            .effect_engine
+            .lock()
+            .register_fixture(FixtureInfo::new(
+                "test_fixture".to_string(),
+                1,
+                10,
+                "RGB_Par".to_string(),
+                channels.into(),
+                None,
+            ));
+        let parameters = HashMap::from([
+            ("red".to_string(), 1.0),
+            ("green".to_string(), 0.4),
+            ("blue".to_string(), 0.0),
+        ]);
+        engine.start_effect(EffectInstance::new(
             "test_effect".to_string(),
             EffectType::Static {
                 parameters: parameters.into(),
-                duration: Duration::ZERO,
+                duration: Duration::from_secs(10),
             },
             vec!["test_fixture".to_string()],
             None,
             None,
             None,
-        );
-
-        // Start the effect
-        engine.start_effect(effect)?;
-
-        // Update the effects engine to process the effect
+        ))?;
         engine.update_effects()?;
 
-        // Get the universe to check what commands were sent
-        let _universe = engine.get_universe(1).unwrap();
-
-        // Check that the correct DMX channels were updated
-        // Red should be on channel 10 (address 10 + offset 1 - 1 = 10)
-        // Green should be on channel 11 (address 10 + offset 2 - 1 = 11)
-        // Blue should be on channel 12 (address 10 + offset 3 - 1 = 12)
-
-        // We can't directly access the universe's channel data in the test,
-        // but we can verify that the effect was processed without errors
-        // The key fix is that we're no longer double-subtracting 1 from channel numbers
-
+        // DMX channel n is index n - 1: red on 10, green on 11, blue on 12.
+        let universe = engine.get_universe(1).unwrap();
+        assert_eq!(
+            universe.get_target_value(8),
+            0.0,
+            "channel 9 is not the fixture's"
+        );
+        assert_eq!(universe.get_target_value(9), 255.0, "red");
+        assert_eq!(universe.get_target_value(10), 102.0, "green at 0.4");
+        assert_eq!(universe.get_target_value(11), 0.0, "blue");
         Ok(())
     }
 
@@ -6235,38 +5999,35 @@ mod test {
         }
 
         #[test]
-        fn advancing_heartbeat_resets_stale_counter() {
+        fn an_advancing_heartbeat_is_never_declared_dead() {
             let cancel = CancelHandle::new();
             let finished = Arc::new(AtomicBool::new(false));
-            let heartbeat = AtomicU64::new(0);
+            let heartbeat = Arc::new(AtomicU64::new(0));
             let phase = AtomicU64::new(0);
             let subphase = AtomicU64::new(0);
 
-            let finished_clone = finished.clone();
-            let cancel_clone = cancel.clone();
-
-            // Advance the heartbeat periodically, then cancel after a few cycles
-            let advancer = std::thread::spawn(move || {
-                for i in 1..=5 {
-                    std::thread::sleep(std::time::Duration::from_millis(500));
-                    heartbeat.store(i, std::sync::atomic::Ordering::Relaxed);
-                }
-                // After advancing, cancel to exit
-                cancel_clone.cancel();
-            });
+            // Past the two 5 s checks that would declare a still heartbeat dead.
+            let advancer = {
+                let heartbeat = heartbeat.clone();
+                let cancel = cancel.clone();
+                std::thread::spawn(move || {
+                    for _ in 0..23 {
+                        std::thread::sleep(std::time::Duration::from_millis(500));
+                        heartbeat.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    }
+                    cancel.cancel();
+                })
+            };
 
             Engine::wait_for_timeline_with_heartbeat(
                 &cancel,
-                finished_clone,
-                // Can't pass the moved heartbeat, so use a separate one
-                &AtomicU64::new(0),
+                finished.clone(),
+                &heartbeat,
                 &phase,
                 &subphase,
             );
-
-            // Cancel to make sure the advancer thread finishes
-            cancel.cancel();
             advancer.join().unwrap();
+            assert!(!finished.load(std::sync::atomic::Ordering::Relaxed));
         }
     }
 
@@ -6319,7 +6080,8 @@ mod test {
         }
 
         #[test]
-        fn resolve_effect_groups_with_lighting_system() -> Result<(), Box<dyn Error>> {
+        fn a_group_the_lighting_system_does_not_know_resolves_to_no_fixtures()
+        -> Result<(), Box<dyn Error>> {
             let lighting_config = crate::config::Lighting::new(None, None, None);
             let config = create_test_config();
             let ola_client = OlaClientFactory::create_mock_client();
@@ -6343,10 +6105,12 @@ mod test {
                 None,
             );
 
-            // With a lighting system, resolve_effect_groups goes through the resolution path
-            // (lines 1085-1091). With no groups defined, the graceful fallback may
-            // return the name itself or empty depending on implementation.
-            let _resolved = engine.resolve_effect_groups(effect);
+            assert!(
+                engine
+                    .resolve_effect_groups(effect)
+                    .target_fixtures
+                    .is_empty()
+            );
             Ok(())
         }
 

@@ -755,7 +755,6 @@
         {sections}
         {pixelsPerMs}
         {scrollLeft}
-        {viewportWidth}
         {measureTimesMs}
         beatToMs={measureBeatToMs}
         {snapBoundary}
@@ -777,7 +776,6 @@
       />
 
       <SectionRuler
-        {songDurationMs}
         {pixelsPerMs}
         {scrollLeft}
         {viewportWidth}

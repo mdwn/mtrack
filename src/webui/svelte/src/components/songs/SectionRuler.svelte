@@ -13,10 +13,10 @@
      *
      * -->
 <script lang="ts">
+  import { measureStride } from "../../lib/measureStride";
   import { effectiveTheme } from "../../lib/theme";
   import { rules } from "../../lib/rules";
   interface Props {
-    songDurationMs: number;
     pixelsPerMs: number;
     scrollLeft: number;
     viewportWidth: number;
@@ -27,8 +27,6 @@
   }
 
   let {
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- kept for API consistency
-    songDurationMs,
     pixelsPerMs,
     scrollLeft,
     viewportWidth,
@@ -115,19 +113,7 @@
 
     // Measure markers from beat grid with density-based thinning.
     if (measureTimesMs.length > 1) {
-      // Compute the median pixel gap between adjacent measures.
-      const avgGapMs =
-        (measureTimesMs[measureTimesMs.length - 1] - measureTimesMs[0]) /
-        (measureTimesMs.length - 1);
-      const avgGapPx = avgGapMs * pixelsPerMs;
-
-      // Choose stride: power of 2 so labeled measures stay musically meaningful.
-      // Target: at least MIN_LABEL_GAP pixels between labeled measures.
-      const MIN_LABEL_GAP = 32;
-      let stride = 1;
-      while (avgGapPx * stride < MIN_LABEL_GAP) {
-        stride *= 2;
-      }
+      const stride = measureStride(measureTimesMs, pixelsPerMs);
 
       ctx.font = "9px var(--mono, monospace)";
       ctx.textAlign = "center";

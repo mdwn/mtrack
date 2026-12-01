@@ -52,3 +52,21 @@ fn stated_values_compare_as_numbers() {
     assert_eq!(stated("**1s**"), Stated::Number(1.0, "s"));
     assert_eq!(stated("`linear`"), Stated::Word("linear".into()));
 }
+
+/// The environment variables the docs tell an operator to set are the ones
+/// the player reads, and the default priority they state is its own.
+#[test]
+fn the_docs_name_the_environment_variables_the_player_reads() {
+    use crate::thread_priority::{
+        DEFAULT_THREAD_PRIORITY, DISABLE_RT_AUDIO_VAR, THREAD_PRIORITY_VAR,
+    };
+    let limitations = include_str!("../docs/src/reference/known-limitations.md");
+    let player_config = include_str!("../docs/src/configuration/player-config.md");
+    let profiles = include_str!("../docs/src/configuration/hardware-profiles.md");
+    for doc in [limitations, player_config] {
+        assert!(doc.contains(THREAD_PRIORITY_VAR));
+        assert!(doc.contains(&format!("{DISABLE_RT_AUDIO_VAR}=1")));
+        assert!(doc.contains(&format!("default {DEFAULT_THREAD_PRIORITY})")));
+    }
+    assert!(profiles.contains(crate::config::hostname::HOSTNAME_VAR));
+}

@@ -378,7 +378,7 @@
     background: rgba(239, 96, 163, 0.04);
   }
   .lane-label {
-    width: 100px;
+    width: var(--lane-label-width);
     flex-shrink: 0;
     display: flex;
     flex-direction: column;

@@ -335,19 +335,14 @@ mod sample_source_tests {
                 ResamplerType::Sinc,
             );
 
-            match converter {
-                Ok(converter) => {
-                    // Transcoding is now handled internally by AudioSampleSource
-                    // The old needs_resampling check is no longer needed
-                    let _needs_resampling = should_need_resampling;
-                    // Test that the converter was created successfully
-                    assert!(converter.source_rate == source_rate);
-                    assert!(converter.target_rate == target_rate);
-                }
-                Err(_) => {
-                    // If rubato fails to create the resampler, that's acceptable for now
-                }
-            }
+            let converter = converter.unwrap();
+            assert_eq!(converter.source_rate, source_rate);
+            assert_eq!(converter.target_rate, target_rate);
+            assert_eq!(
+                converter.resampler.is_some(),
+                should_need_resampling,
+                "{source_rate} to {target_rate}"
+            );
         }
     }
 
@@ -2211,13 +2206,11 @@ mod sample_source_tests {
         // Force AudioSampleSource to go through detect_channels_and_prime_buffer so
         // that it decodes some audio at the beginning of the stream and stores it
         // in leftover_samples before we seek.
-        // FIXME: Audit that the environment access only happens in single-threaded code.
-        unsafe { std::env::set_var("MTRACK_FORCE_DETECT_CHANNELS", "1") };
-
         // Seek to 3 seconds, which lies firmly in the negative region.
         let seek_time = Duration::from_secs(3);
-        let mut wav_source =
-            AudioSampleSource::from_file(&wav_path, Some(seek_time), 1024).unwrap();
+        let mut wav_source = crate::audio::sample_source::audio::with_channels_detected(|| {
+            AudioSampleSource::from_file(&wav_path, Some(seek_time), 1024).unwrap()
+        });
 
         let first_sample = wav_source
             .next_sample()
@@ -2232,10 +2225,6 @@ mod sample_source_tests {
             "expected first sample after seek to come from post‑seek (negative) region, got {}",
             first_sample
         );
-
-        // Clean up the env var so it doesn't affect other tests.
-        // FIXME: Audit that the environment access only happens in single-threaded code.
-        unsafe { std::env::remove_var("MTRACK_FORCE_DETECT_CHANNELS") };
     }
 
     #[test]
@@ -3554,8 +3543,7 @@ mod sample_source_tests {
     }
 
     // -----------------------------------------------------------------
-    // AudioSampleSource: channel detection via env var
-    // (isolated from other tests to avoid env var race)
+    // AudioSampleSource: channel detection from the decoded audio
     // -----------------------------------------------------------------
 
     #[test]
@@ -3569,12 +3557,9 @@ mod sample_source_tests {
         let samples: Vec<i32> = (0..1000).map(|i| i * 100).collect();
         write_wav(wav_path.clone(), vec![samples], 44100).unwrap();
 
-        // Force channel detection by first audio packet instead of metadata
-        // FIXME: Audit that the environment access only happens in single-threaded code.
-        unsafe { std::env::set_var("MTRACK_FORCE_DETECT_CHANNELS", "1") };
-        let mut source = AudioSampleSource::from_file(&wav_path, None, 1024).unwrap();
-        // FIXME: Audit that the environment access only happens in single-threaded code.
-        unsafe { std::env::remove_var("MTRACK_FORCE_DETECT_CHANNELS") };
+        let mut source = crate::audio::sample_source::audio::with_channels_detected(|| {
+            AudioSampleSource::from_file(&wav_path, None, 1024).unwrap()
+        });
 
         assert_eq!(source.channel_count(), 1);
         // Verify we can still read all samples (initial leftover from detection preserved)
