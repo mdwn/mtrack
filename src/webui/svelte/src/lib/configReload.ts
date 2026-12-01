@@ -40,7 +40,14 @@ export function reloadNotice(
   const notice = hardwareNotice(reply);
   const migrated = reply?.migrated;
   if (!migrated) return notice;
-  if (!notice) return { kind: "note", text: migrated };
+  if (!notice)
+    return {
+      kind: "note",
+      text: get(t)("config.savedMigrated", {
+        values: { migrated },
+        default: `Saved. ${migrated}`,
+      }),
+    };
   return { ...notice, text: `${notice.text} ${migrated}` };
 }
 

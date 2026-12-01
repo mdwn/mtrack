@@ -220,6 +220,7 @@ test.describe("Config Save and Reload", () => {
     await page.getByRole("button", { name: "Save" }).click();
 
     const notice = page.locator(".save-msg.save-notice");
+    await expect(notice).toContainText("Saved.");
     await expect(notice).toContainText("legacy layout");
     await expect(notice).toContainText("/p/mtrack.yaml.bak");
   });

@@ -1488,17 +1488,20 @@ mod tests {
     #[test]
     fn replaced_track_gains_are_retired_not_dropped() {
         let mixer = AudioMixer::new(1, 44100);
+        let old = Arc::new(TrackGains::from_config(&HashMap::new(), None));
+        let watched = Arc::downgrade(&old);
+        mixer.set_track_gains(old);
         mixer.set_track_gains(Arc::new(TrackGains::from_config(&HashMap::new(), None)));
-        mixer.set_track_gains(Arc::new(TrackGains::from_config(&HashMap::new(), None)));
-        assert!(
-            mixer
-                .retired
-                .others
-                .lock()
-                .iter()
-                .any(|r| matches!(r, Retiree::Gains(_))),
-            "the old gains wait for the log thread"
-        );
+        // Kept by the swap, wherever they wait: the retire list, or the log
+        // thread's aging queue, which it may already have moved them to (a
+        // check of the list alone raced that move, #855).
+        assert!(watched.upgrade().is_some(), "not dropped by the swap");
+        // ... and dropped by the log thread once they have aged.
+        let deadline = std::time::Instant::now() + RETIRE_AFTER * 4;
+        while watched.strong_count() > 0 && std::time::Instant::now() < deadline {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert_eq!(watched.strong_count(), 0, "the log thread drops them");
     }
 
     #[test]
