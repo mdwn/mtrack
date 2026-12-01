@@ -15,10 +15,9 @@
 //! The one rule for venue files, held through `SaveVenue`, `DeleteVenue` and
 //! `ListVenues`: a new name is claimed at its canonical `.venue` file, an
 //! existing one is written where its file is and only when that file is the
-//! venue's alone, and a refused write leaves every file as it was. Each is a
-//! test that was the REST route's, answered by status where the route
-//! answered by HTTP status (`400` is `INVALID_ARGUMENT`, `404` `NOT_FOUND`,
-//! `409` `FAILED_PRECONDITION`, a stale revision `ABORTED`).
+//! venue's alone, and a refused write leaves every file as it was. A refusal
+//! is `INVALID_ARGUMENT`, `NOT_FOUND`, `FAILED_PRECONDITION`, or `ABORTED`
+//! for a stale revision.
 
 use std::path::{Path, PathBuf};
 

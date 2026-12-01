@@ -626,10 +626,10 @@ impl ConfigStore {
             .await
     }
 
-    /// Updates `section` from its JSON form, as MCP, gRPC and the web API
-    /// take it: `null` removes the audio, MIDI or DMX section; the
-    /// controllers are a list. A body that is not the section's shape, or a
-    /// section that does not validate, is a validation error.
+    /// Updates `section` from its JSON form, as MCP and gRPC take it: `null`
+    /// removes the audio, MIDI or DMX section; the controllers are a list. A
+    /// body that is not the section's shape, or a section that does not
+    /// validate, is a validation error.
     pub async fn update_section(
         &self,
         section: ConfigSection,

@@ -12,8 +12,7 @@
 // this program. If not, see <https://www.gnu.org/licenses/>.
 //
 
-//! `LightingService`, called as the service: the behaviour of the REST
-//! routes it replaced, each held by a test here.
+//! `LightingService`, called as the service.
 
 mod facts;
 mod fixture;

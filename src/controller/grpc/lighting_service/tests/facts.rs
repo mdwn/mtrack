@@ -13,9 +13,8 @@
 //
 
 //! `GetLightingReadiness`, `GetLightingFit` and `EvaluateSongLighting`,
-//! called as the service. Each answer is read back as the JSON the REST
-//! routes sent ([`super::json`]), so what those routes said is asserted as
-//! it was.
+//! called as the service. Each answer is read back as the web UI's wire
+//! JSON ([`super::json`]).
 
 use serde_json::{Value, json};
 use tonic::{Code, Request, Status};

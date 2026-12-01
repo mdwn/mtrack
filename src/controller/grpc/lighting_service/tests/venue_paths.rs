@@ -92,8 +92,8 @@ impl Outside {
         ]
     }
 
-    /// Every spelling of a name that is not a plain name, and the words the
-    /// API keeps for its own routes.
+    /// Every spelling of a name that is not a plain name, and the reserved
+    /// names.
     fn names() -> Vec<&'static str> {
         vec![
             "..",
@@ -145,8 +145,8 @@ fn refused(status: &Status) -> bool {
 }
 
 /// A directory under a link out that is not there: nothing is read from it
-/// (it holds nothing), so a read of it may answer with nothing, as it always
-/// has; a write is held by the tests below.
+/// (it holds nothing), so a read of it may answer with nothing; a write is
+/// held by the tests below.
 fn unmade(dir: &str) -> bool {
     dir.ends_with("/sub")
 }

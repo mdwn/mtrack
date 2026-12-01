@@ -765,7 +765,7 @@ pub(crate) fn validate_lighting_name_to_write(
     Ok(())
 }
 
-/// Path segments the lighting API uses as routes beside `{name}`.
+/// Names refused for a lighting file.
 const RESERVED_NAMES: &[&str] = &["lock", "validate", "activate"];
 
 /// Every fixture type of the directory `dir` (else this host's), its files

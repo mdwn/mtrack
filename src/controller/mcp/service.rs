@@ -4311,7 +4311,7 @@ fn listing_of(
 
 /// An answer of the web UI's venue and fixture type writers as a tool
 /// error: the same message and body, `invalid_params` for a refusal and
-/// `internal_error` for a server-side failure, by the web API's status.
+/// `internal_error` for a server-side failure, by the answer's status.
 fn answer_err(answer: lighting_writes::Answer) -> McpError {
     let message = answer.message();
     if answer.status.is_server_error() {
@@ -4364,7 +4364,7 @@ fn song_web<T>(result: Result<T, songs_api::SongError>) -> Result<T, McpError> {
     result.map_err(|e| answer_err(e.into()))
 }
 
-/// `path` as the web API names it: relative to `root`, with `/`.
+/// `path` as the web UI names it: relative to `root`, with `/`.
 fn shown_in(root: &std::path::Path, path: &std::path::Path) -> String {
     path.strip_prefix(root)
         .unwrap_or(path)

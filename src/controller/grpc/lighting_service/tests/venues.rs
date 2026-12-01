@@ -13,9 +13,8 @@
 //
 
 //! The venue calls (`ListVenues`, `GetVenue`, `SaveVenue`, `DeleteVenue`,
-//! `GetVenuePatch`, `GetVenueScene`), called as the service: each held by a
-//! test that was the REST route's. The answers are read back as the JSON the
-//! routes sent ([`super::json`]), so the assertions are the routes' own.
+//! `GetVenuePatch`, `GetVenueScene`), called as the service. The answers are
+//! read back as the web UI's wire JSON ([`super::json`]).
 
 use serde_json::{Value, json};
 use tonic::{Code, Request, Status};

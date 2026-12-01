@@ -12,10 +12,9 @@
 // this program. If not, see <https://www.gnu.org/licenses/>.
 //
 
-//! The answers of `LightingService` read back as the JSON the REST routes
-//! sent (the web UI's wire types), so the tests of what the routes said
-//! assert on exactly that, through the RPC: a field the proto drops fails
-//! them.
+//! The answers of `LightingService` read back as the web UI's wire types'
+//! JSON, so the tests assert on that through the RPC: a field the proto
+//! drops fails them.
 
 use serde_json::{Value, json};
 
@@ -295,7 +294,7 @@ fn channels(c: &proto::PreviewChannels) -> Value {
     json!(c.values)
 }
 
-/// The preview as the REST route sent it: each evaluation's stage values
+/// The preview as wire JSON: each evaluation's stage values
 /// flattened beside its time and its effects.
 pub(in super::super) fn preview(p: &proto::LightingPreview) -> Value {
     json!({
@@ -436,11 +435,11 @@ fn type_channels(t: &proto::FixtureTypeChannels) -> Value {
     })
 }
 
-/// A fixture type as the REST routes sent it. A listing's entry carries
+/// A fixture type as wire JSON. A listing's entry carries
 /// `footprint` (null for a GDTF type's) and, for a GDTF type, `gdtf` (null
 /// when the archive did not read); a single type's carries `dsl` (null with
 /// no file) instead. An unset field is a null, never a missing key, except
-/// the ones the routes left out.
+/// the ones the wire types leave out.
 pub(in super::super) fn fixture_type_info(i: &proto::FixtureTypeInfo, listing: bool) -> Value {
     let mut entry = json!({
         "referential": i.referential,
@@ -541,7 +540,6 @@ fn gdtf_mode(m: &proto::GdtfModeInfo) -> Value {
     mode
 }
 
-/// What `GET /api/lighting/fixture-types/{name}/gdtf` sent.
 pub(in super::super) fn gdtf_details(g: &proto::FixtureTypeGdtfDetails) -> Value {
     json!({
         "archive": g.archive,
@@ -616,7 +614,7 @@ fn venue_fixture(f: &proto::LightingFixture) -> Value {
         "position": f.position.as_ref().map(point),
         "rotation": f.rotation.as_ref().map(point),
     });
-    // Serialized only when present, as the venue always was.
+    // Serialized only when present.
     if let Some(mode) = &f.mode {
         fixture["mode"] = json!(mode);
     }
@@ -626,7 +624,7 @@ fn venue_fixture(f: &proto::LightingFixture) -> Value {
     fixture
 }
 
-/// A venue as the web UI's `Venue` type had it.
+/// A venue as the web UI's `Venue` type has it.
 pub(in super::super) fn venue(v: &proto::LightingVenue) -> Value {
     json!({
         "name": v.name,
@@ -643,7 +641,6 @@ pub(in super::super) fn venue(v: &proto::LightingVenue) -> Value {
     })
 }
 
-/// What `GET /api/lighting/venues` sent.
 pub(in super::super) fn venue_list(l: &proto::ListVenuesResponse) -> Value {
     json!({
         "venues": l.venues.iter()
@@ -663,7 +660,6 @@ pub(in super::super) fn venue_list(l: &proto::ListVenuesResponse) -> Value {
     })
 }
 
-/// What `GET /api/lighting/venues/{name}` sent.
 pub(in super::super) fn venue_detail(d: &proto::VenueDetail) -> Value {
     json!({
         "venue": venue(d.venue.as_ref().unwrap()),
@@ -672,7 +668,6 @@ pub(in super::super) fn venue_detail(d: &proto::VenueDetail) -> Value {
     })
 }
 
-/// What `PUT /api/lighting/venues/{name}` sent.
 pub(in super::super) fn venue_saved(s: &proto::SaveVenueResponse) -> Value {
     json!({
         "status": "saved",
@@ -683,7 +678,6 @@ pub(in super::super) fn venue_saved(s: &proto::SaveVenueResponse) -> Value {
     })
 }
 
-/// What `GET /api/lighting/venues/{name}/patch` sent.
 pub(in super::super) fn venue_patch(p: &proto::VenuePatch) -> Value {
     json!({
         "spans": p.spans.iter().map(|s| json!({
@@ -713,7 +707,6 @@ pub(in super::super) fn venue_patch(p: &proto::VenuePatch) -> Value {
     })
 }
 
-/// What `GET /api/lighting/venues/{name}/scene` sent.
 pub(in super::super) fn venue_scene(s: &proto::VenueScene) -> Value {
     let stage = s.venue.as_ref().unwrap();
     json!({
@@ -738,7 +731,6 @@ pub(in super::super) fn venue_scene(s: &proto::VenueScene) -> Value {
     })
 }
 
-/// What `POST /api/lighting/venues/{name}/aim-points` sent.
 pub(in super::super) fn aim_points(a: &proto::AddVenueAimPointsResponse) -> Value {
     json!({
         "created": a.created.iter().map(|c| json!({
@@ -752,7 +744,6 @@ pub(in super::super) fn aim_points(a: &proto::AddVenueAimPointsResponse) -> Valu
     })
 }
 
-/// What `GET /api/lighting/mvr/export/summary` sent.
 pub(in super::super) fn export_summary(s: &proto::MvrExportSummary) -> Value {
     json!({
         "file_name": s.file_name,
@@ -772,7 +763,6 @@ pub(in super::super) fn export_summary(s: &proto::MvrExportSummary) -> Value {
     })
 }
 
-/// What `POST /api/lighting/gdtf/import` sent.
 pub(in super::super) fn gdtf_import(g: &proto::GdtfImport) -> Value {
     json!({
         "type_name": g.type_name,
@@ -850,7 +840,6 @@ fn bounds(b: &proto::MvrBounds) -> Value {
     })
 }
 
-/// What `POST /api/lighting/mvr/inspect` sent.
 pub(in super::super) fn mvr_inspection(i: &proto::MvrInspection) -> Value {
     let scene = i.scene.as_ref().unwrap();
     json!({
@@ -877,7 +866,7 @@ pub(in super::super) fn mvr_inspection(i: &proto::MvrInspection) -> Value {
     })
 }
 
-/// What `POST /api/lighting/mvr/import` sent: the plan, or the report (the
+/// An MVR import's answer: the plan, or the report (the
 /// plan with what was written, flattened), and for a write whether the
 /// engine reloaded and the venue's failure.
 pub(in super::super) fn mvr_import_answer(a: &proto::ImportMvrResponse) -> Value {

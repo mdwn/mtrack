@@ -15,9 +15,8 @@
 //! A song's files: its config read, created, saved and deleted, its
 //! waveform, tempo guess and file list, and a file imported into it. Plain
 //! functions over the player and the songs directory (no web types), which
-//! `ConfigService`'s song RPCs and the MCP server call; a refusal is a
-//! [`SongError`]. The track upload routes, which carry file bytes and so stay
-//! HTTP, are the only handlers here.
+//! `ConfigService`'s song and upload RPCs and the MCP server call; a refusal
+//! is a [`SongError`].
 
 use axum::{http::StatusCode, response::IntoResponse};
 use serde_json::json;
@@ -32,8 +31,8 @@ use crate::webui::wire::songs::{FileKind, SongFile, TempoGuess, TempoGuessSource
 use crate::{config, songs};
 
 /// Why a song call was refused or failed. [`SongError::status`] and
-/// [`SongError::body`] are the answer the web API gave each, which MCP gives
-/// still; `ConfigService` maps each to a status code.
+/// [`SongError::body`] are the answer MCP gives each; `ConfigService` maps
+/// each to a status code.
 #[derive(Debug)]
 pub(crate) enum SongError {
     /// The request is wrong: a name or a path that is not safe, a file of a
@@ -70,7 +69,7 @@ impl SongError {
         }
     }
 
-    /// The HTTP status the web API answered this with.
+    /// The HTTP status this is answered with.
     pub(crate) fn status(&self) -> StatusCode {
         match self {
             Self::Invalid(_) | Self::InvalidConfig(_) => StatusCode::BAD_REQUEST,
@@ -97,7 +96,7 @@ impl SongError {
         }
     }
 
-    /// The JSON body the web API answered this with.
+    /// The JSON body this is answered with.
     pub(crate) fn body(&self) -> serde_json::Value {
         match self {
             Self::InvalidConfig(errors) => json!({ "errors": errors }),
@@ -125,7 +124,7 @@ impl From<SafePathError> for SongError {
     }
 }
 
-/// An answer for a surface that is not gRPC: MCP's, and the upload routes'.
+/// An answer for a surface that is not gRPC: MCP's.
 impl From<SongError> for Answer {
     fn from(e: SongError) -> Self {
         Answer {

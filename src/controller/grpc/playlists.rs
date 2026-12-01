@@ -28,8 +28,8 @@ use super::playlist_settings::{self, Reported};
 use crate::webui::api::lighting_writes::Answer;
 use crate::webui::api::playlists::{self, PLAYLIST_WRITES};
 
-/// A refusal of the web UI's playlist writers as a status, by the status
-/// the web API gives it and with its message.
+/// A refusal of the web UI's playlist writers as a status, by its
+/// [`Answer`]'s HTTP status and with its message.
 pub(super) async fn status_of(response: axum::response::Response) -> Status {
     status_of_answer(Answer::of_response(response).await)
 }
@@ -889,8 +889,6 @@ ambient:
             assert_eq!(err.code(), code, "{name}");
         }
     }
-
-    // What the web UI's playlist routes did, which these calls now are.
 
     fn read(project: &PlaylistProject, name: &str) -> String {
         std::fs::read_to_string(project.file(name)).unwrap()

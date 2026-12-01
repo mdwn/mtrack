@@ -562,7 +562,7 @@ impl ConfigService for ConfigServer {
 /// A refusal of a pairing call as a status: Bluetooth not running is
 /// `FAILED_PRECONDITION`, an address that is none `INVALID_ARGUMENT`, one
 /// that is not a paired phone `NOT_FOUND`, a radio stack that refused
-/// `UNAVAILABLE`. The message is the one the REST route gave.
+/// `UNAVAILABLE`, each with the error's message.
 fn bluetooth_status(e: BluetoothError) -> Status {
     let message = e.to_string();
     match e {
@@ -600,7 +600,7 @@ fn bluetooth_to_proto(
 /// that is not valid is `INVALID_ARGUMENT`, a device that is not there
 /// `NOT_FOUND`, a call the player's state does not fit (playing, or no
 /// calibration session) `FAILED_PRECONDITION`, a device that would not open
-/// `UNAVAILABLE`. The message is the one the REST route gave.
+/// `UNAVAILABLE`, each with the error's message.
 fn device_status(e: DeviceError) -> Status {
     let message = e.to_string();
     match e {

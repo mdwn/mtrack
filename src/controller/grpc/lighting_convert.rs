@@ -14,7 +14,7 @@
 
 //! `LightingService`'s answers: the lighting pages' facts (the plain
 //! functions of `webui::api::lighting_api` and `fixture_test`) as proto
-//! messages. Each is the same facts the REST routes sent as JSON.
+//! messages.
 
 use std::collections::HashMap;
 

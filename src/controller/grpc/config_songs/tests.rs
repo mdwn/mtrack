@@ -12,8 +12,7 @@
 // this program. If not, see <https://www.gnu.org/licenses/>.
 //
 
-//! `ConfigService`'s song calls, called as the service: the behaviour of the
-//! REST routes they replaced, each held by a test here.
+//! `ConfigService`'s song calls, called as the service.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

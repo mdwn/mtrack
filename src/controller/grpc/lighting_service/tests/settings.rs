@@ -13,8 +13,8 @@
 //
 
 //! A GDTF fixture's settings (`GetFixtureTypeSettings`,
-//! `SaveFixtureTypeSettings`), called as the service: the tests of the
-//! routes they replaced. A save is posted as the page posted it, a JSON
+//! `SaveFixtureTypeSettings`), called as the service. A save is posted as
+//! the page posts it, a JSON
 //! object of `name` (the name the type holds after), `write`, `movement`,
 //! `strobe_curve` and `venue_versions`, and its revision as `if_match`.
 

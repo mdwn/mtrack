@@ -29,7 +29,7 @@ use crate::webui::wire::songs as wire;
 /// another song holds: the name, as bytes.
 pub const TAKEN_NAME_KEY: &str = "x-taken-name-bin";
 
-/// A refused song call as a status, keeping the message the web API gave.
+/// A refused song call as a status, keeping its message.
 pub(super) fn song_status(e: SongError) -> Status {
     let message = e.message();
     match e {

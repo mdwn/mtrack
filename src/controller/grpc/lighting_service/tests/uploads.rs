@@ -14,9 +14,8 @@
 
 //! The GDTF and MVR import and export calls (`ImportGdtf`, `InspectMvr`,
 //! `ImportMvr`, `ExportMvr`), called as the service, with the bytes sent as
-//! the web server stages them: each held by a test that was the REST route's
-//! (the GDTF import, the MVR inspector and import, the MVR export download).
-//! The answers are read back as the JSON the routes sent ([`super::json`]).
+//! the web server stages them. The answers are read back as the web UI's
+//! wire JSON ([`super::json`]).
 
 use serde_json::{Value, json};
 use tonic::{Code, Request, Status};

@@ -1250,8 +1250,7 @@ metronome: {}
             .expect("timed out waiting for the first line")
             .expect("recv error");
 
-        // Don't push any new lines — next tick should skip (line 167)
-        // Wait for another tick — it should produce no message
+        // No new lines: the next tick sends nothing.
         let result = tokio::time::timeout(Duration::from_millis(800), rx.recv()).await;
         // Either timeout (no message sent) or lagged — both are fine
         if let Ok(Ok(msg)) = result {
