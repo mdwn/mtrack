@@ -366,17 +366,16 @@ pub fn bring_with(text: &str, name: &str, to: &Venue, notes: &Notes) -> Result<S
         )));
     }
     let before = venue_in(text, name)?;
+    // Each entry spliced as its operation splices it; the whole result is
+    // read back once at the end, so a large venue is not parsed again for
+    // every fixture that changed.
     let mut out = text.to_string();
+    let mut splice = |key: Key<'_>, wanted: Option<String>, given: Option<String>| {
+        out = set_entry(&out, name, key, wanted, given.as_deref(), None)?.text;
+        Ok::<_, OpError>(())
+    };
     if before.source() != to.source() {
-        apply(
-            &mut out,
-            &VenueOp::SetSource {
-                venue: name.to_string(),
-                value: to.source().cloned(),
-                text: None,
-                line: None,
-            },
-        )?;
+        splice(Key::Source, to.source().map(source_line), None)?;
     }
     // Taken out and changed first, where they are; then the new ones, in
     // patch order, before the brace.
@@ -387,81 +386,41 @@ pub fn bring_with(text: &str, name: &str, to: &Venue, notes: &Notes) -> Result<S
         .collect();
     gone.sort();
     for fixture in gone {
-        set_fixture(&mut out, name, fixture, None, None)?;
+        splice(Key::Fixture(fixture), None, None)?;
     }
     for fixture in to.fixtures_by_patch() {
         if let Some(was) = before.fixtures().get(fixture.name())
             && was != fixture
         {
-            set_fixture(&mut out, name, fixture.name(), Some(fixture), None)?;
+            let wanted = format!("  {}", Dsl(fixture));
+            splice(Key::Fixture(fixture.name()), Some(wanted), None)?;
         }
     }
     for fixture in to.fixtures_by_patch() {
         if !before.fixtures().contains_key(fixture.name()) {
+            let wanted = format!("  {}", Dsl(fixture));
             let given = notes
                 .fixture_comments
                 .get(fixture.name())
-                .map(|comment| format!("  {}  {comment}\n", Dsl(fixture)));
-            set_fixture(&mut out, name, fixture.name(), Some(fixture), given)?;
+                .map(|comment| format!("{wanted}  {comment}\n"));
+            splice(Key::Fixture(fixture.name()), Some(wanted), given)?;
         }
     }
     for (point, was) in before.focus_points() {
         let now = to.focus_points().get(point);
         if now != Some(was) {
-            apply(
-                &mut out,
-                &VenueOp::SetFocusPoint {
-                    venue: name.to_string(),
-                    point: point.clone(),
-                    value: now.copied(),
-                    text: None,
-                    line: None,
-                },
-            )?;
+            splice(Key::Focus(point), now.map(|p| focus_line(point, p)), None)?;
         }
     }
     for (point, value) in to.focus_points() {
         if !before.focus_points().contains_key(point) {
-            apply(
-                &mut out,
-                &VenueOp::SetFocusPoint {
-                    venue: name.to_string(),
-                    point: point.clone(),
-                    value: Some(*value),
-                    text: None,
-                    line: None,
-                },
-            )?;
+            splice(Key::Focus(point), Some(focus_line(point, value)), None)?;
         }
     }
     if !notes.trailing_lines.is_empty() {
         out = with_comment_lines(&out, name, &notes.trailing_lines)?;
     }
-    let after = venue_in(&out, name)?;
-    if after != *to {
-        return Err(OpError::NotAsMeant(name.to_string()));
-    }
-    Ok(out)
-}
-
-fn set_fixture(
-    text: &mut String,
-    venue: &str,
-    fixture: &str,
-    value: Option<&Fixture>,
-    given: Option<String>,
-) -> Result<(), OpError> {
-    apply(
-        text,
-        &VenueOp::SetFixture {
-            venue: venue.to_string(),
-            fixture: fixture.to_string(),
-            value: value.cloned(),
-            text: given,
-            line: None,
-        },
-    )
-    .map(|_| ())
+    read_back(text, &out, name, to)
 }
 
 /// `text` with `lines`, each a comment, before the closing brace of the
@@ -544,9 +503,11 @@ pub fn read(text: &str) -> Result<HashMap<String, Venue>, OpError> {
     parse_venues(text).map_err(|e| OpError::Unreadable(e.to_string()))
 }
 
-/// The venues `text` declares, when the loader would take them: read as it
-/// reads them, each fixture named, typed and patched at an address that
-/// exists. What is wrong with it, when it would not.
+/// The venues `text` declares, when mtrack would take them as a save: read
+/// as the loader reads them, and each fixture patched in a universe and at
+/// an address that exist (both from 1), as the venue editor holds its rows
+/// to. The loader itself only warns of address 0, whose first channel is
+/// never sent. What is wrong with it, when it would not.
 pub fn checked(text: &str) -> Result<HashMap<String, Venue>, Vec<String>> {
     let venues = read(text).map_err(|e| vec![e.to_string()])?;
     let mut wrong = Vec::new();

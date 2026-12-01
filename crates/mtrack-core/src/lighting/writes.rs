@@ -394,7 +394,40 @@ impl TakeBack {
     /// a file made is removed, one rewritten or removed holds its bytes
     /// again. All or nothing, as any write of these files is; what takes
     /// this back in turn (the changes made again), when it succeeds.
+    ///
+    /// A take-back may come from elsewhere (a hub holds one as JSON), so
+    /// each file must be inside `project`: one named absolute or with a
+    /// `..`, or whose directory resolves outside the project (a symlink),
+    /// is refused before anything is changed.
     pub fn apply(&self, project: &Path) -> Result<TakeBack, WriteError> {
+        let outside = |file: &Path| WriteError::Io {
+            path: file.to_path_buf(),
+            error: std::io::Error::new(
+                std::io::ErrorKind::PermissionDenied,
+                "a take-back names a file outside the project",
+            ),
+        };
+        let canonical = project.canonicalize().map_err(|error| WriteError::Io {
+            path: project.to_path_buf(),
+            error,
+        })?;
+        for was in &self.files {
+            let escapes = crate::util::escapes_project(&was.file)
+                || was.file.components().any(|c| {
+                    matches!(
+                        c,
+                        std::path::Component::Prefix(_) | std::path::Component::RootDir
+                    )
+                })
+                || was.file.as_os_str().is_empty();
+            let parent = project
+                .join(&was.file)
+                .parent()
+                .and_then(|dir| dir.canonicalize().ok());
+            if escapes || parent.is_some_and(|dir| !dir.starts_with(&canonical)) {
+                return Err(outside(&was.file));
+            }
+        }
         Changes::all_or_nothing(|changes| {
             for was in &self.files {
                 let path = project.join(&was.file);

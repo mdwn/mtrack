@@ -11,12 +11,19 @@
 // You should have received a copy of the GNU General Public License along with
 // this program. If not, see <https://www.gnu.org/licenses/>.
 //
-//! Every edit of a project's songs, playlists, player config and profiles
-//! goes through `mtrack_core::edit`'s operations: a song, a playlist or a
-//! config is written by `bring`, `set`, `new_file` or `put`, never
-//! serialised here. This test fails when the player's code serialises YAML
-//! anywhere but the few places listed, none of which writes a project's
-//! file, so a second way of editing those files cannot come back unseen.
+//! Every edit of a project's songs, playlists, player config, profiles and
+//! lighting files goes through `mtrack_core::edit`'s operations: a song, a
+//! playlist or a config is written by `bring`, `set`, `new_file` or `put`,
+//! never serialised here, and a venue or a fixture type by `edit::venue`'s
+//! and `edit::fixture_type`'s, never spelled here. These tests fail when
+//! the player's code serialises YAML, or writes lighting DSL, anywhere but
+//! the few places listed, none of which writes a project's file, so a
+//! second way of editing those files cannot come back unseen.
+//!
+//! The lighting test reads string literals for what only a lighting file
+//! says (a block's opening line, a fixture's patch, a GDTF or MVR
+//! reference, a channel map). A value cannot be turned into DSL here at
+//! all: core renders a venue, a fixture or a type only for its own edits.
 
 /// The player's sources, with what each may serialise as YAML and why.
 const ALLOWED: &[(&str, &str, usize, &str)] = &[
@@ -39,6 +46,31 @@ const ALLOWED: &[(&str, &str, usize, &str)] = &[
         "the loaded config as a snapshot and its checksum, the config as served to a client \
          (its secrets hidden), and each profile as written, to see which changed",
     ),
+];
+
+/// The player's sources, with what each may say of the lighting DSL and
+/// why.
+const LIGHTING_ALLOWED: &[(&str, &str, usize, &str)] = &[(
+    "src/cli/local.rs",
+    "fixture \\\"",
+    1,
+    "the import-gdtf command's hint, printed, of the venue line that patches the type",
+)];
+
+/// What only a venue or a fixture type file says, as a string literal of
+/// Rust source spells it, each named by what a literal holding it holds: a
+/// venue's or a type's opening line (`venue "x" {` in a format string), a
+/// fixture's line, a GDTF or MVR reference, a channel map, movement limits,
+/// a strobe curve.
+const LIGHTING_DSL: &[&str] = &[
+    "venue \\\"…{{",
+    "fixture_type \\\"…{{",
+    "fixture \\\"",
+    "from gdtf(",
+    "imported from mvr(",
+    "channel_map:",
+    "movement {{",
+    "strobe_curve: ",
 ];
 
 /// What a source does outside its tests: without the bodies of the test
@@ -89,27 +121,121 @@ fn only_inline_test_modules_are_left_out() {
     );
 }
 
-#[test]
-fn nothing_but_mtrack_core_writes_a_projects_songs_playlists_or_config() {
+/// Each of the player's sources outside its tests, by its name from the
+/// crate root, with what it does outside its tests.
+fn player_code() -> Vec<(String, String)> {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut found = Vec::new();
     sources(&root.join("src"), &mut found);
-    let mut wrong = Vec::new();
-    for path in found {
-        let name = path
-            .strip_prefix(root)
-            .unwrap()
-            .to_string_lossy()
-            .replace('\\', "/");
-        if name == "src/edit_guard.rs"
-            || name.ends_with("/tests.rs")
-            || name.contains("/tests/")
-            || name.ends_with("_test.rs")
-        {
-            continue;
+    found.sort();
+    found
+        .into_iter()
+        .filter_map(|path| {
+            let name = path
+                .strip_prefix(root)
+                .unwrap()
+                .to_string_lossy()
+                .replace('\\', "/");
+            let skipped = name == "src/edit_guard.rs"
+                || name.ends_with("/tests.rs")
+                || name.contains("/tests/")
+                || name.ends_with("_test.rs")
+                || name.ends_with("_tests.rs")
+                || name.starts_with("src/testutil");
+            (!skipped).then(|| {
+                let text = std::fs::read_to_string(&path).unwrap();
+                (name, outside_tests(&text))
+            })
+        })
+        .collect()
+}
+
+/// The string literals of `code`, as written between their quotes (escapes
+/// kept), and raw strings too: what a format string or a constant spells.
+/// Comments are skipped, so a doc line quoting the DSL is not a write.
+fn literals(code: &str) -> Vec<&str> {
+    let bytes = code.as_bytes();
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'/' if bytes.get(i + 1) == Some(&b'/') => {
+                i = code[i..].find('\n').map_or(bytes.len(), |n| i + n);
+            }
+            // A char literal: '"' must not open a string.
+            b'\'' if bytes.get(i + 2) == Some(&b'\'') => i += 3,
+            b'\'' if bytes.get(i + 1) == Some(&b'\\') => {
+                i = code[i + 2..].find('\'').map_or(bytes.len(), |n| i + 3 + n);
+            }
+            b'r' if matches!(bytes.get(i + 1), Some(b'#') | Some(b'"'))
+                && (i == 0 || !bytes[i - 1].is_ascii_alphanumeric() && bytes[i - 1] != b'_') =>
+            {
+                let hashes = code[i + 1..].bytes().take_while(|b| *b == b'#').count();
+                let open = i + 1 + hashes;
+                if bytes.get(open) != Some(&b'"') {
+                    i += 1;
+                    continue;
+                }
+                let close = format!("\"{}", "#".repeat(hashes));
+                let end = code[open + 1..]
+                    .find(&close)
+                    .map_or(bytes.len(), |n| open + 1 + n);
+                out.push(&code[open + 1..end]);
+                i = end + close.len();
+            }
+            b'"' => {
+                let mut j = i + 1;
+                while j < bytes.len() && bytes[j] != b'"' {
+                    j += if bytes[j] == b'\\' { 2 } else { 1 };
+                }
+                out.push(&code[i + 1..j.min(bytes.len())]);
+                i = j + 1;
+            }
+            _ => i += 1,
         }
-        let text = std::fs::read_to_string(&path).unwrap();
-        let code = outside_tests(&text);
+    }
+    out
+}
+
+#[test]
+fn literals_are_read_as_rust_writes_them() {
+    let code = "let a = \"venue \\\"x\\\" {{\"; // \"fixture \\\"no\"\nlet b = '\"'; let c = r#\"from gdtf(\"x\")\"#;";
+    assert_eq!(literals(code), ["venue \\\"x\\\" {{", "from gdtf(\"x\")"]);
+}
+
+#[test]
+fn nothing_but_mtrack_core_writes_a_projects_lighting_files() {
+    let mut wrong = Vec::new();
+    for (name, code) in player_code() {
+        let said = literals(&code);
+        for pattern in LIGHTING_DSL {
+            let holds = |literal: &str| pattern.split('…').all(|part| literal.contains(part));
+            let count = said.iter().filter(|l| holds(l)).count();
+            let allowed = LIGHTING_ALLOWED
+                .iter()
+                .find(|(file, p, _, _)| *file == name && p == pattern)
+                .map_or(0, |(_, _, n, _)| *n);
+            if count > allowed {
+                wrong.push(format!(
+                    "{name}: a literal saying {pattern} {count} times, {allowed} allowed"
+                ));
+            }
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "lighting DSL spelled outside mtrack-core's operations (decision 0402 of the \
+         mtrack hub: a project's venues and fixture types are edited through \
+         mtrack_core::edit). Write through edit::venue or edit::fixture_type, or, if this \
+         writes no project file, list it in src/edit_guard.rs with why:\n{}",
+        wrong.join("\n")
+    );
+}
+
+#[test]
+fn nothing_but_mtrack_core_writes_a_projects_songs_playlists_or_config() {
+    let mut wrong = Vec::new();
+    for (name, code) in player_code() {
         let code = code.as_str();
         for pattern in ["to_yaml_string(", "YamlEmitter::new("] {
             let count = code.matches(pattern).count();

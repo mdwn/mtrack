@@ -9,6 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A project's lighting edited through mtrack-core's operations**: `edit::venue` sets, adds or
+  takes out a venue's fixture line, focus point or `imported from` line, renames the venue,
+  retypes a fixture type in it, or puts its whole file; `edit::fixture_type` renames a type, sets
+  or takes out its movement limits or strobe curve, or puts its whole file, and writes a GDTF's
+  record, a GDTF fixture's settings and the channel-map form. Each changes only what it is about,
+  keeps comments and everything else as written, is refused when the file would not read back as
+  meant, and answers its inverse, which gives the text back byte for byte. `edit::exchange`
+  imports a GDTF or an MVR and exports a venue as an MVR; its inverse is a take-back, every file
+  the operation made, rewrote or removed as it was before, which `exchange::take_back` applies.
+  The files rule, the GDTF and MVR readers, the importer, the exporter and the loader move from
+  the player into mtrack-core (the player re-exports them), and the web UI, gRPC, MCP and the
+  command line edit lighting through these operations alone.
+
 - **MCP `status` says whether the player is locked, and the section loop**: `locked`,
   `section_loop` and `loop_state`, which the `mtrack://status` subscription already woke an agent
   for without saying. An agent can now see the lock before a write is refused.
@@ -370,6 +383,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **A fixture type's rename changes only the type in each venue line that names it**: the
+  type's word is replaced where it is written, so a wrapped fixture line keeps its layout; the
+  rest of the line was written anew before.
+
+- **`mtrack migrate` writes the venue it makes from inline fixtures as mtrack writes any venue**:
+  the fixtures in patch order (they were in name order), each line read back before the file is
+  written.
+
 - **The song list reads waveforms as their rows come into view**: it asked for every song's at
   once, and on a cold cache each one decoded the song's audio on the player, which may be
   playing. They load two at a time, and leaving the page drops what has not been read.
@@ -714,6 +735,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   did. See [gRPC](docs/src/interfaces/grpc.md).
 
 ### Fixed
+
+- **A venue saved as text is refused at a universe or address of 0**, as the venue editor's form
+  already refused it: no universe has address 0, so such a fixture's first channel was never
+  sent, and only the next load said so.
+
+- **`mtrack migrate` refuses an inline fixture whose patch does not read**, naming it and what it
+  says, rather than writing a venue file the loader would not take.
 
 - **A phone that subscribes over Bluetooth and asks at once is answered**: a response that went
   out as the phone's subscription arrived could be dropped as heard by nobody.

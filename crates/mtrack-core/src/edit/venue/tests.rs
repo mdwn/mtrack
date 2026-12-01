@@ -660,3 +660,21 @@ fn what_needs_a_venue_file() {
     let plain = "venue \"house\" {\n  fixture \"A\" brick @ 1:1 tags [\"x\"]\n}\n";
     assert!(!text_needs_venue_file(plain).unwrap());
 }
+
+#[test]
+fn inline_fixtures_become_a_venue_and_one_that_does_not_read_is_refused() {
+    let fixtures = std::collections::BTreeMap::from([
+        ("wash1".to_string(), "GenericWash @ 1:20".to_string()),
+        ("spot 1".to_string(), "\"Moving Head\" @ 2:1".to_string()),
+    ]);
+    let text = from_inline_fixtures("inline_migrated", &fixtures).unwrap();
+    let venue = &read(&text).unwrap()["inline_migrated"];
+    assert_eq!(venue.fixtures()["wash1"].start_channel(), 20);
+    assert_eq!(venue.fixtures()["spot 1"].fixture_type(), "Moving Head");
+    let bad = std::collections::BTreeMap::from([("w".to_string(), "Wash at 1".to_string())]);
+    let refused = from_inline_fixtures("v", &bad).unwrap_err().to_string();
+    assert!(
+        refused.contains("\"w\" is patched as \"Wash at 1\""),
+        "{refused}"
+    );
+}

@@ -1243,6 +1243,47 @@ dmx:
     }
 
     #[test]
+    fn the_moved_fixtures_leave_mtrack_yaml_whatever_else_stays() {
+        // A legacy layout's `dmx` with the retired inline fixtures: they
+        // move to a venue, and nothing of them stays in mtrack.yaml, whose
+        // comments do.
+        let (dir, config_path) = setup_migration(
+            r#"
+# The band's rig.
+songs: songs
+audio:
+  device: mock-device
+track_mappings:
+  click: [1]
+dmx:
+  universes:
+    - universe: 1
+      name: main
+  lighting:
+    fixtures:
+      wash1: "GenericWash @ 1:20"
+"#,
+            &[],
+        );
+
+        migrate(dir.path().to_str().unwrap(), true).unwrap();
+
+        let venue =
+            std::fs::read_to_string(dir.path().join("lighting/venues/inline_migrated.venue"))
+                .unwrap();
+        assert!(
+            venue.contains("fixture \"wash1\" GenericWash @ 1:20"),
+            "{venue}"
+        );
+        let yaml = std::fs::read_to_string(&config_path).unwrap();
+        assert!(!yaml.contains("fixtures"), "{yaml}");
+        assert!(!yaml.contains("GenericWash"), "{yaml}");
+        assert!(yaml.contains("# The band's rig."), "{yaml}");
+        // And what it now says loads.
+        crate::config::Player::deserialize(&config_path).unwrap();
+    }
+
+    #[test]
     fn test_migrate_fixtures_existing_venues_dir_preserved() {
         // A lighting config that names its venues directory keeps it, and
         // the migrated venue goes there, where the engine will read it.

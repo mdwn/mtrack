@@ -292,4 +292,44 @@ mod tests {
         );
         assert!(!project.path().join("b.venue").exists());
     }
+
+    #[test]
+    fn a_take_back_naming_a_file_outside_the_project_changes_nothing() {
+        let root = tempfile::tempdir().unwrap();
+        let project = root.path().join("project");
+        std::fs::create_dir_all(&project).unwrap();
+        std::fs::write(project.join("a.venue"), "now").unwrap();
+        std::fs::write(root.path().join("outside"), "theirs").unwrap();
+        let outside = root.path().join("outside");
+        for file in [
+            std::path::PathBuf::from("../outside"),
+            outside.clone(),
+            std::path::PathBuf::new(),
+        ] {
+            let back = TakeBack {
+                files: vec![
+                    Was {
+                        file: "a.venue".into(),
+                        bytes: Some(b"was".to_vec()),
+                    },
+                    Was { file, bytes: None },
+                ],
+            };
+            assert!(take_back(&project, &back).is_err());
+            assert_eq!(std::fs::read(project.join("a.venue")).unwrap(), b"now");
+            assert_eq!(std::fs::read(&outside).unwrap(), b"theirs");
+        }
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(root.path(), project.join("link")).unwrap();
+            let back = TakeBack {
+                files: vec![Was {
+                    file: "link/outside".into(),
+                    bytes: None,
+                }],
+            };
+            assert!(take_back(&project, &back).is_err());
+            assert_eq!(std::fs::read(&outside).unwrap(), b"theirs");
+        }
+    }
 }

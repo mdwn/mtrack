@@ -285,7 +285,7 @@ fn deletable(
 /// The 400 for a text body mtrack would not take as the whole file of
 /// `name`: it must read as the loader reads it and declare `name` and
 /// nothing else, as an editable file holds (`mtrack_core::edit`'s `put`).
-pub(super) fn require_alone(kind: Kind, name: &str, text: &str) -> Result<(), Answer> {
+pub(super) fn require_put(kind: Kind, name: &str, text: &str) -> Result<(), Answer> {
     match kind {
         Kind::Venue => mtrack_core::edit::venue::put(text, name),
         Kind::FixtureType => mtrack_core::edit::fixture_type::put(text, name),
@@ -302,7 +302,7 @@ pub(crate) type Edit = Box<dyn FnOnce(Option<&str>) -> Result<String, Answer> + 
 pub(crate) type Patch = Box<dyn FnOnce(&str) -> Result<String, Answer> + Send>;
 
 /// What a save writes: always the whole of the name's file, which must
-/// declare that one name and nothing else ([`require_alone`]).
+/// declare that one name and nothing else ([`require_put`]).
 pub(crate) enum Body {
     /// The whole new file.
     Text(String),
@@ -426,7 +426,7 @@ pub(crate) fn save_venue(save: VenueSave) -> Result<Saved, Answer> {
     validate_names(&name, from.as_deref())?;
     let mut needs = needs_new_format;
     if let Body::Text(text) = &body {
-        require_alone(Kind::Venue, &name, text)?;
+        require_put(Kind::Venue, &name, text)?;
         if needs.is_none() {
             needs = Some(venue_text_needs_new_format(text)?);
         }
@@ -456,7 +456,7 @@ pub(crate) fn save_venue(save: VenueSave) -> Result<Saved, Answer> {
     }
     let text = body.text(Kind::Venue, save.subject(), plan.current.as_deref())?;
     // What is written is this venue's file alone, whichever way it came.
-    require_alone(Kind::Venue, &name, &text)?;
+    require_put(Kind::Venue, &name, &text)?;
     // Planned before the text was known: planned again for the format.
     if needs.is_none() && venue_text_needs_new_format(&text)? {
         plan = self::plan(&Save {
@@ -500,7 +500,7 @@ fn type_text_checks(
     text: &str,
     ext: Option<&str>,
 ) -> Result<bool, Answer> {
-    require_alone(Kind::FixtureType, name, text)?;
+    require_put(Kind::FixtureType, name, text)?;
     let types =
         mtrack_core::edit::fixture_type::read(text).map_err(|e| Answer::bad(e.to_string()))?;
     validate_referential_archives(root, &types)?;
