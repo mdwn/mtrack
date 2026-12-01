@@ -1351,7 +1351,7 @@ pub(crate) struct TypeSaveAsk<'a> {
 /// cannot be; the answer's `rename` says what changed). A `.light` whose
 /// new text needs a `.fixture` (rich channels, a GDTF reference, or `ext`
 /// `fixture`) moves to `<stem>.fixture`. There is no version to send: the
-/// file is replaced as it stands, as it always was.
+/// file is replaced as it stands.
 pub(crate) async fn put_fixture_type(
     player: &std::sync::Arc<crate::player::Player>,
     config_path: &std::path::Path,

@@ -4018,14 +4018,12 @@ impl McpServer {
         self.reload_and_respond(snapshot).await
     }
 
-    /// Applies a saved config change to the running hardware and answers
-    /// with the new snapshot, as every surface's config change does. A
-    /// change saved here was otherwise not applied until something else
-    /// reloaded the hardware or mtrack restarted. While a song plays or is
-    /// paused the reload waits for the player to be idle, and a reload that
-    /// fails leaves the change for the next one; the reply says either with
-    /// `applied: false` and a `message`. Controllers are restarted only by a
-    /// change to them.
+    /// Applies a saved config change to the running hardware and answers with
+    /// the new snapshot, as every surface's config change does. While a song
+    /// plays or is paused the reload waits for the player to be idle, and a
+    /// reload that fails leaves the change for the next one; the reply says
+    /// either with `applied: false` and a `message`. Controllers are restarted
+    /// only by a change to them.
     async fn reload_and_respond(
         &self,
         snapshot: crate::config::store::ConfigSnapshot,

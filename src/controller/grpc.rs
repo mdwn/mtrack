@@ -2554,7 +2554,7 @@ mod test {
         };
 
         // Held paused, which counts as playing: the test song is half a
-        // second long, and a slow runner reached the update after it had
+        // second long, and a slow runner can reach the update after it has
         // ended. A pause landing after the end finds nothing; start again.
         loop {
             player.play().await?;
@@ -2755,7 +2755,6 @@ mod test {
         // stop_section_loop should always succeed (even with no active loop).
         client.stop_section_loop(StopSectionLoopRequest {}).await?;
 
-        // Verify state was cleared.
         assert!(player.active_section().is_none());
 
         Ok(())

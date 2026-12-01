@@ -292,8 +292,7 @@ async fn a_rename_onto_another_type_is_refused() {
     let status = post(&p, "Brick", json!({"name": "Other", "write": false}), None)
         .await
         .unwrap_err();
-    // Every conflict is `ABORTED`, as every one was a `conflict` that
-    // reloaded the form.
+    // Every conflict is `ABORTED`: each one reloads the form.
     assert_eq!(status.code(), Code::Aborted, "{status:?}");
     assert_eq!(
         status.message(),

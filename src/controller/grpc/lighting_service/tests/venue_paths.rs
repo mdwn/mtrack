@@ -249,7 +249,7 @@ async fn a_new_name_that_is_not_new_enough_is_refused() {
             .unwrap_err();
         assert_eq!(status.code(), Code::InvalidArgument, "{name:?}");
     }
-    // The directory was made on the way, as it always was; no file was.
+    // The directory was made on the way; no file was.
     let made = std::fs::read_dir(p.dir.path().join("t")).map(|d| d.count());
     assert_eq!(made.unwrap_or(0), 0);
 }
