@@ -752,8 +752,7 @@ mod tests {
 
     #[test]
     fn accurate_seek_trims_block_residual_flac() {
-        // Regression for the section-loop "shifted region" bug: block-based
-        // codecs (FLAC here, also MP3/AAC/Ogg) only seek to a packet boundary at
+        // Block-based codecs (FLAC here, also MP3/AAC/Ogg) only seek to a packet boundary at
         // or before the target, and the `required_ts - actual_ts` residual must
         // be trimmed so the first emitted sample is exactly at the requested
         // time. The whole suite otherwise seeks WAV, which is sample-addressable

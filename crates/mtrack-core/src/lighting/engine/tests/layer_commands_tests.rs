@@ -271,11 +271,11 @@ fn test_unfreeze_layer_maintains_animation_continuity() {
         .max()
         .unwrap_or(0);
 
-    // If the bug exists (no start time adjustment), the rainbow would have jumped
+    // Without the start time adjusted, the rainbow would have jumped
     // forward by ~1 second in its cycle, causing a large color difference.
     // At 1 cycle/second, that's a 360 degree hue shift (back to same color)
     // but even 500ms would be 180 degrees (opposite color = huge difference).
-    // With the fix, we should see only tiny differences from the 10ms elapsed.
+    // With it, we should see only tiny differences from the 10ms elapsed.
     assert!(
         max_diff < 30,
         "Unfreeze caused animation discontinuity! \

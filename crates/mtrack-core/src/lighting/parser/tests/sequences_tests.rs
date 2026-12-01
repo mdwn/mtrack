@@ -716,8 +716,7 @@ show "Test Show" {
 
 #[test]
 fn test_circular_sequence_reference() {
-    // With two-pass parsing, forward references are now supported
-    // The circular reference will be detected when seq_a tries to expand seq_b,
+    // Forward references parse (two passes); the circular reference will be detected when seq_a tries to expand seq_b,
     // which then tries to expand seq_a (already in recursion stack)
     let content = r#"
 sequence "seq_a" {

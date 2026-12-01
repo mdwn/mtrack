@@ -266,7 +266,7 @@ fn next_epoch() -> u64 {
 
 /// Timeline processor for lighting cues during song playback
 pub struct LightingTimeline {
-    /// Cues sorted by time (now using DSL Cue directly)
+    /// Cues sorted by time.
     cues: Vec<Cue>,
     /// Current position in the timeline
     current_time: Duration,

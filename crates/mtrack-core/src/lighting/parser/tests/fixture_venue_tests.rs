@@ -164,8 +164,8 @@ venue "built-in" {
 
 // ── Venue groups are gone (superseded by tags) ─────────────────────────
 //
-// Venue groups were removed in favour of fixture tags plus logical groups.
-// The grammar still matches the old syntax so the parser can say what to do
+// Venue groups are refused in favour of fixture tags plus logical groups.
+// The grammar still matches their syntax so the parser can say what to do
 // about it — a bare pest failure would only report "expected fixture".
 
 #[test]

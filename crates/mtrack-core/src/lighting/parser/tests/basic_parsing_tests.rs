@@ -700,7 +700,7 @@ fn test_base_effects_with_inline_loop_out_of_order() {
     assert!(cue_at_1_5.is_some(), "Expected a cue at time 1.5");
 
     // Verify the base effect is at the correct time (1.0), not at 1.5
-    // The bug would put it at 1.5 if expanded_cues[0] was the first loop cue
+    // Taking expanded_cues[0] for the first loop cue would put it at 1.5.
     // We verify this by checking that the cue at 1.0 has multiple effects (base + loop)
     // and the cue at 1.5 only has the loop effect
     assert!(

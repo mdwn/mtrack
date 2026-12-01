@@ -27,9 +27,7 @@ use std::time::Duration;
 ///
 /// At 10ms this is rhythmically invisible — 1% of a beat at 60 BPM (1000ms) —
 /// while being long enough to soften the loop-point hand-off and fully mask the
-/// incoming source's fresh-resampler pre-ring. The value was reduced from 100ms
-/// to eliminate cumulative timing drift in section loops (each iteration was
-/// drifting by one crossfade duration under the old trigger scheduling).
+/// incoming source's fresh-resampler pre-ring.
 ///
 /// Constraint: must remain ≤ 10ms to stay imperceptible at the slowest
 /// typical tempos, and below the section-loop trigger look-ahead (30ms in the
@@ -617,7 +615,7 @@ mod tests {
             next_trigger = simulated_elapsed + section_duration;
         }
 
-        // With the old approach, each iteration loses one crossfade_duration.
+        // Scheduled so, each iteration loses one crossfade_duration.
         let expected_ideal = section_end + section_duration * iterations;
         let total_drift = expected_ideal - next_trigger;
         assert_eq!(

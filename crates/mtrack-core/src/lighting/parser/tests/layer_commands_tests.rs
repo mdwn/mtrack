@@ -210,7 +210,7 @@ fn test_dsl_edge_cases() {
     assert_eq!(shows["Multiple Effects"].cues.len(), 1);
     assert_eq!(shows["Multiple Effects"].cues[0].effects.len(), 2);
 
-    // Test show with missing parameters (duration is now required)
+    // Test show with missing parameters (duration is required)
     let missing_params = r#"show "Missing Params" {
     @00:00.000
     front_wash: static
