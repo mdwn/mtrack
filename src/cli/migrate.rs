@@ -550,13 +550,8 @@ fn migrate_fixtures(
         .to_string();
     plan.dirs_to_create.push(venues_dir);
 
-    // Generate venue DSL; each value is "Type @ universe:channel".
-    let mut lines = vec![format!("venue \"{venue_name}\" {{")];
-    for (name, type_spec) in &fixtures {
-        lines.push(format!("  fixture \"{}\" {}", name, type_spec));
-    }
-    lines.push("}".to_string());
-    let venue_content = lines.join("\n") + "\n";
+    // Each value is "Type @ universe:channel", read as a venue line.
+    let venue_content = mtrack_core::edit::venue::from_inline_fixtures(&venue_name, &fixtures)?;
 
     plan.add_action(
         "Lighting",
@@ -1245,6 +1240,47 @@ dmx:
         let venue = std::fs::read_to_string(&venue_path).unwrap();
         assert!(venue.contains("fixture \"spot1\" Spot @ 1:30"));
         assert!(venue.contains("fixture \"wash1\" GenericWash @ 1:20"));
+    }
+
+    #[test]
+    fn the_moved_fixtures_leave_mtrack_yaml_whatever_else_stays() {
+        // A legacy layout's `dmx` with the retired inline fixtures: they
+        // move to a venue, and nothing of them stays in mtrack.yaml, whose
+        // comments do.
+        let (dir, config_path) = setup_migration(
+            r#"
+# The band's rig.
+songs: songs
+audio:
+  device: mock-device
+track_mappings:
+  click: [1]
+dmx:
+  universes:
+    - universe: 1
+      name: main
+  lighting:
+    fixtures:
+      wash1: "GenericWash @ 1:20"
+"#,
+            &[],
+        );
+
+        migrate(dir.path().to_str().unwrap(), true).unwrap();
+
+        let venue =
+            std::fs::read_to_string(dir.path().join("lighting/venues/inline_migrated.venue"))
+                .unwrap();
+        assert!(
+            venue.contains("fixture \"wash1\" GenericWash @ 1:20"),
+            "{venue}"
+        );
+        let yaml = std::fs::read_to_string(&config_path).unwrap();
+        assert!(!yaml.contains("fixtures"), "{yaml}");
+        assert!(!yaml.contains("GenericWash"), "{yaml}");
+        assert!(yaml.contains("# The band's rig."), "{yaml}");
+        // And what it now says loads.
+        crate::config::Player::deserialize(&config_path).unwrap();
     }
 
     #[test]

@@ -20,7 +20,7 @@
 //! `Name` within the spec's charset, every DMX value well formed. It is a
 //! test oracle, not a gate on import.
 
-use mtrack_core::lighting::UNIVERSE_SIZE;
+use crate::lighting::UNIVERSE_SIZE;
 use std::collections::{HashMap, HashSet};
 
 use quick_xml::Reader;

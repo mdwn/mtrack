@@ -32,10 +32,10 @@ fn a_comment_marker_inside_a_quoted_channel_name_is_part_of_it() {
     // the channel map.
     let mapped = content.replace("    special_cases: [\"RGB #2\", \"Dimmer\"]\n", "");
     assert!(
-        crate::lighting::fixture_patch::form_expresses(&mapped, "Par"),
+        mtrack_core::edit::fixture_type::form_expresses(&mapped, "Par"),
         "{mapped}"
     );
-    assert!(!crate::lighting::fixture_patch::form_expresses(
+    assert!(!mtrack_core::edit::fixture_type::form_expresses(
         &mapped.replace("\"red // main\": 2", "\"red\": 2 // main"),
         "Par"
     ));

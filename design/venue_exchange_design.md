@@ -6,6 +6,16 @@ after implementation review: the extension identifies the DSL generation (v1
 machine-only, the DSL is scoped to the datasheet-typable subset, and every
 DSL construct ships in the same phase as its consumer.*
 
+*Where the code is, 2026-12-01: the lighting files' rules and their editing
+moved into `mtrack-core`. What this doc calls `lighting::venue_patch` and
+`lighting::fixture_patch` are `mtrack_core::edit::venue` and
+`mtrack_core::edit::fixture_type`, operations that each answer their inverse;
+GDTF and MVR import and export are `mtrack_core::edit::exchange`; the files
+rule, the importer, the exporter, the loader and the GDTF and MVR readers are
+under `crates/mtrack-core/src/lighting/`. The player calls these, so the
+Nonchord hub, which links mtrack-core, edits a project's lighting by the same
+code.*
+
 *Status, 2026-12-01: the code has moved past this draft. The `.fixture`/`.venue`
 syntax it calls planned has shipped (P1c–P3 are marked shipped further down), so
 the passages saying no v2 DSL exists are history. The command line shipped

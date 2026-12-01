@@ -342,8 +342,8 @@ fn node_matrix(node: &serde_json::Value) -> Mat4 {
 }
 
 /// A GLB whose single mesh spans `min`..`max` (glTF Y-up meters), for tests.
-#[cfg(test)]
-pub(crate) fn test_glb(min: [f64; 3], max: [f64; 3]) -> Vec<u8> {
+#[cfg(any(test, feature = "test-util"))]
+pub fn test_glb(min: [f64; 3], max: [f64; 3]) -> Vec<u8> {
     let json = serde_json::json!({
         "asset": {"version": "2.0"},
         "scene": 0,

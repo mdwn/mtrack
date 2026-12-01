@@ -62,12 +62,12 @@ use std::path::{Path, PathBuf};
 use super::{
     LibraryCopies, LibraryEntry, RecordWrite, create_dir, place_in_library, record_to_write,
 };
+use crate::edit::venue::{Notes, bring_with};
 use crate::lighting::gdtf;
 use crate::lighting::library::library_file;
 use crate::lighting::mvr::{self, MvrFixture, Scene};
 use crate::lighting::parser::parse_venues;
-use crate::lighting::types::{Fixture, Vec3, Venue, VenueSource, fmt_vec3};
-use crate::lighting::venue_patch::{PatchNotes, patch_venue_with};
+use crate::lighting::types::{Dsl, Fixture, Vec3, Venue, VenueSource, fmt_vec3};
 
 impl MvrKeep {
     fn keeps(&self, fixture: &str, field: &str) -> bool {
@@ -181,6 +181,17 @@ pub fn import_mvr_bytes(
     options: &MvrImportOptions,
     project: &Path,
 ) -> Result<MvrImport, Box<dyn Error>> {
+    import_mvr_taken(bytes, archive_file_name, options, project).map(|(report, _)| report)
+}
+
+/// [`import_mvr_bytes`], with what takes it back
+/// ([`crate::edit::exchange::import_mvr`]).
+pub(crate) fn import_mvr_taken(
+    bytes: &[u8],
+    archive_file_name: &str,
+    options: &MvrImportOptions,
+    project: &Path,
+) -> Result<(MvrImport, crate::lighting::writes::TakeBack), Box<dyn Error>> {
     let planned = plan(bytes, archive_file_name, options, project)?;
 
     // Everything that needs no library copy first, so a failure before the
@@ -204,16 +215,19 @@ pub fn import_mvr_bytes(
 
     let mut written = copies.written.clone();
     let (archive_path, archive_rel) = library_file(project, archive_file_name);
-    crate::lighting::writes::Changes::all_or_nothing_keeping(copies.written, |changes| {
-        if let Archive::Revision { previous } = &planned.archive {
-            changes.rewrite(&archive_path, bytes, previous, archive_rel.clone())?;
-        }
-        for record in planned.gdtf_writes.iter().filter_map(|w| w.record.as_ref()) {
-            record.create(changes)?;
-        }
-        changes.plan(&planned.venue_write, &planned.venue_text)?;
-        changes.retire(&planned.venue_write)
-    })?;
+    let copied = copies.take_back();
+    let made =
+        crate::lighting::writes::Changes::all_or_nothing_keeping(copies.written, |changes| {
+            if let Archive::Revision { previous } = &planned.archive {
+                changes.rewrite(&archive_path, bytes, previous, archive_rel.clone())?;
+            }
+            for record in planned.gdtf_writes.iter().filter_map(|w| w.record.as_ref()) {
+                record.create(changes)?;
+            }
+            changes.plan(&planned.venue_write, &planned.venue_text)?;
+            changes.retire(&planned.venue_write)
+        })?;
+    let taken = made.then(copied).within(project);
     if let Archive::Revision { .. } = planned.archive {
         written.push(archive_rel);
     }
@@ -226,14 +240,17 @@ pub fn import_mvr_bytes(
     );
     written.push(planned.plan.venue_file.clone());
 
-    Ok(MvrImport {
-        plan: planned.plan,
-        written,
-        distillation_warnings,
-    })
+    Ok((
+        MvrImport {
+            plan: planned.plan,
+            written,
+            distillation_warnings,
+        },
+        taken,
+    ))
 }
 
-fn read_archive(mvr_path: &Path) -> Result<(Vec<u8>, String), Box<dyn Error>> {
+pub(crate) fn read_archive(mvr_path: &Path) -> Result<(Vec<u8>, String), Box<dyn Error>> {
     let bytes = std::fs::read(mvr_path)
         .map_err(|e| format!("cannot read MVR archive {}: {e}", mvr_path.display()))?;
     let file_name = mvr_path
@@ -1390,7 +1407,7 @@ fn patch_existing(
     let desired = desired_venue(plan, kept, kept_focus);
     let by_name: HashMap<&str, &PlannedFixture> =
         plan.fixtures.iter().map(|f| (f.name.as_str(), f)).collect();
-    let mut notes = PatchNotes::default();
+    let mut notes = Notes::default();
     let mut present: std::collections::HashSet<&str> = std::collections::HashSet::new();
     let mut stripped = String::with_capacity(content.len());
     for line in content.split_inclusive('\n') {
@@ -1420,7 +1437,7 @@ fn patch_existing(
             notes.fixture_comments.insert(planned.name.clone(), comment);
         }
     }
-    patch_venue_with(&stripped, &plan.venue_name, &desired, &notes)
+    bring_with(&stripped, &plan.venue_name, &desired, &notes).map_err(|e| e.to_string())
 }
 
 /// The venue file's text: a header for the reader, the provenance line,
@@ -1470,7 +1487,7 @@ fn render_venue(
                 .with_position(planned.position)
                 .with_rotation(planned.rotation)
                 .with_beam_angle(planned.beam_angle);
-                format!("  {fixture}{layer}\n")
+                format!("  {}{layer}\n", Dsl(&fixture))
             }
             _ => format!("{}\n", todo_line(planned)),
         };
@@ -1483,7 +1500,7 @@ fn render_venue(
                 fixture.start_channel(),
                 fixture.name().to_string(),
             ),
-            format!("  {fixture}\n"),
+            format!("  {}\n", Dsl(fixture)),
         ));
     }
     lines.sort();

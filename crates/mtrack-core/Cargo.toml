@@ -26,6 +26,8 @@ indexmap = { workspace = true, features = ["serde"] }
 midly.workspace = true
 parking_lot.workspace = true
 pest.workspace = true
+# Reads a GDTF's and an MVR's XML.
+quick-xml = "0.42.0"
 pest_derive.workspace = true
 rand.workspace = true
 rayon.workspace = true
@@ -38,15 +40,20 @@ sha2.workspace = true
 strum = { workspace = true, features = ["derive"] }
 # Decodes audio files: a song's length and channels are read from them.
 symphonia = { version = "0.6", features = ["all"] }
+# The distill cache's writes, made whole before they are seen.
+tempfile.workspace = true
 thiserror.workspace = true
 # The blocking pool, for the file writes a server makes from async code.
 tokio = { workspace = true, features = ["rt"] }
 tracing.workspace = true
+# One stem for a name typed composed or decomposed (`lighting::files::stem`).
+unicode-normalization = "0.1.26"
 yaml-rust2.workspace = true
+# Reads and writes GDTF and MVR archives, which are zips.
+zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
 # Only with the `tsify` feature (see [features]).
 tsify = { workspace = true, features = ["js"], optional = true }
 wasm-bindgen = { version = "0.2", optional = true }
 
 [dev-dependencies]
 hound.workspace = true
-tempfile.workspace = true

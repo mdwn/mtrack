@@ -25,6 +25,12 @@ pub use super::geometry::Vec3;
 /// The variable-strobe function of a fixture's channels: the first
 /// "strobe" function on the "strobe" channel, which the engine drives and
 /// the strobe fields describe.
+/// A venue, a venue fixture or a fixture type as the DSL writes it: the
+/// text only `mtrack-core`'s edits write into a file
+/// (`crate::edit::venue`, `crate::edit::fixture_type`, the MVR importer),
+/// so that nothing outside this crate writes a lighting file by hand.
+pub(crate) struct Dsl<'a, T>(pub(crate) &'a T);
+
 pub fn strobe_function(channel_defs: &NameMap<ChannelDef>) -> Option<&ChannelFunction> {
     let def = channel_defs.get(STROBE_CHANNEL)?;
     def.functions.get(strobe_function_index(def)?)
@@ -276,6 +282,11 @@ impl FixtureType {
         &self.name
     }
 
+    /// Names the type `name`, as a rename of its declaration does.
+    pub fn set_name(&mut self, name: String) {
+        self.name = name;
+    }
+
     /// Gets the coarse channel offsets — the v1 view.
     pub fn channels(&self) -> &NameMap<u16> {
         &self.channels
@@ -422,23 +433,24 @@ fn fmt_physical(value: f64, unit: PhysicalUnit) -> String {
     format!("{text}{unit}")
 }
 
-impl fmt::Display for FixtureType {
+impl fmt::Display for Dsl<'_, FixtureType> {
     /// Renders the DSL form the type needs: the v1 `channel_map` form when
     /// the channels are plain offsets (plus the three strobe fields, which
     /// carry the same values as a synthesized strobe function), and the
     /// rich `channel` form when any channel has a fine byte, a range or
     /// functions — which only a `.fixture` file may hold.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if self.uses_rich_channels() {
-            writeln!(f, "fixture_type \"{}\" {{", self.name)?;
+        let this = self.0;
+        if this.uses_rich_channels() {
+            writeln!(f, "fixture_type \"{}\" {{", this.name)?;
             // Channels a cell owns are written inside its block; the
             // fixture-level copies are derived from them on parse.
             let derived = |name: &str, def: &ChannelDef| {
-                self.cells
+                this.cells
                     .iter()
                     .any(|c| c.channels.get(name).is_some_and(|d| d.offset == def.offset))
             };
-            let mut defs: Vec<_> = self
+            let mut defs: Vec<_> = this
                 .channel_defs
                 .iter()
                 .filter(|(name, def)| !derived(name, def))
@@ -447,7 +459,7 @@ impl fmt::Display for FixtureType {
             for (name, def) in defs {
                 fmt_channel_line(f, "  ", &name, def)?;
             }
-            for cell in &self.cells {
+            for cell in &this.cells {
                 writeln!(
                     f,
                     "  cell \"{}\" at ({}, {}, {}) {{",
@@ -463,41 +475,41 @@ impl fmt::Display for FixtureType {
                 }
                 writeln!(f, "  }}")?;
             }
-            if !self.movement.is_empty() {
+            if !this.movement.is_empty() {
                 writeln!(f, "  movement {{")?;
-                if let Some(speed) = self.movement.max_pan_speed {
+                if let Some(speed) = this.movement.max_pan_speed {
                     writeln!(f, "    max_pan_speed: {}deg/s", fmt_coord(speed))?;
                 }
-                if let Some(speed) = self.movement.max_tilt_speed {
+                if let Some(speed) = this.movement.max_tilt_speed {
                     writeln!(f, "    max_tilt_speed: {}deg/s", fmt_coord(speed))?;
                 }
                 writeln!(f, "  }}")?;
             }
-            if let Some(curve) = self.strobe_curve {
+            if let Some(curve) = this.strobe_curve {
                 writeln!(f, "  strobe_curve: {}", curve.keyword())?;
             }
             return write!(f, "}}");
         }
-        writeln!(f, "fixture_type \"{}\" {{", self.name)?;
-        writeln!(f, "  channels: {}", self.channels.len())?;
+        writeln!(f, "fixture_type \"{}\" {{", this.name)?;
+        writeln!(f, "  channels: {}", this.channels.len())?;
         writeln!(f, "  channel_map: {{")?;
-        let mut entries: Vec<_> = self.channels.iter().collect();
+        let mut entries: Vec<_> = this.channels.iter().collect();
         entries.sort_by_key(|(_, v)| *v);
         for (i, (name, offset)) in entries.iter().enumerate() {
             let comma = if i + 1 < entries.len() { "," } else { "" };
             writeln!(f, "    \"{}\": {}{}", name, offset, comma)?;
         }
         writeln!(f, "  }}")?;
-        if let Some(v) = self.max_strobe_frequency {
+        if let Some(v) = this.max_strobe_frequency {
             writeln!(f, "  max_strobe_frequency: {v}")?;
         }
-        if let Some(v) = self.min_strobe_frequency {
+        if let Some(v) = this.min_strobe_frequency {
             writeln!(f, "  min_strobe_frequency: {v}")?;
         }
-        if let Some(v) = self.strobe_dmx_offset {
+        if let Some(v) = this.strobe_dmx_offset {
             writeln!(f, "  strobe_dmx_offset: {v}")?;
         }
-        if let Some(curve) = self.strobe_curve {
+        if let Some(curve) = this.strobe_curve {
             writeln!(f, "  strobe_curve: {}", curve.keyword())?;
         }
         write!(f, "}}")
@@ -608,6 +620,12 @@ impl Fixture {
     /// type, which has none).
     pub fn with_mode(mut self, mode: Option<String>) -> Fixture {
         self.mode = mode;
+        self
+    }
+
+    /// The fixture as one of the type `fixture_type`, everything else kept.
+    pub fn with_type(mut self, fixture_type: String) -> Fixture {
+        self.fixture_type = fixture_type;
         self
     }
 
@@ -745,7 +763,7 @@ pub fn fmt_vec3(v: &Vec3) -> String {
 
 /// A fixture-type reference as the DSL accepts it: bare when it is an
 /// identifier, quoted otherwise ("Astera PixelBrick").
-fn fmt_type_reference(name: &str) -> String {
+pub fn fmt_type_reference(name: &str) -> String {
     let mut chars = name.chars();
     let bare = chars
         .next()
@@ -758,43 +776,45 @@ fn fmt_type_reference(name: &str) -> String {
     }
 }
 
-impl fmt::Display for Fixture {
+impl fmt::Display for Dsl<'_, Fixture> {
     /// One venue line, without the leading indent or trailing newline.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let this = self.0;
         write!(
             f,
             "fixture \"{}\" {}",
-            self.name,
-            fmt_type_reference(&self.fixture_type)
+            this.name,
+            fmt_type_reference(&this.fixture_type)
         )?;
         // Directly after the type, before the patch: the mode is part of
         // what the fixture *is*, the way the type is.
-        if let Some(mode) = &self.mode {
+        if let Some(mode) = &this.mode {
             write!(f, " mode \"{mode}\"")?;
         }
-        write!(f, " @ {}:{}", self.universe, self.start_channel)?;
-        if !self.tags.is_empty() {
-            let tags: Vec<String> = self.tags.iter().map(|t| format!("\"{t}\"")).collect();
+        write!(f, " @ {}:{}", this.universe, this.start_channel)?;
+        if !this.tags.is_empty() {
+            let tags: Vec<String> = this.tags.iter().map(|t| format!("\"{t}\"")).collect();
             write!(f, " tags [{}]", tags.join(", "))?;
         }
-        if let Some(position) = &self.position {
+        if let Some(position) = &this.position {
             write!(f, " position {}", fmt_vec3(position))?;
         }
-        if let Some(rotation) = &self.rotation {
+        if let Some(rotation) = &this.rotation {
             write!(f, " rotation {}", fmt_vec3(rotation))?;
         }
         // Plain `Display`: whole numbers without a `.0`, never an exponent.
-        if let Some(beam_angle) = self.beam_angle {
+        if let Some(beam_angle) = this.beam_angle {
             write!(f, " beam_angle {beam_angle}")?;
         }
         Ok(())
     }
 }
 
-impl fmt::Display for Venue {
+impl fmt::Display for Dsl<'_, Venue> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        writeln!(f, "venue \"{}\" {{", self.name)?;
-        if let Some(source) = &self.source {
+        let this = self.0;
+        writeln!(f, "venue \"{}\" {{", this.name)?;
+        if let Some(source) = &this.source {
             writeln!(
                 f,
                 "  imported from mvr(\"{}\") origin {}",
@@ -802,10 +822,10 @@ impl fmt::Display for Venue {
                 fmt_vec3(&source.origin)
             )?;
         }
-        for fix in self.fixtures_by_patch() {
-            writeln!(f, "  {fix}")?;
+        for fix in this.fixtures_by_patch() {
+            writeln!(f, "  {}", Dsl(fix))?;
         }
-        for (name, point) in &self.focus_points {
+        for (name, point) in &this.focus_points {
             writeln!(f, "  focus \"{name}\" {}", fmt_vec3(point))?;
         }
         write!(f, "}}")
@@ -1003,7 +1023,7 @@ mod tests {
             .with_mode(Some("9: RGBWS".into()));
         assert_eq!(f.mode(), Some("9: RGBWS"));
         assert_eq!(
-            f.to_string(),
+            Dsl(&f).to_string(),
             "fixture \"Brick8\" Astera-PixelBrick mode \"9: RGBWS\" @ 1:29"
         );
         // Serialized only when present: a venue without modes has no `mode`.
@@ -1030,7 +1050,7 @@ mod tests {
             strobe_dmx_offset: Some(7),
         }
         .into();
-        let output = ft.to_string();
+        let output = Dsl(&ft).to_string();
         assert!(output.contains("channel_map: {"), "{output}");
         assert!(output.contains("\"red\": 1,"), "{output}");
         assert!(output.contains("max_strobe_frequency: 25"), "{output}");

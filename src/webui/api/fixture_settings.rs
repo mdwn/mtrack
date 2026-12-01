@@ -41,8 +41,9 @@ use super::lighting_api::{
 };
 use super::lighting_writes::Answer;
 use crate::lighting;
-use crate::lighting::fixture_patch::{FixtureSettings, current_settings, patch_fixture_type};
-use crate::lighting::types::{Fixture, MovementLimits, StrobeCurve, Venue};
+use crate::lighting::types::{MovementLimits, StrobeCurve};
+use mtrack_core::edit::fixture_type::{FixtureSettings, current_settings};
+use mtrack_core::edit::venue::{self, VenueOp};
 
 /// A refusal; a 409 carries `conflict` so a client reloads and asks again,
 /// as it does for a venue save.
@@ -217,6 +218,7 @@ pub(super) fn write_type_save(
         }
         changes.retire(record)
     })
+    .map(|_| ())
     .map_err(|e| (super::lighting_writes::write_status(&e), e.to_string()))
 }
 
@@ -262,38 +264,6 @@ fn refused(refused: lighting::writes::Refused) -> Refusal {
         super::lighting_writes::refused_status(&refused),
         refused.to_string(),
     )
-}
-
-/// A venue with every fixture of type `from` re-typed `to`, and how many.
-fn retyped(venue: &Venue, from: &str, to: &str) -> (Venue, usize) {
-    let mut count = 0;
-    let fixtures = venue
-        .fixtures()
-        .iter()
-        .map(|(name, f)| {
-            let f = if f.fixture_type() == from {
-                count += 1;
-                Fixture::new(
-                    f.name().to_string(),
-                    to.to_string(),
-                    f.universe(),
-                    f.start_channel(),
-                    f.tags().to_vec(),
-                )
-                .with_mode(f.mode().map(str::to_string))
-                .with_position(f.position())
-                .with_rotation(f.rotation())
-                .with_beam_angle(f.beam_angle())
-            } else {
-                f.clone()
-            };
-            (name.clone(), f)
-        })
-        .collect();
-    let renamed = Venue::new(venue.name().to_string(), fixtures)
-        .with_focus_points(venue.focus_points().clone())
-        .with_source(venue.source().cloned());
-    (renamed, count)
 }
 
 /// Every venue file under `venues_dir` (the files the lighting system
@@ -360,7 +330,11 @@ pub(super) fn plan_venue_retype(
         let mut text_now = text.clone();
         let mut touched = Vec::new();
         for venue_name in names {
-            let (desired, count) = retyped(&venues[venue_name], from, to);
+            let count = venues[venue_name]
+                .fixtures()
+                .values()
+                .filter(|f| f.fixture_type() == from)
+                .count();
             if count == 0 {
                 continue;
             }
@@ -379,16 +353,24 @@ pub(super) fn plan_venue_retype(
                     continue;
                 }
             }
-            text_now = lighting::venue_patch::patch_venue(&text_now, venue_name, &desired)
-                .map_err(|e| {
-                    (
-                        StatusCode::CONFLICT,
-                        format!(
-                            "venue \"{venue_name}\" in {file} cannot be patched ({e}); nothing \
+            venue::apply(
+                &mut text_now,
+                &VenueOp::Retype {
+                    venue: venue_name.clone(),
+                    from: from.to_string(),
+                    to: to.to_string(),
+                    fixtures: None,
+                },
+            )
+            .map_err(|e| {
+                (
+                    StatusCode::CONFLICT,
+                    format!(
+                        "venue \"{venue_name}\" in {file} cannot be patched ({e}); nothing \
                              was written"
-                        ),
-                    )
-                })?;
+                    ),
+                )
+            })?;
             touched.push((venue_name.clone(), count));
         }
         if !touched.is_empty() {
@@ -510,7 +492,8 @@ fn plan(
         strobe_curve: request.strobe_curve,
     };
     let unchanged = settings == current;
-    let patched = patch_fixture_type(&content, name, &settings).map_err(bad)?;
+    let patched = mtrack_core::edit::fixture_type::settings(&content, name, &settings)
+        .map_err(|e| bad(e.to_string()))?;
     // A library fixture renamed away from a name it shares with another
     // (`Name` and `Name (stem)`) would move the other's: pin theirs too.
     let mut pins = Vec::new();
@@ -579,12 +562,14 @@ fn new_record_for(
         .record_for(types_dir, &library_type.archive, named, library)
         .map_err(|r| refused(lighting::writes::Refused::Claim(r)))?;
     let path = claim.path().to_path_buf();
-    let text = lighting::import::gdtf_definition(
+    let text = mtrack_core::edit::fixture_type::record(
         &library_type.name,
         &library_type.archive,
         &library_type.file_name,
-        &description,
-    );
+        &description.name,
+        &description.manufacturer,
+    )
+    .map_err(|e| (StatusCode::BAD_REQUEST, e.to_string()))?;
     Ok((path, text))
 }
 

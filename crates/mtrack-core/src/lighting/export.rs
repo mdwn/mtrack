@@ -35,7 +35,7 @@ use crate::lighting::names::NameMap;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::error::Error;
 use std::io::Write;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use sha2::{Digest, Sha256};
 
@@ -101,9 +101,22 @@ pub fn write_export(
     options: &MvrExportOptions,
     project: &Path,
     bytes: &[u8],
-    mut report: MvrExport,
+    report: MvrExport,
     overwrite: bool,
 ) -> Result<MvrExport, Box<dyn Error>> {
+    write_export_taken(options, project, bytes, report, overwrite).map(|(report, _)| report)
+}
+
+/// [`write_export`], with what takes it back
+/// ([`crate::edit::exchange::export_mvr`]): the export removed, or the file
+/// it wrote over put back.
+pub(crate) fn write_export_taken(
+    options: &MvrExportOptions,
+    project: &Path,
+    bytes: &[u8],
+    mut report: MvrExport,
+    overwrite: bool,
+) -> Result<(MvrExport, super::writes::TakeBack), Box<dyn Error>> {
     let output = output_path(options)?;
     // The export directory is the one place an export writes. It is
     // created if missing and then proven to be inside the project (a
@@ -138,9 +151,20 @@ pub fn write_export(
     if !overwrite && path.exists() {
         return Err(Box::new(ExportExists(output)));
     }
+    let was = match std::fs::read(&path) {
+        Ok(was) => Some(was),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+        Err(e) => return Err(format!("cannot read {}: {e}", path.display()).into()),
+    };
     super::import::write(&path, bytes)?;
     report.output = format!("{EXPORT_DIR}/{output}");
-    Ok(report)
+    let taken = super::writes::TakeBack {
+        files: vec![super::writes::Was {
+            file: PathBuf::from(&report.output),
+            bytes: was,
+        }],
+    };
+    Ok((report, taken))
 }
 
 pub use super::mvr_types::EXPORT_DIR;

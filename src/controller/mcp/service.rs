@@ -2042,8 +2042,14 @@ impl McpServer {
         // web UI's fixture type and venue saves, as write_fixture_type is.
         let _writing = crate::webui::api::lighting_api::VENUE_WRITES.lock().await;
         let report = tokio::task::spawn_blocking(move || {
-            crate::lighting::import::import_gdtf(&path, args.name.as_deref(), &project, &types_dir)
-                .map_err(|e| e.to_string())
+            mtrack_core::edit::exchange::import_gdtf_file(
+                &project,
+                &path,
+                args.name.as_deref(),
+                &types_dir,
+            )
+            .map(|done| done.report)
+            .map_err(|e| e.to_string())
         })
         .await
         .map_err(|e| McpError::internal_error(format!("import task failed: {e}"), None))?
@@ -2128,7 +2134,8 @@ impl McpServer {
         // lock from that read to its write, as patch_venue does.
         let _writing = crate::webui::api::lighting_api::VENUE_WRITES.lock().await;
         let report = tokio::task::spawn_blocking(move || {
-            crate::lighting::import::import_mvr(&path, &options, &project)
+            mtrack_core::edit::exchange::import_mvr_file(&project, &path, &options)
+                .map(|done| done.report)
                 .map_err(|e| e.to_string())
         })
         .await
@@ -2160,7 +2167,9 @@ impl McpServer {
             ..crate::lighting::export::MvrExportOptions::for_venue(&args.venue)
         };
         let report = tokio::task::spawn_blocking(move || {
-            crate::lighting::export::export_mvr(&options, &project).map_err(|e| e.to_string())
+            mtrack_core::edit::exchange::export_mvr(&project, &options, true)
+                .map(|done| done.report)
+                .map_err(|e| e.to_string())
         })
         .await
         .map_err(|e| McpError::internal_error(format!("export task failed: {e}"), None))?

@@ -155,14 +155,12 @@ pub fn read_description_xml(bytes: &[u8]) -> Result<String, GdtfError> {
     capped_zip::xml_text(content, "description.xml").map_err(GdtfError::new)
 }
 
-#[cfg(test)]
-pub(super) mod tests {
+#[cfg(any(test, feature = "test-util"))]
+pub mod fixtures {
     use std::io::{Cursor, Write};
 
-    use super::*;
-
     /// Builds an in-memory zip with the given entries.
-    pub(crate) fn build_zip(entries: &[(&str, &[u8])]) -> Vec<u8> {
+    pub fn build_zip(entries: &[(&str, &[u8])]) -> Vec<u8> {
         let mut cursor = Cursor::new(Vec::new());
         {
             let mut writer = zip::ZipWriter::new(&mut cursor);
@@ -176,6 +174,13 @@ pub(super) mod tests {
         }
         cursor.into_inner()
     }
+}
+
+#[cfg(test)]
+pub(super) mod tests {
+    pub(crate) use super::fixtures::build_zip;
+
+    use super::*;
 
     #[test]
     fn reads_description_xml() {

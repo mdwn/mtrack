@@ -31,12 +31,12 @@ use std::path::{Path, PathBuf};
 use super::gdtf;
 use super::system::LightingSystem;
 
-pub(crate) use mvr::to_stage;
 pub use mvr::{
     HandEdit, MvrImport, MvrImportOptions, MvrKeep, MvrPlan, PlannedFixture, PlannedFixtureType,
     PlannedFocusPoint, RemovedFixture, VenueRefused, import_mvr, import_mvr_bytes, inspect_mvr,
     inspect_mvr_bytes,
 };
+pub(crate) use mvr::{import_mvr_taken, read_archive as read_mvr, to_stage};
 pub use report::{GdtfImport, RefusedMode};
 
 /// An archive of the same file name but different content is already in
@@ -142,25 +142,6 @@ fn annotate(target: crate::util::WriteTarget<'_>, error: std::io::Error) -> Box<
     crate::util::write_failure_message(target, &error).into()
 }
 
-/// The record mtrack writes for a GDTF fixture: its name and archive. The
-/// type is the whole archive (design §22): every venue fixture of it states
-/// its own mode, so the record names none. Movement limits are added to the
-/// body by the fixture page when set.
-pub(crate) fn gdtf_definition(
-    type_name: &str,
-    library_rel: &str,
-    archive_file_name: &str,
-    description: &gdtf::Description,
-) -> String {
-    format!(
-        "# Imported from {archive_file_name} (\"{}\" by {}).\n\
-         # Written and kept by mtrack: channels come from the GDTF; this file\n\
-         # carries the fixture's name and movement limits.\n\
-         fixture_type \"{type_name}\"\n  from gdtf(\"{library_rel}\")\n{{\n}}\n",
-        description.name, description.manufacturer,
-    )
-}
-
 /// The fixture types already in a directory: name → the GDTF archive each
 /// references (project-relative), `None` for a hand-written one. Files that
 /// do not parse are skipped: they declare nothing this import could clash
@@ -231,6 +212,13 @@ pub fn import_gdtf(
     project: &Path,
     fixture_types_dir: &str,
 ) -> Result<GdtfImport, Box<dyn Error>> {
+    let (bytes, archive_file_name) = read_gdtf(gdtf_path)?;
+    import_gdtf_bytes(&bytes, &archive_file_name, name, project, fixture_types_dir)
+}
+
+/// The GDTF at `gdtf_path`: its bytes, and its file name, which names its
+/// copy in the library.
+pub(crate) fn read_gdtf(gdtf_path: &Path) -> Result<(Vec<u8>, String), Box<dyn Error>> {
     let bytes = std::fs::read(gdtf_path)
         .map_err(|e| format!("cannot read GDTF archive {}: {e}", gdtf_path.display()))?;
     let archive_file_name = gdtf_path
@@ -238,7 +226,7 @@ pub fn import_gdtf(
         .ok_or("GDTF path has no file name")?
         .to_string_lossy()
         .into_owned();
-    import_gdtf_bytes(&bytes, &archive_file_name, name, project, fixture_types_dir)
+    Ok((bytes, archive_file_name))
 }
 
 /// A library archive with exactly these bytes, by file name.
@@ -461,6 +449,8 @@ pub fn place_in_library(
 pub struct LibraryCopies {
     /// Written so far, project-relative.
     pub written: Vec<String>,
+    /// The same files, as they were written: what takes them back.
+    made: Vec<PathBuf>,
 }
 
 impl LibraryCopies {
@@ -491,7 +481,23 @@ impl LibraryCopies {
             },
         )?;
         self.written.push(rel);
+        self.made.push(path);
         Ok(())
+    }
+
+    /// What takes these copies back: each removed, newest first.
+    pub fn take_back(&self) -> super::writes::TakeBack {
+        super::writes::TakeBack {
+            files: self
+                .made
+                .iter()
+                .rev()
+                .map(|path| super::writes::Was {
+                    file: path.clone(),
+                    bytes: None,
+                })
+                .collect(),
+        }
     }
 
     /// Writes a [`LibraryEntry`]'s copy, when it is new.
@@ -556,12 +562,14 @@ pub fn record_to_write(
     let Some(record) = &entry.record else {
         return Ok(None);
     };
-    let text = gdtf_definition(&entry.name, &entry.archive, &entry.file_name, description);
     // A record that does not read back is not written.
-    let parsed = super::parser::parse_fixture_types(&text)?;
-    if !parsed.contains_key(&entry.name) {
-        return Err(format!("the record for \"{}\" did not read back", entry.name).into());
-    }
+    let text = crate::edit::fixture_type::record(
+        &entry.name,
+        &entry.archive,
+        &entry.file_name,
+        &description.name,
+        &description.manufacturer,
+    )?;
     Ok(Some(RecordWrite {
         path: project.join(record),
         text,
@@ -579,6 +587,20 @@ pub fn import_gdtf_bytes(
     project: &Path,
     fixture_types_dir: &str,
 ) -> Result<GdtfImport, Box<dyn Error>> {
+    import_gdtf_taken(bytes, archive_file_name, name, project, fixture_types_dir)
+        .map(|(report, _)| report)
+}
+
+/// [`import_gdtf_bytes`], with what takes it back
+/// ([`crate::edit::exchange::import_gdtf`]).
+pub(crate) fn import_gdtf_taken(
+    bytes: &[u8],
+    archive_file_name: &str,
+    name: Option<&str>,
+    project: &Path,
+    fixture_types_dir: &str,
+) -> Result<(GdtfImport, super::writes::TakeBack), Box<dyn Error>> {
+    let mut taken = super::writes::TakeBack::default();
     let description = gdtf::parse_archive(bytes)?;
     if description.modes.is_empty() {
         return Err("this GDTF has no DMX modes, so there is nothing to patch".into());
@@ -603,12 +625,15 @@ pub fn import_gdtf_bytes(
         }
         let mut copies = LibraryCopies::default();
         copies.write_entry(project, &entry, bytes)?;
+        taken = copies.take_back();
         if let Some(record) = &record {
             // Made new, as it was claimed; a failure takes back what it made,
             // and says the library copy stands.
-            super::writes::Changes::all_or_nothing_keeping(copies.written, |changes| {
-                record.create(changes)
-            })?;
+            let made = super::writes::Changes::all_or_nothing_keeping(
+                copies.written.clone(),
+                |changes| record.create(changes),
+            )?;
+            taken = made.then(taken);
         }
         // The 3D view and the thumbnail draw a GDTF fixture in the first
         // mode it can drive: warm that rig now so they are instant.
@@ -624,7 +649,7 @@ pub fn import_gdtf_bytes(
             LightingSystem::expand_mode(&entry.name, &declared, &drawn, project)?;
         }
     }
-    Ok(GdtfImport {
+    let report = GdtfImport {
         refused_modes: if already_imported {
             Vec::new()
         } else {
@@ -638,7 +663,8 @@ pub fn import_gdtf_bytes(
         already_imported,
         renamed_from: entry.renamed_from,
         fixture_file: entry.record,
-    })
+    };
+    Ok((report, taken.within(project)))
 }
 
 #[cfg(test)]

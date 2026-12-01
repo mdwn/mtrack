@@ -35,18 +35,18 @@ pub mod fixture_data;
 mod fixture_test_types;
 #[path = "../../mtrack-core/src/lighting/geometry.rs"]
 pub mod geometry;
-#[path = "../../../src/lighting/import/report.rs"]
+#[path = "../../mtrack-core/src/lighting/import/report.rs"]
 pub mod import_report;
 #[path = "../../mtrack-core/src/lighting/lengths.rs"]
 pub mod lengths;
-#[path = "../../../src/lighting/mvr_types.rs"]
+#[path = "../../mtrack-core/src/lighting/mvr_types.rs"]
 pub mod mvr_types;
 #[path = "../../mtrack-core/src/lighting/names.rs"]
 pub mod names;
 pub mod parser;
-#[path = "../../../src/lighting/stage_model.rs"]
+#[path = "../../mtrack-core/src/lighting/stage_model.rs"]
 pub mod stage_model;
-#[path = "../../../src/lighting/venue_rows.rs"]
+#[path = "../../mtrack-core/src/lighting/venue_rows.rs"]
 pub mod venue_rows;
 
 pub mod fit {

@@ -196,8 +196,8 @@ pub(crate) async fn import_mvr(
         let _guard = write.then(|| VENUE_WRITES.blocking_lock());
         Ok::<_, String>(
             if write {
-                lighting::import::import_mvr_bytes(&bytes, &file.file_name, &options, &project)
-                    .map(Imported::Report)
+                mtrack_core::edit::exchange::import_mvr(&project, &bytes, &file.file_name, &options)
+                    .map(|done| Imported::Report(done.report))
             } else {
                 lighting::import::inspect_mvr_bytes(&bytes, &file.file_name, &options, &project)
                     .map(Imported::Plan)
@@ -330,14 +330,12 @@ pub(crate) async fn keep_export(
     // Built once: the bytes the download would carry are the bytes written.
     let result = super::helpers::blocking_answer("keep MVR export", move || {
         Ok::<_, String>(
-            (|| {
-                let (bytes, report) = lighting::export::export_mvr_bytes(&options, &project)?;
-                lighting::export::write_export(&options, &project, &bytes, report, overwrite)
-            })()
-            .map_err(|e| match e.downcast::<lighting::export::ExportExists>() {
-                Ok(exists) => KeepError::Exists(exists.0),
-                Err(other) => KeepError::Failed(other.to_string()),
-            }),
+            mtrack_core::edit::exchange::export_mvr(&project, &options, overwrite)
+                .map(|done| done.report)
+                .map_err(|e| match e.downcast::<lighting::export::ExportExists>() {
+                    Ok(exists) => KeepError::Exists(exists.0),
+                    Err(other) => KeepError::Failed(other.to_string()),
+                }),
         )
     })
     .await?;
@@ -535,14 +533,22 @@ fn add_aim_points_blocking(
         return Ok((created, current));
     }
 
-    // One textual-edit path: the venue with its new points, patched into the
-    // file (which checks the result reads back before anything is written).
-    let mut focus_points = venue.focus_points().clone();
+    // Each new point set by mtrack-core's operation, which checks the
+    // result reads back before anything is written.
+    let mut updated = content.clone();
     for (point_name, _, point) in &created {
-        focus_points.insert(point_name.clone(), *point);
+        mtrack_core::edit::venue::apply(
+            &mut updated,
+            &mtrack_core::edit::venue::VenueOp::SetFocusPoint {
+                venue: venue_name.to_string(),
+                point: point_name.clone(),
+                value: Some(*point),
+                text: None,
+                line: None,
+            },
+        )
+        .map_err(|e| e.to_string())?;
     }
-    let desired = venue.clone().with_focus_points(focus_points);
-    let updated = lighting::venue_patch::patch_venue(&content, venue_name, &desired)?;
     super::lighting_writes::write(&plan, &updated).map_err(AimError::Refused)?;
     Ok((created, content_version(updated.as_bytes())))
 }

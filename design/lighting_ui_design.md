@@ -6,6 +6,16 @@ preview, MVR export). Decided with Mike: lighting leaves Config for a
 top-level area of its own. This doc fixes the information architecture and
 the build order, and specifies phase L1 in detail.*
 
+*Where the code is, 2026-12-01: the lighting files' rules and their editing
+moved into `mtrack-core`. What this doc calls `lighting::venue_patch` and
+`lighting::fixture_patch` are `mtrack_core::edit::venue` and
+`mtrack_core::edit::fixture_type`, operations that each answer their inverse;
+GDTF and MVR import and export are `mtrack_core::edit::exchange`; the files
+rule, the importer, the exporter, the loader and the GDTF and MVR readers are
+under `crates/mtrack-core/src/lighting/`. The player calls these, so the
+Nonchord hub, which links mtrack-core, edits a project's lighting by the same
+code.*
+
 *Status, 2026-12-01: the web UI moved to gRPC since this draft
 (`design/webui_grpc_design.md`), and the `/api/lighting/...` routes it specifies
 are gone: the readiness and fit reads are the `GetLightingReadiness` and

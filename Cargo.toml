@@ -142,8 +142,6 @@ rosc = "0.11.4"
 rand.workspace = true
 serde = { workspace = true, features = ["derive"] }
 yaml-rust2.workspace = true
-# One stem for a name typed composed or decomposed (`lighting::files::stem`).
-unicode-normalization = "0.1.26"
 spin_sleep = "1.3.3"
 thiserror.workspace = true
 tokio = { workspace = true, features = [
@@ -196,8 +194,6 @@ notify = "9"
 notify-debouncer-mini = "0.8"
 futures-util.workspace = true
 tempfile.workspace = true
-quick-xml = "0.42.0"
-zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
 flate2 = "1.1"
 if-addrs = "0.15.0"
 # DNS-SD for the gRPC controller's `_mtrack._tcp` advert. No default features:

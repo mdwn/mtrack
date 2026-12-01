@@ -690,22 +690,23 @@ impl LightingSystem {
             base_path
         };
 
-        // The archive must live inside the project: a .fixture file is
-        // config, but keeping references project-relative means a rig
-        // directory stays self-contained (and a stray absolute path can't
-        // wander the filesystem).
         let archive_path = base_path.join(&source.path);
-        let canonical = archive_path
-            .canonicalize()
-            .map_err(|e| format!("cannot read GDTF archive {}: {e}", archive_path.display()))?;
         let canonical_base = base_path.canonicalize()?;
-        if !canonical.starts_with(&canonical_base) {
-            return Err(format!(
-                "GDTF archive path {} escapes the project directory",
-                source.path
-            )
-            .into());
-        }
+        let canonical = super::library::archive_of(&canonical_base, &source).map_err(|e| {
+            use super::library::ArchiveRefused;
+            match e {
+                ArchiveRefused::Unreadable(e) => {
+                    format!("cannot read GDTF archive {}: {e}", archive_path.display())
+                }
+                ArchiveRefused::Outside => format!(
+                    "GDTF archive path {} escapes the project directory",
+                    source.path
+                ),
+                ArchiveRefused::NotAFile => {
+                    format!("GDTF archive {} is not a file", archive_path.display())
+                }
+            }
+        })?;
 
         let bytes = crate::util::read_file(&canonical)
             .map_err(|e| format!("cannot read GDTF archive {}: {e}", canonical.display()))?;

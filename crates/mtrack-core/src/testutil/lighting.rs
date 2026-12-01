@@ -70,3 +70,20 @@ pub fn on_channel(commands: &[DmxCommand], channel: u16) -> &DmxCommand {
         .find(|c| c.channel == channel)
         .expect("a command on the channel")
 }
+
+/// A GDTF file holding the synthetic fixture type's description.
+pub fn synthetic_gdtf() -> Vec<u8> {
+    synthetic_gdtf_of(crate::lighting::gdtf::SYNTHETIC_DESCRIPTION)
+}
+
+/// A GDTF file holding `description` as its `description.xml`.
+pub fn synthetic_gdtf_of(description: &str) -> Vec<u8> {
+    crate::lighting::gdtf::build_zip(&[("description.xml", description.as_bytes())])
+}
+
+/// [`synthetic_gdtf`] written to `synth.gdtf` in `dir`.
+pub fn write_synthetic_gdtf(dir: &std::path::Path) -> std::path::PathBuf {
+    let path = dir.join("synth.gdtf");
+    std::fs::write(&path, synthetic_gdtf()).unwrap();
+    path
+}
