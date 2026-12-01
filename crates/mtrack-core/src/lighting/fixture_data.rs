@@ -251,7 +251,6 @@ pub struct Fixture {
     pub(super) start_channel: u16,
 
     /// Tags/roles/capabilities associated with this fixture.
-    #[serde(default)]
     pub(super) tags: Vec<String>,
 
     /// Where the fixture hangs, in stage coordinates (see [`Vec3`]).
