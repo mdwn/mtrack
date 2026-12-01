@@ -714,6 +714,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A phone that subscribes over Bluetooth and asks at once is answered**: a response that went
+  out as the phone's subscription arrived could be dropped as heard by nobody.
+
 - **The MCP server's token check no longer shows the token's length in its timing**: a token of
   the wrong length was refused at once, faster than one of the right length.
 

@@ -109,6 +109,9 @@ pub(crate) async fn run<N: Notifier>(
     let mut live: Vec<N> = Vec::new();
     loop {
         tokio::select! {
+            // A subscription before a frame: a frame queued after a phone
+            // subscribed would otherwise be dropped as heard by nobody.
+            biased;
             session = sessions.recv() => {
                 let Some(session) = session else { return };
                 live.push(session);
@@ -210,6 +213,23 @@ mod tests {
 
     async fn settle() {
         tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+
+    #[tokio::test]
+    async fn a_frame_queued_after_a_subscription_reaches_it() {
+        // Both are waiting when the pump first looks, as when a phone
+        // subscribes and writes at once: the frame is the phone's.
+        for _ in 0..64 {
+            let sent: Sent = Default::default();
+            let (sessions, sessions_rx) = mpsc::unbounded_channel();
+            let (frames, frames_rx) = mpsc::channel(8);
+            sessions.send(fake("a", &sent, false).0).unwrap();
+            frames.send(vec![vec![1]]).await.unwrap();
+            let pump = tokio::spawn(run(sessions_rx, frames_rx, None, None));
+            drop(frames);
+            pump.await.unwrap();
+            assert_eq!(sent.lock().clone(), vec![("a", vec![1])]);
+        }
     }
 
     #[tokio::test]
