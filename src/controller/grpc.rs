@@ -68,7 +68,6 @@ use crate::{
 
 /// A controller that controls a player using gRPC.
 pub struct Driver {
-    /// The player.
     player: Arc<Player>,
     /// The socket address to host the gRPC server on.
     addr: SocketAddr,
@@ -252,9 +251,9 @@ pub(crate) fn lighting_service(
 }
 
 /// The standard `grpc.health.v1.Health` service, reporting the server as a
-/// whole and the player, editor and lighting services as serving. It is not behind the lock: a
-/// health check must answer on a locked player. The gRPC controller and the
-/// web UI's gRPC-Web route both serve it.
+/// whole and the player, editor and lighting services as serving. It is not
+/// behind the lock: a health check must answer on a locked player. The gRPC
+/// controller and the web UI's gRPC-Web route both serve it.
 pub(crate) async fn health_service() -> HealthServer<impl Health> {
     let (reporter, service) = tonic_health::server::health_reporter();
     reporter
@@ -326,9 +325,7 @@ where
     }
 }
 
-/// The actual player server.
 pub(crate) struct PlayerServer {
-    /// The player.
     player: Arc<Player>,
     /// Mutable configuration store for runtime config changes.
     config_store: Option<Arc<crate::config::ConfigStore>>,
@@ -358,10 +355,9 @@ impl PlayerServer {
     ///
     /// `Ok(None)` means the player declined to start, and it declines for more
     /// than one reason: a song already playing, an empty playlist, or breaking
-    /// out of a looping song to advance. Reporting "song already playing" for
-    /// all three sent one investigation a long way in the wrong direction —
-    /// a song that failed to load leaves an empty playlist, and the transport
-    /// error said nothing about that. The state is cheap to read, so read it.
+    /// out of a looping song to advance. "Song already playing" for all three
+    /// would hide that a song that failed to load leaves an empty playlist.
+    /// The state is cheap to read, so read it.
     #[allow(clippy::result_large_err)]
     async fn play_response(
         &self,
@@ -415,10 +411,9 @@ impl PlayerServer {
     /// Applies a saved config change to the running hardware, then builds
     /// the response: the new checksum, and whether the change is applied.
     ///
-    /// The web UI's mutation endpoints have always reloaded; these had not, so
-    /// a client could change the audio device, receive a fresh checksum, and
-    /// find the running hardware unchanged until the process restarted. The
-    /// reply says whether it was applied, deferred until the player is idle,
+    /// Without it a client could change the audio device, receive a fresh
+    /// checksum, and find the running hardware unchanged until the process
+    /// restarted. The reply says whether it was applied, deferred until the player is idle,
     /// or not applied because the reload failed, as every surface's does (see
     /// [`crate::player::ConfigApply`]).
     ///
@@ -883,7 +878,6 @@ impl PlayerService for PlayerServer {
         &self,
         _: Request<GetCuesRequest>,
     ) -> Result<Response<GetCuesResponse>, Status> {
-        // Get cues from the player
         let cues = self.player.get_cues();
         let proto_cues: Result<Vec<Cue>, Box<Status>> = cues
             .into_iter()
@@ -1416,10 +1410,9 @@ mod test {
     /// An empty playlist is not "a song is already playing".
     ///
     /// `Player::play` answers `Ok(None)` for three different situations and
-    /// says which for none of them. Reporting the most common one as fact sent
-    /// a hardware investigation a long way in the wrong direction: a song that
-    /// failed to load leaves the playlist empty, and the transport error
-    /// mentioned nothing of the sort.
+    /// says which for none of them; the reply reads the state, so a song that
+    /// failed to load, leaving the playlist empty, is not reported as one
+    /// already playing.
     #[tokio::test(flavor = "multi_thread")]
     async fn play_on_an_empty_playlist_says_so() -> Result<(), Box<dyn Error>> {
         let empty = tempfile::tempdir()?;
@@ -1468,7 +1461,6 @@ mod test {
             .expect("audio device should be present");
         let device = binding.to_mock()?;
 
-        // Direct the player.
         let mut client = serve_grpc(player.clone()).await?;
 
         // Verify initial playlist name in status
@@ -1897,7 +1889,7 @@ mod test {
     async fn test_grpc_pause_resume_and_stop() -> Result<(), Box<dyn Error>> {
         use crate::proto::player::v1::{PauseRequest, PlayFromRequest};
 
-        // The assets' songs are half a second long: a slow runner finished
+        // The assets' songs are half a second long: a slow runner could finish
         // one before the pause reached it. Twenty seconds leaves no race.
         let dir = tempfile::tempdir()?;
         let song_dir = dir.path().join("songs").join("long");

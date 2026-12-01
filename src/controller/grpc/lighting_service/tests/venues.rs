@@ -1260,8 +1260,6 @@ async fn the_scene_of_a_venue_comes_from_its_files_with_each_fixture_s_rig() {
     assert_eq!(status.code(), Code::NotFound);
 }
 
-// ---- GetVenueScene ----
-
 /// A venue file's scene says what each fixture can do by the player's rule,
 /// so a page drawing the file knows its movers: a pan-only fixture is one.
 #[tokio::test]
