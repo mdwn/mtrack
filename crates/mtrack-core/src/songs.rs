@@ -1392,10 +1392,10 @@ impl Song {
                 let mut labels = Vec::new();
 
                 for track in &tracks {
-                    if track.file_channel == (channel + 1) {
-                        if track_mappings.contains_key(&track.name) {
-                            labels.push(track.name.clone());
-                        }
+                    if track.file_channel == (channel + 1)
+                        && track_mappings.contains_key(&track.name)
+                    {
+                        labels.push(track.name.clone());
                     }
                 }
 
