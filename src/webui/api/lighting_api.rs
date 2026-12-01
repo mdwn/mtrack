@@ -160,13 +160,14 @@ pub(crate) async fn import_gdtf(
         // other fixture type and venue saves.
         let _guard = VENUE_WRITES.blocking_lock();
         Ok::<_, String>(
-            lighting::import::import_gdtf_bytes(
+            mtrack_core::edit::exchange::import_gdtf(
+                &project,
                 &bytes,
                 &file.file_name,
                 name.as_deref(),
-                &project,
                 &types_dir,
             )
+            .map(|done| done.report)
             .map_err(|e| lighting_writes::import_error(e.as_ref())),
         )
     })
@@ -719,26 +720,23 @@ fn resolve_referential_archive(
     name: &str,
     source: &lighting::types::GdtfSource,
 ) -> Result<std::path::PathBuf, lighting_writes::Answer> {
-    let archive = canonical_root.join(&source.path);
-    let canonical = archive.canonicalize().map_err(|e| {
-        lighting_writes::Answer::bad(format!(
-            "fixture type \"{}\" references a GDTF archive that cannot be read: {}: {}",
-            name, source.path, e
-        ))
-    })?;
-    if !canonical.starts_with(canonical_root) {
-        return Err(lighting_writes::Answer::bad(format!(
-            "fixture type \"{}\" references a GDTF archive outside the project: {}",
-            name, source.path
-        )));
-    }
-    if !canonical.is_file() {
-        return Err(lighting_writes::Answer::bad(format!(
-            "fixture type \"{}\" references a GDTF archive that is not a file: {}",
-            name, source.path
-        )));
-    }
-    Ok(canonical)
+    use lighting::library::ArchiveRefused;
+    lighting::library::archive_of(canonical_root, source).map_err(|e| {
+        lighting_writes::Answer::bad(match e {
+            ArchiveRefused::Unreadable(e) => format!(
+                "fixture type \"{}\" references a GDTF archive that cannot be read: {}: {}",
+                name, source.path, e
+            ),
+            ArchiveRefused::Outside => format!(
+                "fixture type \"{}\" references a GDTF archive outside the project: {}",
+                name, source.path
+            ),
+            ArchiveRefused::NotAFile => format!(
+                "fixture type \"{}\" references a GDTF archive that is not a file: {}",
+                name, source.path
+            ),
+        })
+    })
 }
 
 /// Validates that a fixture type or venue name is safe for use as a filename.
@@ -828,7 +826,7 @@ pub(crate) async fn list_fixture_types(
                         )
                     }),
                     form_editable: crate::util::read_to_string(&declared.file).is_ok_and(|text| {
-                        lighting::fixture_patch::form_expresses(&text, &declared.name)
+                        mtrack_core::edit::fixture_type::form_expresses(&text, &declared.name)
                     }),
                     gdtf: None,
                     dsl: None,
@@ -977,7 +975,7 @@ pub(crate) async fn read_fixture_type(
                 .to_string(),
         ),
         owner: Some(owner),
-        form_editable: lighting::fixture_patch::form_expresses(&content, &name),
+        form_editable: mtrack_core::edit::fixture_type::form_expresses(&content, &name),
         gdtf: None,
         dsl: Some(Some(content)),
     })
@@ -1298,17 +1296,10 @@ fn gdtf_list_summary(
     }
 }
 
-/// The channel-map form of a fixture type, as the editor's form sends it:
-/// each channel's name and offset, and the strobe figures when it states
-/// them. It can say no more than that, so a save of it is refused for a
-/// type that holds more (`form_expresses`).
-#[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct ChannelMap {
-    pub channels: std::collections::BTreeMap<String, u32>,
-    pub max_strobe_frequency: Option<f64>,
-    pub min_strobe_frequency: Option<f64>,
-    pub strobe_dmx_offset: Option<u32>,
-}
+/// The channel-map form of a fixture type, as the editor's form sends it.
+/// It can say no more than that, so a save of it is refused for a type
+/// that holds more (`form_expresses`).
+pub(crate) use mtrack_core::edit::fixture_type::ChannelMap;
 
 /// What a fixture type save writes.
 #[derive(Clone, Debug, PartialEq)]
@@ -1370,7 +1361,10 @@ pub(crate) async fn put_fixture_type(
     let ext = fixture_type_extension(ext)?;
 
     let dsl = match body {
-        TypeBody::ChannelMap(form) => channel_map_to_dsl(name, &form).map_err(Answer::bad)?,
+        TypeBody::ChannelMap(form) => {
+            mtrack_core::edit::fixture_type::channel_map_file(name, &form)
+                .map_err(|e| Answer::bad(e.to_string()))?
+        }
         TypeBody::Text(text) => text,
     };
 
@@ -2074,29 +2068,35 @@ pub(crate) async fn put_venue(
     let (body, needs_new_format) = match body {
         VenueBody::Form(form) => {
             let venue = venue_from_form(name, &form).map_err(Answer::bad)?;
-            let needs = lighting_writes::needs_venue_extension(&venue);
+            let needs = mtrack_core::edit::venue::needs_venue_file(&venue);
             let renamed_to = name.to_string();
             let subject = from.unwrap_or(name).to_string();
             let renaming = !lighting::files::same_name(&subject, name);
-            // An existing file is patched, not regenerated: comments, TODO
-            // lines and the file's own layout survive a save from the UI.
+            // An existing file is brought to the form by mtrack-core's
+            // operations, not regenerated: comments, TODO lines and the
+            // file's own layout survive a save from the UI.
             let edit: lighting_writes::Edit = Box::new(move |current| {
-                let patched = match current {
-                    // Patched under the name it has, then renamed.
-                    Some(text) => venue_from_form(&subject, &form)
-                        .and_then(|as_is| {
-                            lighting::venue_patch::patch_venue(text, &subject, &as_is)
-                        })
-                        .and_then(|patched| {
-                            if renaming {
-                                lighting::venue_patch::rename_venue(&patched, &subject, &renamed_to)
-                            } else {
-                                Ok(patched)
-                            }
-                        }),
+                use mtrack_core::edit::venue;
+                let brought = match current {
+                    // Brought under the name it has, then renamed.
+                    Some(text) => venue_from_form(&subject, &form).and_then(|as_is| {
+                        let mut text =
+                            venue::bring(text, &subject, &as_is).map_err(|e| e.to_string())?;
+                        if renaming {
+                            venue::apply(
+                                &mut text,
+                                &venue::VenueOp::Rename {
+                                    from: subject.clone(),
+                                    to: renamed_to.clone(),
+                                },
+                            )
+                            .map_err(|e| e.to_string())?;
+                        }
+                        Ok(text)
+                    }),
                     None => venue_form_to_dsl(&renamed_to, &form),
                 };
-                patched.map_err(lighting_writes::Answer::bad)
+                brought.map_err(lighting_writes::Answer::bad)
             });
             (lighting_writes::Body::Edit(edit), Some(needs))
         }
@@ -2236,54 +2236,6 @@ pub(crate) async fn delete_venue(
 // ---------------------------------------------------------------------------
 // Lighting helpers
 // ---------------------------------------------------------------------------
-
-/// Converts the channel-map form of a fixture type to DSL.
-fn channel_map_to_dsl(name: &str, form: &ChannelMap) -> Result<String, String> {
-    let mut dsl = format!("fixture_type \"{name}\" {{\n");
-    dsl.push_str(&format!("  channels: {}\n", form.channels.len()));
-    dsl.push_str("  channel_map: {\n");
-
-    let mut entries: Vec<(&String, &u32)> = form.channels.iter().collect();
-    entries.sort_by_key(|(_, offset)| **offset);
-    // The editor's own check of its rows (`venue_rows`), its first finding
-    // the refusal.
-    let rows: Vec<_> = entries
-        .iter()
-        .map(|(ch_name, offset)| lighting::venue_rows::ChannelRow {
-            name: ch_name.to_string(),
-            offset: Some(f64::from(**offset)),
-        })
-        .collect();
-    if let Some(found) = lighting::venue_rows::channel_row_problems(&rows).first() {
-        use lighting::venue_rows::ChannelProblem;
-        let name = &rows[found.row as usize].name;
-        return Err(match found.problems[0] {
-            ChannelProblem::NoName => "A channel has no name".to_string(),
-            ChannelProblem::DuplicateName => format!("Channel '{name}' listed more than once"),
-            ChannelProblem::BadOffset => {
-                format!("Channel '{name}' offset must be from 1 to 65535")
-            }
-        });
-    }
-    for (i, (ch_name, ch_offset)) in entries.iter().enumerate() {
-        let comma = if i + 1 < entries.len() { "," } else { "" };
-        dsl.push_str(&format!("    \"{ch_name}\": {ch_offset}{comma}\n"));
-    }
-    dsl.push_str("  }\n");
-
-    if let Some(v) = form.max_strobe_frequency {
-        dsl.push_str(&format!("  max_strobe_frequency: {v}\n"));
-    }
-    if let Some(v) = form.min_strobe_frequency {
-        dsl.push_str(&format!("  min_strobe_frequency: {v}\n"));
-    }
-    if let Some(v) = form.strobe_dmx_offset {
-        dsl.push_str(&format!("  strobe_dmx_offset: {v}\n"));
-    }
-
-    dsl.push_str("}\n");
-    Ok(dsl)
-}
 
 /// The addresses each fixture of a venue occupies, from the files, with no
 /// DMX engine needed (venues are authored on laptops): each fixture's span
@@ -2474,9 +2426,11 @@ pub(crate) struct FormFixture {
     pub beam_angle: Option<f64>,
 }
 
-/// Converts a structured venue definition to DSL format.
+/// The new file of the venue a structured save describes, as mtrack writes
+/// one (`mtrack_core::edit::venue::new_file`).
 fn venue_form_to_dsl(name: &str, form: &VenueForm) -> Result<String, String> {
-    venue_from_form(name, form).map(|venue| format!("{venue}\n"))
+    venue_from_form(name, form)
+        .and_then(|venue| mtrack_core::edit::venue::new_file(&venue).map_err(|e| e.to_string()))
 }
 
 /// Builds the venue a structured save describes.
@@ -2755,51 +2709,6 @@ mod test {
     }
 
     // -----------------------------------------------------------------------
-    // Unit tests: channel_map_to_dsl
-    // -----------------------------------------------------------------------
-
-    #[test]
-    fn channel_map_to_dsl_basic() {
-        let form = ChannelMap {
-            channels: [("red", 1), ("green", 2), ("blue", 3)]
-                .into_iter()
-                .map(|(n, o)| (n.to_string(), o))
-                .collect(),
-            ..Default::default()
-        };
-        let dsl = channel_map_to_dsl("TestFixture", &form).unwrap();
-        assert!(dsl.contains("fixture_type \"TestFixture\""));
-        assert!(dsl.contains("channels: 3"));
-        assert!(dsl.contains("\"red\": 1"));
-        assert!(dsl.contains("\"green\": 2"));
-        assert!(dsl.contains("\"blue\": 3"));
-        // Verify the DSL actually parses.
-        let types = lighting::parser::parse_fixture_types(&dsl).unwrap();
-        assert!(types.contains_key("TestFixture"));
-    }
-
-    #[test]
-    fn channel_map_to_dsl_with_strobe() {
-        let form = ChannelMap {
-            channels: [("dimmer", 1), ("strobe", 2)]
-                .into_iter()
-                .map(|(n, o)| (n.to_string(), o))
-                .collect(),
-            max_strobe_frequency: Some(25.0),
-            min_strobe_frequency: Some(0.5),
-            strobe_dmx_offset: Some(10),
-        };
-        let dsl = channel_map_to_dsl("StrobeLight", &form).unwrap();
-        assert!(dsl.contains("max_strobe_frequency: 25"));
-        assert!(dsl.contains("min_strobe_frequency: 0.5"));
-        assert!(dsl.contains("strobe_dmx_offset: 10"));
-        // Verify the DSL actually parses.
-        let types = lighting::parser::parse_fixture_types(&dsl).unwrap();
-        let ft = types.get("StrobeLight").unwrap();
-        assert_eq!(ft.max_strobe_frequency(), Some(25.0));
-    }
-
-    // -----------------------------------------------------------------------
     // Unit tests: venue_form_to_dsl
     // -----------------------------------------------------------------------
 
@@ -2869,7 +2778,7 @@ mod test {
         .unwrap()
         .remove("v")
         .unwrap();
-        assert!(lighting_writes::needs_venue_extension(&venue));
+        assert!(mtrack_core::edit::venue::needs_venue_file(&venue));
     }
 
     #[test]

@@ -239,7 +239,7 @@ pub struct FixtureType {
 
 /// A fixture definition.
 #[cfg_attr(feature = "tsify", derive(tsify::Tsify), tsify(missing_as_null))]
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Fixture {
     /// The name of the fixture.
     pub(super) name: String,
@@ -251,6 +251,7 @@ pub struct Fixture {
     pub(super) start_channel: u16,
 
     /// Tags/roles/capabilities associated with this fixture.
+    #[serde(default)]
     pub(super) tags: Vec<String>,
 
     /// Where the fixture hangs, in stage coordinates (see [`Vec3`]).

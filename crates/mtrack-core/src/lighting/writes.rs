@@ -21,6 +21,8 @@
 
 use std::path::{Path, PathBuf};
 
+use serde::{Deserialize, Serialize};
+
 use super::files::{self, Editable, Kind, Owner, Refusal};
 use super::library::LibraryType;
 
@@ -339,6 +341,80 @@ enum Undo {
         shown: String,
         was: Vec<u8>,
     },
+    /// A file this writer removed (the old file of a move), and what it
+    /// held.
+    Recreate {
+        path: PathBuf,
+        shown: String,
+        was: Vec<u8>,
+    },
+}
+
+/// One file a writer changed, as it was before: what taking the change
+/// back puts there. `bytes` is `None` for a file the writer made, which
+/// taking it back removes.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct Was {
+    /// The file: relative to the project, once [`TakeBack::within`] has
+    /// made it so.
+    pub file: PathBuf,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bytes: Option<Vec<u8>>,
+}
+
+/// What takes a writer's changes back: every file it made, rewrote or
+/// removed, as it was before, newest change first. The inverse of an edit
+/// that writes whole files, binary ones (a GDTF or an MVR copied into the
+/// library) included, where no text operation could say how to take it
+/// back.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
+pub struct TakeBack {
+    pub files: Vec<Was>,
+}
+
+impl TakeBack {
+    /// These files named relative to `project`, so the take-back holds in
+    /// any copy of it.
+    pub fn within(mut self, project: &Path) -> TakeBack {
+        for was in &mut self.files {
+            if let Ok(rel) = was.file.strip_prefix(project) {
+                was.file = rel.to_path_buf();
+            }
+        }
+        self
+    }
+
+    /// `self` after `earlier`: what takes both back, these first.
+    pub fn then(mut self, earlier: TakeBack) -> TakeBack {
+        self.files.extend(earlier.files);
+        self
+    }
+
+    /// Puts every file back as it was, in `project`, newest change first:
+    /// a file made is removed, one rewritten or removed holds its bytes
+    /// again. All or nothing, as any write of these files is; what takes
+    /// this back in turn (the changes made again), when it succeeds.
+    pub fn apply(&self, project: &Path) -> Result<TakeBack, WriteError> {
+        Changes::all_or_nothing(|changes| {
+            for was in &self.files {
+                let path = project.join(&was.file);
+                let shown = was.file.display().to_string();
+                let now = match std::fs::read(&path) {
+                    Ok(bytes) => Some(bytes),
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+                    Err(error) => return Err(WriteError::Io { path, error }),
+                };
+                match (&was.bytes, now) {
+                    (None, None) => {}
+                    (None, Some(now)) => changes.remove(&path, shown, now)?,
+                    (Some(bytes), None) => changes.create(&path, bytes, shown)?,
+                    (Some(bytes), Some(now)) => changes.rewrite(&path, bytes, &now, shown)?,
+                }
+            }
+            Ok(())
+        })
+        .map(|redo| redo.within(project))
+    }
 }
 
 /// One writer's files, written one after another, each change recorded as
@@ -447,12 +523,56 @@ impl Changes {
 
     /// Removes the old file `plan` moves from, if any: the last step.
     pub fn retire(&mut self, plan: &Plan) -> Result<(), WriteError> {
-        match &plan.retire {
-            Some(old) => remove_file(old).map_err(|error| WriteError::NotRetired {
-                shown: super::project_files::display_in(&plan.dir, old),
-                error,
-            }),
-            None => Ok(()),
+        let Some(old) = &plan.retire else {
+            return Ok(());
+        };
+        let not_retired = |error| WriteError::NotRetired {
+            shown: super::project_files::display_in(&plan.dir, old),
+            error,
+        };
+        let was = std::fs::read(old).map_err(not_retired)?;
+        remove_file(old).map_err(not_retired)?;
+        self.done.push(Undo::Recreate {
+            path: old.clone(),
+            shown: super::project_files::display_in(&plan.dir, old),
+            was,
+        });
+        Ok(())
+    }
+
+    /// Removes `path`, which held `was`: a take-back of a file a writer
+    /// made.
+    fn remove(&mut self, path: &Path, shown: String, was: Vec<u8>) -> Result<(), WriteError> {
+        remove_file(path).map_err(|error| WriteError::Io {
+            path: path.to_path_buf(),
+            error,
+        })?;
+        self.done.push(Undo::Recreate {
+            path: path.to_path_buf(),
+            shown,
+            was,
+        });
+        Ok(())
+    }
+
+    /// What takes every change made so far back, newest first.
+    pub fn take_back(&self) -> TakeBack {
+        TakeBack {
+            files: self
+                .done
+                .iter()
+                .rev()
+                .map(|undo| match undo {
+                    Undo::Remove { path, .. } => Was {
+                        file: path.clone(),
+                        bytes: None,
+                    },
+                    Undo::Restore { path, was, .. } | Undo::Recreate { path, was, .. } => Was {
+                        file: path.clone(),
+                        bytes: Some(was.clone()),
+                    },
+                })
+                .collect(),
         }
     }
 
@@ -478,6 +598,16 @@ impl Changes {
                         left.push(format!("{shown} ({why})"));
                     }
                 }
+                Undo::Recreate { path, shown, was } => {
+                    let made = crate::util::write_file_tracked(
+                        &path,
+                        &was,
+                        crate::util::WriteMode::CreateNew,
+                    );
+                    if let Err(failure) = made {
+                        left.push(format!("{shown} ({})", failure.error));
+                    }
+                }
             }
         }
         WriteError::RolledBack {
@@ -491,7 +621,7 @@ impl Changes {
     /// all succeed; otherwise it is all put back and the answer says so.
     pub fn all_or_nothing(
         steps: impl FnOnce(&mut Changes) -> Result<(), WriteError>,
-    ) -> Result<(), WriteError> {
+    ) -> Result<TakeBack, WriteError> {
         Self::all_or_nothing_keeping(Vec::new(), steps)
     }
 
@@ -500,10 +630,10 @@ impl Changes {
     pub fn all_or_nothing_keeping(
         kept: Vec<String>,
         steps: impl FnOnce(&mut Changes) -> Result<(), WriteError>,
-    ) -> Result<(), WriteError> {
+    ) -> Result<TakeBack, WriteError> {
         let mut changes = Changes::default();
         match steps(&mut changes) {
-            Ok(()) => Ok(()),
+            Ok(()) => Ok(changes.take_back()),
             Err(cause) => Err(changes.roll_back_keeping(cause, kept)),
         }
     }
@@ -533,7 +663,7 @@ fn restore(path: &Path, was: &[u8]) -> Option<String> {
 /// Writes `content` as `plan` says: the new or rewritten file, then the old
 /// one of a move removed. A failure at either step puts back what was
 /// written ([`Changes`]), so a name is never left in two files.
-pub fn write(plan: &Plan, content: &str) -> Result<(), WriteError> {
+pub fn write(plan: &Plan, content: &str) -> Result<TakeBack, WriteError> {
     Changes::all_or_nothing(|changes| {
         changes.plan(plan, content)?;
         changes.retire(plan)

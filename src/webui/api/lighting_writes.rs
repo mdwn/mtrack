@@ -263,6 +263,7 @@ pub(super) fn plan(save: &Save<'_>) -> Result<Plan, Answer> {
 /// [`write_status`] gives.
 pub(super) fn write(plan: &Plan, content: &str) -> Result<(), Answer> {
     crate::lighting::writes::write(plan, content)
+        .map(|_| ())
         .map_err(|e| Answer::new(write_status(&e), e.to_string()))
 }
 
@@ -281,52 +282,16 @@ fn deletable(
     }
 }
 
-/// The 400 for a text body that is not one file of exactly this name: it
-/// must declare `name`, and nothing else, as an editable file holds.
+/// The 400 for a text body mtrack would not take as the whole file of
+/// `name`: it must read as the loader reads it and declare `name` and
+/// nothing else, as an editable file holds (`mtrack_core::edit`'s `put`).
 pub(super) fn require_alone(kind: Kind, name: &str, text: &str) -> Result<(), Answer> {
-    let contents = files::Contents::parse(kind, text)
-        .map_err(|e| Answer::bad(format!("Invalid {} DSL: {e}", kind.noun())))?;
-    let editable = contents.alone(name).ok_or_else(|| {
-        let declared = files::unique(&contents.names);
-        let found = if declared.is_empty() {
-            "it declares none".to_string()
-        } else {
-            format!("it declares \"{}\"", declared.join("\", \""))
-        };
-        Answer::bad(format!(
-            "the DSL declares no {noun} named \"{name}\" ({found}); rename the {noun} in the Name \
-             field, not in the text",
-            noun = kind.noun()
-        ))
-    })?;
-    let also = match editable {
-        Editable::Editable => return Ok(()),
-        Editable::ReadOnly(ReadOnly::Duplicate { .. }) => {
-            format!("declares {} \"{name}\" more than once", kind.noun())
-        }
-        Editable::ReadOnly(ReadOnly::Shared { others }) => format!(
-            "also declares {} {}",
-            kind.noun(),
-            others
-                .iter()
-                .map(|n| format!("\"{n}\""))
-                .collect::<Vec<_>>()
-                .join(", ")
-        ),
-        Editable::ReadOnly(ReadOnly::Mixed { others }) => format!(
-            "also holds {}",
-            others
-                .iter()
-                .map(ToString::to_string)
-                .collect::<Vec<_>>()
-                .join(", ")
-        ),
-        Editable::ReadOnly(ReadOnly::Unparseable { error }) => error,
-    };
-    Err(Answer::bad(format!(
-        "the text {also}; a {noun} saved here is a file of that one {noun} and nothing else",
-        noun = kind.noun()
-    )))
+    match kind {
+        Kind::Venue => mtrack_core::edit::venue::put(text, name),
+        Kind::FixtureType => mtrack_core::edit::fixture_type::put(text, name),
+    }
+    .map(|_| ())
+    .map_err(|wrong| Answer::bad(wrong.join("; ")))
 }
 
 /// A change made from the file as it is: `None` for a name no file
@@ -376,26 +341,11 @@ fn not_found(kind: Kind, name: &str) -> Answer {
     Answer::new(StatusCode::NOT_FOUND, format!("{noun} not found: {name}"))
 }
 
-/// Whether a venue uses syntax only `.venue` files carry: provenance, focus
-/// points, a fixture's position, rotation or beam angle, or its own GDTF mode
-/// (§21).
-pub(super) fn needs_venue_extension(venue: &lighting::types::Venue) -> bool {
-    venue.source().is_some()
-        || !venue.focus_points().is_empty()
-        || venue.fixtures().values().any(|f| {
-            f.position().is_some()
-                || f.rotation().is_some()
-                || f.mode().is_some()
-                || f.beam_angle().is_some()
-        })
-}
-
-/// Whether venue text needs a `.venue` file; 400 when it does not parse.
+/// Whether venue text needs a `.venue` file
+/// (`mtrack_core::edit::venue::needs_venue_file`); 400 when it does not parse.
 fn venue_text_needs_new_format(text: &str) -> Result<bool, Answer> {
-    Ok(lighting::parser::parse_venues(text)
-        .map_err(|e| Answer::bad(format!("Invalid venue DSL: {e}")))?
-        .values()
-        .any(needs_venue_extension))
+    mtrack_core::edit::venue::text_needs_venue_file(text)
+        .map_err(|e| Answer::bad(format!("Invalid venue DSL: {e}")))
 }
 
 /// What a save wrote.
@@ -550,14 +500,14 @@ fn type_text_checks(
     text: &str,
     ext: Option<&str>,
 ) -> Result<bool, Answer> {
-    let types = lighting::parser::parse_fixture_types(text)
-        .map_err(|e| Answer::bad(format!("Invalid fixture type DSL: {e}")))?;
     require_alone(Kind::FixtureType, name, text)?;
+    let types =
+        mtrack_core::edit::fixture_type::read(text).map_err(|e| Answer::bad(e.to_string()))?;
     validate_referential_archives(root, &types)?;
     Ok(ext == Some("fixture")
         || types
             .values()
-            .any(|t| t.uses_rich_channels() || t.source().is_some()))
+            .any(mtrack_core::edit::fixture_type::needs_fixture_file))
 }
 
 /// Saves one fixture type by the one rule for type files, as
@@ -611,7 +561,9 @@ pub(crate) fn save_fixture_type(save: TypeSave) -> Result<Saved, Answer> {
                 .current
                 .as_deref()
                 .and_then(|bytes| std::str::from_utf8(bytes).ok())
-                .is_some_and(|text| lighting::fixture_patch::form_expresses(text, save.subject()));
+                .is_some_and(|text| {
+                    mtrack_core::edit::fixture_type::form_expresses(text, save.subject())
+                });
             if !expresses {
                 return Err(Answer::bad(format!(
                     "fixture type \"{}\" in {shown} holds more than the channel-map editor can \

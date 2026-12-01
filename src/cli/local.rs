@@ -795,7 +795,7 @@ pub fn import_mvr(
     fixture_types_dir: Option<String>,
     venues_dir: Option<String>,
 ) -> Result<(), Box<dyn Error>> {
-    use crate::lighting::import::{MvrImportOptions, MvrPlan, import_mvr, inspect_mvr};
+    use crate::lighting::import::{MvrImportOptions, MvrPlan, inspect_mvr};
 
     let (project, dirs) = project_lighting(project, fixture_types_dir, venues_dir)?;
     let options = MvrImportOptions {
@@ -945,7 +945,9 @@ pub fn import_mvr(
         return Ok(());
     }
 
-    let report = import_mvr(Path::new(mvr_path), &options, &project)?;
+    let report =
+        mtrack_core::edit::exchange::import_mvr_file(&project, Path::new(mvr_path), &options)?
+            .report;
     print_plan(&report.plan);
     println!("  written:");
     for file in &report.written {
@@ -970,7 +972,7 @@ pub fn export_mvr(
     fixture_types_dir: Option<String>,
     venues_dir: Option<String>,
 ) -> Result<(), Box<dyn Error>> {
-    use crate::lighting::export::{MvrExportOptions, export_mvr};
+    use crate::lighting::export::MvrExportOptions;
 
     let (project, dirs) = project_lighting(project, fixture_types_dir, venues_dir)?;
     let options = MvrExportOptions {
@@ -980,7 +982,7 @@ pub fn export_mvr(
         venues_dir: dirs.venues,
         layers_from_tags,
     };
-    let report = export_mvr(&options, &project)?;
+    let report = mtrack_core::edit::exchange::export_mvr(&project, &options, true)?.report;
     println!(
         "Venue \"{}\" → {} ({} fixtures, {} focus points)",
         report.venue, report.output, report.fixtures, report.focus_points
@@ -1039,12 +1041,13 @@ pub fn import_gdtf(
     }
 
     let (project, dirs) = project_lighting(project, fixture_types_dir, None)?;
-    let report = crate::lighting::import::import_gdtf(
+    let report = mtrack_core::edit::exchange::import_gdtf_file(
+        &project,
         Path::new(gdtf_path),
         name,
-        &project,
         &dirs.fixture_types,
-    )?;
+    )?
+    .report;
 
     if report.already_imported {
         println!(

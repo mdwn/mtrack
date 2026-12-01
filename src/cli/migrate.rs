@@ -550,13 +550,8 @@ fn migrate_fixtures(
         .to_string();
     plan.dirs_to_create.push(venues_dir);
 
-    // Generate venue DSL; each value is "Type @ universe:channel".
-    let mut lines = vec![format!("venue \"{venue_name}\" {{")];
-    for (name, type_spec) in &fixtures {
-        lines.push(format!("  fixture \"{}\" {}", name, type_spec));
-    }
-    lines.push("}".to_string());
-    let venue_content = lines.join("\n") + "\n";
+    // Each value is "Type @ universe:channel", read as a venue line.
+    let venue_content = mtrack_core::edit::venue::from_inline_fixtures(&venue_name, &fixtures)?;
 
     plan.add_action(
         "Lighting",

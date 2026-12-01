@@ -26,7 +26,6 @@ pub mod export;
 pub mod files;
 pub mod findings;
 pub mod fixture_data;
-pub mod fixture_patch;
 pub mod gdtf;
 pub mod geometry;
 pub mod import;
@@ -46,7 +45,6 @@ pub mod system;
 pub use crate::tempo;
 pub mod timeline;
 pub mod types;
-pub mod venue_patch;
 pub mod venue_rows;
 pub mod writes;
 

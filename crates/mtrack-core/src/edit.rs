@@ -18,16 +18,19 @@
 //! checks the file as mtrack does.
 //!
 //! Each area of a project (a light show's file, a song's `song.yaml`, a
-//! playlist's file, the player's config, a hardware profile) has its
-//! operations in a module of its own, and
+//! playlist's file, the player's config, a hardware profile, a venue, a
+//! fixture type, the GDTF and MVR exchange) has its operations in a module of its own, and
 //! [`OPERATIONS`] lists every one by name, so that something offering them
 //! can see which it offers.
 
 pub mod config;
+pub mod exchange;
+pub mod fixture_type;
 pub mod light_show;
 pub mod playlist;
 pub mod profile;
 pub mod song;
+pub mod venue;
 mod yaml;
 
 use serde::Serialize;
@@ -41,39 +44,42 @@ pub struct Operation {
     pub area: &'static str,
 }
 
-/// Every operation there is: each area's, in turn.
-pub const OPERATIONS: &[Operation] = &{
-    const SHOW: &[Operation] = light_show::OPERATIONS;
-    const SONG: &[Operation] = song::OPERATIONS;
-    const SET: &[Operation] = playlist::OPERATIONS;
-    const RIG: &[Operation] = config::OPERATIONS;
-    const PROFILE: &[Operation] = profile::OPERATIONS;
-    let mut all = [Operation { name: "", area: "" };
-        SHOW.len() + SONG.len() + SET.len() + RIG.len() + PROFILE.len()];
+/// Every area's operations, in turn.
+const AREAS: &[&[Operation]] = &[
+    light_show::OPERATIONS,
+    song::OPERATIONS,
+    playlist::OPERATIONS,
+    config::OPERATIONS,
+    profile::OPERATIONS,
+    venue::OPERATIONS,
+    fixture_type::OPERATIONS,
+    exchange::OPERATIONS,
+];
+
+/// How many operations the areas have together.
+const fn count(areas: &[&[Operation]]) -> usize {
+    let mut n = 0;
     let mut i = 0;
-    while i < SHOW.len() {
-        all[i] = SHOW[i];
+    while i < areas.len() {
+        n += areas[i].len();
         i += 1;
     }
-    let mut j = 0;
-    while j < SONG.len() {
-        all[SHOW.len() + j] = SONG[j];
-        j += 1;
-    }
-    let mut k = 0;
-    while k < SET.len() {
-        all[SHOW.len() + SONG.len() + k] = SET[k];
-        k += 1;
-    }
-    let mut l = 0;
-    while l < RIG.len() {
-        all[SHOW.len() + SONG.len() + SET.len() + l] = RIG[l];
-        l += 1;
-    }
-    let mut m = 0;
-    while m < PROFILE.len() {
-        all[SHOW.len() + SONG.len() + SET.len() + RIG.len() + m] = PROFILE[m];
-        m += 1;
+    n
+}
+
+/// Every operation there is: each area's, in turn.
+pub const OPERATIONS: &[Operation] = &{
+    let mut all = [Operation { name: "", area: "" }; count(AREAS)];
+    let mut at = 0;
+    let mut i = 0;
+    while i < AREAS.len() {
+        let mut j = 0;
+        while j < AREAS[i].len() {
+            all[at] = AREAS[i][j];
+            at += 1;
+            j += 1;
+        }
+        i += 1;
     }
     all
 };

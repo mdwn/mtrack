@@ -267,6 +267,52 @@ impl Contents {
     }
 }
 
+/// Whether `text`, the whole of a file of `kind`, is `name`'s alone, as a
+/// file mtrack edits must be ([`Contents::alone`]): why not, when it is not,
+/// in words a person saving it can act on.
+pub fn alone(kind: Kind, name: &str, text: &str) -> Result<(), String> {
+    let noun = kind.noun();
+    let contents = Contents::parse(kind, text).map_err(|e| format!("Invalid {noun} DSL: {e}"))?;
+    let editable = contents.alone(name).ok_or_else(|| {
+        let declared = unique(&contents.names);
+        let found = if declared.is_empty() {
+            "it declares none".to_string()
+        } else {
+            format!("it declares \"{}\"", declared.join("\", \""))
+        };
+        format!(
+            "the DSL declares no {noun} named \"{name}\" ({found}); rename the {noun} in the Name \
+             field, not in the text"
+        )
+    })?;
+    let also = match editable {
+        Editable::Editable => return Ok(()),
+        Editable::ReadOnly(ReadOnly::Duplicate { .. }) => {
+            format!("declares {noun} \"{name}\" more than once")
+        }
+        Editable::ReadOnly(ReadOnly::Shared { others }) => format!(
+            "also declares {noun} {}",
+            others
+                .iter()
+                .map(|n| format!("\"{n}\""))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+        Editable::ReadOnly(ReadOnly::Mixed { others }) => format!(
+            "also holds {}",
+            others
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+        Editable::ReadOnly(ReadOnly::Unparseable { error }) => error,
+    };
+    Err(format!(
+        "the text {also}; a {noun} saved here is a file of that one {noun} and nothing else"
+    ))
+}
+
 /// One file the loader read, and what it holds, or why it did not parse.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FileRead {

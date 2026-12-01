@@ -14,6 +14,7 @@
 use crate::lighting::parser::fixture_venue::parse_fixture_definition;
 use crate::lighting::parser::grammar::{LightingParser, Rule};
 use crate::lighting::parser::*;
+use crate::lighting::types::Dsl;
 use pest::Parser;
 
 #[test]
@@ -298,11 +299,15 @@ fn a_fixture_may_state_its_beam_angle() {
     assert_eq!(venue.fixtures()["B"].beam_angle(), Some(22.5));
     assert_eq!(venue.fixtures()["C"].beam_angle(), None);
     assert!(
-        venue
+        Dsl(venue)
             .to_string()
             .contains("rotation (1, 2, 3) beam_angle 22.5")
     );
-    assert!(venue.to_string().contains("tags [\"x\"] beam_angle 60\n"));
+    assert!(
+        Dsl(venue)
+            .to_string()
+            .contains("tags [\"x\"] beam_angle 60\n")
+    );
 
     let edge = "venue \"v\" {\n  fixture \"A\" T @ 1:1 beam_angle 180\n}\n";
     assert_eq!(
@@ -359,14 +364,14 @@ fn the_venue_display_form_round_trips_through_the_parser() {
   focus "drummer" (0, 2.8, 1.4)
 }"#;
     let venue = &parse_venues(content).expect("parses")["v"];
-    let rendered = venue.to_string();
+    let rendered = Dsl(venue).to_string();
     let again = &parse_venues(&rendered).expect("the rendered form parses")["v"];
 
     assert_eq!(again.source(), venue.source());
     assert_eq!(again.focus_points(), venue.focus_points());
     assert_eq!(
-        again.fixtures()["Spot1"].to_string(),
-        venue.fixtures()["Spot1"].to_string()
+        Dsl(&again.fixtures()["Spot1"]).to_string(),
+        Dsl(&venue.fixtures()["Spot1"]).to_string()
     );
     // Coordinates are written to millimeter precision, without negative zero.
     assert_eq!(
@@ -451,7 +456,7 @@ fn rich_channel_lines_build_the_structured_model() {
 #[test]
 fn the_rich_form_round_trips_through_display() {
     let types = parse_fixture_types(CHEAP_MOVER).expect("parses");
-    let rendered = types["Cheap Mover"].to_string();
+    let rendered = Dsl(&types["Cheap Mover"]).to_string();
     assert!(
         rendered.contains("channel \"pan\" @ 1 fine 2 range -270deg..270deg\n"),
         "{rendered}"
@@ -477,7 +482,7 @@ fn the_rich_form_round_trips_through_display() {
         "fixture_type \"P\" {\n  channel \"tilt\" @ 1 range -12.3456deg..98.7deg\n  channel \"strobe\" @ 2 {\n    function \"strobe\" 1..255 0.0005hz..25hz\n  }\n}\n",
     )
     .unwrap();
-    let rendered = precise["P"].to_string();
+    let rendered = Dsl(&precise["P"]).to_string();
     assert!(
         rendered.contains("range -12.3456deg..98.7deg"),
         "{rendered}"
@@ -492,7 +497,7 @@ fn the_rich_form_round_trips_through_display() {
     )
     .unwrap();
     assert!(!plain["Par"].uses_rich_channels());
-    assert!(plain["Par"].to_string().contains("channel_map"));
+    assert!(Dsl(&plain["Par"]).to_string().contains("channel_map"));
 }
 
 #[test]
@@ -594,7 +599,7 @@ fn cell_blocks_build_the_ganged_fixture_level_channels() {
 fn the_cell_form_round_trips_through_display() {
     let types = parse_fixture_types(PIXEL_BAR).expect("parses");
     let original = &types["Pixel Bar"];
-    let rendered = original.to_string();
+    let rendered = Dsl(original).to_string();
     assert!(
         rendered.contains("cell \"1\" at (-0.3, 0, 0) {"),
         "{rendered}"
@@ -671,14 +676,14 @@ fn the_strobe_curve_round_trips_in_both_forms() {
     let types = crate::lighting::parser::parse_fixture_types(v1).unwrap();
     let par = &types["Par"];
     assert_eq!(par.strobe_curve(), Some(StrobeCurve::Linear));
-    assert_eq!(par.to_string(), v1);
+    assert_eq!(Dsl(par).to_string(), v1);
     // Rich `.fixture` form.
     let rich = "fixture_type \"Spot\" {\n  channel \"strobe\" @ 1 {\n    \
                 function \"strobe\" 7..255 0.4hz..25hz\n  }\n  channel \"pan\" @ 2 fine 3\n  \
                 strobe_curve: linear\n}";
     let types = crate::lighting::parser::parse_fixture_types(rich).unwrap();
     assert_eq!(types["Spot"].strobe_curve(), Some(StrobeCurve::Linear));
-    assert_eq!(types["Spot"].to_string(), rich);
+    assert_eq!(Dsl(&types["Spot"]).to_string(), rich);
     // A GDTF type's record.
     let record = "fixture_type \"Brick\" from gdtf(\"a.gdtf\") {\n  strobe_curve: declared\n}\n";
     let types = crate::lighting::parser::parse_fixture_types(record).unwrap();
@@ -703,5 +708,5 @@ fn a_v1_type_without_the_statement_is_period_and_serialises_unchanged() {
     let types = crate::lighting::parser::parse_fixture_types(v1).unwrap();
     assert_eq!(types["Par"].strobe_curve(), None);
     assert_eq!(types["Par"].effective_strobe_curve(), StrobeCurve::Period);
-    assert_eq!(types["Par"].to_string(), v1);
+    assert_eq!(Dsl(&types["Par"]).to_string(), v1);
 }

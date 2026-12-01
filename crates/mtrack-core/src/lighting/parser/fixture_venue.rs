@@ -1030,6 +1030,7 @@ fn parse_tags(pair: Pair<Rule>) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::lighting::types::Dsl;
 
     // ── parse_fixture_types ──────────────────────────────────────
 
@@ -1464,8 +1465,8 @@ venue "Main" {
             "fixture \"A\" Brick @ 1:1",
         ] {
             let f = one_fixture(line);
-            assert_eq!(f.to_string(), line);
-            let again = one_fixture(&f.to_string());
+            assert_eq!(Dsl(&f).to_string(), line);
+            let again = one_fixture(&Dsl(&f).to_string());
             assert_eq!(again.mode(), f.mode());
             assert_eq!(again.fixture_type(), f.fixture_type());
         }

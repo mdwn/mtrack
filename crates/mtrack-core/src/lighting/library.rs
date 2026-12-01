@@ -43,6 +43,39 @@ use super::gdtf;
 
 /// The library, relative to the project. A profile's fixture types
 /// directory override does not move it.
+/// Why a GDTF fixture type's archive cannot be used.
+#[derive(Debug)]
+pub enum ArchiveRefused {
+    /// It is not there, or cannot be resolved.
+    Unreadable(std::io::Error),
+    /// It resolves outside the project.
+    Outside,
+    /// It is not a file.
+    NotAFile,
+}
+
+/// The archive a GDTF fixture type `source` names, as the loader opens it:
+/// project-relative, resolved (`canonical_project` is the project,
+/// canonicalized), inside the project, and a file. Keeping references
+/// inside the project keeps a rig directory self-contained, and a stray
+/// absolute path or symlink cannot wander the filesystem.
+pub fn archive_of(
+    canonical_project: &Path,
+    source: &super::types::GdtfSource,
+) -> Result<PathBuf, ArchiveRefused> {
+    let canonical = canonical_project
+        .join(&source.path)
+        .canonicalize()
+        .map_err(ArchiveRefused::Unreadable)?;
+    if !canonical.starts_with(canonical_project) {
+        return Err(ArchiveRefused::Outside);
+    }
+    if !canonical.is_file() {
+        return Err(ArchiveRefused::NotAFile);
+    }
+    Ok(canonical)
+}
+
 pub const LIBRARY_DIR: &str = "lighting/library";
 
 /// Whether `path` is a GDTF archive in the library: a file whose
