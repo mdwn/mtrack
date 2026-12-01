@@ -16,7 +16,7 @@ use std::{
     fmt,
     sync::{
         Arc,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicUsize, Ordering},
     },
 };
 
@@ -28,7 +28,10 @@ use crate::songs::Song;
 #[derive(Clone)]
 pub struct Device {
     name: String,
-    is_playing: Arc<AtomicBool>,
+    /// The plays running. A play let go of (a pause, a stop) can still be
+    /// stopping on its own thread when the next one starts, so each counts
+    /// itself out rather than clearing one flag the next has set.
+    playing: Arc<AtomicUsize>,
 }
 
 impl Device {
@@ -36,14 +39,14 @@ impl Device {
     pub fn get(name: &str) -> Device {
         Device {
             name: name.to_string(),
-            is_playing: Arc::new(AtomicBool::new(false)),
+            playing: Arc::new(AtomicUsize::new(0)),
         }
     }
 
     /// Returns true if the device is currently playing.
     #[cfg(test)]
     pub fn is_playing(&self) -> bool {
-        self.is_playing.load(Ordering::Relaxed)
+        self.playing.load(Ordering::Relaxed) > 0
     }
 }
 
@@ -71,11 +74,11 @@ impl crate::audio::Device for Device {
             "Playing song."
         );
 
-        self.is_playing.store(true, Ordering::Relaxed);
-        // Set is_playing to false as soon as we know playback is stopping
-        // This ensures tests can check is_playing immediately after stop() without races
+        self.playing.fetch_add(1, Ordering::Relaxed);
+        // Counted out as soon as this play knows it is stopping, so a test
+        // can check `is_playing` right after a stop.
         crate::playsync::mock_play(sync, remaining_duration, || {
-            self.is_playing.store(false, Ordering::Relaxed)
+            self.playing.fetch_sub(1, Ordering::Relaxed);
         })
         .map_err(crate::audio::AudioError::Playback)
     }
@@ -161,6 +164,60 @@ mod tests {
             !device.is_playing(),
             "device should not be playing after zero-duration song"
         );
+    }
+
+    /// A play let go of finishes stopping on its own thread, which can be
+    /// after the next play has started: it counts itself out, and leaves the
+    /// next playing. One flag, cleared by the play stopping, read as stopped
+    /// a song that was playing (`test_grpc_pause_resume_and_stop`, under a
+    /// loaded runner).
+    #[test]
+    fn a_play_that_stops_under_the_next_leaves_it_playing() {
+        use crate::audio::Device as DeviceTrait;
+        use crate::clock::PlaybackClock;
+        use crate::playsync::{CancelHandle, PlaybackSync};
+        use crate::songs::Song;
+        use std::time::Duration;
+
+        let device = Device::get("mock-overlap");
+        let play = |cancel: &CancelHandle| {
+            let (device, cancel) = (device.clone(), cancel.clone());
+            let (ready_tx, ready_rx) = std::sync::mpsc::channel();
+            let clock = PlaybackClock::wall();
+            let started = clock.clone();
+            let handle = std::thread::spawn(move || {
+                let _ = device.play_from(
+                    Arc::new(Song::new_for_test_lasting(
+                        "long",
+                        &["t1"],
+                        Duration::from_secs(30),
+                    )),
+                    &std::collections::HashMap::new(),
+                    PlaybackSync {
+                        cancel_handle: cancel,
+                        ready_tx: crate::playsync::ReadyGuard::new(ready_tx),
+                        clock,
+                        start_time: Duration::ZERO,
+                        loop_control: crate::playsync::LoopControl::new(),
+                    },
+                );
+            });
+            ready_rx.recv().expect("ready signal");
+            started.start();
+            handle
+        };
+
+        let (first, second) = (CancelHandle::new(), CancelHandle::new());
+        let first_play = play(&first);
+        // The next play starts before the first has stopped.
+        let second_play = play(&second);
+        first.cancel();
+        first_play.join().expect("the first play stops");
+        assert!(device.is_playing(), "the second play is still playing");
+
+        second.cancel();
+        second_play.join().expect("the second play stops");
+        assert!(!device.is_playing());
     }
 
     #[test]

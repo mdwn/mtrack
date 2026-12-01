@@ -30,13 +30,15 @@ fn check_lib(lib: &str, package_hint: &str) {
 fn main() -> Result<(), Box<dyn Error>> {
     // Check for required system libraries early so the user gets a clear message
     // instead of cryptic linker errors.
-    if Command::new("pkg-config").arg("--version").status().is_ok() {
-        if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux") {
-            check_lib("alsa", "libasound2-dev");
-            // Only the Bluetooth controller links it (the `ble` feature).
-            if env::var_os("CARGO_FEATURE_BLE").is_some() {
-                check_lib("dbus-1", "libdbus-1-dev");
-            }
+    // Only Linux links system libraries mtrack names (ALSA, and D-Bus for
+    // Bluetooth).
+    if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux")
+        && Command::new("pkg-config").arg("--version").status().is_ok()
+    {
+        check_lib("alsa", "libasound2-dev");
+        // Only the Bluetooth controller links it (the `ble` feature).
+        if env::var_os("CARGO_FEATURE_BLE").is_some() {
+            check_lib("dbus-1", "libdbus-1-dev");
         }
     }
 
