@@ -226,7 +226,8 @@ impl SampleEngine {
                         }
                     }
                 } else if !definition.output_channels().is_empty() {
-                    // Existing synthetic __sample_out_{ch} approach
+                    // Output channels named directly: a synthetic
+                    // __sample_out_{ch} track for each.
                     let output_channels = definition.output_channels();
                     let labels = (0..loaded.channel_count())
                         .map(|_| {
@@ -484,8 +485,8 @@ impl SampleEngine {
 
     /// Checks if a MIDI event matches a trigger.
     fn matches_trigger(&self, event: &LiveEvent, trigger_event: &LiveEvent) -> bool {
-        // For now, we do exact matching on the event type and channel/key
-        // but ignore velocity in the match (velocity is used for sample selection)
+        // Exact matching on the event type and channel/key, ignoring velocity
+        // (velocity is used for sample selection)
         match (event, trigger_event) {
             (
                 LiveEvent::Midi {

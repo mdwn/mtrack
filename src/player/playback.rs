@@ -215,7 +215,6 @@ impl Player {
             self.section_loop.reset();
         }
 
-        // Load samples for this song (if not already loaded)
         self.load_song_samples(&song);
 
         // Load per-song notification audio overrides.
