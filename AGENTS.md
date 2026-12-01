@@ -54,21 +54,28 @@ today, not the way it happened to be written the first time.
   CHANGELOG entry say how it came to be. Then change it if the reason no longer
   holds. What you may not do is change it without having looked, or keep it
   without having a reason.
-- **Comments say what is true now; the history is git's.** A comment says what
-  the code does where the code does not show it, and why it is this way: the
-  constraint, invariant or hazard that holds today. It does not tell how the
-  code got here: what it used to do, the bug or incident that led to it, the
-  issue or PR that changed it, the alternative tried and dropped, who decided.
-  That story goes in the commit message and the PR description, where
-  `git blame` finds it beside the change it explains and where it stays true. In
-  a comment it is read on every visit and goes stale as the code moves. What
-  only the story explained is kept, said in the present or as a condition, not
-  as an event: a hazard ("a slow client would stall the callback"), an
-  alternative whose danger the code does not show ("don't redirect the
-  process's stdout: other threads' output in that window is lost"), a legacy
-  form still accepted ("old bookmarks naming a stem still resolve"). A test
-  says what it holds, the inputs and the expected outcome, not which
-  regression it was written after. `design/` docs and the CHANGELOG are
+- **A comment says what the code cannot.** Write one where a reader, a
+  person or an agent new to the code, would not see it from the code and its
+  names: why it is this way (the constraint, invariant or hazard that holds
+  today), a contract the signature does not show (units, ranges, ordering,
+  which thread, what a caller must not do), or how the piece fits a whole the
+  file does not show (who calls it, where the rest of the rule lives). Nothing
+  else. A doc comment that repeats the item's name, a line that narrates the
+  next, a paraphrase of a plain loop: delete it, and rename what needs a
+  comment to be understood. An item with nothing to add has no doc comment.
+  Say it once and plainly; a sentence the reader would not miss goes.
+- **The history is git's, not the comment's.** How the code got here (what it
+  used to do, the bug or incident behind it, the issue or PR, the alternative
+  dropped, who decided) goes in the commit message and the PR description,
+  where `git blame` finds it beside the change it explains. In a comment it is
+  read on every visit and goes stale as the code moves. No issue or PR numbers
+  in comments. What only the story explained is kept, said in the present or
+  as a condition, not as an event: a hazard ("a slow client would stall the
+  callback"), an alternative whose danger the code does not show ("don't
+  redirect the process's stdout: other threads' output in that window is
+  lost"), a legacy form still accepted ("old bookmarks naming a stem still
+  resolve"). A test says what it holds, its inputs and expected outcome, not
+  which regression it was written after. `design/` docs and the CHANGELOG are
   records, and keep their history.
 - **Refactor freely.** A refactor is cheap here because the tests catch what it
   breaks. That holds only where tests exist: if the area you are reshaping is
@@ -224,8 +231,8 @@ a new lens turns up nothing new, not when you are tired of looking.
 - **Code quality.** Duplicated knowledge (principle 1). Names that say what a
   thing is. Errors that tell the user what went wrong and what to do, instead of
   a panic or a swallowed `Result`. Dead code, stale comments, a comment that
-  says _what_ where the code already does and is silent on _why_, a comment
-  that tells the code's history instead of its reason (principle 1).
+  restates the code, or tells its history instead of its reason (principle
+  1).
 - **Code organization.** Does each piece live where it belongs? Logic that needs
   no hardware belongs in `mtrack-core`, not the player. A rule the web UI also
   needs is shared through the rules crate, not rewritten in TypeScript. Module
