@@ -59,8 +59,8 @@ echo "== package metadata =="
 control="$(dpkg-deb -f "$DEB")"
 case "$control" in
     # The alternation is what keeps one package installable on both sides of
-    # the libasound2 -> libasound2t64 time_t rename. A regression here would
-    # only show up as an install failure on a distro CI does not run.
+    # the libasound2 -> libasound2t64 time_t rename. Losing it would only show
+    # up as an install failure on a distro CI does not run.
     *"libasound2t64 | libasound2"*) ok "depends carry the libasound2t64 alternation" ;;
     *) fail "depends lost the libasound2t64 alternation: $(echo "$control" | grep -i '^Depends:')" ;;
 esac
@@ -118,7 +118,7 @@ check "second reinstall leaves a matching unit in place" grep -q '^ProtectSystem
 
 echo
 echo "== a stale /usr/local/bin install must not capture ExecStart =="
-# The installation guide has recommended /usr/local/bin for years, and it comes
+# The installation guide recommends /usr/local/bin, and it comes
 # first on a default PATH -- resolving the binary through PATH would hand anyone
 # upgrading from a tarball a unit pointing at their old copy.
 $SUDO cp /usr/bin/mtrack /usr/local/bin/mtrack

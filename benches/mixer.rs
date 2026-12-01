@@ -17,8 +17,8 @@
 //! Compare against the saved baseline when touching the mixer:
 //!
 //! ```sh
-//! cargo bench --bench mixer -- --save-baseline pre-gain   # before changes
-//! cargo bench --bench mixer -- --baseline pre-gain        # after changes
+//! cargo bench --bench mixer -- --save-baseline before   # before changes
+//! cargo bench --bench mixer -- --baseline before        # after changes
 //! ```
 use std::collections::HashMap;
 use std::sync::Arc;

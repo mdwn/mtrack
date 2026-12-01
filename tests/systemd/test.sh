@@ -56,8 +56,8 @@ check() {
 # Asserts a pattern is absent from a file that must exist.
 #
 # `! grep -q` alone reports success when the file is missing, because grep exits
-# 2 rather than 1 — so a build that stopped generating the unit produced one
-# honest failure and several spurious passes.
+# 2 rather than 1 — so a build that stopped generating the unit would produce
+# one honest failure and several spurious passes.
 absent_from() {
     local pattern="$1" file="$2"
     test -f "$file" && ! grep -q "$pattern" "$file"
@@ -98,9 +98,9 @@ check "environment file exists" test -f /etc/default/mtrack
 check "environment file sets MTRACK_PATH" grep -q "MTRACK_PATH=$MTRACK_PATH" /etc/default/mtrack
 
 # The unit is generated with the library path, so it must say the mtrack user
-# needs access to it and declare it writable (#351). A freshly created system
-# user owns none of the library, and nothing used to point at permissions when
-# the service then failed.
+# needs access to it and declare it writable. A freshly created system user
+# owns none of the library, so a service that then fails must point at
+# permissions.
 check "service file documents the library permissions" grep -q "read/write access" /etc/systemd/system/mtrack.service
 check "service file names the library in the chown hint" grep -q "chown -R mtrack:mtrack \"$MTRACK_PATH\"" /etc/systemd/system/mtrack.service
 check "service file declares the library writable" grep -q "ReadWritePaths=-\"$MTRACK_PATH\"" /etc/systemd/system/mtrack.service
@@ -187,9 +187,9 @@ chown -R mtrack:mtrack "$MTRACK_PATH"
 echo ""
 echo "--- Test: A songs directory outside the project is refused, not created ---"
 
-# mtrack used to create whatever `songs:` pointed at, anywhere on the
-# filesystem. That turned a typo into an empty directory and a puzzling "no
-# songs found", and asked the service to write outside the very paths
+# mtrack does not create whatever `songs:` points at, anywhere on the
+# filesystem. That would turn a typo into an empty directory and a puzzling "no
+# songs found", and ask the service to write outside the very paths
 # ProtectSystem=strict exists to fence it into.
 #
 # The target deliberately sits somewhere the sandbox *allows* writing: a
@@ -253,6 +253,7 @@ echo "--- Test: A blocked write explains itself (#408) ---"
 # `Read-only file system (os error 30)` for a directory root owns outright.
 #
 # Runs last: it replaces the unit file.
+#
 # Generated to a temp file and moved into place only on success. Redirecting
 # straight at the unit truncates it first, so a generator that failed for any
 # reason would leave an empty unit and the four checks below would report a
@@ -277,8 +278,8 @@ check "the failure names ReadWritePaths as the cause" \
 check "the failure says permissions are not the cause" \
     bash -c 'grep -q "permissions are not the cause" <<< "$0"' "$blocked_log"
 # Asserts the regenerate command, not just the path: the path alone appears in
-# unrelated INFO lines all over the journal, so that assertion passed with the
-# explanation removed entirely.
+# unrelated INFO lines all over the journal, so asserting it alone would pass
+# with the explanation removed entirely.
 check "the failure gives the fix, naming the blocked directory" \
     bash -c "grep -q 'Add $MTRACK_PATH to ReadWritePaths=' <<< \"\$0\"" "$blocked_log"
 
@@ -292,10 +293,10 @@ echo "$blocked_log" | grep -A 4 "Error:" | tail -12 | sed 's/^/    /'
 echo ""
 echo "--- Test: A blocked directory names itself, not the library (#408) ---"
 
-# Restores the guard for WriteTarget::Directory, which nothing else covers end
-# to end. The other blocked-write case above fails on `mtrack.yaml` -- a *file*
-# -- whose parent happens to be the right answer either way, so a regression to
-# WriteTarget::File for the directory branch would pass the suite unnoticed.
+# Guards WriteTarget::Directory, which nothing else covers end to end. The
+# other blocked-write case above fails on `mtrack.yaml` -- a *file* -- whose
+# parent happens to be the right answer either way, so WriteTarget::File for
+# the directory branch would pass the suite unnoticed.
 #
 # The decoy unit is still installed, so the library is read-only for the
 # service. Giving it a config it can read moves the failure past the config
@@ -313,7 +314,7 @@ check "the blocked songs directory was the failure" \
     bash -c 'grep -qi "read-only file system" <<< "$0"' "$dir_log"
 check "the advice names the songs directory itself" \
     bash -c "grep -q 'Add $MTRACK_PATH/songs to ReadWritePaths=' <<< \"\$0\"" "$dir_log"
-# The regression itself: naming the parent is what WriteTarget::File would do.
+# Naming the parent is what WriteTarget::File would do.
 check "the advice does not name the library instead" \
     bash -c "! grep -q 'Add $MTRACK_PATH to ReadWritePaths=' <<< \"\$0\"" "$dir_log"
 
