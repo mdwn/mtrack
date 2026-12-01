@@ -543,7 +543,7 @@ pub(crate) fn engine_snapshot(
     // its own to the stream (design §17.4): its state folds into the
     // fixture's `cells`.
     let registry = engine.get_fixture_registry();
-    // What the rig shows: mid-crossfade, the blend going out (#555).
+    // What the rig shows: mid-crossfade, the blend going out.
     let mut fixtures = fixture_snapshots_with_cells(
         engine.shown_fixture_states(),
         registry,
@@ -708,7 +708,7 @@ fn wire_byte(
     )
 }
 
-/// A CMY fixture's colour as the head is sent it (#661): the engine keeps
+/// A CMY fixture's colour as the head is sent it: the engine keeps
 /// colour in red, green and blue, which such a fixture has no channels
 /// for, and sends each driven primary as the flag that removes it
 /// ([`FixtureState::cmy_flags`], the one conversion). The snapshot shows
@@ -1726,7 +1726,7 @@ mod tests {
         assert!(!is_level_channel("zoom#2") && !is_level_channel("gobo"));
     }
 
-    /// A CMY fixture's snapshot is the bytes the head is sent (#661): its
+    /// A CMY fixture's snapshot is the bytes the head is sent: its
     /// colour driven through red, green and blue reads as the flags the
     /// engine writes, over a `static` naming a flag directly, and the
     /// stage views and `is_dark` judge it by those.

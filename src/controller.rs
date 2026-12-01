@@ -45,7 +45,7 @@ pub trait Driver: Send + Sync + 'static {
 /// The address a listening driver's socket is bound to, once it is: for a
 /// configured port of 0, the one the OS picked. A test starts its server on
 /// port 0 and reads the port here; one picked free beforehand could be taken
-/// by another test before the server bound it (#668).
+/// by another test before the server bound it.
 #[derive(Clone)]
 pub struct BoundAddr(Arc<tokio::sync::watch::Sender<Option<SocketAddr>>>);
 
@@ -206,7 +206,7 @@ impl<E> TransportBindings<E> {
 #[cfg(not(test))]
 const STOP_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
 /// In tests, the test patience: those replaced always go, if slowly on a
-/// loaded runner, and one that gave up waiting on them never started (#622).
+/// loaded runner, and one that gave up waiting on them never started.
 /// Tests of a stuck controller give their own wait to [`Entry::run`].
 #[cfg(test)]
 const STOP_WAIT: std::time::Duration = crate::testutil::PATIENCE;
@@ -353,8 +353,8 @@ impl Entry {
     /// cancelled once they are all gone, and so are the controllers they
     /// waited on, for those starting to wait on. One that gave up waiting
     /// on a controller stuck holding its port ends long before that one
-    /// does: taking its end for the stuck one's started the next on top of
-    /// it (#578).
+    /// does: taking its end for the stuck one's would start the next on top
+    /// of it.
     fn stop_all(entries: Vec<Entry>) -> Option<CancellationToken> {
         let mut afters = Vec::new();
         let handles: Vec<_> = entries
@@ -425,18 +425,19 @@ impl Controller {
     /// with the same config as they are, and stops the rest. Restarting one
     /// tears down its transport, and a config change asked for over MCP or
     /// gRPC is answered on the transport of a controller that is running:
-    /// restarting them all for a change to another dropped the reply (#578).
+    /// restarting them all for a change to another would drop the reply.
     ///
     /// A controller that failed to start, or failed since, is started again,
     /// as nothing else would retry it. So is a MIDI controller started on
     /// another MIDI device than the player's: a hardware reload of a changed
     /// MIDI config, or of a device gone, opens a new one, and one kept for
-    /// its unchanged config went on listening to the old one, deaf to the
+    /// its unchanged config would go on listening to the old one, deaf to the
     /// pedalboard. MIDI controllers' song-change notifiers can only be
     /// dropped all together, so if any MIDI controller starts or stops, they
     /// all restart. `force` restarts every one.
+    ///
     /// A MIDI controller after the first is refused, and stays refused
-    /// without a retry: retrying it restarted the first one each time.
+    /// without a retry: retrying it would restart the first one each time.
     /// Returns whether any started or stopped.
     pub fn update(
         &mut self,
@@ -902,7 +903,7 @@ mod test {
         assert_eq!(player.grpc_port(), None);
         controller.shutdown();
 
-        // With none given, every interface, as before.
+        // With none given, every interface.
         let controller = super::Controller::new(
             vec![config::Controller::Grpc(config::GrpcController::new(0))],
             player.clone(),
@@ -976,9 +977,9 @@ mod test {
         Ok(())
     }
 
-    /// A change to one controller restarted them all, the one carrying the
-    /// request that made it included (#578). Only those whose config changed
-    /// start or stop; the rest keep running, until a forced restart.
+    /// Only the controllers whose config changed start or stop; the rest,
+    /// the one carrying the request that made the change included, keep
+    /// running, until a forced restart.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_change_to_one_controller_leaves_the_others_running() -> Result<(), Box<dyn Error>> {
         let player = crate::testutil::player::assets_player()
@@ -1072,11 +1073,9 @@ mod test {
         Ok(player)
     }
 
-    /// Two MIDI controllers on the one MIDI device: the second's watch
-    /// failed, so it read as an error, every later update retried it, and
-    /// as MIDI controllers restart together, the working first one was torn
-    /// down with it each time. The second is refused, says why, and is left
-    /// refused.
+    /// Two MIDI controllers on the one MIDI device: the second is refused,
+    /// says why, and is left refused, so no later update retries it and,
+    /// as MIDI controllers restart together, tears the first down with it.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_second_midi_controller_is_refused_and_left_alone() -> Result<(), Box<dyn Error>> {
         let player = make_midi_player(vec![], "mock-second-midi-controller").await?;
@@ -1129,10 +1128,9 @@ mod test {
         Ok((restarted, kept))
     }
 
-    /// Every hardware reload opened the MIDI device anew, so a save of
-    /// anything at all restarted every MIDI controller and its Morningstar
-    /// notifiers. A reload of the same MIDI config keeps the device, and
-    /// the controllers with it.
+    /// A reload of the same MIDI config keeps the device, and the
+    /// controllers with it: a save of anything else restarts no MIDI
+    /// controller or its Morningstar notifiers.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_reload_of_the_same_midi_config_keeps_the_midi_controllers()
     -> Result<(), Box<dyn Error>> {
@@ -1149,11 +1147,10 @@ mod test {
         Ok(())
     }
 
-    /// Two saves in quick succession, both of the same MIDI config. The
-    /// first round took the device and was cancelled before it reached
-    /// MIDI, and the second, finding none to keep, opened one anew and
-    /// restarted the MIDI controllers. The device waits for a round that
-    /// gets that far.
+    /// Two saves in quick succession, both of the same MIDI config, the
+    /// first round cancelled before it reaches MIDI: the device waits for a
+    /// round that gets that far, which keeps it, and the MIDI controllers
+    /// are not restarted.
     #[tokio::test(flavor = "multi_thread")]
     async fn two_quick_reloads_of_the_same_midi_config_keep_the_midi_device()
     -> Result<(), Box<dyn Error>> {
@@ -1199,8 +1196,7 @@ mod test {
     }
 
     /// A device that cannot be opened afresh, unplugged say, is not kept:
-    /// a new one is opened, and the MIDI controllers restart on it, as a
-    /// reload did before it kept the device.
+    /// a new one is opened, and the MIDI controllers restart on it.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_reload_opens_a_midi_device_gone_anew() -> Result<(), Box<dyn Error>> {
         let midi = "mock-reload-gone-midi";
@@ -1221,10 +1217,10 @@ mod test {
         Ok(())
     }
 
-    /// A changed controller was stopped before its replacement started, but
-    /// a stop is an abort, which drops the old listener later, on its
-    /// worker: the replacement bound the same port at once, and lost the
-    /// race for it. It now starts once the old one is gone.
+    /// A changed controller's replacement starts once the old one is gone: a
+    /// stop is an abort, which drops the old listener later, on its worker,
+    /// and a replacement binding the same port at once would lose the race
+    /// for it.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_changed_controller_binds_the_port_it_had() -> Result<(), Box<dyn Error>> {
         let player = make_controllerless_player().await?;
@@ -1296,8 +1292,8 @@ mod test {
     }
 
     /// Three updates: A is stuck, B gives up waiting on it and ends, and C
-    /// waits on B. C took B's end for A's and started while A still held
-    /// the port. It waits on A too, and gives up in turn.
+    /// waits on B. C does not take B's end for A's and start while A still
+    /// holds the port: it waits on A too, and gives up in turn.
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
     async fn a_wait_past_a_timed_out_one_waits_for_the_stuck_controller() {
         use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -1464,11 +1460,10 @@ mod test {
         );
     }
 
-    /// Two updates in quick succession: the second stopped a controller
-    /// still waiting for the one the first stopped. A stopped wait ended at
-    /// once, so the second's replacement started while the original
-    /// listener still held the port. A stopped wait now ends only once what
-    /// it waited for is gone.
+    /// Two updates in quick succession: the second stops a controller still
+    /// waiting for the one the first stopped. A stopped wait ends only once
+    /// what it waited for is gone, so the second's replacement does not
+    /// start while the original listener still holds the port.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn a_controller_restarted_twice_at_once_waits_for_the_first() {
         use std::sync::atomic::Ordering;
@@ -1513,9 +1508,9 @@ mod test {
         }
     }
 
-    /// A controller replacing one that never ended waited on it for good,
-    /// reading "running". It gives up after a while, without starting, and
-    /// reads as an error, which the next update retries.
+    /// A controller replacing one that never ends does not wait on it for
+    /// good, reading "running": it gives up after a while, without starting,
+    /// and reads as an error, which the next update retries.
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
     async fn a_controller_replacing_one_that_never_ends_reads_as_an_error() {
         use std::sync::atomic::{AtomicUsize, Ordering};
@@ -1544,8 +1539,8 @@ mod test {
     }
 
     /// A controller whose listener could not bind its port, which happens on
-    /// its task after it has started, read as running, and so was never
-    /// retried. It reads as the error, and the next update starts it again.
+    /// its task after it has started, reads as the error, and the next update
+    /// starts it again.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_controller_that_cannot_bind_its_port_is_retried() -> Result<(), Box<dyn Error>> {
         let player = make_controllerless_player().await?;
