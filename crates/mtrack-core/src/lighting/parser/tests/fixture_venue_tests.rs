@@ -79,7 +79,6 @@ fn test_t_parse_venue() {
 
 #[test]
 fn test_fixture_universe_address_parsing() {
-    // Test that fixture parsing correctly extracts universe and address
     let fixture_content = r#"fixture "Block1" Astera-PixelBrick @ 1:1"#;
 
     // First test if the grammar can parse the fixture rule
@@ -124,7 +123,6 @@ fn test_venue_with_fixtures() {
 
 #[test]
 fn test_venue_with_comments() {
-    // Test venue with a comment at the beginning
     let content = r#"# The built-in venue represents the lights that come with our IEM rig.
 venue "built-in" {
     fixture "Block1" Astera-PixelBrick @ 1:1 tags ["wash", "side"]  

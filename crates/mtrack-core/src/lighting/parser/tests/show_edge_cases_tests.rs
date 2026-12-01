@@ -21,7 +21,6 @@ use crate::lighting::parser::*;
 
 #[test]
 fn test_sequence_cue_with_reset_measures_command() {
-    // Test that reset_measures works inside a sequence cue.
     let content = r#"tempo {
     start: 0.0s
     bpm: 120
@@ -91,7 +90,6 @@ show "Test" {
 
 #[test]
 fn test_sequence_cue_with_layer_command() {
-    // Test that layer commands inside a sequence cue are parsed correctly.
     let content = r#"
 sequence "with_layers" {
     @0.000
@@ -145,7 +143,6 @@ show "Test" {
 
 #[test]
 fn test_sequence_cue_with_stop_sequence_command() {
-    // Test that stop sequence commands inside a sequence cue work.
     let content = r#"
 sequence "looper" {
     @0.000

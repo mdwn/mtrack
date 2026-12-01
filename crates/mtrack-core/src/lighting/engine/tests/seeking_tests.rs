@@ -19,7 +19,6 @@ use std::time::Duration;
 
 #[test]
 fn test_start_effect_part_way_static_effect() {
-    // Test starting a static effect with pre-calculated elapsed time
     let mut engine = EffectEngine::new();
     let fixture = create_test_fixture("test_fixture", 1, 1);
     engine.register_fixture(fixture);
@@ -52,7 +51,6 @@ fn test_start_effect_part_way_static_effect() {
 
 #[test]
 fn test_start_effect_part_way_dimmer_midpoint() {
-    // Test starting a dimmer effect at its midpoint
     let mut engine = EffectEngine::new();
     let fixture = create_test_fixture("test_fixture", 1, 1);
     engine.register_fixture(fixture);
@@ -89,7 +87,6 @@ fn test_start_effect_part_way_dimmer_midpoint() {
 
 #[test]
 fn test_start_effect_part_way_dimmer_complete() {
-    // Test starting a dimmer effect that has already completed
     let mut engine = EffectEngine::new();
     let fixture = create_test_fixture("test_fixture", 1, 1);
     engine.register_fixture(fixture);
@@ -121,7 +118,6 @@ fn test_start_effect_part_way_dimmer_complete() {
 
 #[test]
 fn test_start_effect_part_way_color_cycle() {
-    // Test starting a color cycle effect partway through
     let mut engine = EffectEngine::new();
     let fixture = create_test_fixture("test_fixture", 1, 1);
     engine.register_fixture(fixture);
@@ -180,7 +176,6 @@ fn test_start_effect_part_way_color_cycle() {
 
 #[test]
 fn test_start_effect_part_way_pulse() {
-    // Test starting a pulse effect partway through its cycle
     let mut engine = EffectEngine::new();
     let fixture = create_test_fixture("test_fixture", 1, 1);
     engine.register_fixture(fixture);
@@ -218,7 +213,6 @@ fn test_start_effect_part_way_pulse() {
 
 #[test]
 fn test_start_effect_part_way_rainbow() {
-    // Test starting a rainbow effect partway through
     let mut engine = EffectEngine::new();
     let fixture = create_test_fixture("test_fixture", 1, 1);
     engine.register_fixture(fixture);
@@ -268,7 +262,6 @@ fn test_start_effect_part_way_rainbow() {
 
 #[test]
 fn test_start_effect_part_way_timed_effect_completion() {
-    // Test that timed effects complete correctly when started with elapsed time
     let mut engine = EffectEngine::new();
     let fixture = create_test_fixture("test_fixture", 1, 1);
     engine.register_fixture(fixture);
@@ -301,7 +294,6 @@ fn test_start_effect_part_way_timed_effect_completion() {
 
 #[test]
 fn test_start_effect_part_way_zero_elapsed() {
-    // Test that zero elapsed time works the same as start_effect
     let mut engine = EffectEngine::new();
     let fixture = create_test_fixture("test_fixture", 1, 1);
     engine.register_fixture(fixture);
@@ -359,7 +351,6 @@ fn test_start_effect_part_way_zero_elapsed() {
 
 #[test]
 fn test_start_effect_part_way_conflict_resolution() {
-    // Test that conflict resolution works correctly with elapsed time
     let mut engine = EffectEngine::new();
     let fixture = create_test_fixture("test_fixture", 1, 1);
     engine.register_fixture(fixture);

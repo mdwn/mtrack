@@ -17,7 +17,6 @@ use std::time::Duration;
 
 #[test]
 fn test_end_to_end_measure_to_time_conversion() {
-    // Test that measure-based cues convert to correct absolute times
     let content = r#"tempo {
     start: 0.0s
     bpm: 120
@@ -56,7 +55,6 @@ show "Measure Conversion Test" {
 
 #[test]
 fn test_end_to_end_fractional_beat_conversion() {
-    // Test fractional beat positions
     let content = r#"tempo {
     start: 0.0s
     bpm: 120
@@ -104,7 +102,6 @@ show "Fractional Beat Test" {
 
 #[test]
 fn test_end_to_end_beat_duration_conversion() {
-    // Test that beat durations convert correctly
     let content = r#"tempo {
     start: 0.0s
     bpm: 120
@@ -135,7 +132,6 @@ show "Beat Duration Test" {
 
 #[test]
 fn test_end_to_end_measure_duration_conversion() {
-    // Test that measure durations convert correctly
     let content = r#"tempo {
     start: 0.0s
     bpm: 120
@@ -166,7 +162,6 @@ show "Measure Duration Test" {
 
 #[test]
 fn test_end_to_end_tempo_change_affects_timing() {
-    // Test that tempo changes affect subsequent measure-to-time conversions
     let content = r#"tempo {
     start: 0.0s
     bpm: 120
@@ -207,7 +202,6 @@ show "Tempo Change Test" {
 
 #[test]
 fn test_end_to_end_time_signature_change_affects_timing() {
-    // Test that time signature changes affect measure calculations
     let content = r#"tempo {
     start: 0.0s
     bpm: 120
@@ -248,7 +242,6 @@ show "Time Signature Change Test" {
 
 #[test]
 fn test_end_to_end_beat_duration_with_tempo_change() {
-    // Test that beat durations use the tempo at the cue time
     let content = r#"tempo {
     start: 0.0s
     bpm: 120
@@ -318,7 +311,6 @@ show "Beat Duration Tempo Change Test" {
 
 #[test]
 fn test_end_to_end_up_time_and_down_time_with_beats() {
-    // Test that up_time and down_time work with beats
     let content = r#"tempo {
     start: 0.0s
     bpm: 120
@@ -348,7 +340,6 @@ show "Beat Fade Times Test" {
 
 #[test]
 fn test_end_to_end_complex_tempo_changes() {
-    // Test complex scenario with multiple tempo changes
     let content = r#"tempo {
     start: 0.0s
     bpm: 120
@@ -405,7 +396,6 @@ show "Complex Tempo Test" {
 
 #[test]
 fn test_end_to_end_non_zero_start_offset() {
-    // Test that start offset is respected
     let content = r#"tempo {
     start: 5.0s
     bpm: 120
@@ -442,7 +432,6 @@ show "Start Offset Test" {
 
 #[test]
 fn test_end_to_end_measure_notation_without_tempo_error() {
-    // Test that using measure notation without tempo section fails
     let content = r#"show "No Tempo Test" {
     @1/1
     front_wash: static color: "blue", duration: 5s
@@ -463,7 +452,6 @@ fn test_end_to_end_measure_notation_without_tempo_error() {
 
 #[test]
 fn test_end_to_end_beat_duration_without_tempo_error() {
-    // Test that using beat durations without tempo section fails
     let content = r#"show "No Tempo Duration Test" {
     @00:00.000
     front_wash: static color: "blue", duration: 4beats
@@ -493,7 +481,6 @@ fn test_end_to_end_beat_duration_without_tempo_error() {
 
 #[test]
 fn test_end_to_end_tempo_map_is_present() {
-    // Test that tempo_map is actually stored in the show
     let content = r#"tempo {
     start: 0.0s
     bpm: 120
@@ -522,7 +509,6 @@ show "Tempo Map Test" {
 
 #[test]
 fn test_end_to_end_mixed_absolute_and_measure_timing() {
-    // Test that absolute time and measure timing work together
     let content = r#"tempo {
     start: 0.0s
     bpm: 120
@@ -608,7 +594,6 @@ show "Gradual Transition Test" {
 
 #[test]
 fn test_end_to_end_bpm_interpolation_during_gradual_transition() {
-    // Test that bpm_at_time correctly interpolates during gradual transitions
     let content = r#"tempo {
     start: 0.0s
     bpm: 120
@@ -661,7 +646,6 @@ show "BPM Interpolation Test" {
 
 #[test]
 fn test_end_to_end_file_level_tempo_applies_to_multiple_shows() {
-    // Test that file-level tempo applies to all shows without their own tempo
     let content = r#"tempo {
     start: 0.0s
     bpm: 120
@@ -700,7 +684,6 @@ show "Show 2" {
 
 #[test]
 fn test_end_to_end_show_specific_tempo_overrides_global() {
-    // Test that show-specific tempo overrides global tempo
     let content = r#"tempo {
     start: 0.0s
     bpm: 120
@@ -759,7 +742,6 @@ show "Show Using Global Tempo" {
 
 #[test]
 fn test_end_to_end_beat_duration_during_gradual_transition() {
-    // Test that beat durations use correct BPM during gradual transitions
     let content = r#"tempo {
     start: 0.0s
     bpm: 120
@@ -800,7 +782,6 @@ show "Beat Duration During Transition" {
 
 #[test]
 fn test_end_to_end_absolute_time_tempo_changes() {
-    // Test that tempo changes at absolute time positions work correctly
     let content = r#"tempo {
     start: 0.0s
     bpm: 120
@@ -852,7 +833,6 @@ show "Absolute Time Tempo Change" {
 
 #[test]
 fn test_end_to_end_duration_spanning_tempo_change() {
-    // Test that beat durations integrate through tempo changes
     let content = r#"tempo {
     start: 0.0s
     bpm: 120
@@ -893,7 +873,6 @@ show "Duration Spanning Change" {
 
 #[test]
 fn test_end_to_end_duration_spanning_gradual_tempo_transition() {
-    // Test that beat durations integrate through gradual tempo transitions
     let content = r#"tempo {
     start: 0.0s
     bpm: 120
@@ -944,7 +923,6 @@ show "Duration Spanning Gradual Transition" {
 
 #[test]
 fn test_end_to_end_duration_starting_mid_transition() {
-    // Test that durations starting in the middle of a gradual transition integrate correctly
     let content = r#"tempo {
     start: 0.0s
     bpm: 120
@@ -982,7 +960,6 @@ show "Duration Mid Transition" {
 
 #[test]
 fn test_end_to_end_pulse_duration_spanning_tempo_change() {
-    // Test that pulse effects with beat durations integrate through tempo changes
     let content = r#"tempo {
     start: 0.0s
     bpm: 120
@@ -1023,7 +1000,6 @@ show "Pulse Duration Spanning Change" {
 
 #[test]
 fn test_end_to_end_strobe_duration_spanning_tempo_change() {
-    // Test that strobe effects with beat durations integrate through tempo changes
     let content = r#"tempo {
     start: 0.0s
     bpm: 120
@@ -1064,7 +1040,6 @@ show "Strobe Duration Spanning Change" {
 
 #[test]
 fn test_end_to_end_pulse_duration_spanning_gradual_transition() {
-    // Test that pulse effects with beat durations integrate through gradual tempo transitions
     let content = r#"tempo {
     start: 0.0s
     bpm: 120
@@ -1116,7 +1091,6 @@ show "Pulse Duration Spanning Gradual Transition" {
 
 #[test]
 fn test_end_to_end_strobe_duration_spanning_gradual_transition() {
-    // Test that strobe effects with beat durations integrate through gradual tempo transitions
     let content = r#"tempo {
     start: 0.0s
     bpm: 120
@@ -1168,7 +1142,6 @@ show "Strobe Duration Spanning Gradual Transition" {
 
 #[test]
 fn test_end_to_end_measure_based_transition() {
-    // Test that measure-based transitions work correctly (not just beat-based)
     let content = r#"tempo {
     start: 0.0s
     bpm: 120
@@ -1222,7 +1195,6 @@ show "Measure Transition Test" {
 
 #[test]
 fn test_end_to_end_multiple_file_level_tempo_sections() {
-    // Test that multiple file-level tempo sections - last one wins
     let content = r#"tempo {
     start: 0.0s
     bpm: 120
@@ -1252,7 +1224,6 @@ show "Multiple Tempo Test" {
 
 #[test]
 fn test_end_to_end_multiple_tempo_sections_in_show() {
-    // Test that multiple tempo sections in one show - last one wins
     let content = r#"show "Multiple Show Tempo" {
     tempo {
     start: 0.0s
@@ -1282,7 +1253,6 @@ fn test_end_to_end_multiple_tempo_sections_in_show() {
 
 #[test]
 fn test_end_to_end_fractional_measure_duration() {
-    // Test that fractional measure durations convert correctly
     let content = r#"tempo {
     start: 0.0s
     bpm: 120
@@ -1311,7 +1281,6 @@ show "Fractional Measure Duration" {
 
 #[test]
 fn test_end_to_end_consecutive_gradual_transitions() {
-    // Test that consecutive gradual transitions work correctly
     let content = r#"tempo {
     start: 0.0s
     bpm: 120
@@ -1359,7 +1328,6 @@ show "Consecutive Transitions" {
 
 #[test]
 fn test_end_to_end_measure_transition_with_time_signature_change() {
-    // Test measure-based transition when time signature changes during transition
     let content = r#"tempo {
     start: 0.0s
     bpm: 120
@@ -1508,7 +1476,6 @@ show "x" {
 
 #[test]
 fn test_t_end_to_end_very_high_measure_numbers() {
-    // Test that very high measure numbers work correctly
     let content = r#"tempo {
     start: 0.0s
     bpm: 120

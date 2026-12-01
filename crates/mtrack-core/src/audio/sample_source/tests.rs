@@ -122,7 +122,6 @@ mod sample_source_tests {
 
     #[test]
     fn test_memory_sample_source_duration_mono() {
-        // Test duration calculation for mono audio
         let samples = vec![1.0, 2.0, 3.0, 4.0, 5.0]; // 5 samples
         let source = MemorySampleSource::new(samples.clone(), 1, 44100);
 
@@ -146,7 +145,6 @@ mod sample_source_tests {
 
     #[test]
     fn test_memory_sample_source_duration_stereo() {
-        // Test duration calculation for stereo audio
         let samples = vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0]; // 6 samples (3 frames * 2 channels)
         let source = MemorySampleSource::new(samples.clone(), 2, 44100);
 
@@ -1020,7 +1018,6 @@ mod sample_source_tests {
 
     #[test]
     fn test_resampling_dc_offset() {
-        // Test DC offset handling
         let source_format =
             TargetFormat::new(48000, crate::audio::SampleFormat::Float, 32).unwrap();
         let target_format =
@@ -1455,7 +1452,6 @@ mod sample_source_tests {
 
     #[test]
     fn test_fft_resampler_basic_quality() {
-        // Verify FFT resampler produces reasonable output for a sine wave
         let source_rate = 48000;
         let target_rate = 44100;
         let num_samples = 4800; // 100ms at 48kHz
@@ -2988,7 +2984,6 @@ mod sample_source_tests {
 
     #[test]
     fn test_audio_transcoder_resampling_failed_error() {
-        // Verify that ResamplingFailed error formats correctly
         let e =
             crate::audio::sample_source::error::SampleSourceError::ResamplingFailed(44100, 48000);
         let msg = format!("{e}");
@@ -3394,7 +3389,6 @@ mod sample_source_tests {
 
     #[test]
     fn test_decode_buffer_stereo_interleaving() {
-        // Verify interleaving works correctly with multi-channel audio.
         let mut buf = SymphAudioBuffer::<f32>::new(AudioSpec::new(44100, Channels::Discrete(2)), 2);
         buf.render_silence(Some(2));
         buf.plane_mut(0).unwrap().copy_from_slice(&[0.1, 0.3]); // L frames 0,1

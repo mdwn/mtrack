@@ -224,8 +224,6 @@ fn test_tempo_aware_frequency_zero_values() {
 
 #[test]
 fn test_effects_total_duration() {
-    // Test that effects return their duration from total_duration()
-
     let color_cycle = EffectInstance::new(
         "color_cycle".to_string(),
         EffectType::ColorCycle {
@@ -341,8 +339,6 @@ fn test_effects_total_duration() {
 
 #[test]
 fn test_effects_with_duration_return_correct_total_duration() {
-    // Test that effects with explicit duration have the correct total_duration
-
     // Strobe with duration
     let strobe = EffectInstance::new(
         "strobe".to_string(),
@@ -557,8 +553,6 @@ fn test_effect_with_up_time_fades_in_then_stays() {
 
 #[test]
 fn test_effect_with_up_time_has_correct_duration() {
-    // Test that effects with up_time report their duration correctly.
-
     let chase = EffectInstance::new(
         "chase".to_string(),
         EffectType::Chase {

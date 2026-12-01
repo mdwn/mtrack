@@ -259,7 +259,6 @@ show "Test Show" {
 
 #[test]
 fn test_sequence_with_comment_after_loop() {
-    // Test that comments on a new line after sequence loop directive work
     let content = r#"
 tempo {
     bpm: 120
@@ -294,7 +293,6 @@ show "Test" {
 
 #[test]
 fn test_layer_command_with_comment_after_parameter() {
-    // Test that comments on a new line after layer command parameters work
     let content = r#"
 tempo {
     bpm: 120
@@ -373,7 +371,6 @@ show "Test" {
 
 #[test]
 fn test_effect_parameter_with_comment_after() {
-    // Test that comments on a new line after effect parameters work
     let content = r#"
 tempo {
     bpm: 120

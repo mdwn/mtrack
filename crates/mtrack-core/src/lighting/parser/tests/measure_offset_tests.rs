@@ -98,7 +98,6 @@ show "Test" {
 
 #[test]
 fn test_reset_measures() {
-    // Test that reset_measures resets the offset back to 0
     let content = r#"tempo {
     start: 0.0s
     bpm: 120
@@ -163,7 +162,6 @@ show "Test" {
 
 #[test]
 fn test_measure_offset_accumulation() {
-    // Test that multiple offset commands accumulate
     let content = r#"tempo {
     start: 0.0s
     bpm: 120
@@ -221,7 +219,6 @@ show "Test" {
 
 #[test]
 fn test_measure_offset_in_sequence() {
-    // Test that offset works correctly in sequences
     let content = r#"tempo {
     start: 0.0s
     bpm: 120
@@ -285,7 +282,6 @@ show "Test" {
 
 #[test]
 fn test_measure_offset_with_fractional_beats() {
-    // Test that offset works with fractional beats
     let content = r#"tempo {
     start: 0.0s
     bpm: 120
@@ -332,7 +328,6 @@ show "Test" {
 
 #[test]
 fn test_measure_offset_with_tempo_changes() {
-    // Test that offset works correctly with tempo changes
     let content = r#"tempo {
     start: 0.0s
     bpm: 120
@@ -653,7 +648,6 @@ show "Test" {
 
 #[test]
 fn test_measure_offset_at_start() {
-    // Test that offset can be in the first cue
     let content = r#"tempo {
         start: 0.0s
     bpm: 120

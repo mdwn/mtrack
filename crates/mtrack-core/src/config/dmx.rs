@@ -207,7 +207,6 @@ mod tests {
 
     #[test]
     fn test_dmx_ola_port_field() {
-        // Test that ola_port field can be set and retrieved
         let dmx = Dmx::new(None, None, Some(9090), vec![], None);
         assert_eq!(dmx.get_ola_port(), Some(9090));
 

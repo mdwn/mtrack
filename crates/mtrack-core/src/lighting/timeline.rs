@@ -1717,7 +1717,6 @@ mod tests {
 
     #[test]
     fn test_start_at_clear_all_purges_all_effects() {
-        // Verify that seeking past a clear() (all layers) purges everything
         use crate::lighting::parser::{Cue, LayerCommand, LayerCommandType};
 
         let effect = Effect {

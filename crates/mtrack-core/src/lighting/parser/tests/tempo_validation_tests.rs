@@ -111,7 +111,6 @@ fn test_invalid_time_signatures() {
 
 #[test]
 fn test_time_signature_change_with_invalid_position() {
-    // Test that time signature change requires a valid measure position
     let content = r#"tempo {
     start: 0.0s
     bpm: 120
@@ -336,7 +335,6 @@ show "Fractional Beat Beyond Time Sig" {
 
 #[test]
 fn test_beat_position_edge_cases_at_boundary() {
-    // Test beat positions right at the boundary of valid beats
     let content = r#"tempo {
     start: 0.0s
     bpm: 120
@@ -452,7 +450,6 @@ fn test_time_signature_change_position_respects_current_time_sig() {
 
 #[test]
 fn test_tempo_changes_with_absolute_time() {
-    // Test tempo changes using absolute time (@MM:SS.mmm) instead of measures
     let content = r#"tempo {
     start: 0.0s
     bpm: 120
@@ -476,7 +473,6 @@ fn test_tempo_changes_with_absolute_time() {
 
 #[test]
 fn test_fractional_transition_durations() {
-    // Test fractional measure and beat transitions
     let content = r#"tempo {
     start: 0.0s
     bpm: 120
@@ -500,7 +496,6 @@ fn test_fractional_transition_durations() {
 
 #[test]
 fn test_empty_tempo_content() {
-    // Test tempo section with no content
     let content = r#"tempo {
 }"#;
 
@@ -558,7 +553,6 @@ fn test_negative_measure_numbers() {
 
 #[test]
 fn test_tempo_change_with_ss_mmm_format() {
-    // Test SS.mmm format (without MM:) in tempo changes
     let content = r#"tempo {
     start: 0.0s
     bpm: 120
