@@ -6,6 +6,12 @@ preview, MVR export). Decided with Mike: lighting leaves Config for a
 top-level area of its own. This doc fixes the information architecture and
 the build order, and specifies phase L1 in detail.*
 
+*Status, 2026-12-01: the web UI moved to gRPC since this draft
+(`design/webui_grpc_design.md`), and the `/api/lighting/...` routes it specifies
+are gone: the readiness and fit reads are the `GetLightingReadiness` and
+`GetLightingFit` RPCs of `LightingService` (`src/proto/player/v1/player.proto`).
+The information architecture and build order still describe the area.*
+
 ## 1. Why
 
 Lighting grew from a corner of Config into a feature set of its own: fixture

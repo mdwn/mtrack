@@ -714,6 +714,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The error for DMX dropped on an unconfigured universe reads as one sentence**: "Dropping DMX
+  for universe N: the venue patches fixtures there, but this profile configures no such
+  universe" had a run of spaces in the middle.
+
+- **A build no longer asks for libudev or OpenSSL, and the Debian package no longer depends
+  on `libudev1`**: nothing links either. The build's warnings, `setup.sh`, the installation
+  docs and the package now name only ALSA and D-Bus.
+
+- **`./setup.sh` checks for Node.js on every platform**: it reported setup complete on a Linux
+  machine without npm, and `make build` then failed at `npm ci`. It now stops and says to
+  install Node.js, as it does for Rust.
+
 - **An edit made while a save is in flight is no longer marked saved**: the song config editor,
   the playlist editor, the Config page's profiles, samples and metronome, and the Groups page took
   what they held after the save answered as saved, so text typed or a song moved meanwhile was

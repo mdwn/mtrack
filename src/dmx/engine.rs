@@ -684,7 +684,8 @@ impl Engine {
                 error!(
                     universe = universe_id,
                     dropped_commands = commands.len(),
-                    "Dropping DMX for universe {universe_id}: the venue patches fixtures                      there, but this profile configures no such universe under dmx.universes"
+                    "Dropping DMX for universe {universe_id}: the venue patches fixtures \
+                     there, but this profile configures no such universe under dmx.universes"
                 );
             }
         }

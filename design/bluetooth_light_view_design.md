@@ -7,6 +7,10 @@ and the phone reuses it; the phone gets the plot, with movers, and 3D after it;
 the feed is a gRPC stream. A spike the same day ran the web UI's stage view with
 no server behind it (§3). It has since run on a Pixel (§3).*
 
+*Status, 2026-12-01: the `/api/lighting/assets/` route this cites is gone with
+the rest of `/api` (`design/webui_grpc_design.md`). Assets are served at
+`GET /lighting-assets/*`, and over gRPC by the `GetLightingAsset` stream.*
+
 ## 1. What it is for
 
 Seeing from the stage that the rig is doing what the show says, without a

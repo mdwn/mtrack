@@ -3472,7 +3472,7 @@ mod run_beat_clock_tests {
         // 10ms clocks to 500ms; the section is 100-300ms. 30 clocks to
         // its end, then round from 100ms; broken at the 40th clock (at
         // 190ms, the second time round: well before the next jump is
-        // committed, 30ms ahead of it, as the audio commits), then on
+        // committed, `JUMP_LOOKAHEAD` ahead of it, as the audio commits), then on
         // from there to the end: 30 more.
         let (sections, section_loop_break) = section(100, 300);
         let sent = play_section(&every_10ms(500), 0, &sections, section_loop_break, 40);

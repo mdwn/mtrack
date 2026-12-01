@@ -641,9 +641,15 @@ pub(super) fn play_streams(
 ) {
     // Waits on the clock in steps this long while a jump may be committed.
     const JUMP_CHECK: Duration = Duration::from_millis(10);
-    // Otherwise in steps still shorter than the 30ms a jump is committed
-    // ahead, so one armed meanwhile is not missed.
-    const IDLE_CHECK: Duration = Duration::from_millis(25);
+    // Otherwise in steps still shorter than a jump is committed ahead, so
+    // one armed meanwhile is not missed.
+    const IDLE_CHECK: Duration =
+        Duration::from_nanos(crate::section_loop::JUMP_LOOKAHEAD.as_nanos() as u64 * 5 / 6);
+    // Shorter than the lookahead, and a wait at all, not a spin.
+    const _: () = assert!(
+        IDLE_CHECK.as_nanos() < crate::section_loop::JUMP_LOOKAHEAD.as_nanos()
+            && IDLE_CHECK.as_millis() >= 1
+    );
     let events = params.precomputed.events();
     let song_start = params.start_time.as_secs_f64();
     let mut streams = vec![NoteStream {

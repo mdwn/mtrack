@@ -91,9 +91,7 @@ install_build_deps_debian() {
     build-essential
     pkg-config
     libasound2-dev
-    libudev-dev
     libdbus-1-dev
-    libssl-dev
     protobuf-compiler
   )
   confirm "Will install (apt): ${pkgs[*]}"
@@ -106,9 +104,7 @@ install_build_deps_fedora() {
     gcc
     pkg-config
     alsa-lib-devel
-    systemd-devel
     dbus-devel
-    openssl-devel
     protobuf-compiler
   )
   confirm "Will install (dnf): ${pkgs[*]}"
@@ -120,9 +116,7 @@ install_build_deps_arch() {
     base-devel
     pkg-config
     alsa-lib
-    systemd-libs
     dbus
-    openssl
     protobuf
   )
   confirm "Will install (pacman): ${pkgs[*]}"
@@ -136,7 +130,6 @@ install_build_deps_macos() {
   fi
   local pkgs=(
     pkg-config
-    openssl
     protobuf
     node
   )
@@ -149,14 +142,6 @@ install_build_deps_macos() {
 install_dev_deps() {
   echo ""
   echo "Installing development tools..."
-
-  # Node.js (needed for the frontend; buf and its plugin come with its npm
-  # dependencies)
-  if ! command -v node &>/dev/null; then
-    echo "Node.js not found. Please install Node.js $(cat "$(dirname "$0")/.nvmrc")+ (https://nodejs.org or via your package manager)."
-  else
-    echo "Node.js $(node --version) found."
-  fi
 
   # Cargo tools
   local cargo_tools=()
@@ -211,6 +196,20 @@ check_rust() {
   fi
 }
 
+# --- Node.js ---
+
+# The web UI is built with npm (`make build` runs `npm ci`), so a build needs
+# it whatever else is installed; macOS gets it from brew above.
+check_node() {
+  if ! command -v node &>/dev/null || ! command -v npm &>/dev/null; then
+    echo ""
+    echo "Node.js with npm not found. Install Node.js $(cat "$(dirname "$0")/.nvmrc")+ (https://nodejs.org or via your package manager)."
+    echo "Then re-run this script."
+    exit 1
+  fi
+  echo "Node.js $(node --version) found."
+}
+
 # --- Main ---
 
 case "$OS" in
@@ -223,13 +222,14 @@ case "$OS" in
     echo "  - C compiler and linker"
     echo "  - pkg-config"
     echo "  - ALSA development headers (Linux only)"
-    echo "  - libudev development headers (Linux only)"
-    echo "  - OpenSSL development headers"
+    echo "  - D-Bus development headers (Linux only, for Bluetooth)"
     echo "  - protobuf compiler (protoc)"
+    echo "  - Node.js $(cat "$(dirname "$0")/.nvmrc")+ with npm"
     exit 1
     ;;
 esac
 
+check_node
 check_rust
 
 if [ "$DEV" = true ]; then

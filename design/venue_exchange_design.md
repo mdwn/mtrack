@@ -6,6 +6,14 @@ after implementation review: the extension identifies the DSL generation (v1
 machine-only, the DSL is scoped to the datasheet-typable subset, and every
 DSL construct ships in the same phase as its consumer.*
 
+*Status, 2026-12-01: the code has moved past this draft. The `.fixture`/`.venue`
+syntax it calls planned has shipped (P1c–P3 are marked shipped further down), so
+the passages saying no v2 DSL exists are history. The command line shipped
+differently too: `mtrack import-gdtf <file>` takes no `--mode` (a venue fixture
+names its mode, `mode "..."`; `--list-modes` lists them), and there is no
+`expand` command. `mtrack --help` and the user docs under `docs/src/lighting/`
+say what is current.*
+
 > **Terminology:** today there is exactly one fixture/venue definition
 > syntax — the `.light` DSL. This document calls it "v1" only to contrast it
 > with the **planned** extended syntax ("v2") that phases P1a–P1c will
