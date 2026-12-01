@@ -570,6 +570,13 @@ When `profiles:` is present or `profiles_dir` holds any profile, each of those t
 is ignored with a warning in the log, except `status_events`, which is used only when the
 matched profile has none. `mtrack migrate` rewrites a legacy file into the profile layout.
 
+The first change mtrack saves to a legacy file (a playlist switch, a track gain, any edit from
+the web UI, gRPC or MCP) moves it into the profile layout first: those top-level keys go into one
+profile, `status_events` with them, and the file as it was is kept beside it as `mtrack.yaml.bak`
+(`.bak-2` and so on if one is there). The save's reply and the log say so. Nothing else moves:
+`mtrack migrate` still does the rest (profile files, the playlists directory, lighting), on
+request.
+
 ## Project directory
 
 The project directory is the one holding `mtrack.yaml` — wherever you put it, be that

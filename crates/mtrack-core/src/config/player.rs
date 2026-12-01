@@ -182,6 +182,11 @@ pub struct Player {
     /// Events to emit to report status out via MIDI.
     #[serde(skip_serializing_if = "Option::is_none")]
     status_events: Option<StatusEvents>,
+    /// Loaded in the legacy layout (top-level hardware keys, no profiles),
+    /// its one profile made from them: the first save folds them in
+    /// ([`Self::fold_legacy`], design/audit.md).
+    #[serde(skip)]
+    legacy_layout: bool,
     /// The path to the playlist.
     #[serde(skip_serializing_if = "Option::is_none")]
     playlist: Option<String>,
@@ -245,6 +250,68 @@ impl MetronomeDefaults {
     }
 }
 
+/// A legacy top-level field (or a pair read as one): whether it is set, how
+/// it is cleared, and what is said when `profiles` makes it ignored. The one
+/// list of them: what `normalize` warns of, what `mtrack migrate` and a
+/// folding save clear, and what counts as legacy.
+struct LegacyField {
+    ignored: &'static str,
+    is_set: fn(&Player) -> bool,
+    clear: fn(&mut Player),
+}
+
+const LEGACY_FIELDS: &[LegacyField] = &[
+    LegacyField {
+        ignored: "top-level 'audio'/'audio_device' ignored when 'profiles' is present",
+        is_set: |p| p.audio.is_some() || p.audio_device.is_some(),
+        clear: |p| {
+            p.audio = None;
+            p.audio_device = None;
+        },
+    },
+    LegacyField {
+        ignored: "top-level 'midi'/'midi_device' ignored when 'profiles' is present",
+        is_set: |p| p.midi.is_some() || p.midi_device.is_some(),
+        clear: |p| {
+            p.midi = None;
+            p.midi_device = None;
+        },
+    },
+    LegacyField {
+        ignored: "top-level 'dmx' ignored when 'profiles' is present",
+        is_set: |p| p.dmx.is_some(),
+        clear: |p| p.dmx = None,
+    },
+    LegacyField {
+        ignored: "top-level 'trigger' ignored when 'profiles' is present",
+        is_set: |p| p.trigger.is_some(),
+        clear: |p| p.trigger = None,
+    },
+    LegacyField {
+        ignored: "top-level 'track_mappings' ignored when 'profiles' is present",
+        is_set: |p| p.track_mappings.is_some(),
+        clear: |p| p.track_mappings = None,
+    },
+    LegacyField {
+        ignored: "top-level 'sample_triggers' ignored when 'profiles' is present",
+        is_set: |p| !p.sample_triggers.is_empty(),
+        clear: |p| p.sample_triggers = Vec::new(),
+    },
+    LegacyField {
+        ignored: "top-level 'controller'/'controllers' ignored when 'profiles' is present",
+        is_set: |p| p.controller.is_some() || p.controllers.is_some(),
+        clear: |p| {
+            p.controller = None;
+            p.controllers = None;
+        },
+    },
+    LegacyField {
+        ignored: LEGACY_STATUS_EVENTS,
+        is_set: |p| p.status_events.is_some(),
+        clear: |p| p.status_events = None,
+    },
+];
+
 impl Default for Player {
     fn default() -> Self {
         let mut player = Player {
@@ -260,6 +327,7 @@ impl Default for Player {
             profiles: None,
             profiles_dir: None,
             status_events: None,
+            legacy_layout: false,
             playlist: None,
             playlists_dir: None,
             active_playlist: default_active_playlist(),
@@ -300,6 +368,7 @@ impl Player {
             profiles: None,
             profiles_dir: None,
             status_events: None,
+            legacy_layout: false,
             playlist: None,
             playlists_dir: None,
             active_playlist: default_active_playlist(),
@@ -483,31 +552,10 @@ impl Player {
                     warn_once(message)
                 }
             };
-            if self.audio.is_some() || self.audio_device.is_some() {
-                warn_once("top-level 'audio'/'audio_device' ignored when 'profiles' is present");
-            }
-            if self.midi.is_some() || self.midi_device.is_some() {
-                warn_once("top-level 'midi'/'midi_device' ignored when 'profiles' is present");
-            }
-            if self.dmx.is_some() {
-                warn_once("top-level 'dmx' ignored when 'profiles' is present");
-            }
-            if self.trigger.is_some() {
-                warn_once("top-level 'trigger' ignored when 'profiles' is present");
-            }
-            if self.track_mappings.is_some() {
-                warn_once("top-level 'track_mappings' ignored when 'profiles' is present");
-            }
-            if !self.sample_triggers.is_empty() {
-                warn_once("top-level 'sample_triggers' ignored when 'profiles' is present");
-            }
-            if self.controller.is_some() || self.controllers.is_some() {
-                warn_once(
-                    "top-level 'controller'/'controllers' ignored when 'profiles' is present",
-                );
-            }
-            if self.status_events.is_some() {
-                warn_once(LEGACY_STATUS_EVENTS);
+            for field in LEGACY_FIELDS {
+                if (field.is_set)(self) {
+                    warn_once(field.ignored);
+                }
             }
             return;
         }
@@ -516,6 +564,7 @@ impl Player {
         self.status_events = None;
         if let Some(profile) = profile {
             self.profiles = Some(vec![profile]);
+            self.legacy_layout = true;
         }
     }
 
@@ -909,16 +958,22 @@ impl Player {
 
     /// Clears all legacy top-level fields that have been normalized into profiles.
     pub fn clear_legacy_fields(&mut self) {
-        self.audio_device = None;
-        self.audio = None;
-        self.midi_device = None;
-        self.midi = None;
-        self.dmx = None;
-        self.trigger = None;
-        self.track_mappings = None;
-        self.controller = None;
-        self.controllers = None;
-        self.sample_triggers = Vec::new();
+        for field in LEGACY_FIELDS {
+            (field.clear)(self);
+        }
+    }
+
+    /// Whether it was loaded in the legacy layout ([`Self::fold_legacy`]).
+    pub fn is_legacy_layout(&self) -> bool {
+        self.legacy_layout
+    }
+
+    /// Folds a legacy-layout config into the profile layout: the profile
+    /// made from its top-level hardware keys stays, and the keys go. What a
+    /// save to a legacy `mtrack.yaml` does first (design/audit.md, #843).
+    pub fn fold_legacy(&mut self) {
+        self.clear_legacy_fields();
+        self.legacy_layout = false;
     }
 
     /// Returns a mutable reference to the DMX config's lighting section.
@@ -985,16 +1040,7 @@ impl Player {
 
     /// Returns whether there are any legacy top-level fields set.
     pub fn has_legacy_fields(&self) -> bool {
-        self.audio_device.is_some()
-            || self.audio.is_some()
-            || self.midi_device.is_some()
-            || self.midi.is_some()
-            || self.dmx.is_some()
-            || self.trigger.is_some()
-            || self.track_mappings.is_some()
-            || self.controller.is_some()
-            || self.controllers.is_some()
-            || !self.sample_triggers.is_empty()
+        LEGACY_FIELDS.iter().any(|field| (field.is_set)(self))
     }
 }
 

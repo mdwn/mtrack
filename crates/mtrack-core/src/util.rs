@@ -706,6 +706,32 @@ pub fn kept_names<'a>(
     })
 }
 
+/// The suffix a backup of a file takes ([`kept_names`]): `<file>.bak`, then
+/// `<file>.bak-2`, `-3`… Appended to the whole file name, so a backup is
+/// never taken for a config, profile, playlist or venue file.
+pub const BACKUP_SUFFIX: &str = ".bak";
+
+/// The backup [`back_up`] would make of `path` now: its first free name.
+pub fn next_backup(path: &Path) -> PathBuf {
+    kept_names(path, BACKUP_SUFFIX)
+        .map(|(_, backup)| backup)
+        .find(|backup| std::fs::symlink_metadata(backup).is_err())
+        .unwrap_or_else(|| unreachable!("the names run out only with the integers"))
+}
+
+/// Copies `path` to its first free backup name, made new, so no earlier
+/// backup is written over: the one rule for every file mtrack rewrites in
+/// a way the operator did not ask for line by line (`mtrack migrate`, a
+/// save folding a legacy config; #671). Answers the backup.
+pub fn back_up(path: &Path) -> Result<PathBuf, Box<dyn std::error::Error>> {
+    let contents = read_file(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    make_first_free(path, BACKUP_SUFFIX, |backup| {
+        write_new_file(backup, &contents)
+    })
+    .map(|(_, backup)| backup)
+    .map_err(|e| format!("backing up {}: {e}", path.display()).into())
+}
+
 /// Makes a file at the first free one of `path`'s [`kept_names`] with
 /// `make`, which makes it new and answers `AlreadyExists` for a name
 /// taken, so nothing there is written over: the next name is tried.

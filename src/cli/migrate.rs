@@ -52,31 +52,7 @@ struct FileWrite {
     new: bool,
 }
 
-/// The suffix a backup of a file takes ([`crate::util::kept_names`]):
-/// `<file>.bak`, then `<file>.bak-2`, `-3`… Appended to the whole file
-/// name, so a backup is never taken for a config, profile, playlist or
-/// venue file.
-const BACKUP_SUFFIX: &str = ".bak";
-
-/// The backup [`back_up`] would make of `path` now: its first free name.
-fn next_backup(path: &Path) -> PathBuf {
-    crate::util::kept_names(path, BACKUP_SUFFIX)
-        .map(|(_, backup)| backup)
-        .find(|backup| std::fs::symlink_metadata(backup).is_err())
-        .unwrap_or_else(|| unreachable!("the names run out only with the integers"))
-}
-
-/// Copies `path` to its first free backup name, made new, so no earlier
-/// backup is written over: the one rule for every file a migration
-/// overwrites (#671). Answers the backup.
-fn back_up(path: &Path) -> Result<PathBuf, Box<dyn Error>> {
-    let contents = crate::util::read_file(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    crate::util::make_first_free(path, BACKUP_SUFFIX, |backup| {
-        crate::util::write_new_file(backup, &contents)
-    })
-    .map(|(_, backup)| backup)
-    .map_err(|e| format!("backing up {}: {e}", path.display()).into())
-}
+use crate::util::{back_up, next_backup};
 
 /// Collected migration results that can be applied or reported.
 struct MigrationPlan {

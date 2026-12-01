@@ -695,11 +695,14 @@ fn snapshot_to_update_response(
     snapshot: config::store::ConfigSnapshot,
     outcome: crate::player::ConfigChange,
 ) -> Result<Response<UpdateConfigResponse>, Status> {
+    // What became of the hardware, and that the save folded a legacy
+    // config, if it did.
+    let message = snapshot.reply_message(outcome.message());
     Ok(Response::new(UpdateConfigResponse {
         yaml: snapshot.yaml,
         checksum: snapshot.checksum,
         applied: outcome.applied(),
-        message: outcome.message().unwrap_or_default(),
+        message,
         reload: outcome.kind().to_string(),
         songs_error: outcome.songs_error.clone(),
         awaits_reload: outcome.awaits,
@@ -2491,6 +2494,7 @@ mod test {
             config: config::Player::default(),
             yaml: "songs: songs\n".to_string(),
             checksum: "abc".to_string(),
+            migrated: None,
         };
         let reply = |change: ConfigChange| {
             super::snapshot_to_update_response(snapshot(), change)
@@ -2597,6 +2601,7 @@ mod test {
             config: config::Player::default(),
             yaml: "songs: songs\n".to_string(),
             checksum: "abc".to_string(),
+            migrated: None,
         };
         let reply = super::snapshot_to_update_response(
             snapshot,

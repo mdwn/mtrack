@@ -4044,7 +4044,8 @@ pub(crate) fn snapshot_response(
         "checksum": snapshot.checksum,
         "applied": outcome.applied(),
     });
-    if let Some(message) = outcome.message() {
+    let message = snapshot.reply_message(outcome.message());
+    if !message.is_empty() {
         response["message"] = json!(message);
     }
     if let Some(songs_error) = &outcome.songs_error {
@@ -4443,6 +4444,7 @@ mod snapshot_response_tests {
             config: crate::config::Player::default(),
             yaml: "songs: songs\n".to_string(),
             checksum: "abc".to_string(),
+            migrated: None,
         };
         let result =
             serde_json::to_value(super::snapshot_response(&snapshot, &outcome.into())).unwrap();

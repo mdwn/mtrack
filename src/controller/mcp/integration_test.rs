@@ -5591,7 +5591,14 @@ async fn mcp_config_update_reloads_the_hardware() -> Result<(), Box<dyn Error>> 
         .await,
     );
     assert_eq!(updated["applied"], json!(true), "{updated}");
-    assert!(updated.get("message").is_none(), "{updated}");
+    // Applied: no word of a reload. (The fixture's config is in the legacy
+    // layout, so this first save also says it folded it.)
+    assert!(
+        updated["message"]
+            .as_str()
+            .is_none_or(|m| m.starts_with("mtrack.yaml was in the legacy layout")),
+        "{updated}"
+    );
 
     tokio::time::timeout(PATIENCE, player.await_hardware_ready())
         .await
