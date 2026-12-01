@@ -77,7 +77,9 @@ pub(super) fn top_key(line: &str) -> Option<String> {
 pub(super) fn comments_above(text: &str, at: usize) -> usize {
     let mut start = at;
     for (line_start, line) in lines(&text[..at]).into_iter().rev() {
-        if !line.trim_start().starts_with('#') {
+        // At the margin only: an indented comment is the last line of the
+        // part above, as `blocks` reads it, not this part's.
+        if indent(line) > 0 || !line.starts_with('#') {
             break;
         }
         start = line_start;
@@ -867,6 +869,26 @@ pub(super) fn list_steps<T: PartialEq>(from: &[T], to: &[T]) -> Vec<Step> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn taking_out_the_last_part_leaves_the_comment_indented_in_the_one_above() {
+        // The indented comment is the part above's (its last line), as
+        // `blocks` reads it: taking out the part after it panicked
+        // (start > end) or took the comment with it.
+        let mut text = "songs: songs\nmidi:\n  device: x\n  # the port\ntempo: 120\n".to_string();
+        let (old, next, _) = set_part(&mut text, "tempo", None, None, None);
+        assert_eq!(old.as_deref(), Some("tempo: 120\n"));
+        assert_eq!(next, None);
+        assert_eq!(text, "songs: songs\nmidi:\n  device: x\n  # the port\n");
+    }
+
+    #[test]
+    fn a_comment_at_the_margin_above_a_part_goes_with_it() {
+        let mut text = "songs: songs\n# the tempo\ntempo: 120\n".to_string();
+        let (old, _, _) = set_part(&mut text, "tempo", None, None, None);
+        assert_eq!(old.as_deref(), Some("# the tempo\ntempo: 120\n"));
+        assert_eq!(text, "songs: songs\n");
+    }
 
     /// `from` with `steps` taken.
     fn take<T: Clone>(from: &[T], to: &[T], steps: &[Step]) -> Vec<T> {
