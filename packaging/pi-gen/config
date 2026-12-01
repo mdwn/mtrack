@@ -16,6 +16,7 @@
 #
 # Every assignment here is read by the sourcing script, never by this file.
 # shellcheck disable=SC2034
+
 # pi-gen configuration for the mtrack image. Copied into a pi-gen checkout as
 # ./config; see packaging/pi-gen/README.md.
 

@@ -30,8 +30,8 @@ generate_unit() {
     path="$2"
 
     # Always the absolute path, never PATH. `mtrack systemd` renders ExecStart=
-    # from its own argv[0], and the installation guide has been telling people
-    # to copy the binary to /usr/local/bin for years -- which comes first on a
+    # from its own argv[0], and the installation guide tells people to copy
+    # the binary to /usr/local/bin -- which comes first on a
     # default PATH. Resolving through PATH would hand anyone upgrading from a
     # tarball install a unit pointing at their old binary.
     #

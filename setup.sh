@@ -56,7 +56,6 @@ confirm() {
   esac
 }
 
-# Detect OS and package manager.
 detect_os() {
   if [ -f /etc/os-release ]; then
     # shellcheck source=/dev/null
@@ -143,7 +142,6 @@ install_dev_deps() {
   echo ""
   echo "Installing development tools..."
 
-  # Cargo tools
   local cargo_tools=()
 
   if ! command -v cargo-tarpaulin &>/dev/null; then
@@ -182,7 +180,6 @@ check_rust() {
 
   echo "Rust toolchain found: $(rustc --version)"
 
-  # Ensure clippy and rustfmt are installed.
   rustup component add clippy rustfmt 2>/dev/null || true
 
   # The web UI compiles the player's rules to WebAssembly (make gen-wasm):
