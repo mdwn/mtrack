@@ -2602,10 +2602,6 @@ mod test {
         );
 
         // Song 2 has no midi_file, so barrier is audio-only.
-        // Navigate to Song 2 (default playlist starts at Song 1).
-        player.get_playlist().next(); // Song 3
-        player.get_playlist().next(); // Song 5
-        // Use the all songs playlist to reach Song 2 more easily.
         player.switch_to_playlist("all_songs").await.unwrap();
         // all_songs starts at Song 1, navigate to Song 2.
         player.get_playlist().next(); // Song 10

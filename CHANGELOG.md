@@ -725,6 +725,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   still**: it held a point 20 pixels to its right, and an offset's menu opened 20 pixels left of
   its marker.
 
+- **A fixture type or venue may be called `lock`, `validate` or `activate`**: the names were
+  refused as clashing with web API routes that no longer exist.
+
+- **A lighting configuration that fails to load says so in the log**: the player went on without
+  its venues and fixture types, and every lighting group resolved to nothing, with no line saying
+  why.
+
 - **`mtrack playlist --help` says what it does**: it checks a playlist against the songs and
   prints it; the help said it played a song.
 

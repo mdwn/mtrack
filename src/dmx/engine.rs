@@ -273,11 +273,15 @@ impl Engine {
             if let (Some(lighting_config), Some(base_path)) = (lighting_config, base_path) {
                 let mut system = LightingSystem::new();
                 match system.load(lighting_config, base_path) {
-                    Err(_e) => {
-                        // Failed to load lighting system, continue without it
+                    Err(e) => {
+                        error!(
+                            error = %e,
+                            "Failed to load the lighting venues and fixture types; \
+                             lighting groups resolve to no fixtures"
+                        );
                         None
                     }
-                    _ => Some(Arc::new(Mutex::new(system))),
+                    Ok(()) => Some(Arc::new(Mutex::new(system))),
                 }
             } else {
                 None

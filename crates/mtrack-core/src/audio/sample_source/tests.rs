@@ -335,19 +335,14 @@ mod sample_source_tests {
                 ResamplerType::Sinc,
             );
 
-            match converter {
-                Ok(converter) => {
-                    // Transcoding is now handled internally by AudioSampleSource
-                    // The old needs_resampling check is no longer needed
-                    let _needs_resampling = should_need_resampling;
-                    // Test that the converter was created successfully
-                    assert!(converter.source_rate == source_rate);
-                    assert!(converter.target_rate == target_rate);
-                }
-                Err(_) => {
-                    // If rubato fails to create the resampler, that's acceptable for now
-                }
-            }
+            let converter = converter.unwrap();
+            assert_eq!(converter.source_rate, source_rate);
+            assert_eq!(converter.target_rate, target_rate);
+            assert_eq!(
+                converter.resampler.is_some(),
+                should_need_resampling,
+                "{source_rate} to {target_rate}"
+            );
         }
     }
 
