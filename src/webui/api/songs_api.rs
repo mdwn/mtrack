@@ -735,15 +735,12 @@ fn validate_song_body(body: &str) -> Result<config::Song, SongError> {
     mtrack_core::edit::song::checked(body).map_err(SongError::InvalidConfig)
 }
 
-/// Resolves an existing song directory by checking the player's registry first
-/// (handles nested paths like `artist/album/song`), then falling back to a
-/// direct path join. Returns an error if the song isn't found.
 /// The YAML file a song is written to and deleted from: the one it was
 /// loaded from ([`songs::Song::config_path_or_default`], a failed load's
 /// likewise), or `song.yaml` in its folder for one the registry has not
 /// seen; within the verified song folder, which is within the songs root.
 /// Refused ([`SongError::Precondition`]) when that file is another song's
-/// config ([`songs::check_song_config_for`], #680): a folder named as the
+/// config ([`songs::check_song_config_for`]): a folder named as the
 /// song whose `song.yaml` declares another, unless `writing` (the name the
 /// config being written declares) is that song's own.
 fn song_config_path(
@@ -763,6 +760,9 @@ fn song_config_path(
     Ok(path)
 }
 
+/// Resolves an existing song directory: the registry's, then a failed
+/// load's (both handle nested paths like `artist/album/song`), then a direct
+/// path join. Returns an error if the song isn't found.
 pub(crate) fn resolve_song_dir(
     player: &Player,
     songs_path: &std::path::Path,

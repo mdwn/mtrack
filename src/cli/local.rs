@@ -757,11 +757,6 @@ pub fn verify(
     Ok(())
 }
 
-/// Imports a GDTF archive: with no mode, lists the archive's modes; with a
-/// mode, delegates to the shared importer (also behind the MCP tool), which
-/// copies the archive into the project library, writes a GDTF-referential
-/// `.fixture` definition, and warms the expansion cache through the same
-/// code path the player's loader takes.
 /// Parses an "x,y,z" origin in millimeters.
 pub(crate) fn parse_origin_mm(text: &str) -> Result<[f64; 3], Box<dyn Error>> {
     let parts: Vec<&str> = text.split(',').map(str::trim).collect();
@@ -1018,6 +1013,11 @@ pub fn export_mvr(
     Ok(())
 }
 
+/// Imports a GDTF archive: with `list_modes`, lists the archive's modes;
+/// otherwise delegates to the shared importer (also behind the MCP tool),
+/// which copies the archive into the project library, writes a
+/// GDTF-referential `.fixture` definition, and warms the expansion cache
+/// through the same code path the player's loader takes.
 pub fn import_gdtf(
     gdtf_path: &str,
     name: Option<&str>,

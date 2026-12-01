@@ -606,7 +606,7 @@ fn current_venue_name(player: &crate::player::Player, config_path: &FsPath) -> O
 /// After a fixture type's save that may have rewritten venues: one reload of
 /// the running engine's types and venues together, so it never sees a
 /// venue naming a type it has not read yet; then whether the current venue
-/// still loads ([`super::lighting_api::venue_error_after_save`]). The web UI's and MCP's.
+/// still loads ([`super::lighting_api::venue_error_of`]). The web UI's and MCP's.
 pub(crate) async fn reload_types_and_venues(
     player: &std::sync::Arc<crate::player::Player>,
     config_path: &FsPath,

@@ -33,13 +33,6 @@ use super::profile::Profile;
 use crate::util::to_yaml_string;
 use crate::webui::config_io::staged_write;
 
-/// A snapshot of the current configuration with its checksum.
-///
-/// The `yaml` field holds the exact serialized YAML string whose SHA-256
-/// produces `checksum`. Consumers must use this string directly rather
-/// than re-serializing `config`, because `HashMap` iteration order is
-/// non-deterministic and a second serialization may produce different
-/// key ordering — breaking the checksum invariant.
 /// The config as YAML for serving to a client: an MCP controller's bearer
 /// token shown as [`mtrack_core::config::controller::HIDDEN_TOKEN`], since
 /// the config is read on unauthenticated surfaces. A write that sends the
@@ -50,6 +43,8 @@ pub fn outward_yaml(config: &Player) -> Result<String, ConfigError> {
     to_yaml_string(&outward).map_err(|e| ConfigError::StoreSerialization(e.to_string()))
 }
 
+/// A snapshot of the current configuration with its checksum
+/// ([`compute_checksum`]: keyed, of the whole config, secrets included).
 pub struct ConfigSnapshot {
     pub config: Player,
     /// The config as it is served to a client: its secrets hidden
@@ -175,7 +170,8 @@ fn serialized_profiles(config: &Player) -> Result<Vec<String>, ConfigError> {
         .collect()
 }
 
-/// Computes a deterministic hex-encoded SHA-256 hash of a YAML string.
+/// A hex-encoded SHA-256 of a YAML string, keyed with a secret of this
+/// process's: the same within a run, different across runs.
 fn compute_checksum(yaml: &str) -> String {
     use sha2::{Digest, Sha256};
     // Keyed with a secret of this process's: the checksum is served beside
@@ -286,7 +282,8 @@ impl ConfigStore {
         &self.path
     }
 
-    /// Returns the serialized YAML and checksum without cloning the config.
+    /// The config as served to a client ([`outward_yaml`]) and its checksum,
+    /// without cloning the config.
     pub async fn read_yaml(&self) -> Result<(String, String), ConfigError> {
         let guard = self.inner.read().await;
         let yaml =
@@ -1426,7 +1423,7 @@ profiles:
         let store = std::sync::Arc::new(ConfigStore::new(player, main_path.clone()));
         let snap = store.read().await.unwrap();
 
-        // The web save, as put_profile makes it.
+        // The web save, as `webui::api::profiles::save` makes it.
         let disk_write = store.lock_for_disk_write().await;
         crate::webui::config_io::staged_write(
             &file,

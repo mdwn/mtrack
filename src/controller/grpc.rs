@@ -434,7 +434,7 @@ impl PlayerServer {
         snapshot_to_update_response(snapshot, outcome)
     }
 
-    /// Returns a reference to the config store or a NOT_FOUND error.
+    /// The config store, or UNIMPLEMENTED when the player runs without one.
     #[allow(clippy::result_large_err)]
     fn require_config_store(&self) -> Result<&crate::config::ConfigStore, Status> {
         self.config_store

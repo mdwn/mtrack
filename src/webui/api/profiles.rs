@@ -90,7 +90,6 @@ pub(crate) struct ProfileSaved {
     pub(crate) reload: ConfigChange,
 }
 
-/// Validates a profile filename for use in file paths.
 /// Serialises every read-check-write of a profile file, here and in the
 /// config store's writes of the profiles it loaded from a directory.
 pub(crate) static PROFILE_WRITES: std::sync::Mutex<()> = std::sync::Mutex::new(());
@@ -399,7 +398,7 @@ pub(crate) async fn save(
 
     // Write the file off the async runtime. The version check and the write
     // happen under one lock so two saves cannot both pass the check. A new
-    // file is created as new (`config_io::staged_create`), so one made since
+    // file is created as new (`config_io::write` with `new`), so one made since
     // the lookup is refused by the filesystem, never written over.
     let fp = file_path;
     let outcome = blocking_io("write profile", move || {

@@ -37,7 +37,7 @@ use tracing::{Instrument, Level, error, info, span};
 use super::{AbortOnDrop, TransportAction, TransportBindings};
 use crate::{config, player::Player, util};
 
-/// This is the all hosts multicast address.
+/// How often the status is broadcast to the OSC clients.
 const BROADCAST_SLEEP_DURATION: Duration = Duration::from_millis(500);
 
 /// Player status strings.

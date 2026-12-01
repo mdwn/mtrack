@@ -4257,11 +4257,6 @@ pub(crate) fn patch_response(path: &std::path::Path, before: &str, after: &str) 
     }))
 }
 
-/// Reads a file as UTF-8, returning an MCP-friendly error on I/O failure.
-///
-/// Read as [`crate::util::read_file`] reads, in turn with the writers: a
-/// save rewrites a file in place, and a plain read midway through it finds
-/// the file empty or short (#578).
 /// Reads a song's light show `path` (named `file`), as `read_song_lighting`
 /// and `patch_song_lighting` both do: a link that leads nowhere, which
 /// the lookup finds so that it can be deleted, is refused as one, not
@@ -4283,6 +4278,11 @@ async fn read_song_show(path: &std::path::Path, file: &str) -> Result<String, Mc
     read_text(path).await
 }
 
+/// Reads a file as UTF-8, returning an MCP-friendly error on I/O failure.
+///
+/// Read as [`crate::util::read_to_string`] reads, in turn with the writers:
+/// a save rewrites a file in place, and a plain read midway through it finds
+/// the file empty or short.
 pub(crate) async fn read_text(path: &std::path::Path) -> Result<String, McpError> {
     let owned = path.to_path_buf();
     tokio::task::spawn_blocking(move || crate::util::read_to_string(&owned))
@@ -4997,7 +4997,7 @@ mod bpm_tests {
     }
 
     /// A grid of `bars` bars at `clicks` clicks each, `spacing` seconds apart,
-    /// with `odd_bar` (if any) clicked `odd_clicks` times across the same span.
+    /// with bar `odd.0` (if any) clicked `odd.1` times across the same span.
     fn bar_grid(bars: usize, clicks: usize, spacing: f64, odd: Option<(usize, usize)>) -> BeatGrid {
         let bar_len = clicks as f64 * spacing;
         let mut beats = Vec::new();
