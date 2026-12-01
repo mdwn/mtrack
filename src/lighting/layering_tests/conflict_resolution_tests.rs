@@ -23,7 +23,6 @@ use std::time::Duration;
 fn test_effects_coexist_across_layers() {
     let mut engine = EffectEngine::new();
 
-    // Create a test fixture
     let mut channels = HashMap::new();
     channels.insert("red".to_string(), 1);
     channels.insert("green".to_string(), 2);
@@ -72,7 +71,8 @@ fn test_effects_coexist_across_layers() {
     engine.start_effect(dimmer_mg).unwrap();
     assert_eq!(engine.active_effects_count(), 2);
 
-    // Adding another static in the same layer also coexists (no conflict resolution)
+    // Another static in the same layer coexists too: there is no conflict
+    // resolution.
     let static_fg = create_effect_with_layering(
         "static_fg".to_string(),
         EffectType::Static {
