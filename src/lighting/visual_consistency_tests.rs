@@ -12,8 +12,8 @@
 // this program. If not, see <https://www.gnu.org/licenses/>.
 //
 
-/// Test that demonstrates visual consistency across different fixture types
-/// This is the core benefit of the Fixture Profile System
+/// One effect gives the same light on fixtures of different kinds: RGB
+/// only, RGB with a dimmer, and a dimmer alone.
 #[cfg(test)]
 mod tests {
     use std::collections::HashMap;
@@ -73,7 +73,7 @@ mod tests {
         )
     }
 
-    /// Test that dimmer effects produce consistent visual results across fixture types
+    /// Dimmer effects produce consistent visual results across fixture types
     #[test]
     fn test_dimmer_visual_consistency() {
         let mut engine = EffectEngine::new();
@@ -141,7 +141,7 @@ mod tests {
         );
     }
 
-    /// Test that pulse effects produce consistent visual results across fixture types
+    /// Pulse effects produce consistent visual results across fixture types
     #[test]
     fn test_pulse_visual_consistency() {
         let mut engine = EffectEngine::new();
@@ -206,7 +206,7 @@ mod tests {
         );
     }
 
-    /// Test that strobe effects produce consistent visual results across fixture types
+    /// Strobe effects produce consistent visual results across fixture types
     #[test]
     fn test_strobe_visual_consistency() {
         let mut engine = EffectEngine::new();
@@ -266,7 +266,7 @@ mod tests {
         assert!(dimmer_cmd.is_some());
     }
 
-    /// Test that chase effects produce consistent visual results across fixture types
+    /// Chase effects produce consistent visual results across fixture types
     #[test]
     fn test_chase_visual_consistency() {
         let mut engine = EffectEngine::new();
@@ -335,7 +335,7 @@ mod tests {
         );
     }
 
-    /// Test that the same lighting show produces equivalent results across fixture types
+    /// The same lighting show produces equivalent results across fixture types
     #[test]
     fn test_show_consistency_across_fixture_types() {
         // A lighting show written once produces visually equivalent results

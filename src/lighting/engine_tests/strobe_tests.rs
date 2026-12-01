@@ -131,7 +131,6 @@ fn test_strobe_effect() {
 
     engine.start_effect(effect).unwrap();
 
-    // Update the engine
     let commands = engine.update(Duration::from_millis(16), None).unwrap();
 
     // Should have strobe command since fixture has dedicated strobe channel
@@ -184,7 +183,6 @@ fn test_clear_layer_resets_strobe_channel() {
     // Clear the foreground layer
     engine.clear_layer(EffectLayer::FOREGROUND);
 
-    // Verify the effect is stopped
     assert_eq!(engine.active_effects_count(), 0);
     assert!(!engine.has_effect("strobe_effect"));
 
@@ -257,7 +255,6 @@ fn test_clear_all_layers_resets_strobe_channel() {
     // Clear all layers
     engine.clear_all_layers();
 
-    // Verify all effects are stopped
     assert_eq!(engine.active_effects_count(), 0);
 
     // Update again - no active effects, so no strobe commands

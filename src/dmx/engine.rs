@@ -5590,7 +5590,6 @@ mod test {
             let (engine, _cancel_handle) = create_engine()?;
             let (tx, _rx) = tokio::sync::broadcast::channel(16);
             engine.set_broadcast_tx(tx);
-            // Verify it was stored
             let stored = engine.broadcast_tx.lock();
             assert!(stored.is_some());
             Ok(())
@@ -6347,7 +6346,6 @@ mod test {
                 ola_client,
             )?;
 
-            // Verify lighting system was loaded
             let handles = engine.broadcast_handles();
             assert!(handles.lighting_system.is_some());
 
