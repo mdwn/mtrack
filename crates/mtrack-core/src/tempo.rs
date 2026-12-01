@@ -845,11 +845,9 @@ enum Span {
 /// Tempo map that tracks tempo and time signature changes over time
 #[derive(Debug, Clone)]
 pub struct TempoMap {
-    /// Starting offset in seconds
+    /// When bar 1 starts: its time from the start of the song.
     pub start_offset: Duration,
-    /// Initial BPM
     pub initial_bpm: f64,
-    /// Initial time signature
     pub initial_time_signature: TimeSignature,
     /// Sorted list of tempo changes (by time)
     pub changes: Vec<TempoChange>,

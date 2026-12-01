@@ -354,7 +354,6 @@ pub struct SamplesConfig {
     #[serde(default)]
     samples: HashMap<String, SampleDefinition>,
 
-    /// Sample triggers.
     #[serde(default)]
     sample_triggers: Vec<SampleTrigger>,
 
