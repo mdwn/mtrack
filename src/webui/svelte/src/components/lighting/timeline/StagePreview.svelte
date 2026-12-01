@@ -36,6 +36,7 @@
     fitFrame,
     hasGeometry,
     positionalLayout,
+    stageChrome,
     tagLayout,
     toPx,
     trayLayout,
@@ -169,14 +170,9 @@
     const h = canvasEl.clientHeight;
     ctx.clearRect(0, 0, w, h);
 
-    // Theme-aware stage chrome. The stage stays darker than the page
-    // even in light mode so colored fixture glows still pop, but it's
-    // no longer a hardcoded near-black slab on a paper background.
     const isDark = document.documentElement.classList.contains("nc--dark");
-    const stageFill = isDark ? "#1a1a1a" : "#efeeee"; // gray-100
-    const stageStroke = isDark ? "#3a3a3e" : "#c9c7c8"; // gray-300
-    const fixtureStroke = isDark ? "#555" : "#9a9a9a"; // gray-400
-    const labelFill = isDark ? "#888" : "#4a4849"; // gray-600
+    const { stageFill, stageStroke, fixtureStroke, labelFill, focusFill } =
+      stageChrome(isDark);
 
     // Stage outline
     ctx.fillStyle = stageFill;
@@ -243,7 +239,6 @@
     }
 
     // Focus points: the pins the show can aim at.
-    const focusFill = isDark ? "#d9a441" : "#b8801f";
     for (const [name, pos] of Object.entries(focusPositions)) {
       ctx.fillStyle = focusFill;
       ctx.beginPath();
