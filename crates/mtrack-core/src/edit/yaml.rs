@@ -486,8 +486,102 @@ pub(super) fn part_brought(
     was: &serde_json::Value,
     want: &serde_json::Value,
 ) -> Option<String> {
-    let (was, want) = (was.as_object()?, want.as_object()?);
-    within(text, key, |inner| brought(inner, was, want))
+    match (was, want) {
+        (serde_json::Value::Array(was), serde_json::Value::Array(want)) => {
+            list_brought(text, key, was, want)
+        }
+        _ => {
+            let (was, want) = (was.as_object()?, want.as_object()?);
+            within(text, key, |inner| brought(inner, was, want))
+        }
+    }
+}
+
+/// The part `key` of `text`, a list of maps written an entry a `- `, with
+/// each entry that differs brought as a map is ([`brought`]): only what
+/// changed in it changes, its comments and the keys it leaves unwritten
+/// staying as they are. `None` (for the caller to write the part anew)
+/// unless both lists have the same entries, each a map written so.
+fn list_brought(
+    text: &str,
+    key: &str,
+    was: &[serde_json::Value],
+    want: &[serde_json::Value],
+) -> Option<String> {
+    if was.len() != want.len() {
+        return None;
+    }
+    let block = blocks(text).into_iter().find(|b| b.key == key)?;
+    let head = &text[block.span.start..block.body];
+    let after = head[head.find(':')? + 1..].trim();
+    if !(after.is_empty() || after.starts_with('#')) {
+        return None;
+    }
+    let body = &text[block.body..block.span.end];
+    let by = lines(body)
+        .into_iter()
+        .filter(|(_, line)| !is_blank_or_comment(line))
+        .map(|(_, line)| indent(line))
+        .min()?;
+    let starts_entry = |line: &str| {
+        !is_blank_or_comment(line) && indent(line) == by && line[by..].starts_with("- ")
+    };
+    // What comes before the first entry, then each entry's lines.
+    let mut before = String::new();
+    let mut entries: Vec<Vec<&str>> = Vec::new();
+    for (_, line) in lines(body) {
+        if starts_entry(line) {
+            entries.push(vec![line]);
+        } else if let Some(entry) = entries.last_mut() {
+            if !is_blank_or_comment(line) && indent(line) < by + 2 {
+                return None;
+            }
+            entry.push(line);
+        } else if is_blank_or_comment(line) {
+            before.push_str(line);
+        } else {
+            return None;
+        }
+    }
+    if entries.len() != was.len() {
+        return None;
+    }
+    let mut out = before;
+    for (entry, (was, want)) in entries.iter().zip(was.iter().zip(want)) {
+        if was == want {
+            entry.iter().for_each(|line| out.push_str(line));
+            continue;
+        }
+        // The entry as a map at column 0, brought, and put back.
+        let mut map = entry[0][by + 2..].to_string();
+        for line in &entry[1..] {
+            map.push_str(&line[indent(line).min(by + 2)..]);
+        }
+        let map = brought(&map, was.as_object()?, want.as_object()?)?;
+        // Its first line goes after the `- `: a comment or a blank there
+        // would make the entry nothing.
+        if lines(&map)
+            .first()
+            .is_none_or(|(_, line)| is_blank_or_comment(line))
+        {
+            return None;
+        }
+        for (i, (_, line)) in lines(&map).into_iter().enumerate() {
+            if i == 0 {
+                out.push_str(&" ".repeat(by));
+                out.push_str("- ");
+            } else if !line.trim().is_empty() {
+                out.push_str(&" ".repeat(by + 2));
+            }
+            out.push_str(line);
+        }
+    }
+    let head = if head.ends_with('\n') {
+        head.to_string()
+    } else {
+        format!("{head}\n")
+    };
+    Some(format!("{head}{out}"))
 }
 
 /// The part `key` of `text`, a map written a key a line, with what is under

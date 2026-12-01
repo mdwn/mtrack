@@ -276,6 +276,33 @@ pub fn checked(text: &str) -> Result<Player, Vec<String>> {
 mod tests {
     use super::*;
 
+    #[test]
+    fn a_change_to_one_inline_profile_leaves_the_rest_as_written() {
+        // Before, the whole profiles block was written anew: its comments
+        // went, `~` was written for every unset field, and `kind:
+        // hardware_profile` appeared.
+        let text = "songs: songs\nprofiles:\n  # the stage machine\n  - hostname: stage\n    # its interface\n    audio:\n      device: UMC404HD\n      track_mappings:\n        click: [1]\n  - hostname: spare\n    audio:\n      device: spare-card\n      track_mappings:\n        click: [1]\n";
+        let mut player: crate::config::Player = super::super::yaml::read_as(text).unwrap();
+        let profile = &mut player.profiles_mut().as_mut().unwrap()[1];
+        profile
+            .audio_config_mut()
+            .unwrap()
+            .set_track_gains([("click".to_string(), -3.0)].into_iter().collect());
+        let brought = bring(text, &player).unwrap();
+        assert!(brought.contains("# the stage machine"), "{brought}");
+        assert!(brought.contains("# its interface"), "{brought}");
+        assert!(!brought.contains('~'), "{brought}");
+        assert!(!brought.contains("kind:"), "{brought}");
+        assert!(brought.contains("-3"), "{brought}");
+        // The first profile, unchanged, reads exactly as written.
+        assert!(
+            brought.contains(
+                "  - hostname: stage\n    # its interface\n    audio:\n      device: UMC404HD\n"
+            ),
+            "{brought}"
+        );
+    }
+
     const TEXT: &str = "# The rig.\nsongs: songs\n# kept\nplaylists_dir: playlists\n";
 
     fn round_trip(text: &str, op: ConfigOp) -> String {
