@@ -81,8 +81,8 @@ pub struct LightingStatus {
 }
 
 /// The player's status, read once and serialized by each surface: the web
-/// UI's playback message, MCP's `status`, and gRPC's `Status`. Built four
-/// ways, they drifted, and only MCP bounded its read of the DMX engine.
+/// UI's playback message, MCP's `status`, and gRPC's `Status`, so they
+/// cannot drift apart, and every one bounds its read of the DMX engine.
 #[derive(Clone)]
 pub struct PlayerStatus {
     /// The active playlist.
@@ -136,13 +136,13 @@ impl PlayerStatus {
 
 /// A read of the DMX engine on the blocking pool, shared by every status
 /// asking while it is outstanding, so a wedged lock holds one blocking
-/// thread, not one per poll: unbounded, the web UI's poll alone took several
-/// a second, and the blocking pool's limit was reached in minutes, after
-/// which every `spawn_blocking` in the process queued behind them.
+/// thread, not one per poll: unbounded, the web UI's poll alone would take
+/// several a second, and reach the blocking pool's limit in minutes, after
+/// which every `spawn_blocking` in the process queues behind them.
 pub(super) struct InflightRead<T: Clone> {
     /// The read outstanding, with whether it has finished: a finished read
     /// no waiter polled to its end still looks pending to its future, and
-    /// handed to a later request it answered with what was so back then.
+    /// handed to a later request would answer with what was so back then.
     pending: parking_lot::Mutex<Option<(SharedRead<T>, Arc<std::sync::atomic::AtomicBool>)>>,
 }
 

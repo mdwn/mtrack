@@ -94,8 +94,8 @@ impl Player {
 
         // Taken under the join lock, as `play_locked` takes it. A pause holds
         // a hardware reload off by its position, and one that took the lock
-        // after the position was taken found the player idle and reset the
-        // hardware: the resume was refused, its position thrown away.
+        // after the position was taken would find the player idle and reset
+        // the hardware: the resume refused, its position thrown away.
         // Play with no position of its own on a paused song resumes it, and
         // a section loop armed before the pause loops on. The position is
         // read, not taken: the start clears it once it is under way, so a
@@ -193,7 +193,7 @@ impl Player {
         }
 
         // The song is at its start position from here until its clock
-        // starts (#634): stamped before the pending position goes, so a
+        // starts: stamped before the pending position goes, so a
         // status in between reads one or the other, and before the playback
         // that stamps the running clock goes in. (Out of the span: its guard
         // cannot be held over an await.)
@@ -289,8 +289,8 @@ impl Player {
                         // Under the log's lock, which an arm counts its jumps
                         // under: one landing during the resume counts from
                         // the old log or the new one, never the old log's
-                        // count kept against the new log, which read as not
-                        // yet looping for good.
+                        // count kept against the new log, which would read as
+                        // not yet looping for good.
                         let mut jumps = self.section_jumps.lock();
                         *jumps = log.clone();
                         if resume {
@@ -311,7 +311,7 @@ impl Player {
 
         // The playback's cleanup cancels this as it goes, however it ends. A
         // song that ends by itself is never cancelled, and the poller below,
-        // waiting on that alone, outlived it: one more for each song.
+        // waiting on that alone, would outlive it: one more for each song.
         let playback_done = tokio_util::sync::CancellationToken::new();
 
         // Spawn section boundary polling task for reactive looping.
@@ -390,7 +390,7 @@ impl Player {
                     *player.start_fade.lock() = None;
                     // Stopped, a song an edit took off the list while it
                     // ended gives way to the entry in its place, as at a
-                    // stop's cut, or Play would start it again (#576).
+                    // stop's cut, or Play would start it again.
                     let (playlist, settled) = player.move_playlist(|playlist| playlist.settle());
                     if let Some(current) = playlist.current().filter(|_| settled) {
                         player.emit_song_change(&current);
@@ -411,7 +411,7 @@ impl Player {
                 // A loop broken by previous goes back instead.
                 // The playlist as it is now, not as it was when the song
                 // started: an edit since replaces it, the place it had got to
-                // carried over (#576).
+                // carried over.
                 let (playlist, (from, at_end, moved)) = player.move_playlist(|playlist| {
                     let from = playlist.entry();
                     let at_end = !playlist.can_move(false);
@@ -430,9 +430,9 @@ impl Player {
                 }
                 // The last song played to its end: the gap after it. One an
                 // edit took off the list counts too, ending after the last
-                // entry: settled on that entry, the playlist read as having
-                // moved on to it, and the entry's auto play started a song
-                // already played.
+                // entry: settled on that entry, the playlist would read as
+                // having moved on to it, and the entry's auto play start a
+                // song already played.
                 let past_last = succeeded && !loop_broken && at_end;
                 if past_last {
                     player.transport.lock().past_last_entry = true;
@@ -815,7 +815,7 @@ impl Player {
         let playlist = self.get_playlist();
         let song = playlist.current()?;
         // Beats and measures count on the grid of the song Next would go to,
-        // as a loop break's do: a prelude often has none of its own (#569).
+        // as a loop break's do: a prelude often has none of its own.
         // At the end of the list there is none, and the song's own counts.
         let handover = playlist.loop_break(false);
         let next = handover.target.filter(|next| next.name() != song.name());
@@ -1087,7 +1087,7 @@ impl Player {
             None => {
                 info!("Playlist is empty, nothing to stop.");
                 // No position either: cancelled under the lock, as below, so
-                // a playback still starting cannot stamp one after (#634).
+                // a playback still starting cannot stamp one after.
                 {
                     let mut play_start_time = self.play_start_time.lock().await;
                     play_handles.cancel.cancel();
@@ -1111,7 +1111,7 @@ impl Player {
         drop(play_handles.join);
 
         // A loop break asked of this playback has already told whoever asked
-        // for it where it goes (#545), and begun fading toward it. A stop or
+        // for it where it goes, and begun fading toward it. A stop or
         // pause before its cleanup ran keeps the playlist move, without the
         // start: the player stops on the break's target, with nothing kept
         // to resume.
@@ -1228,10 +1228,10 @@ impl Player {
             Some(PlayPosition::Running(play_start_time)) => {
                 // On the playback's own clock, once it runs: the timeline the
                 // section loop jumps are on, counted from the log as they fall
-                // due (the counter was bumped up to a monitor poll late, so
-                // just past a loop point the position read past the section's
-                // end; and the wall clock, stamped a moment after the playback
-                // clock starts, read before the section's start at a jump).
+                // due. (A counter bumped up to a monitor poll late would read
+                // past the section's end just past a loop point; the wall
+                // clock, stamped a moment after the playback clock starts,
+                // would read before the section's start at a jump.)
                 // A looping song's passes are jumps in the log too, so the
                 // position wraps exactly as each falls due.
                 let log = self.section_jumps.lock().clone();
@@ -1389,8 +1389,8 @@ impl Player {
     /// Checks whether the playhead has entered or left a section boundary.
     ///
     /// Called periodically by the section boundary polling task. Handles
-    /// reactive state transitions: offering sections, detecting no-ack
-    /// timeouts, and firing exit notifications.
+    /// reactive state transitions: offering sections, withdrawing an offer
+    /// the playhead has left, and firing exit notifications.
     pub fn check_section_boundaries(&self, elapsed: Duration) {
         let playlist = self.get_playlist();
         let song = match playlist.current() {
@@ -1461,8 +1461,8 @@ impl Player {
 
             // BreakRequested + straight into the next section (sections back
             // to back) → loop exited, and the next one offered. Waiting for a
-            // gap between sections that never comes left the state broken for
-            // the rest of the song, and no section offered.
+            // gap between sections that never comes would leave the state
+            // broken for the rest of the song, and no section offered.
             (ReactiveLoopState::BreakRequested(broken), Some(bounds))
                 if broken.name != bounds.name =>
             {
@@ -1479,8 +1479,7 @@ impl Player {
             }
 
             // LoopArmed → Looping transition happens when the audio engine
-            // actually begins looping. We detect this by checking if
-            // active_section is set and we've wrapped around.
+            // actually begins looping.
             (ReactiveLoopState::LoopArmed(bounds), Some(_)) => {
                 // Check if the audio engine has started looping: one of its
                 // own jumps due since it was armed (any before is an earlier
@@ -1628,7 +1627,7 @@ impl Player {
     /// Cuts a looping song still fading out after a loop break, for a stop,
     /// pause or seek that ends whatever is playing: its audio at once, its
     /// lights the rest of the way out over ambient's `fade_out`, rather
-    /// than holding where they were (#572).
+    /// than holding where they were.
     pub(super) fn cut_break_fade(&self) {
         let ids = std::mem::take(&mut *self.break_fade_ids.lock());
         *self.break_fade.lock() = None;
