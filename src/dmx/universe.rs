@@ -134,7 +134,6 @@ pub(crate) struct Universe {
     /// One past the highest channel written: the range the universe
     /// thread sends.
     max_channels: Arc<AtomicU16>,
-    /// The configuration for this universe.
     config: config::Universe,
     /// The cancel handle for the thread attached to this universe.
     cancel_handle: CancelHandle,

@@ -42,7 +42,8 @@ pub struct VenueFault {
     pub error: Box<dyn Error>,
 }
 
-/// The lighting system configuration.
+/// A project's lighting as loaded: its fixture types, venues and groups,
+/// and what failed to load.
 pub struct LightingSystem {
     /// The native fixture types, as declared. A GDTF-sourced type is not
     /// here: it has no channels until a fixture names a mode.

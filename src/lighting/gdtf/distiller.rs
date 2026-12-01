@@ -1311,7 +1311,7 @@ mod tests {
     #[test]
     fn tunable_white_fixtures_distill_cleanly() {
         // Warm white + cool white are distinct channels on any tunable-white
-        // fixture; collapsing both onto "white" used to refuse the mode.
+        // fixture; collapsing both onto "white" would refuse the mode.
         let xml = r#"<GDTF><FixtureType Name="Tunable" Manufacturer="m">
   <DMXModes>
     <DMXMode Name="CCT Mode" Geometry="Base">
@@ -1344,7 +1344,7 @@ mod tests {
 
     #[test]
     fn tied_function_starts_keep_the_later_one_loudly() {
-        // Two functions sharing a DMXFrom used to mint an inverted
+        // Two functions sharing a DMXFrom must not mint an inverted
         // (unmatchable) range for the earlier one.
         let xml = r#"<GDTF><FixtureType Name="Tie" Manufacturer="m">
   <DMXModes>

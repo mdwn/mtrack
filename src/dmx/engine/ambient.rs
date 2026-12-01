@@ -450,12 +450,10 @@ impl Engine {
         self.ambient.lock().stage == Stage::Dark
     }
 
-    /// Ambient light's mode.
     pub fn ambient_mode(&self) -> AmbientMode {
         self.ambient.lock().mode
     }
 
-    /// Whether ambient light is playing.
     pub(super) fn ambient_playing(&self) -> bool {
         self.ambient.lock().phase == Phase::Playing
     }

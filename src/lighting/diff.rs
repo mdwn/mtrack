@@ -420,8 +420,8 @@ show "T" {
 
     #[test]
     fn a_duration_change_is_reported_as_a_change_not_a_swap() {
-        // The edit the issue calls out: `8measures` to `31beats` is one line of
-        // text and a real change in what the rig does.
+        // `8measures` to `31beats` is one line of text and a real change in
+        // what the rig does.
         let after = r#"
 show "T" {
     @00:00.000
@@ -576,7 +576,7 @@ show "T" {
         );
     }
 
-    // ── the field the issue said it would actually use ─────────────
+    // ── dark windows ─────────────────────────────────────────────────
 
     #[test]
     fn a_deliberately_created_blackout_shows_up_as_a_dark_window() {

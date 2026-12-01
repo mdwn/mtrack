@@ -239,7 +239,6 @@ impl DistillCache {
         Ok(())
     }
 
-    /// The asset store's directory.
     pub fn assets_dir(&self) -> PathBuf {
         self.dir.join(ASSETS_DIR)
     }

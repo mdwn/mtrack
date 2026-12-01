@@ -22,7 +22,6 @@ pub trait OlaClient: Send + Sync {
     fn reconnect(&mut self) -> Result<(), Box<dyn Error>>;
 }
 
-/// Real OLA client implementation
 #[cfg(not(test))]
 pub struct RealOlaClient {
     client: ola::StreamingClient<std::net::TcpStream>,
@@ -52,7 +51,6 @@ impl OlaClient for RealOlaClient {
     }
 }
 
-/// Mock OLA client for testing
 #[cfg(test)]
 pub struct MockOlaClient {
     pub sent_messages: std::sync::Arc<parking_lot::Mutex<Vec<DmxMessage>>>,

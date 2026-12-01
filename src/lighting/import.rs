@@ -940,7 +940,7 @@ mod tests {
         )
         .unwrap();
 
-        // The library names the newcomer "Synth Brick (v2)", as before; its
+        // The library names the newcomer "Synth Brick (v2)"; its
         // record's file is taken, so the import is refused.
         let other = crate::testutil::lighting::synthetic_gdtf_of(
             &crate::lighting::gdtf::SYNTHETIC_DESCRIPTION
