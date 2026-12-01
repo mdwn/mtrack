@@ -1,12 +1,14 @@
 # Hardware e2e findings
 
-Defects found by `mtrack-harness` running against real hardware. Each has a
-failing check, so an entry can be deleted once that check passes.
+Defects found by `mtrack-harness` running against real hardware. An open
+entry has a failing check. Once that check passes the entry is marked FIXED and
+kept, for what it records; one that did not hold is marked WITHDRAWN. None is
+open now.
 
 Reproduce with `./scripts/hardware-test.sh`.
 
-Both reproduce on **two independent machines** (recorded 2026-08-08,
-both against `3a92ceb`):
+The two fixed defects reproduced on **two independent machines** (recorded
+2026-08-08, both against `3a92ceb`):
 
 - `mtrack-harness` (Pi, test rig): MAT USB interface 8 out / 16 in, outputs
   1-2 patched to inputs 3-4, ALSA `Midi Through` loopback, no olad.

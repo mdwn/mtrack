@@ -270,9 +270,11 @@ pub(crate) async fn health_service() -> HealthServer<impl Health> {
 }
 
 /// Refuses every RPC the lock policy does not leave open while the player
-/// is locked, before it reaches its handler, as MCP's `call_tool` gate and
-/// the web UI's lock middleware do. A new RPC is refused while locked until
-/// [`crate::player::lock_policy::OPEN_WHILE_LOCKED`] lists it.
+/// is locked, before it reaches its handler, as MCP's `call_tool` gate does.
+/// It is the web UI's gate too, whose every call is gRPC-Web: the web server
+/// has no lock layer of its own, so a plain HTTP route added to it is not
+/// lock-checked ([`crate::player::lock_policy`]). A new RPC is refused while
+/// locked until [`crate::player::lock_policy::OPEN_WHILE_LOCKED`] lists it.
 #[derive(Clone)]
 pub(crate) struct LockGuard<S> {
     inner: S,

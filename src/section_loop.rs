@@ -434,13 +434,11 @@ pub fn loop_boundary_sample(
     now_sample.saturating_add(crate::audio::duration_to_samples(remaining, sample_rate))
 }
 
-/// Result of polling a [`SectionLoopMonitor`].
-///
-/// Each variant tells the caller what happened so it can run the
-/// subsystem-specific restart or cleanup logic.
-/// How far ahead of a jump [`publish_jumps`] commits to it, as the audio
-/// does: the followers wait until it falls due.
-const PUBLISH_LOOKAHEAD: Duration = Duration::from_millis(30);
+/// How far ahead of a section loop's jump it is committed to: by the audio
+/// (its loop context) and by [`publish_jumps`] for a song with none alike,
+/// the followers waiting until it falls due. A follower that polls for
+/// jumps does so in steps shorter than this, or misses one armed meanwhile.
+pub const JUMP_LOOKAHEAD: Duration = Duration::from_millis(30);
 
 /// What [`publish_jumps`] needs from a playback.
 pub struct JumpPublisher {
@@ -490,7 +488,7 @@ pub(crate) fn publish_step(
         whole_song,
         loop_control.loop_break.load(Ordering::Relaxed),
     );
-    if let Some(jump) = trigger.jump_effective(effective.as_ref(), elapsed, PUBLISH_LOOKAHEAD) {
+    if let Some(jump) = trigger.jump_effective(effective.as_ref(), elapsed, JUMP_LOOKAHEAD) {
         loop_control.section_jumps.push(jump);
     }
     effective.is_none()

@@ -33,13 +33,11 @@ fn main() -> Result<(), Box<dyn Error>> {
     if Command::new("pkg-config").arg("--version").status().is_ok() {
         if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux") {
             check_lib("alsa", "libasound2-dev");
-            check_lib("libudev", "libudev-dev");
             // Only the Bluetooth controller links it (the `ble` feature).
             if env::var_os("CARGO_FEATURE_BLE").is_some() {
                 check_lib("dbus-1", "libdbus-1-dev");
             }
         }
-        check_lib("openssl", "libssl-dev");
     }
 
     let out_dir = PathBuf::from(env::var("OUT_DIR")?);

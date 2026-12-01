@@ -1246,8 +1246,9 @@ impl Player {
     }
 
     /// Refuses a state-altering operation while the player is locked. Every
-    /// control surface calls this (or the web UI's lock middleware) before a
-    /// config, song, playlist or lighting write. Playback controls never do.
+    /// control surface's gate calls this before a config, song, playlist or
+    /// lighting write (gRPC's `LockGuard`, which the web UI's gRPC-Web calls
+    /// go through, and MCP's `call_tool`). Playback controls never do.
     pub fn require_unlocked(&self) -> Result<(), LockedError> {
         if self.is_locked() {
             Err(LockedError)

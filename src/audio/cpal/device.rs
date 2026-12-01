@@ -2052,7 +2052,7 @@ impl AudioDevice for Device {
                 // `start_at_sample`/`cancel_at_sample`, eliminating polling
                 // jitter from the audible loop point. The cost is a small
                 // race window for break-after-trigger, which we accept.
-                lookahead: Duration::from_millis(30),
+                lookahead: crate::section_loop::JUMP_LOOKAHEAD,
                 skew_samples: audio_clock_skew_samples,
                 crossfade_samples,
                 cut_tracks,
