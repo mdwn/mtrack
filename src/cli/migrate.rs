@@ -297,7 +297,6 @@ pub fn migrate(path: &str, apply: bool) -> Result<(), Box<dyn Error>> {
         return Ok(());
     }
 
-    // Serialize the modified config.
     let yaml = config_text(&config_path, &player)?;
     plan.overwrite("Config", config_path.clone(), Content::Text(yaml));
     plan.add_action("Config", format!("Rewrite {}", config_path.display()));
@@ -387,7 +386,6 @@ fn migrate_playlist(
         None => return Ok(()),
     };
 
-    // Resolve the playlist file path.
     let playlist_path = crate::util::project_dir_of(config_path).join(&playlist_value);
 
     let playlists_dir = config_dir.join("playlists");
@@ -660,15 +658,12 @@ profiles:
 
         migrate(dir.path().to_str().unwrap(), true).unwrap();
 
-        // Profile files should exist.
         assert!(dir.path().join("profiles/pi-a.yaml").exists());
         assert!(dir.path().join("profiles/pi-b.yaml").exists());
         assert!(dir.path().join("profiles/profile-3.yaml").exists());
 
-        // Backup should exist.
         assert!(dir.path().join("mtrack.yaml.bak").exists());
 
-        // Rewritten config should have profiles_dir set.
         let rewritten = std::fs::read_to_string(dir.path().join("mtrack.yaml")).unwrap();
         assert!(rewritten.contains("profiles_dir"));
     }
@@ -685,16 +680,13 @@ playlist: my_playlist.yaml
 
         migrate(dir.path().to_str().unwrap(), true).unwrap();
 
-        // Playlist should be copied.
         assert!(dir.path().join("playlists/my_playlist.yaml").exists());
         let content =
             std::fs::read_to_string(dir.path().join("playlists/my_playlist.yaml")).unwrap();
         assert!(content.contains("song1"));
 
-        // Original should be deleted.
         assert!(!dir.path().join("my_playlist.yaml").exists());
 
-        // Config should have playlists_dir.
         let rewritten = std::fs::read_to_string(dir.path().join("mtrack.yaml")).unwrap();
         assert!(rewritten.contains("playlists_dir"));
         assert!(!rewritten.contains("playlist: my_playlist"));
@@ -724,7 +716,6 @@ profiles:
 
         migrate(dir.path().to_str().unwrap(), true).unwrap();
 
-        // Venue file should exist.
         let venue_path = dir.path().join("lighting/venues/inline_migrated.venue");
         assert!(venue_path.exists());
 
@@ -751,17 +742,14 @@ midi:
 
         migrate(dir.path().to_str().unwrap(), true).unwrap();
 
-        // Profile should be created from legacy fields.
         assert!(dir.path().join("profiles").exists());
 
-        // A profile file should exist with the legacy config.
         let profile_files: Vec<_> = std::fs::read_dir(dir.path().join("profiles"))
             .unwrap()
             .filter_map(|e| e.ok())
             .collect();
         assert_eq!(profile_files.len(), 1);
 
-        // The profile should contain the device from the legacy config.
         let profile_content = std::fs::read_to_string(profile_files[0].path()).unwrap();
         assert!(profile_content.contains("mock-device"));
 
@@ -842,7 +830,6 @@ profiles:
             &[],
         );
 
-        // First migration.
         migrate(dir.path().to_str().unwrap(), true).unwrap();
 
         let config_after_first = std::fs::read_to_string(dir.path().join("mtrack.yaml")).unwrap();
@@ -872,13 +859,10 @@ profiles:
         // Dry-run (default).
         migrate(dir.path().to_str().unwrap(), false).unwrap();
 
-        // No profiles directory should be created.
         assert!(!dir.path().join("profiles").exists());
 
-        // No backup file.
         assert!(!dir.path().join("mtrack.yaml.bak").exists());
 
-        // Config should be unchanged.
         let config = std::fs::read_to_string(dir.path().join("mtrack.yaml")).unwrap();
         assert!(config.contains("hostname: pi-a"));
     }
@@ -922,7 +906,6 @@ profiles:
 
         migrate(dir.path().to_str().unwrap(), true).unwrap();
 
-        // Backup should contain the original config.
         let backup = std::fs::read_to_string(dir.path().join("mtrack.yaml.bak")).unwrap();
         assert_eq!(original, backup);
     }
@@ -1149,11 +1132,9 @@ playlist: nonexistent.yaml
 
         migrate(dir.path().to_str().unwrap(), true).unwrap();
 
-        // playlists dir created but no file inside.
         assert!(dir.path().join("playlists").exists());
         assert!(!dir.path().join("playlists/nonexistent.yaml").exists());
 
-        // Config should still be updated.
         let rewritten = std::fs::read_to_string(dir.path().join("mtrack.yaml")).unwrap();
         assert!(rewritten.contains("playlists_dir"));
     }
@@ -1210,7 +1191,6 @@ profiles:
 
         migrate(dir.path().to_str().unwrap(), true).unwrap();
 
-        // No profile files should be written (profiles_dir already set).
         let entries: Vec<_> = std::fs::read_dir(dir.path().join("profiles"))
             .unwrap()
             .filter_map(|e| e.ok())
@@ -1230,7 +1210,6 @@ songs: songs
 
         migrate(dir.path().to_str().unwrap(), false).unwrap();
 
-        // No profiles directory created.
         assert!(!dir.path().join("profiles").exists());
         // No backup since nothing to migrate.
         assert!(!dir.path().join("mtrack.yaml.bak").exists());
@@ -1260,7 +1239,6 @@ dmx:
 
         migrate(dir.path().to_str().unwrap(), true).unwrap();
 
-        // Venue file should be created from legacy dmx fixtures.
         let venue_path = dir.path().join("lighting/venues/inline_migrated.venue");
         assert!(venue_path.exists());
 
@@ -1317,7 +1295,6 @@ profiles:
             profile_content
         );
 
-        // Fixtures should be cleared from the profile.
         assert!(
             !profile_content.contains("GenericPar"),
             "fixtures should be cleared from profile"
@@ -1347,7 +1324,6 @@ profiles:
 
         migrate(dir.path().to_str().unwrap(), true).unwrap();
 
-        // No venue file should be created.
         assert!(!dir.path().join("lighting/venues").exists());
     }
 
@@ -1378,7 +1354,6 @@ dmx:
 
         migrate(dir.path().to_str().unwrap(), true).unwrap();
 
-        // Profiles extracted.
         assert!(dir.path().join("profiles").exists());
         let profile_files: Vec<_> = std::fs::read_dir(dir.path().join("profiles"))
             .unwrap()
@@ -1386,27 +1361,22 @@ dmx:
             .collect();
         assert_eq!(profile_files.len(), 1);
 
-        // Playlist copied.
         assert!(dir.path().join("playlists/setlist.yaml").exists());
         assert!(!dir.path().join("setlist.yaml").exists());
 
-        // Venue file created.
         assert!(
             dir.path()
                 .join("lighting/venues/inline_migrated.venue")
                 .exists()
         );
 
-        // Config rewritten with directory pointers.
         let rewritten = std::fs::read_to_string(dir.path().join("mtrack.yaml")).unwrap();
         assert!(rewritten.contains("profiles_dir"));
         assert!(rewritten.contains("playlists_dir"));
 
-        // Legacy values should not appear.
         assert!(!rewritten.contains("my-interface"));
         assert!(!rewritten.contains("my-midi"));
 
-        // Backup exists.
         assert!(dir.path().join("mtrack.yaml.bak").exists());
     }
 
@@ -1429,13 +1399,11 @@ dmx:
 
         migrate(dir.path().to_str().unwrap(), true).unwrap();
 
-        // Playlist copied using original filename.
         assert!(dir.path().join("playlists/abs_playlist.yaml").exists());
         let content =
             std::fs::read_to_string(dir.path().join("playlists/abs_playlist.yaml")).unwrap();
         assert!(content.contains("song_x"));
 
-        // Original should be deleted.
         assert!(!abs_playlist.exists());
     }
 
@@ -1475,7 +1443,6 @@ profiles:
         let config_path = dir.path().join("mtrack.yaml");
         let player = config::Player::deserialize(&config_path).unwrap();
 
-        // Should load profiles from the directory.
         let profiles = player.all_profiles();
         assert_eq!(profiles.len(), 1);
         assert_eq!(profiles[0].hostname(), Some("pi-a"));
@@ -1505,7 +1472,6 @@ controllers:
 
         migrate(dir.path().to_str().unwrap(), true).unwrap();
 
-        // Profile should contain the controllers.
         let profile_files: Vec<_> = std::fs::read_dir(dir.path().join("profiles"))
             .unwrap()
             .filter_map(|e| e.ok())
@@ -1514,7 +1480,6 @@ controllers:
         let profile_content = std::fs::read_to_string(profile_files[0].path()).unwrap();
         assert!(profile_content.contains("grpc"));
 
-        // Config should not contain the legacy controller values.
         let rewritten = std::fs::read_to_string(dir.path().join("mtrack.yaml")).unwrap();
         assert!(!rewritten.contains("43234"));
     }
@@ -1541,7 +1506,6 @@ trigger:
 
         migrate(dir.path().to_str().unwrap(), true).unwrap();
 
-        // Profile should contain trigger config.
         let profile_files: Vec<_> = std::fs::read_dir(dir.path().join("profiles"))
             .unwrap()
             .filter_map(|e| e.ok())
@@ -1550,7 +1514,6 @@ trigger:
         let profile_content = std::fs::read_to_string(profile_files[0].path()).unwrap();
         assert!(profile_content.contains("UltraLite"));
 
-        // Config should not contain legacy trigger values.
         let rewritten = std::fs::read_to_string(dir.path().join("mtrack.yaml")).unwrap();
         assert!(!rewritten.contains("UltraLite"));
     }
@@ -1578,10 +1541,8 @@ sample_triggers:
 
         migrate(dir.path().to_str().unwrap(), true).unwrap();
 
-        // Profile should exist.
         assert!(dir.path().join("profiles").exists());
 
-        // Config should not contain legacy sample_triggers values.
         let rewritten = std::fs::read_to_string(dir.path().join("mtrack.yaml")).unwrap();
         assert!(!rewritten.contains("note_on"));
     }
@@ -1602,7 +1563,6 @@ playlist: show.yaml
 
         migrate(dir.path().to_str().unwrap(), true).unwrap();
 
-        // Playlist migrated.
         assert!(dir.path().join("playlists/show.yaml").exists());
         assert!(!dir.path().join("show.yaml").exists());
 
@@ -1642,7 +1602,6 @@ profiles:
 
         migrate(dir.path().to_str().unwrap(), true).unwrap();
 
-        // Venue file created.
         assert!(
             dir.path()
                 .join("lighting/venues/inline_migrated.venue")
@@ -1773,7 +1732,6 @@ profiles: []
 
         migrate(dir.path().to_str().unwrap(), false).unwrap();
 
-        // No profiles directory should be created.
         assert!(!dir.path().join("profiles").exists());
     }
 
@@ -1792,7 +1750,6 @@ track_mappings:
 
         migrate(dir.path().to_str().unwrap(), true).unwrap();
 
-        // Profile should be extracted.
         assert!(dir.path().join("profiles").exists());
         let profile_files: Vec<_> = std::fs::read_dir(dir.path().join("profiles"))
             .unwrap()
@@ -1816,7 +1773,6 @@ midi_device: my-midi-port
 
         migrate(dir.path().to_str().unwrap(), true).unwrap();
 
-        // Profile should contain the midi device.
         let profile_files: Vec<_> = std::fs::read_dir(dir.path().join("profiles"))
             .unwrap()
             .filter_map(|e| e.ok())
@@ -1849,7 +1805,6 @@ profiles:
 
         migrate(dir.path().to_str().unwrap(), true).unwrap();
 
-        // No venue file should be created.
         assert!(!dir.path().join("lighting/venues").exists());
     }
 
@@ -1874,7 +1829,6 @@ profiles:
 
         migrate(dir.path().to_str().unwrap(), true).unwrap();
 
-        // No venue file should be created.
         assert!(!dir.path().join("lighting/venues").exists());
     }
 
@@ -1930,7 +1884,6 @@ profiles:
         // And the result loads: nothing retired is left behind.
         crate::config::Player::deserialize(&dir.path().join("mtrack.yaml")).unwrap();
 
-        // Both profile files should have fixtures cleared.
         let pi_a = std::fs::read_to_string(dir.path().join("profiles/pi-a.yaml")).unwrap();
         assert!(
             !pi_a.contains("GenericPar"),
@@ -1997,10 +1950,8 @@ dmx:
 
         migrate(dir.path().to_str().unwrap(), true).unwrap();
 
-        // No venue file.
         assert!(!dir.path().join("lighting/venues").exists());
 
-        // Profile should exist with DMX config.
         let profile_files: Vec<_> = std::fs::read_dir(dir.path().join("profiles"))
             .unwrap()
             .filter_map(|e| e.ok())
@@ -2026,9 +1977,7 @@ playlist: legacy.yaml
 
         migrate(dir.path().to_str().unwrap(), true).unwrap();
 
-        // Playlist should be copied.
         assert!(dir.path().join("playlists/legacy.yaml").exists());
-        // Original deleted.
         assert!(!dir.path().join("legacy.yaml").exists());
     }
 
@@ -2062,7 +2011,6 @@ profiles:
             std::fs::read_to_string(dir.path().join("lighting/venues/inline_migrated.venue"))
                 .unwrap();
 
-        // Verify sorted order: alpha < middle < zebra.
         let alpha_pos = venue.find("alpha").unwrap();
         let middle_pos = venue.find("middle").unwrap();
         let zebra_pos = venue.find("zebra").unwrap();
