@@ -90,7 +90,6 @@ test.describe("Error States", () => {
       "Conflict: playlist modified",
     );
 
-    // Select setlist and modify it
     await page.locator(".playlist-item", { hasText: "setlist" }).click();
     await expect(page.locator(".song-columns")).toBeVisible();
 
@@ -101,7 +100,6 @@ test.describe("Error States", () => {
       .locator('.btn-icon[title="Add"]');
     await addBtn.click();
 
-    // Try to save
     await page.getByRole("button", { name: "Save" }).click();
     await expect(page.locator(".error-banner")).toBeVisible();
     // The server's own message is what the banner says.

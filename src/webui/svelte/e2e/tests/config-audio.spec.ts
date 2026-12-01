@@ -21,7 +21,6 @@ test.describe("Profile Editor - Audio Section", () => {
     await page.goto("/#/config");
     await page.locator(".profile-row", { hasText: "test-host" }).click();
     await expect(page.getByRole("button", { name: "Back" })).toBeVisible();
-    // Audio tab should be active by default
     await expect(page.locator(".tab.active")).toContainText("Audio");
   });
 
@@ -96,8 +95,8 @@ test.describe("Profile Editor - Audio Section", () => {
     expect(request.sampleRate).toBe(48000);
   });
 
-  // The failure that motivated the probe: the name resolves and the format
-  // does not. Reporting only "it failed" would send nobody anywhere.
+  // The name resolves and the format does not. Reporting only "it failed"
+  // would send nobody anywhere.
   test("a device that will not open shows the reason", async ({ page }) => {
     await page.locator("#audio-device").fill("alsa:plughw:CARD=WING");
     await page.locator("#audio-test").click();

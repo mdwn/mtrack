@@ -17,7 +17,7 @@ import { test, expect } from "@playwright/test";
 test.describe("Effects and Logs Cards", () => {
   test.beforeEach(async ({ page }) => {
     await page.goto("/#/");
-    // Wait for WS data
+    // Wait for the Watch stream's playback.
     await expect(page.locator(".playback-card__title")).toContainText(
       "Test Song Alpha",
     );

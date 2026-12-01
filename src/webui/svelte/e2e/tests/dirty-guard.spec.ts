@@ -55,7 +55,6 @@ test.describe("Dirty navigation guard", () => {
 
     await page.locator('.topnav__tab[href="#/playlists"]').click();
 
-    // Accept discard.
     await page.getByRole("button", { name: /confirm|ok|discard/i }).click();
     await expect(page).toHaveURL(/.*#\/playlists/);
   });

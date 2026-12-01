@@ -58,7 +58,6 @@ test.describe("File Browser", () => {
     });
 
     await page.goto("/#/songs");
-    // Click "Import from Filesystem" to open the file browser
     await page.getByRole("button", { name: /import from filesystem/i }).click();
     await expect(page.locator(".browser")).toBeVisible();
   });

@@ -21,7 +21,6 @@ test.describe("Calibration Flow", () => {
     await expect(page.getByRole("button", { name: "Back" })).toBeVisible();
     await page.locator(".tab", { hasText: "Triggers" }).click();
 
-    // Enable the Triggers section, then add an audio input
     await page.getByRole("button", { name: "Enable Triggers" }).click();
     await page.getByRole("button", { name: "+ Audio" }).click();
     await expect(page.locator(".input-card")).toBeVisible();
@@ -31,7 +30,6 @@ test.describe("Calibration Flow", () => {
     await page.getByRole("button", { name: "Calibrate" }).click();
     await expect(page.locator(".cal-wizard")).toBeVisible();
 
-    // Scroll wizard into view and check fields
     await page.locator(".cal-wizard").scrollIntoViewIfNeeded();
     await expect(page.locator(".cal-wizard")).toContainText(/channel/i);
     await expect(page.locator(".cal-wizard")).toContainText(/duration/i);
@@ -75,7 +73,6 @@ test.describe("Calibration Flow", () => {
     await page.locator(".cal-wizard").scrollIntoViewIfNeeded();
     await expect(page.locator(".cal-hint")).toBeVisible();
 
-    // Fill in the device
     const deviceInput = page.locator("#cal-device");
     await deviceInput.evaluate((el) => el.scrollIntoView({ block: "center" }));
     await deviceInput.fill("Default Audio Device");

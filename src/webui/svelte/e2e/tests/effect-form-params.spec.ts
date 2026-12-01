@@ -13,15 +13,12 @@
 //
 // Which controls the effect form offers per effect type.
 //
-// The form used to offer a colour on strobe, chase and pulse, an intensity and
-// duty cycle on strobe, a dimmer on cycle and pulse, and a loop on cycle, chase
-// and rainbow. The engine reads none of them: the parser accepts each one and
-// drops it, so every one wrote a setting to the file that never took effect.
-//
-// Those controls were removed by deleting markup by line range, which
-// `svelte-check` can only prove still compiles. This opens the form for real and
-// asserts both halves: the removed controls are gone, and the ones the effect
-// actually reads survived the deletion.
+// The engine reads no colour on strobe, chase or pulse, no intensity or duty
+// cycle on strobe, no dimmer on cycle or pulse, and no loop on cycle, chase
+// or rainbow: the parser accepts each one and drops it, so a control for one
+// would write a setting to the file that never takes effect. This opens the
+// form for real and asserts both halves: those controls are absent, and the
+// ones the effect reads are there.
 
 import { test, expect } from "@playwright/test";
 import { LightingService } from "../../src/gen/player/v1/player_pb";
@@ -65,8 +62,7 @@ test.describe("Effect form parameters", () => {
   test("a static effect keeps the controls it reads", async ({ page }) => {
     await openFirstCue(page);
     const shown = await labels(page);
-    // `static` is the one type that reads a dimmer, and the deletion had to
-    // leave that one alone.
+    // `static` is the one type that reads a dimmer.
     expect(shown).toContain("Dimmer");
     expect(shown).toContain("Duration");
   });
@@ -93,8 +89,6 @@ test.describe("Effect form parameters", () => {
     await setType(page, "cycle");
     const shown = await labels(page);
 
-    // The controls either side of the deleted blocks — proof the line-range
-    // deletion did not take a neighbour with it.
     expect(shown).toContain("Speed");
     expect(shown).toContain("Direction");
     expect(shown).toContain("Duration");
@@ -120,8 +114,8 @@ test.describe("Effect form parameters", () => {
     const shown = await labels(page);
 
     expect(shown).toContain("Duration");
-    // The control that started all of this: `EffectType::Rainbow` has no
-    // direction, so the picker wrote a setting that did nothing.
+    // `EffectType::Rainbow` has no direction: a picker for one would write a
+    // setting that did nothing.
     expect(shown).not.toContain("Direction");
     expect(shown).not.toContain("Loop");
   });
@@ -131,8 +125,8 @@ test("an edited effect switched to another type keeps its parameters", async ({
   page,
 }) => {
   // The edit comes back from the player's writer (`rules.effect_edit`); a
-  // result handed over as JS Maps lost every parameter on the type switch,
-  // and the file was written as `dimmer` with no duration.
+  // result handed over as JS Maps would lose every parameter on the type
+  // switch, and the file would be written as `dimmer` with no duration.
   await loadRules();
   const rpc = await mockRpc(page);
   rpc.unary(LightingService.method.saveLightShow, {});

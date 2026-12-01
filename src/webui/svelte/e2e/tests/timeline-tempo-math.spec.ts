@@ -279,8 +279,8 @@ test("the ruler labels and beat lines thin out as the bars narrow", () => {
 
 test("a time is shown and read as the player has it", async () => {
   // `position::minutes_seconds`: cut to its places, never rounded into the
-  // next second (the views showed 59.9996 s as "0:60.000", and 59.9996 s
-  // in milliseconds as "0:59.1000").
+  // next second: 59.9996 s is "0:59.999", not "0:60.000" (nor "0:59.1000"
+  // in milliseconds).
   await loadRules();
   expect(rules.clock(75.5, 0)).toBe("1:15");
   expect(rules.clock(75.5, 1)).toBe("1:15.5");

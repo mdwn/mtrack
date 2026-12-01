@@ -53,7 +53,7 @@ test.describe("MIDI DMX Modal", () => {
   test("upload accepts the player's MIDI extensions only", async ({ page }) => {
     await page.getByRole("button", { name: /midi dmx/i }).click();
     const fileInput = page.locator('.modal .drop-zone input[type="file"]');
-    // `.midi` was offered, which the upload refuses.
+    // Not `.midi`: the upload refuses it.
     await expect(fileInput).toHaveAttribute("accept", ".mid");
   });
 

@@ -11,7 +11,7 @@
 // You should have received a copy of the GNU General Public License along with
 // this program. If not, see <https://www.gnu.org/licenses/>.
 //
-// What an editor counts as saved (#845): only what a save sent. An edit
+// What an editor counts as saved: only what a save sent. An edit
 // made while a save is in flight stays, and stays unsaved; a section of the
 // Config page with edits of its own is not read over by another section's
 // save; and the browser's leave prompt asks about every section the in-app

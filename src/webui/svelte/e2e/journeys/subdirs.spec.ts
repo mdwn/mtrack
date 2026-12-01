@@ -16,9 +16,9 @@ import { expect, synthGdtf, test, venueList, venueOf } from "./harness";
 import { card } from "../support/locators";
 import { lightingClientAt } from "../support/player-client";
 
-// Fixture types and venues kept in subdirectories: the engine always read
-// them, and the Lighting area must see the same project — listed, opened
-// and saved back to the file they live in.
+// Fixture types and venues kept in subdirectories: the engine reads them,
+// and the Lighting area must see the same project — listed, opened and
+// saved back to the file they live in.
 
 const PAR = `fixture_type "Par" {
   channels: 3

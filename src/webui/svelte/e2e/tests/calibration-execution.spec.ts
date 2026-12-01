@@ -18,18 +18,15 @@ import { mockRpc } from "../support/rpc";
 
 test.describe("Calibration Execution", () => {
   test.beforeEach(async ({ page }) => {
-    // Navigate to triggers and set up an audio input
     await page.goto("/#/config");
     await page.locator(".profile-row", { hasText: "test-host" }).click();
     await expect(page.getByRole("button", { name: "Back" })).toBeVisible();
     await page.locator(".tab", { hasText: "Triggers" }).click();
 
-    // Enable the Triggers section, then add an audio input
     await page.getByRole("button", { name: "Enable Triggers" }).click();
     await page.getByRole("button", { name: "+ Audio" }).click();
     await expect(page.locator(".input-card")).toBeVisible();
 
-    // Open calibration wizard
     await page.getByRole("button", { name: "Calibrate" }).click();
     await expect(page.locator(".cal-wizard")).toBeVisible();
   });
@@ -43,7 +40,6 @@ test.describe("Calibration Execution", () => {
     await deviceInput.evaluate((el) => el.scrollIntoView({ block: "center" }));
     await deviceInput.fill("Default Audio Device");
 
-    // Click Start
     const startBtn = page.locator(".cal-actions button", {
       hasText: "Start",
     });

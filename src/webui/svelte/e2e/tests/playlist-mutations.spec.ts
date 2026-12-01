@@ -30,14 +30,12 @@ test.describe("Playlist Mutations", () => {
     await expect(playlists.playlistSongs()).toHaveCount(1);
     await expect(playlists.availableSongs()).toHaveCount(1);
 
-    // Click the add button (+) on the available song
     const addBtn = playlists
       .availableSongs()
       .first()
       .locator('.btn-icon[title="Add"]');
     await addBtn.click();
 
-    // Song should now be in the playlist
     await expect(playlists.playlistSongs()).toHaveCount(2);
   });
 
@@ -45,14 +43,12 @@ test.describe("Playlist Mutations", () => {
     await playlists.selectPlaylist("setlist");
     await expect(playlists.playlistSongs()).toHaveCount(1);
 
-    // Click remove button (✕ with title="Remove")
     const removeBtn = playlists
       .playlistSongs()
       .first()
       .locator('.btn-icon[title="Remove"]');
     await removeBtn.click();
 
-    // Song should be removed
     await expect(playlists.playlistSongs()).toHaveCount(0);
   });
 
@@ -119,7 +115,6 @@ test.describe("Playlist Mutations", () => {
     const setlist = playlists.playlistByName("setlist");
     await setlist.locator('.btn-icon[title="Delete"]').click();
 
-    // Should show Confirm and Cancel buttons
     await expect(
       setlist.locator(".btn-icon.danger", { hasText: "Confirm" }),
     ).toBeVisible();
@@ -135,7 +130,6 @@ test.describe("Playlist Mutations", () => {
       setlist.locator(".btn-icon.danger", { hasText: "Confirm" }),
     ).toBeVisible();
 
-    // Click cancel
     await setlist.locator(".btn-icon", { hasText: "Cancel" }).click();
 
     // Should go back to showing delete button
@@ -162,7 +156,6 @@ test.describe("Playlist Mutations", () => {
     await addBtn.click();
     await expect(playlists.playlistSongs()).toHaveCount(2);
 
-    // First song should be "Test Song Alpha"
     await expect(playlists.playlistSongs().nth(0)).toContainText(
       "Test Song Alpha",
     );
@@ -175,7 +168,6 @@ test.describe("Playlist Mutations", () => {
       .last();
     await downBtn.click();
 
-    // Now "Test Song Beta" should be first
     await expect(playlists.playlistSongs().nth(0)).toContainText(
       "Test Song Beta",
     );

@@ -30,7 +30,7 @@ test.describe("Samples - Advanced Features", () => {
     await page.getByRole("button", { name: "Add Sample" }).click();
     await expect(page.locator(".sample-card")).toHaveCount(2);
 
-    // Remove the first sample — requires confirmation now.
+    // Remove the first sample: it asks for confirmation.
     await page
       .locator(".sample-card")
       .first()
@@ -49,7 +49,7 @@ test.describe("Samples - Advanced Features", () => {
   test("new sample starts in edit mode", async ({ page }) => {
     await page.getByRole("button", { name: "Add Sample" }).click();
     await expect(page.locator(".sample-card")).toBeVisible();
-    // New samples start with the name input focused.
+    // A new sample opens on its name input.
     await expect(page.locator(".sample-card .name-input")).toBeVisible();
   });
 
@@ -68,11 +68,10 @@ test.describe("Samples - Advanced Features", () => {
 
   test("expanding advanced settings shows dropdowns", async ({ page }) => {
     await page.getByRole("button", { name: "Add Sample" }).click();
-    // Expand the sample body first (click header to toggle).
+    // A new sample's body is open.
     const card = page.locator(".sample-card").first();
     await expect(card.locator(".sample-body")).toBeVisible();
 
-    // Click advanced toggle.
     await card.locator(".advanced-toggle").click();
     await expect(card.locator(".advanced-body")).toBeVisible();
   });
@@ -94,7 +93,6 @@ test.describe("Samples - Advanced Features", () => {
     // Initially expanded (shows "-").
     await expect(icon).toContainText("-");
 
-    // Click header to collapse.
     await card.locator(".sample-header").click();
     await expect(icon).toContainText("+");
   });

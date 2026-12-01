@@ -19,8 +19,7 @@ import { expect, FIRST_RUN_CONFIG, status, synthGdtf, test } from "./harness";
 
 // A new install's first lighting, through the UI, with a DMX engine and a
 // config that names no lighting directories: what the Lighting area makes
-// is what the engine loads. Found on a freshly imaged Raspberry Pi, where
-// the venue was "not found" until a directories setting was added by hand.
+// is what the engine loads, with no directories setting added by hand.
 
 test.use({ config: FIRST_RUN_CONFIG });
 
@@ -28,7 +27,6 @@ test("a GDTF, a venue, made current on Groups: the engine drives it, and again a
   page,
   project,
 }) => {
-  // Import the GDTF.
   await page.goto("/#/lighting/fixtures");
   await page.locator('input[type="file"]').setInputFiles({
     name: "synth.gdtf",

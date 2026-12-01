@@ -141,7 +141,6 @@ test.describe("Topnav health dot", () => {
 });
 
 test.describe("Logs row tinting", () => {
-  // Helper to push a log line via the mock server's Watch stream.
   async function pushLog(
     page: Page,
     level: "INFO" | "WARN" | "ERROR" | "DEBUG" | "TRACE",
