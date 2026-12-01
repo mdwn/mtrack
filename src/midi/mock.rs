@@ -100,7 +100,7 @@ impl Device {
     }
 
     #[cfg(test)]
-    // Gets the last event emitted.
+    /// Gets the last event emitted.
     pub fn get_emitted_event(&self) -> Option<Vec<u8>> {
         let emit_called = self
             .emit_called
@@ -110,7 +110,7 @@ impl Device {
     }
 
     #[cfg(test)]
-    // Resets the last emitted event to none.
+    /// Resets the last emitted event to none.
     pub fn reset_emitted_event(&self) {
         let mut emit_called = self
             .emit_called
