@@ -17,13 +17,11 @@
 //! has its entries found by their indent, each with the comments written
 //! above it, so one is put in, changed or taken out and the rest of the
 //! file, comments and all, is left as it was written. What is written anew
-//! is written as mtrack writes YAML, a map's keys in the order its type
-//! declares them ([`ORDER`]).
+//! is written as mtrack writes YAML ([`crate::util::to_yaml_string`]).
 
 use std::ops::Range;
 
 use serde::Serialize;
-use yaml_rust2::{Yaml, YamlEmitter};
 
 /// A part of a song's file: a key written at the start of a line, and what
 /// is written under it.
@@ -334,62 +332,9 @@ pub(super) fn put_block(text: &str, key: &str, block: &str) -> String {
     format!("{text}{gap}{block}")
 }
 
-/// The order a section's, a tempo map's and a tempo change's fields are
-/// written in: as their types declare them, and as people write them, name
-/// and bounds first. A field not here goes after these.
-pub(super) const ORDER: &[&str] = &[
-    "song",
-    "name",
-    "start_measure",
-    "end_measure",
-    "start_beat",
-    "end_beat",
-    "color",
-    "measure",
-    "beat",
-    "bpm",
-    "time_signature",
-    "start",
-    "changes",
-    "transition",
-    "fade_out",
-    "fade_in",
-    "auto_play",
-    "ambient",
-    "palette",
-];
-
-/// `value` as YAML, its maps' keys in [`ORDER`].
-pub(super) fn ordered(value: &serde_json::Value) -> Yaml {
-    match value {
-        serde_json::Value::Null => Yaml::Null,
-        serde_json::Value::Bool(b) => Yaml::Boolean(*b),
-        serde_json::Value::Number(n) => match n.as_i64() {
-            Some(i) => Yaml::Integer(i),
-            None => Yaml::Real(n.to_string()),
-        },
-        serde_json::Value::String(s) => Yaml::String(s.clone()),
-        serde_json::Value::Array(items) => Yaml::Array(items.iter().map(ordered).collect()),
-        serde_json::Value::Object(fields) => {
-            let mut fields: Vec<_> = fields.iter().collect();
-            fields.sort_by_key(|(k, _)| ORDER.iter().position(|o| o == k).unwrap_or(ORDER.len()));
-            Yaml::Hash(
-                fields
-                    .into_iter()
-                    .map(|(k, v)| (Yaml::String(k.clone()), ordered(v)))
-                    .collect(),
-            )
-        }
-    }
-}
-
 /// `value` written as mtrack writes YAML, at column 0.
 pub(super) fn yaml(value: &impl Serialize) -> Result<String, String> {
-    let value = serde_json::to_value(value).map_err(|e| e.to_string())?;
-    let mut text = String::new();
-    YamlEmitter::new(&mut text)
-        .dump(&ordered(&value))
-        .map_err(|e| e.to_string())?;
+    let text = crate::util::to_yaml_string(value).map_err(|e| e.to_string())?;
     let text = text.strip_prefix("---\n").unwrap_or(&text);
     Ok(format!("{}\n", text.trim_end_matches('\n')))
 }

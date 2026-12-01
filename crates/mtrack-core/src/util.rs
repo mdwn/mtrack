@@ -233,36 +233,64 @@ pub fn yaml_files_by_name(dir: &Path) -> std::io::Result<Vec<(PathBuf, Option<Pa
         .collect())
 }
 
-/// Serializes a value to a YAML string using serde_json as an intermediary and yaml-rust2 for
-/// emission.
+/// `value` as YAML, as mtrack writes it: the one writer, for whole files
+/// and for the parts `edit` writes anew. A map's keys come out in [`ORDER`]
+/// for those it names, then in the order serde_json keeps them (by name),
+/// so what is written does not depend on a map's own iteration order.
 pub fn to_yaml_string<T: Serialize>(value: &T) -> Result<String, Box<dyn std::error::Error>> {
     let json_value = serde_json::to_value(value)?;
-    let yaml = json_to_yaml(&json_value);
+    let yaml = ordered(&json_value);
     let mut out = String::new();
     let mut emitter = YamlEmitter::new(&mut out);
     emitter.dump(&yaml)?;
     Ok(out)
 }
 
-fn json_to_yaml(value: &serde_json::Value) -> Yaml {
+/// The order a section's, a tempo map's and a tempo change's fields are
+/// written in: as their types declare them, and as people write them, name
+/// and bounds first. A field not here goes after these.
+const ORDER: &[&str] = &[
+    "song",
+    "name",
+    "start_measure",
+    "end_measure",
+    "start_beat",
+    "end_beat",
+    "color",
+    "measure",
+    "beat",
+    "bpm",
+    "time_signature",
+    "start",
+    "changes",
+    "transition",
+    "fade_out",
+    "fade_in",
+    "auto_play",
+    "ambient",
+    "palette",
+];
+
+/// `value` as YAML, its maps' keys in [`ORDER`].
+fn ordered(value: &serde_json::Value) -> Yaml {
     match value {
         serde_json::Value::Null => Yaml::Null,
         serde_json::Value::Bool(b) => Yaml::Boolean(*b),
-        serde_json::Value::Number(n) => {
-            if let Some(i) = n.as_i64() {
-                Yaml::Integer(i)
-            } else {
-                Yaml::Real(n.to_string())
-            }
-        }
+        serde_json::Value::Number(n) => match n.as_i64() {
+            Some(i) => Yaml::Integer(i),
+            None => Yaml::Real(n.to_string()),
+        },
         serde_json::Value::String(s) => Yaml::String(s.clone()),
-        serde_json::Value::Array(arr) => Yaml::Array(arr.iter().map(json_to_yaml).collect()),
-        serde_json::Value::Object(obj) => {
-            let mut hash = yaml_rust2::yaml::Hash::new();
-            for (k, v) in obj {
-                hash.insert(Yaml::String(k.clone()), json_to_yaml(v));
-            }
-            Yaml::Hash(hash)
+        serde_json::Value::Array(items) => Yaml::Array(items.iter().map(ordered).collect()),
+        serde_json::Value::Object(fields) => {
+            let mut fields: Vec<_> = fields.iter().collect();
+            fields.sort_by_key(|(k, _)| ORDER.iter().position(|o| o == k).unwrap_or(ORDER.len()));
+            Yaml::Hash(
+                fields
+                    .into_iter()
+                    .map(|(k, v)| (Yaml::String(k.clone()), ordered(v)))
+                    .collect(),
+            )
         }
     }
 }
