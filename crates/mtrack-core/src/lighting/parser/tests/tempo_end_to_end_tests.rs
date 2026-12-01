@@ -787,15 +787,8 @@ show "Beat Duration During Transition" {
 
     let effect = &show.cues[0].effects[0];
 
-    // Duration should integrate through the transition curve
-    // Starting at 120 BPM, transitioning to 180 BPM over 4 beats
-    // At start (120 BPM): 4 beats = 2.0s
-    // We need 2 beats starting at the beginning of the transition
-    // Since BPM is increasing during the transition, 2 beats will take slightly less than 1.0s
-    // The exact calculation integrates through the curve: approximately 0.899s
+    // 2 beats from the start of a 4-beat ramp from 120 to 180 BPM.
     let duration = effect.effect_type.duration();
-    // The duration should be less than 1.0s (which would be at constant 120 BPM)
-    // and more than 0.667s (which would be at constant 180 BPM)
     // The tempo rises linearly in time over the ramp's 1.6s (4 beats at a
     // mean 150 BPM), so beats by t are 2t + t^2/3.2: 2 beats at
     // t = (-6.4 + sqrt(6.4^2 + 4 * 6.4)) / 2.
@@ -836,14 +829,10 @@ show "Absolute Time Tempo Change" {
     let show = shows.get("Absolute Time Tempo Change").unwrap();
     let tempo_map = show.tempo_map.as_ref().unwrap();
 
-    // Measure 4 at 120 BPM = 6.0s (exactly when tempo changes)
-    // Measure 8: first 6 measures at 120 BPM = 6.0s, then 2 measures at 60 BPM = 8.0s, total = 14.0s
+    // Measure 4 at 120 BPM is 6.0s, as the tempo changes.
     assert!((show.cues[0].time.as_secs_f64() - 0.0).abs() < 0.001);
     assert!((show.cues[1].time.as_secs_f64() - 6.0).abs() < 0.001);
 
-    // Measure 8 calculation: measures 1-6 at 120 BPM = 6.0s, measures 7-8 at 60 BPM = 8.0s, total = 14.0s
-    // Note: When tempo changes are at absolute time, the calculation becomes more complex
-    // because measure positions need to be converted to absolute time first
     // Measures 4-7 at 60 BPM: 16 beats of 1s after 6s.
     let measure8_time = show.cues[2].time.as_secs_f64();
     assert!(
@@ -1595,15 +1584,13 @@ show "Transition Spanning Changes" {
 
     assert_eq!(tempo_map.changes.len(), 3);
 
-    // First transition: 120 -> 140 over 8 beats at 120 BPM = 4.0s
-    // Transition starts at measure 4 (6.0s) and completes at 10.0s
+    // First transition: 120 -> 140 over 8 beats from measure 4 (6.0s)
     // Second change: snap to 160 at measure 7 (should be after transition completes)
     // Third change: time signature to 3/4 at measure 10
     let change1_time = tempo_map.changes[0].position.absolute_time().unwrap();
     let change2_time = tempo_map.changes[1].position.absolute_time().unwrap();
 
-    // During first transition (early): should be interpolating 120 -> 140
-    let early_time = change1_time + Duration::from_secs(1); // 1 second into 4-second transition
+    let early_time = change1_time + Duration::from_secs(1);
     let bpm_early = tempo_map.bpm_at_time(early_time, 0.0);
     // The ramp is 8 beats at a mean 130 BPM: 8 * 60/130 s long, and the
     // tempo rises linearly in time across it.
@@ -1615,8 +1602,7 @@ show "Transition Spanning Changes" {
         bpm_at(1.0)
     );
 
-    // During first transition (midway): should be interpolating
-    let mid_time = change1_time + Duration::from_secs(2); // 2 seconds into 4-second transition
+    let mid_time = change1_time + Duration::from_secs(2);
     let bpm_mid = tempo_map.bpm_at_time(mid_time, 0.0);
     assert!(
         (bpm_mid - bpm_at(2.0)).abs() < 0.01,
@@ -1625,8 +1611,7 @@ show "Transition Spanning Changes" {
     );
 
     // After first transition completes but before second change: should be 140
-    // Transition completes at 10.0s, change2 should be after that
-    let after_transition = change1_time + Duration::from_secs(5); // After transition completes
+    let after_transition = change1_time + Duration::from_secs(5);
     let bpm_after_transition = tempo_map.bpm_at_time(after_transition, 0.0);
     assert!(
         (bpm_after_transition - 140.0).abs() < 1.0,

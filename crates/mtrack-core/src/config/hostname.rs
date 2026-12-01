@@ -18,8 +18,12 @@
 /// 1. MTRACK_HOSTNAME environment variable (allows override for testing/deployment)
 /// 2. System hostname via gethostname()
 pub fn resolve_hostname() -> String {
-    hostname_or_override(std::env::var("MTRACK_HOSTNAME").ok())
+    hostname_or_override(std::env::var(HOSTNAME_VAR).ok())
 }
+
+/// The variable that names this host for profile matching, over the
+/// system hostname.
+pub const HOSTNAME_VAR: &str = "MTRACK_HOSTNAME";
 
 /// `override_name` unless it is unset or empty, else the system hostname.
 fn hostname_or_override(override_name: Option<String>) -> String {

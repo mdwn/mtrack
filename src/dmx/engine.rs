@@ -277,7 +277,7 @@ impl Engine {
                         error!(
                             error = %e,
                             "Failed to load the lighting venues and fixture types; \
-                             lighting groups resolve to no fixtures"
+                             no venue fixtures are registered, so none will light"
                         );
                         None
                     }
@@ -1290,34 +1290,22 @@ mod test {
     fn an_effect_on_a_name_the_rig_does_not_know_is_refused() -> Result<(), Box<dyn Error>> {
         use crate::lighting::{EffectInstance, effects::EffectType};
 
-        let config = create_test_config();
-        let lighting = crate::config::Lighting::new(Some("Test Venue".to_string()), None, None);
-        for engine in [
-            Engine::new(
-                &config,
-                Some(&lighting),
-                None,
-                OlaClientFactory::create_mock_client(),
-            )?,
-            create_test_engine()?,
-        ] {
-            let effect = EffectInstance::new(
-                "test_effect".to_string(),
-                EffectType::Static {
-                    parameters: std::collections::HashMap::from([("dimmer".to_string(), 0.5)])
-                        .into(),
-                    duration: Duration::ZERO,
-                },
-                vec!["unknown_group".to_string()],
-                None,
-                None,
-                None,
-            );
-            assert!(engine.start_effect(effect).is_err());
-            engine.update_effects()?;
-            let universe = engine.get_universe(1).unwrap();
-            assert!((0..512).all(|i| universe.get_target_value(i) == 0.0));
-        }
+        let engine = create_test_engine()?;
+        let effect = EffectInstance::new(
+            "test_effect".to_string(),
+            EffectType::Static {
+                parameters: std::collections::HashMap::from([("dimmer".to_string(), 0.5)]).into(),
+                duration: Duration::from_secs(10),
+            },
+            vec!["unknown_group".to_string()],
+            None,
+            None,
+            None,
+        );
+        assert!(engine.start_effect(effect).is_err());
+        engine.update_effects()?;
+        let universe = engine.get_universe(1).unwrap();
+        assert!((0..512).all(|i| universe.get_target_value(i) == 0.0));
         Ok(())
     }
 

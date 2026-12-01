@@ -3543,8 +3543,7 @@ mod sample_source_tests {
     }
 
     // -----------------------------------------------------------------
-    // AudioSampleSource: channel detection via env var
-    // (isolated from other tests to avoid env var race)
+    // AudioSampleSource: channel detection from the decoded audio
     // -----------------------------------------------------------------
 
     #[test]
@@ -3558,12 +3557,9 @@ mod sample_source_tests {
         let samples: Vec<i32> = (0..1000).map(|i| i * 100).collect();
         write_wav(wav_path.clone(), vec![samples], 44100).unwrap();
 
-        // Force channel detection by first audio packet instead of metadata
-        // FIXME: Audit that the environment access only happens in single-threaded code.
-        unsafe { std::env::set_var("MTRACK_FORCE_DETECT_CHANNELS", "1") };
-        let mut source = AudioSampleSource::from_file(&wav_path, None, 1024).unwrap();
-        // FIXME: Audit that the environment access only happens in single-threaded code.
-        unsafe { std::env::remove_var("MTRACK_FORCE_DETECT_CHANNELS") };
+        let mut source = crate::audio::sample_source::audio::with_channels_detected(|| {
+            AudioSampleSource::from_file(&wav_path, None, 1024).unwrap()
+        });
 
         assert_eq!(source.channel_count(), 1);
         // Verify we can still read all samples (initial leftover from detection preserved)

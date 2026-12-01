@@ -207,8 +207,8 @@ are still the web API's.
 The fixture type calls take a name and, optionally, the directories to work in: `dir` is the fixture
 types directory and `venues_dir` the venues directory (where a GDTF type's users are found, and a
 rename's venue lines), both project-relative, defaulting to this host's profile (a config that does
-not load is `INTERNAL`). A name is a plain file name (`INVALID_ARGUMENT` for one with a path in it, `..`
-or a reserved name such as `lock`); a directory that leaves the project by `..`, an absolute path or
+not load is `INTERNAL`). A name is a plain file name (`INVALID_ARGUMENT` for one with a path in it or
+`..`); a directory that leaves the project by `..`, an absolute path or
 a link is `INVALID_ARGUMENT` or `PERMISSION_DENIED`, and a save never makes a directory beneath such
 a link.
 
@@ -225,8 +225,7 @@ a link.
 The venue calls take a name and, optionally, the directories to work in, with the same meaning and
 the same checks as the fixture type calls: `dir` (the venues directory; `venues_dir` on the calls
 that also act on another directory) and `fixture_types_dir` are project-relative and default to this
-host's profile. A name is a plain file name (the words `lock`, `validate` and `activate` are kept
-for the web API's own routes and are refused as names), and a directory that leaves the project is
+host's profile. A name is a plain file name, and a directory that leaves the project is
 refused as above.
 
 | RPC | Description |

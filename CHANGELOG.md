@@ -572,8 +572,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   The name and song are checked by the same rules as before, when the upload is announced and
   again when it is used. An upload nobody uses is dropped ten minutes after its last byte (ten after
-  `BeginUpload` if none was sent), at most 32 uploads and staged downloads are pending, a GDTF or
-  an MVR may declare at most 272 MiB, a body longer than announced is refused (413) and one
+  `BeginUpload` if none was sent), at most 32 uploads and staged downloads are pending, a GDTF may
+  declare at most 256 MiB and an MVR 512 MiB, what the importers open, a body longer than announced is refused (413) and one
   shorter is refused by the call that uses it. `BeginUpload` is refused while the player is locked
   (`FAILED_PRECONDITION`, as HTTP 423 was) for every purpose but `MVR_INSPECT`, and so are the
   calls that use an upload, but `InspectMvr`; `ExportMvr` is open, as the `GET` was. See [gRPC](docs/src/interfaces/grpc.md#files).
@@ -714,23 +714,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **An MVR of up to 512 MiB can be uploaded over gRPC**: `BeginUpload` held a GDTF and an MVR
-  alike to 272 MiB, refusing MVRs between that and the 512 MiB the importer opens. A GDTF may now
-  declare 256 MiB, what the GDTF importer opens, rather than a size it would then refuse.
-
 - **The MCP server's token check no longer shows the token's length in its timing**: a token of
   the wrong length was refused at once, faster than one of the right length.
 
-- **Zooming the lighting timeline with Ctrl and the wheel keeps the time under the pointer
-  still**: it held a point 20 pixels to its right, and an offset's menu opened 20 pixels left of
-  its marker.
+- **The lighting timeline places the pointer's time where the pointer is**: the time the toolbar
+  shows under the pointer, and the point Ctrl and the wheel zoom about, were 20 pixels to its
+  right, and an offset's menu opened 20 pixels left of its marker.
 
 - **A fixture type or venue may be called `lock`, `validate` or `activate`**: the names were
   refused as clashing with web API routes that no longer exist.
 
 - **A lighting configuration that fails to load says so in the log**: the player went on without
-  its venues and fixture types, and every lighting group resolved to nothing, with no line saying
-  why.
+  its venues and fixture types, so no fixture lit, with no line saying why.
 
 - **`mtrack playlist --help` says what it does**: it checks a playlist against the songs and
   prints it; the help said it played a song.

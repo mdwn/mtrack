@@ -18,11 +18,18 @@ use tracing::info;
 /// Default crossplatform thread priority (0-99) when MTRACK_THREAD_PRIORITY is unset.
 /// On Linux SCHED_FIFO this maps directly to the RT priority (range 1-99).
 /// On macOS SCHED_FIFO the valid range is 15-47, so this value is clamped at call time.
-const DEFAULT_THREAD_PRIORITY: u8 = 70;
+pub(crate) const DEFAULT_THREAD_PRIORITY: u8 = 70;
 
-/// Reads MTRACK_THREAD_PRIORITY (0-99) once; used when building the callback so we don't touch env in the hot path.
+/// The variable that sets the real-time threads' priority (0-99).
+pub const THREAD_PRIORITY_VAR: &str = "MTRACK_THREAD_PRIORITY";
+
+/// The variable that, set, keeps the real-time threads off real-time
+/// scheduling.
+pub const DISABLE_RT_AUDIO_VAR: &str = "MTRACK_DISABLE_RT_AUDIO";
+
+/// Reads [`THREAD_PRIORITY_VAR`] once; used when building the callback so we don't touch env in the hot path.
 pub fn callback_thread_priority() -> ThreadPriorityValue {
-    parse_thread_priority(std::env::var("MTRACK_THREAD_PRIORITY").ok().as_deref())
+    parse_thread_priority(std::env::var(THREAD_PRIORITY_VAR).ok().as_deref())
 }
 
 /// Parses a thread priority value from an optional string (0-99).
@@ -54,7 +61,12 @@ fn flag_value(value: Option<&str>) -> bool {
 /// Returns whether we should attempt RT scheduling for real-time threads.
 /// Default: enabled. Advanced users can opt out with MTRACK_DISABLE_RT_AUDIO=1.
 pub fn rt_audio_enabled() -> bool {
-    !env_flag("MTRACK_DISABLE_RT_AUDIO")
+    rt_enabled_from(std::env::var(DISABLE_RT_AUDIO_VAR).ok().as_deref())
+}
+
+/// Whether real-time scheduling is on, given [`DISABLE_RT_AUDIO_VAR`]'s value.
+fn rt_enabled_from(disable: Option<&str>) -> bool {
+    !flag_value(disable)
 }
 
 /// Promotes the current thread to real-time priority.
@@ -137,6 +149,13 @@ mod test {
             assert!(!flag_value(Some(val)), "expected off for {val:?}");
         }
         assert!(!flag_value(None));
+    }
+
+    #[test]
+    fn real_time_is_on_unless_the_disable_flag_is_set() {
+        assert!(rt_enabled_from(None));
+        assert!(rt_enabled_from(Some("0")));
+        assert!(!rt_enabled_from(Some("1")));
     }
 
     #[test]

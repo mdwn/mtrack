@@ -3246,32 +3246,17 @@ mod run_beat_clock_tests {
     }
 
     /// Plays `ticks` following the pass jumps of a looping song given in
-    /// a closed log; the clocks that went out, on the playback clock.
+    /// a closed log; the clocks that went out, on the playback clock. In
+    /// virtual time: a clock that moves only as the schedule waits, so every
+    /// pulse goes out exactly when due, however loaded the machine.
     fn play_passes(ticks: &[Duration], jumps: &[(u64, u64)], break_after: usize) -> Vec<Duration> {
-        play_passes_on(ticks, jumps, break_after, true)
-    }
-
-    /// As [`play_passes`], in virtual time (`virtual_time`: a clock that
-    /// moves only as the schedule waits, so every pulse goes out exactly
-    /// when due, however loaded the machine) or on the wall clock.
-    fn play_passes_on(
-        ticks: &[Duration],
-        jumps: &[(u64, u64)],
-        break_after: usize,
-        virtual_time: bool,
-    ) -> Vec<Duration> {
-        let mut _pauses = None;
-        let clock = if virtual_time {
-            // Nanoseconds.
-            let counter = Arc::new(std::sync::atomic::AtomicU64::new(0));
-            let advance = counter.clone();
-            _pauses = Some(TestPauses::set(move |length| {
-                advance.fetch_add(length.as_nanos() as u64, Ordering::Relaxed);
-            }));
-            PlaybackClock::from_sample_counter(counter, 1_000_000_000)
-        } else {
-            PlaybackClock::wall()
-        };
+        // Nanoseconds.
+        let counter = Arc::new(std::sync::atomic::AtomicU64::new(0));
+        let advance = counter.clone();
+        let _pauses = TestPauses::set(move |length| {
+            advance.fetch_add(length.as_nanos() as u64, Ordering::Relaxed);
+        });
+        let clock = PlaybackClock::from_sample_counter(counter, 1_000_000_000);
         clock.start();
         let log = Arc::new(crate::playsync::SectionJumpLog::default());
         for &(at, overlap) in jumps {
