@@ -35,8 +35,7 @@ test.describe("Visual click", () => {
   let wsId: string;
 
   test.beforeEach(async ({ page }) => {
-    // The worker index keeps ids unique across parallel workers, whose
-    // per-worker counters can otherwise collide within the same millisecond.
+    // The worker index keeps ids unique across parallel workers.
     wsId = `visual-click-${test.info().parallelIndex}-${++testCounter}-${Date.now()}`;
     await page.goto(`/?wsId=${wsId}#/`);
     await expect(page.locator(".playback-card__title")).toContainText(
@@ -68,9 +67,9 @@ test.describe("Visual click", () => {
   test("a beat stays lit at every position inside it", async ({ page }) => {
     // A click-analysed grid (the first beat a little after 0, an uneven
     // spacing). At these positions the grid's answer, turned back into a
-    // time, rounds to just after the time asked about; the dot went out as
-    // if the first beat had not struck yet. Only in the first bar: later
-    // the times are too coarse for the rounding to show.
+    // time, rounds to just after the time asked about: read naively, the
+    // dot goes out as if the first beat had not struck yet. Only in the first
+    // bar: later the times are too coarse for the rounding to show.
     const first = 0.03584862271015954;
     const spacing = 0.5324803734083954;
     const beats = Array.from({ length: 8 }, (_, i) => first + spacing * i);

@@ -74,8 +74,8 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
 
-    // Theme-aware ink for the ruler. The hardcoded `#555` / `#888`
-    // were nearly invisible on the light paper background.
+    // Theme-aware ink for the ruler: dark on the light paper, light on the
+    // dark page.
     const isDark = document.documentElement.classList.contains("nc--dark");
     const tickStrong = isDark ? "#888" : "#4a4849"; // nc-gray-600
     const tickFaint = isDark ? "#555" : "#9a9a9a"; // nc-gray-400
@@ -96,7 +96,6 @@
       ? "rgba(249, 115, 22, 0.95)"
       : "rgba(146, 64, 14, 1)"; // amber-800 on light
 
-    // Visible time range
     const viewStartMs = scrollLeft / pixelsPerMs;
     const viewEndMs = (scrollLeft + viewportWidth) / pixelsPerMs;
 
@@ -109,7 +108,6 @@
 
     for (let t = firstTick; t <= viewEndMs; t += tickIntervalMs) {
       const x = msToPixel(t, pixelsPerMs) - scrollLeft;
-      // Major tick
       ctx.strokeStyle = tickStrong;
       ctx.lineWidth = 1;
       ctx.beginPath();
@@ -117,7 +115,6 @@
       ctx.lineTo(x, h);
       ctx.stroke();
 
-      // Sub-ticks
       const subCount = 4;
       const subInterval = tickIntervalMs / subCount;
       for (let s = 1; s < subCount; s++) {
@@ -129,7 +126,6 @@
         ctx.stroke();
       }
 
-      // Label
       ctx.fillStyle = tickLabel;
       ctx.fillText(rules.clock(t / 1000, 3), x, h - 16);
     }
@@ -167,7 +163,6 @@
       for (const off of offsets) {
         if (off.ms < viewStartMs || off.ms > viewEndMs) continue;
         const x = msToPixel(off.ms, pixelsPerMs) - scrollLeft;
-        // Vertical line
         ctx.strokeStyle = offsetStroke;
         ctx.lineWidth = 1.5;
         ctx.setLineDash([3, 2]);
@@ -176,7 +171,6 @@
         ctx.lineTo(x, h);
         ctx.stroke();
         ctx.setLineDash([]);
-        // Label
         const label =
           off.type === "reset"
             ? get(t)("timeline.reset")
@@ -229,7 +223,6 @@
       }
     }
 
-    // Bottom border
     ctx.strokeStyle = "#333";
     ctx.lineWidth = 1;
     ctx.beginPath();

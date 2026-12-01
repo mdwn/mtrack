@@ -302,7 +302,7 @@
 
   // A looping song playing with a fade out ends over it on Next at the
   // last entry or Previous at the first, so those stay pressable there;
-  // without one the press would only cut it, and they stay off (#579).
+  // without one the press would only cut it, and they stay off.
   let loopEnd = $derived(
     $playbackStore.is_playing ? loopEndFade($playbackStore.next) : null,
   );
@@ -334,10 +334,10 @@
     if (!grid || dur <= 0 || sections.length === 0) return [];
 
     return sections.map((s, i) => {
-      // `end_measure` is exclusive (config::Section) — adding one drew every
-      // region a measure too long. The beat offsets are what make a boundary
-      // beat-precise; ignoring them put the region up to half a measure away
-      // from where the active-section highlight actually flips.
+      // `end_measure` is exclusive (config::Section): adding one would draw
+      // every region a measure too long. The beat offsets are what make a
+      // boundary beat-precise; ignoring them would put the region up to half
+      // a measure away from where the active-section highlight flips.
       // A boundary the grid does not hold (the song's end, one measure past
       // the last) sits at the end of the strip.
       const ms = (measure: number, beat: number) =>

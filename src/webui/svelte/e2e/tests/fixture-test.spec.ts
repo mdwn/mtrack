@@ -38,8 +38,8 @@ interface Sent {
   body: Record<string, unknown> | null;
 }
 
-/** The request as the page once sent it as JSON, so the assertions read the
- *  controls and the raw channels the way the test panel means them. */
+/** The request as plain JSON, so the assertions read the controls and the
+ *  raw channels the way the test panel means them. */
 function bodyOf(req: MessageShape<typeof StartFixtureTestRequestSchema>) {
   const c = req.controls;
   const controls: Record<string, unknown> = {};

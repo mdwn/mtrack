@@ -39,11 +39,11 @@ import { sendStage } from "../support/stage";
 // add/new button, take whatever the form offers, save — and what the server
 // is sent. Every row the user saw must be in the request; a default that
 // cannot be saved must stop the save where the user can see it, with no
-// request at all. Every answer is routed per test (page.route) and every
+// request at all. Every answer is given per test (`mockRpc`) and every
 // write is caught here, so the shared mock is never changed.
 //
 // Journeys covered elsewhere, with the same body assertions:
-// - New venue, Add Fixture ×2 → both rows in the PUT: venue-editor-rows.spec.
+// - New venue, Add Fixture ×2 → both rows in the save: venue-editor-rows.spec.
 // - Fit's Apply (tags): lighting-fit.spec, "Apply writes the suggestion's
 //   tags and keeps everything else in the venue".
 // - Fit's Place on plan (focus point): lighting-fit.spec.
@@ -311,7 +311,7 @@ async function openPlan(page: Page, venue: ReturnType<typeof richVenue>) {
   return puts;
 }
 
-/** Every fixture of a PUT, keyed by name. */
+/** Every fixture of a venue save, keyed by name. */
 const byName = (put: Record<string, unknown>) =>
   Object.fromEntries(
     (put.fixtures as { name: string }[]).map((f) => [f.name, f]),

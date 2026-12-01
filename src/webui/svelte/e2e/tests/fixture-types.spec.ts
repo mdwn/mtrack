@@ -122,7 +122,7 @@ test.describe("Fixture Types Management", () => {
     // No rig in the store yet: the dashed box, not a broken image.
     await expect(brick.getByTestId("ft-card-thumb")).toHaveCount(0);
     await expect(brick).toContainText("no model");
-    // A native type's card is as it was.
+    // A native type's card names no fixture and counts its channels.
     await expect(card(page, "par").getByTestId("ft-card-fixture")).toHaveCount(
       0,
     );
@@ -285,7 +285,7 @@ test.describe("Fixture Types Management", () => {
     page,
   }) => {
     // The file is keyed on the declared name, and the server refuses a save
-    // where the URL and the text disagree — so the field reads it out.
+    // where the name sent and the text disagree — so the field reads it out.
     await card(page, "mover").click();
     const rpc = await mockRpc(page);
     const nameField = page.getByTestId("ft-name-derived");
@@ -358,7 +358,6 @@ test.describe("Fixture Types Management", () => {
     // immediate count can read zero rows and then find them all plus one.
     await expect(page.locator(".channel-row").first()).toBeVisible();
     const initialCount = await page.locator(".channel-row").count();
-    // Click the first X button in a channel row.
     await page.locator(".channel-row").first().locator(".btn-danger").click();
     await expect(page.locator(".channel-row")).toHaveCount(initialCount - 1);
   });
@@ -423,8 +422,8 @@ test.describe("Fixture Types Management", () => {
   });
 
   test("the venue editor offers .fixture types too", async ({ page }) => {
-    // A type the panel could not list was also missing from this dropdown,
-    // which is where a venue's fixtures pick one.
+    // This dropdown is where a venue's fixtures pick a type: it lists every
+    // type the panel does.
     await page.goto("/#/lighting/venues");
     await page.locator('[data-testid^="venue-edit-"]').first().click();
     await expect(page.locator(".editor-form")).toBeVisible();

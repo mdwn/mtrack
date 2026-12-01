@@ -44,7 +44,7 @@
 {#if songName}
   <!-- Keyed on the song: going straight from one song's page to another's
        (Back, Forward, a pasted link) loads the new song, not only its
-       heading (#632). -->
+       heading. -->
   {#key songName}
     <SongDetail {songName} {initialTab} {initialTimeMs} />
   {/key}

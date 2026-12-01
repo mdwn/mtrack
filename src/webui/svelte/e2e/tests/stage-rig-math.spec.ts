@@ -189,9 +189,9 @@ test.describe("stage rig math", () => {
   });
 
   test("a fixture is lit as the engine has it: by the light it emits", async () => {
-    // `channels::is_lit`: its dimmer times its brightest emitter. The views
-    // drew a faint fixture (red 5 under a full dimmer, a 0.007 mean) as
-    // dark, by thresholds of their own.
+    // `channels::is_lit`: its dimmer times its brightest emitter. A view with
+    // a threshold of its own would draw a faint fixture (red 5 under a full
+    // dimmer, a 0.007 mean) as dark.
     await loadRules();
     expect(beamLook({ red: 5, green: 0, blue: 0, dimmer: 255 }).lit).toBe(true);
     expect(beamLook({ red: 255, dimmer: 0 }).lit).toBe(false);

@@ -65,7 +65,7 @@ test("a show on a custom fifth layer draws a lane for each layer, top first", as
     "Cmds",
     "Seqs",
   ]);
-  // The BG/MG/FG initials are gone.
+  // Lanes are labelled by layer name, not by BG/MG/FG initials.
   await expect(
     page.locator(".show-group .sublane-type-label", { hasText: /^[BMF]G$/ }),
   ).toHaveCount(0);

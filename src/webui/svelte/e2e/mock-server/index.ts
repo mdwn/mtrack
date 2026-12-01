@@ -210,9 +210,8 @@ app.use(express.text({ type: "text/*" }));
 
 // --- The player's gRPC-Web calls that the pages make for the song list, the
 // playlists, the lock and the config store ---
-// Answered from fixtures; a
-// spec that needs other answers or the requests uses mockRpc
-// (e2e/support/rpc.ts), which is consulted first.
+// Answered from fixtures; a spec that needs other answers or the requests
+// uses mockRpc (e2e/support/rpc.ts), which is consulted first.
 
 const grpcRaw = express.raw({ type: () => true, limit: "1mb" });
 
@@ -826,7 +825,7 @@ grpcUnary(
 // Testing a fixture from its page. Stateless: the options are derived from
 // the type (the PB15's two modes, or a hand-written type's channels), a send
 // answers the frame the controls would give, and a release is accepted.
-// Tests that check what was sent route their own with `page.route`.
+// Tests that check what was sent record it with `mockRpc`.
 function testModeFor(
   name: string | null,
   channels: Record<string, number>,
@@ -855,10 +854,8 @@ function testModeFor(
 
 // --- Lighting: LightingService ---
 // The lighting pages' facts are fixtures; a save and a delete of a light show
-// change nothing; the fixture test
-// is stateless, derived from the type (the PB15's two modes, or a
-// hand-written type's channels). A spec that needs other answers or the
-// requests uses mockRpc (e2e/support/rpc.ts), which is consulted first.
+// change nothing. A spec that needs other answers or the requests uses
+// mockRpc (e2e/support/rpc.ts), which is consulted first.
 
 function lightingUnary<I extends DescMessage, O extends DescMessage>(
   method: DescMethodUnary<I, O>,
@@ -1312,8 +1309,7 @@ lightingUnary(LightingService.method.getVenueScene, (req) => {
 });
 
 // Keyed by venue name so parallel tests, each editing its own venue, never
-// read each other's save. A single global slot made the stage-view geometry
-// tests race whenever two of them ran at once.
+// read each other's save.
 const lastVenuePuts = new Map<string, unknown>();
 lightingUnary(LightingService.method.saveVenue, (req) => {
   const { name, from, dir, version, text, ...body } = savedVenueRequest(req);

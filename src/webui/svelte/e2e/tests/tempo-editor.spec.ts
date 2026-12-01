@@ -69,9 +69,8 @@ test.describe("Tempo start unit", () => {
   });
 });
 
-// A light show's time signature is held to the player's rule (#845): any
-// numerator over a denominator up to 64, which the inputs had capped at 32
-// and the editor then wrote past it unchecked.
+// A light show's time signature is held to the player's rule: any numerator
+// over a denominator up to 64.
 test.describe("Light show time signature", () => {
   test("takes what the player takes, and says why it refuses the rest", async ({
     page,
@@ -96,7 +95,7 @@ test.describe("Light show time signature", () => {
       return text;
     };
 
-    // 7/64: past the old cap, inside the player's range.
+    // 7/64: inside the player's range.
     await numerator.fill("7");
     await numerator.dispatchEvent("change");
     await denominator.fill("64");
@@ -111,7 +110,7 @@ test.describe("Light show time signature", () => {
     await expect(page.getByRole("alert")).toContainText("64");
     expect(await written()).toContain("7/64");
 
-    // A negative numerator, which the check once took for a huge one.
+    // A negative numerator is refused, not read as a huge one.
     const [negative] = await page.locator(".ts-input").all();
     await negative.fill("-3");
     await negative.dispatchEvent("change");

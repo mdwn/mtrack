@@ -25,10 +25,10 @@ test.describe("Venues Management", () => {
   test("a venue file that will not parse is named, and the rest still list", async ({
     page,
   }) => {
-    // Removing venue-defined groups turned every un-migrated venue file into a
-    // parse error, and the loader used to abort the whole directory on the
-    // first one — so a single stale file emptied the list with nothing to say
-    // why, and re-saving through this very UI was the migration route.
+    // A directory is a set of independent files: one that does not parse (a
+    // venue file that still defines groups, say) must not empty the list, and
+    // must be named with why, since re-saving it through this UI is how it is
+    // fixed.
     const rpc = await mockRpc(page);
     rpc.unary(
       LightingService.method.listVenues,

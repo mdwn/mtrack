@@ -575,7 +575,7 @@ export async function downloadMvrExport(
 }
 
 /** The project path of a kept copy, or the name of the file a keep would
- *  have replaced (the server's 409). */
+ *  have replaced (refused, since `overwrite` was not set). */
 export type KeepResult =
   { status: "kept"; path: string } | { status: "exists"; existing: string };
 
@@ -706,7 +706,7 @@ export async function postFixtureSettings(
     throw callError(e, "Failed to save the fixture's settings");
   }
   if (body.write) {
-    // A rename rewrites venue lines; a new default changes fixtures' modes.
+    // A rename rewrites venue lines.
     fixtureTypesChanged();
     venueChanged(null);
   }
@@ -793,16 +793,16 @@ export async function deleteFixtureType(
   return deleted;
 }
 
-/// Group names a cue can target, with the fixtures each currently resolves to.
-/// These are the logical groups from `dmx.lighting.groups`; venues no longer
-/// define groups of their own.
+/** Group names a cue can target, with the fixtures each currently resolves
+ *  to: the logical groups from `dmx.lighting.groups` (venues define no groups
+ *  of their own). */
 export async function fetchLightingGroups(): Promise<LightingGroup[]> {
   return (await fetchLighting()).groups;
 }
 
-/// The lighting config the editor works against: the groups a cue can
-/// target, and the player's layers, bottom to top. The layers are kept for
-/// the forms and the timeline (`lib/lighting/layers`).
+/** The lighting config the editor works against: the groups a cue can
+ *  target, and the player's layers, bottom to top. The layers are kept for
+ *  the forms and the timeline (`lib/lighting/layers`). */
 export async function fetchLighting(): Promise<LightingGroups> {
   try {
     const reply = await lightingClient.listLightingGroups({});
@@ -842,7 +842,7 @@ const VENUES_TIMEOUT_MS = 10_000;
 
 /** Venues that parsed, plus the files that did not.
  *
- *  A directory is a set of independent files, so one bad file no longer empties
+ *  A directory is a set of independent files, so one bad file does not empty
  *  the list — but it must still be reported, or the only signal is a venue
  *  quietly missing. Gives up after `VENUES_TIMEOUT_MS`. */
 export async function fetchVenues(dir?: string): Promise<VenueList> {
@@ -925,11 +925,12 @@ export async function fetchVenuePatch(
   }
 }
 
-/** What the 3D view draws for a venue, from its files: the stage
- *  metadata's shape, for a venue that is not the current one. */
-/** A venue the server does not have (404), told apart from a failed read. */
+/** A venue the server does not have (`NOT_FOUND`), told apart from a failed
+ *  read. */
 export class VenueNotFoundError extends Error {}
 
+/** What the 3D view draws for a venue, from its files: the stage
+ *  metadata's shape, for a venue that is not the current one. */
 export async function fetchVenueScene(
   name: string,
   dir?: string,

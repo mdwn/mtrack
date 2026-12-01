@@ -29,7 +29,7 @@
     rig: string | null;
     thumbnail: string | null;
     /** The mode being looked at, named in the corner. The model drawn is
-     *  the type's own (its pinned mode's rig) whichever it is. */
+     *  the type's one rig, whichever mode it is. */
     modeLabel?: string;
     /** What a fixture test is sending (the live channel values, 0–255, and
      *  the pose in degrees), drawn instead of the resting full white. */

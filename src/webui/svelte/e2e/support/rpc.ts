@@ -24,9 +24,10 @@
 // It stands in for the server on the calls the app makes through the
 // generated client (src/lib/grpc/client.ts): the answer is a response message
 // in the generated type, which the helper encodes (./grpc-web.ts); a request
-// is decoded to the generated type before the answer or the recording sees it. A method nothing answers falls through
-// to the mock server, as do the streams (`WatchStage`): they are not
-// answered from here, whatever is registered.
+// is decoded to the generated type before the answer or the recording sees
+// it. A method nothing answers falls through to the mock server, as do the
+// streams (`Watch`, `WatchStage`): they are not answered from here, whatever
+// is registered.
 import type { Page } from "@playwright/test";
 import {
   create,
@@ -191,8 +192,9 @@ export class RpcMock {
     return this.recorded;
   }
 
-  /** @internal What the route answers `call` with: the response body, or
-   *  `undefined` to let the request fall through. */
+  /** @internal What the route answers a call of `service`'s method `name`
+   *  with request `body`: the response body, or `undefined` to let the
+   *  request fall through. */
   respond(
     service: string,
     name: string,

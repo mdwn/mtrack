@@ -160,8 +160,8 @@ describe("a playlist save", () => {
     expect(made.create).toBe(true);
     expect(made.setSettings).toBe(false);
     expect(made.setAmbient).toBe(false);
-    // The editor does not ask for the changed-since-read check (it never
-    // did): nothing is expected.
+    // The editor does not ask for the changed-since-read check: nothing is
+    // expected.
     expect(made.checkExpected).toBe(false);
     expect(build("set", ["A"], {}, false).create).toBe(false);
   });

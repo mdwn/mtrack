@@ -92,7 +92,6 @@ test.describe("Song Detail - MIDI Section", () => {
   test.beforeEach(async ({ page }) => {
     await page.goto("/#/songs/Test%20Song%20Alpha/tracks");
     await expect(page.locator(".tab.active")).toContainText("Tracks");
-    // Expand the MIDI collapsible section
     await page.locator(".collapsible-header", { hasText: "MIDI" }).click();
   });
 

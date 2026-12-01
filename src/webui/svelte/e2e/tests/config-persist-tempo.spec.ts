@@ -13,15 +13,14 @@
 //
 // Where the config editor sends MIDI settings.
 //
-// `Player::normalize` discards the top-level `midi:` block the moment
-// `profiles:` is present, so a MIDI setting written there comes back from the
-// API, appears in the served config, and is thrown away on the next restart
-// (#358). The editor is supposed to write into the profile that owns the
-// setting instead. That is a claim about which endpoint it calls, which is
-// invisible to a test that only reads the rendered form back.
+// `Player::normalize` discards the top-level `midi:` block when `profiles:`
+// is present, so a MIDI setting written there comes back from the API,
+// appears in the served config, and is thrown away on the next restart. The
+// editor writes into the profile that owns the setting instead. That is a
+// claim about which call it makes, which is invisible to a test that only
+// reads the rendered form back.
 //
-// `persist_tempo` is the setting under test because it is new, but nothing here
-// is specific to it: any MIDI field would do.
+// Nothing here is specific to `persist_tempo`: any MIDI field would do.
 
 import { test, expect, type Page } from "@playwright/test";
 import {
@@ -35,29 +34,26 @@ import {
 } from "../support/config-rpc";
 import { mockRpc } from "../support/rpc";
 
-/// The MIDI fields these tests read back off the wire.
+/** The MIDI fields these tests read back off the wire. */
 interface MidiConfig {
   device?: string;
   beat_clock?: boolean;
   persist_tempo?: boolean;
 }
 
-/// A profile as the editor sends it.
+/** A profile as the editor sends it. */
 interface ProfilePayload {
   midi?: MidiConfig;
 }
 
-/// The inline-profile call carries the profile as JSON beside a checksum;
-/// the file endpoint sends the profile on its own.
-
-/// A config whose profiles live in a directory rather than inline. The editor
-/// branches on `profiles_dir` and saves through the file API in that case.
+/** A config whose profiles live in a directory rather than inline. The editor
+ *  branches on `profiles_dir` and saves through the file API in that case. */
 const PROFILES_DIR_YAML = `songs: songs
 profiles_dir: profiles
 samples: {}
 `;
 
-/// Opens the MIDI tab of the first profile with the section enabled.
+/** Opens the MIDI tab of the first profile with the section enabled. */
 async function openMidiSection(page: Page, profileRow: string) {
   await page.goto("/#/config");
   await page.locator(profileRow).first().click();
@@ -110,7 +106,7 @@ test.describe("Config editor - persist_tempo", () => {
     const profileBody: ProfilePayload = JSON.parse(update.profileJson);
 
     // The setting has to arrive inside the profile. Landing anywhere else is
-    // the #358 defect: accepted, echoed back, and gone after a restart.
+    // accepted, echoed back, and gone after a restart.
     const midi = profileBody.midi;
     if (!midi) {
       throw new Error(`no midi block in ${JSON.stringify(profileBody)}`);
@@ -162,8 +158,8 @@ test.describe("Config editor - persist_tempo", () => {
     page,
   }) => {
     // Serve a directory-based config. The editor must then write through the
-    // file API -- writing the main config instead is what inlined every profile
-    // into mtrack.yaml and collapsed the layout.
+    // file API: writing the main config instead would inline every profile
+    // into mtrack.yaml and collapse the layout.
     const rpc = await mockRpc(page);
     rpc.unary(
       PlayerService.method.getConfig,

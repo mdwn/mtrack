@@ -32,9 +32,7 @@ test.describe("Playlist Deletion", () => {
 
     const setlist = page.locator(".playlist-list li", { hasText: "setlist" });
 
-    // Click delete (✕)
     await setlist.locator('.btn-icon[title="Delete"]').click();
-    // Confirm
     await setlist.locator(".btn-icon.danger", { hasText: "Confirm" }).click();
 
     await expect
@@ -72,7 +70,6 @@ test.describe("Playlist Deletion", () => {
     await setlist.locator('.btn-icon[title="Delete"]').click();
     await setlist.locator(".btn-icon.danger", { hasText: "Confirm" }).click();
 
-    // Setlist should no longer be in the list
     await expect(
       page.locator(".playlist-list li", { hasText: "setlist" }),
     ).not.toBeVisible();

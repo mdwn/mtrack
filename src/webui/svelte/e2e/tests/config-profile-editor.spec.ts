@@ -17,7 +17,6 @@ import { test, expect } from "@playwright/test";
 test.describe("Profile Editor", () => {
   test.beforeEach(async ({ page }) => {
     await page.goto("/#/config");
-    // Click the test-host profile to enter detail view
     await page.locator(".profile-row", { hasText: "test-host" }).click();
     await expect(page.getByRole("button", { name: "Back" })).toBeVisible();
   });
@@ -96,7 +95,6 @@ test.describe("Profile Editor", () => {
 
   test("hostname change is detected on every keystroke", async ({ page }) => {
     const hostnameInput = page.locator("#profile-hostname");
-    // Type a single character
     await hostnameInput.pressSequentially("x");
     // Save should be enabled immediately (oninput, not onchange)
     await expect(page.getByRole("button", { name: "Save" })).toBeEnabled();
@@ -122,7 +120,6 @@ test.describe("Profile Editor", () => {
   test("enabling section shows fields and tab dot", async ({ page }) => {
     await page.locator(".tab", { hasText: "MIDI" }).click();
     await page.getByRole("button", { name: "Enable MIDI" }).click();
-    // Fields should now be visible
     await expect(page.locator("#midi-device")).toBeVisible();
     // Tab should have the green dot indicator
     const midiTab = page.locator(".tab", { hasText: "MIDI" });
@@ -135,9 +132,7 @@ test.describe("Profile Editor", () => {
     await page.locator(".tab", { hasText: "MIDI" }).click();
     await page.getByRole("button", { name: "Enable MIDI" }).click();
     await expect(page.locator("#midi-device")).toBeVisible();
-    // Click Remove MIDI
     await page.getByRole("button", { name: "Remove MIDI" }).click();
-    // Confirm in the dialog
     await page
       .locator('[role="dialog"]')
       .getByRole("button", { name: "Confirm" })

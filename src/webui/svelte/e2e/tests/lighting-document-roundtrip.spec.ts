@@ -13,11 +13,11 @@
 //
 
 // The player's writer (`rules.document_write`) writes back what its
-// document model read (no browser): a file read as a document, written out and read
-// again is the same document, line numbers aside, for every example show
-// and, with `MTRACK_LIGHT_CORPUS=<dir>`, every `.light` file in a folder.
-// A file the editor cannot hold (one that defines a venue, or gives a
-// show its own tempo) is reported, not round-tripped.
+// document model read (no browser): a file read as a document, written out
+// and read again is the same document, line numbers aside, for every example
+// show and, with `MTRACK_LIGHT_CORPUS=<dir>`, every `.light` file in a
+// folder. A file the editor cannot hold (one that defines a venue, or gives
+// a show its own tempo) is reported, not round-tripped.
 
 import { test, expect } from "@playwright/test";
 import { readdirSync, readFileSync } from "node:fs";
@@ -352,7 +352,7 @@ test("an effect's parameters all removed leave their comments after it", () => {
 
 test("the writer's results are plain objects, as the UI spreads them", () => {
   // A Map has no `name`: `{ ...effect }` and `params.filter(p => p.name)`
-  // lost every parameter of a result handed over as one.
+  // would lose every parameter of a result handed over as one.
   const plain = (v: unknown) =>
     v !== null &&
     typeof v === "object" &&

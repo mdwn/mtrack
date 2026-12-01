@@ -136,8 +136,8 @@
 
   /** Selection flows one way: clicks write the URL, and `applySelection`
    * follows it (via the URL-sync effect). Two-way sync between `selected`
-   * and the hash used to ping-pong rapid clicks into an infinite fetch
-   * loop through trailing hashchange events. */
+   * and the hash would ping-pong rapid clicks into an infinite fetch loop
+   * through trailing hashchange events. */
   async function selectPlaylist(name: string) {
     // Just write the URL; the URL-sync effect drives `applySelection`. The
     // global navigation guard (App.svelte#onHashChange) already prompts to

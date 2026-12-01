@@ -158,10 +158,9 @@ export interface Project {
 // No hardware: the DMX engine runs on the null client (no olad), which is
 // what keeps the lighting system, its banner and its reloads real.
 //
-// This config names the lighting directories. That is why the journeys never
-// saw a first-run project's venue go unloaded when the engine read only the
-// directories a profile named: use `FIRST_RUN_CONFIG` for a config as a new
-// install has it.
+// This config names the lighting directories, so it cannot show what the
+// engine does with a config that names none: use `FIRST_RUN_CONFIG` for a
+// config as a new install has it.
 export const CONFIG = `songs: songs
 dmx:
   null_client: true

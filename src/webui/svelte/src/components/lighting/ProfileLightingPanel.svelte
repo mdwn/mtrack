@@ -36,7 +36,7 @@
   /** Whether the venue list has been asked for and answered (or failed).
    *  Until then the field is a disabled dropdown holding the current venue,
    *  not the text input it falls back to with no venues listed: a choice
-   *  made as the list arrived went into that input, not the dropdown. */
+   *  made as the list arrived would go into that input, not the dropdown. */
   let venuesLoaded = $state(false);
   /** Where an empty directory points: the player's defaults, not this
    *  host's directories (which the server takes an omitted one to mean). */

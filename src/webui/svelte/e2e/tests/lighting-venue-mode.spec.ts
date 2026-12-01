@@ -102,7 +102,7 @@ function rig(): VenueBody {
 let counter = 0;
 
 /** Serves one venue and everything the inspector asks about it; collects
- *  the PUTs. */
+ *  the saves. */
 async function routeAll(page: Page, name: string, initial: VenueBody) {
   let current = structuredClone(initial);
   const puts: VenueBody[] = [];
@@ -254,7 +254,7 @@ test.describe("Venue inspector: a fixture's mode", () => {
     await expect(page.getByTestId("insp-patch-msg")).toHaveText(
       "Not saved. 13: DIM RGBAWS needs addresses 9 to 15, and Brick4 already uses some of them. Move Brick4 or pick a mode of 4 addresses or fewer.",
     );
-    // The select goes back to what is saved, and nothing was PUT.
+    // The select goes back to the saved mode, and nothing was written.
     await expect(select).toHaveValue("8: RGBS");
     await page.waitForTimeout(300);
     expect(puts).toHaveLength(0);

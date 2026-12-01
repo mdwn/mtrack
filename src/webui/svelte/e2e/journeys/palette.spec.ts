@@ -68,7 +68,6 @@ test("a slot added in the show editor, used by an effect and recolored by a play
   page,
   project,
 }) => {
-  // The song's page, its show's palette.
   await page.goto("/#/songs/Lit");
   await live(page);
   await page.locator("#song-tab-lighting").click();

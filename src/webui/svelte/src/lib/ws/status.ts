@@ -55,9 +55,8 @@ export const testOutput = derived(
  *
  * - Audio is always required.
  * - MIDI / DMX are required if the active profile has them configured
- *   (i.e. they have a `name`). A song-aware refinement (only required if
- *   the active song uses them) is a follow-up — for now, "configured but
- *   not connected" surfaces as amber.
+ *   (i.e. they have a `name`): configured but not connected, or failed, is
+ *   an error.
  * - Trigger is never required.
  */
 export const healthStore = derived(statusStore, ($status): Health => {

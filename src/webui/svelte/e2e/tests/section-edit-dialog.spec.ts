@@ -13,8 +13,8 @@
 //
 // The section edit dialog's boundary handling.
 //
-// Nothing reached this component before. `setBoundary` is where the editor has
-// to agree with the player about which positions exist:
+// `setBoundary` is where the editor has to agree with the player about which
+// positions exist:
 //
 //   - A boundary that would invert the section is walked back to the last
 //     position that does not, rather than refused. The picker is a controlled
@@ -25,7 +25,7 @@
 // The fixture song is 16 measures of 4/4 at 120bpm and carries a "stab" section
 // whose start and end both sit inside measure 10 — a section can only be
 // inverted when its boundaries are close enough for a step to cross them, which
-// is why the fixture needed one.
+// is why the fixture has one.
 
 import { test, expect } from "@playwright/test";
 
@@ -64,7 +64,7 @@ async function readout(
  *
  * Written against the numbers rather than a format: stripping non-digits and
  * splitting on "." silently concatenates "m10 b1" into 101, which compares as
- * measure 101 and made two different positions look identical. */
+ * measure 101 and would make two different positions look identical. */
 function parsePos(text: string): { measure: number; beat: number } {
   // The readout must be a measure/beat position. The picker can render a clock
   // time instead, and "0:18.0" parses to a perfectly plausible measure 0 beat

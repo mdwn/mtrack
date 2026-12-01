@@ -128,7 +128,6 @@
     editedYaml = buildYaml();
   }
 
-  // Tab state
   type TabKey = "tracks" | "samples" | "sections" | "lighting" | "config";
   function getInitialTab(): TabKey {
     // Redirect legacy tab names to their merged destinations
@@ -164,25 +163,20 @@
     { key: "config", labelKey: "songs.detail.tabs.config" },
   ];
 
-  // Per-song samples state
   let songSamples = $state<Record<string, any>>({});
   let songSamplesRef: SamplesSection | undefined = $state();
   let sampleBrowseTarget = $state<SampleBrowseTarget | null>(null);
 
-  // MIDI event state
   let midiEvent = $state<MidiEvent | null>(null);
 
-  // Notification audio state
   let notificationAudio = $state<Record<string, unknown>>({});
 
-  // Loop playback state
   let loopPlayback = $state(false);
   // `loop_crossfade` as written ("2measures", "6s"), and the tracks that
   // switch over at its midpoint instead of fading.
   let loopCrossfade = $state("");
   let loopCrossfadeCut = $state<string[]>([]);
 
-  // Section editor state
   let sections = $state<Section[]>([]);
   let sectionsDirty = $state(false);
 
@@ -222,7 +216,6 @@
     lightShowTempos = found;
   }
 
-  // File browser state
   type BrowseTarget =
     | { kind: "track"; index: number }
     | { kind: "midi" }
@@ -449,8 +442,8 @@
 
   /**
    * After an upload: the name the server gave the song, when it is not
-   * this page's (a new song whose name was taken, #674), opens its page,
-   * where the files that follow go. True when it did.
+   * this page's (a new song whose name was taken), opens its page, where
+   * the files that follow go. True when it did.
    */
   function followUploadedSong(data: { song?: unknown } | null): boolean {
     const name = data?.song;
@@ -484,7 +477,6 @@
       ]);
       song = result.songs.find((s) => s.name === songName) ?? null;
 
-      // Check if this song is in the failures list.
       const failure = result.failures.find(
         (f: SongFailure) => f.name === songName,
       );
@@ -666,7 +658,7 @@
 
       // Save song config if dirty. The name the saved config gives the
       // song: a rename in the editor makes it another song's page, by its
-      // new name (#680), where the next save or delete goes.
+      // new name, where the next save or delete goes.
       let savedName: string | null = null;
       if (configDirty) {
         // What is sent is what is saved: text typed while it is in flight

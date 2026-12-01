@@ -20,8 +20,9 @@ let testCounter = 0;
 /** A venue with stage geometry: one placed fixture, one not, one focus point.
  *
  * The venue name is per test: the mock server remembers saved venues, and the
- * last PUT, under the name the app sends. Sharing one name let two tests
- * running at once (two workers, or --repeat-each) read each other's save. */
+ * last save, under the name the app sends. Sharing one name would let two
+ * tests running at once (two workers, or --repeat-each) read each other's
+ * save. */
 const geometryMetadata = (venueName: string) => ({
   type: "metadata",
   fixtures: {

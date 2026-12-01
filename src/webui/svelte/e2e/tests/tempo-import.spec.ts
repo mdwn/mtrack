@@ -184,9 +184,9 @@ test.describe("Tempo import between timeline and light shows", () => {
       .getByRole("button", { name: "Import from show.light" })
       .click();
 
-    // Reading `@00:02.000` is the whole test: before the parser knew the
-    // absolute form the change never reached the import, so the note stayed
-    // empty and the change was lost.
+    // Reading `@00:02.000` is the whole test: a parser without the absolute
+    // form drops the change before the import, so the note stays empty and
+    // the change is lost.
     await expect(dialog.locator(".import-note")).toContainText(
       "snapped to the grid",
     );

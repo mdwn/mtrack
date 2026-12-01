@@ -58,12 +58,10 @@ test.describe("DMX Configuration", () => {
   });
 
   test("removing universe removes the row", async ({ page }) => {
-    // Add two universes.
     await page.getByRole("button", { name: "Add" }).first().click();
     await page.getByRole("button", { name: "Add" }).first().click();
     await expect(page.locator(".universe-row")).toHaveCount(2);
 
-    // Remove one.
     await page.locator(".universe-row").first().locator(".btn-danger").click();
     await expect(page.locator(".universe-row")).toHaveCount(1);
   });

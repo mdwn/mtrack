@@ -752,7 +752,7 @@
   }
   .pp-nav {
     flex: 0 0 auto;
-    /* A thumb is about 9mm; 28px was a mouse-sized target. */
+    /* A thumb is about 9mm; 28px would be a mouse-sized target. */
     width: 36px;
     padding: 0;
     font-size: 11px;
