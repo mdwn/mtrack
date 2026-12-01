@@ -191,7 +191,7 @@ pub struct FixtureProfile {
 
 impl FixtureProfile {
     /// The fixture's profile, worked out once from its capabilities
-    /// ([`Self::from_capabilities`]) and kept with it.
+    /// (`from_capabilities`) and kept with it.
     pub fn for_fixture(fixture: &FixtureInfo) -> &FixtureProfile {
         fixture.profile()
     }

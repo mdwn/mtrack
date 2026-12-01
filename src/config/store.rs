@@ -44,7 +44,7 @@ pub fn outward_yaml(config: &Player) -> Result<String, ConfigError> {
 }
 
 /// A snapshot of the current configuration with its checksum
-/// ([`compute_checksum`]: keyed, of the whole config, secrets included).
+/// (`compute_checksum`: keyed, of the whole config, secrets included).
 pub struct ConfigSnapshot {
     pub config: Player,
     /// The config as it is served to a client: its secrets hidden
