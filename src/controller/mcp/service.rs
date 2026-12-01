@@ -742,7 +742,7 @@ impl McpServer {
 
     /// The reply for a play the player did not start: why, as the player
     /// reads it (one already playing, an empty playlist), and what to do.
-    /// Echoing a requested time back here is what once read as success.
+    /// Echoing a requested time back here would read as success.
     async fn declined(&self) -> Value {
         json!({
             "started": false,
@@ -4457,9 +4457,9 @@ mod snapshot_response_tests {
     }
 
     /// A config change's reply says what became of it on the hardware, as
-    /// the web UI's and gRPC's do. A reload that failed after the save used
-    /// to answer with an error, leaving the client without the new checksum
-    /// of a change that was saved.
+    /// the web UI's and gRPC's do: a reload that fails after the save is not
+    /// an error, so the client has the new checksum of a change that was
+    /// saved.
     #[test]
     fn a_config_changes_reply_says_what_became_of_it() {
         let applied = reply(ConfigApply::Applied);
@@ -4495,7 +4495,7 @@ mod parse_duration_tests {
             super::parse_duration("90s").unwrap(),
             std::time::Duration::from_secs(90)
         );
-        // Finite, but more seconds than a duration holds: it panicked.
+        // Finite, but more seconds than a duration holds.
         assert!(super::parse_duration("1e30").is_err());
         assert!(super::parse_duration("999999999999999999:00").is_err());
     }
@@ -4837,8 +4837,8 @@ mod register_lighting_tests {
 mod bpm_tests {
 
     /// An argument a tool does not take is refused, naming the ones it does:
-    /// `play_song_from` took `position` for `start_time` without a word and
-    /// played from the top.
+    /// `play_song_from` given `position` for `start_time` would otherwise
+    /// play from the top without a word.
     #[test]
     fn an_unknown_argument_is_refused() {
         let refused = serde_json::from_value::<crate::controller::mcp::service::PlaySongFromArgs>(
@@ -5622,7 +5622,7 @@ profiles:
     }
 
     /// The light show tools hold a song's show to the songs root, as the
-    /// web UI's lighting endpoints do: a song whose `lighting/` is a link
+    /// web UI's lighting calls do: a song whose `lighting/` is a link
     /// out of the songs root is not written through it.
     #[tokio::test(flavor = "multi_thread")]
     async fn write_song_lighting_stays_inside_the_songs_root() {
@@ -5649,7 +5649,7 @@ profiles:
     /// A song whose `lighting:` names a show outside the songs root
     /// (`../../x/show.light`) loads it, but neither `patch_song_lighting`
     /// nor `delete_song_lighting` writes or deletes it, as the web UI's
-    /// lighting endpoints would not.
+    /// lighting calls would not.
     #[tokio::test(flavor = "multi_thread")]
     async fn song_lighting_outside_the_songs_root_is_not_patched_or_deleted() {
         let qux = "name: Qux\ntracks: []\nlighting:\n  - file: ../../x/show.light\n";

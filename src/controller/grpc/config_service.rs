@@ -921,9 +921,9 @@ mod tests {
         Ok(())
     }
 
-    /// A save that sends no checksum is as stale as a wrong one (it was a 400
-    /// "missing expected_checksum"); samples that are missing or do not parse
-    /// are the caller's to fix. None of them changes the config.
+    /// A save that sends no checksum is as stale as a wrong one; samples that
+    /// are missing or do not parse are the caller's to fix. None of them
+    /// changes the config.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_samples_save_that_is_stale_or_not_valid_is_refused() -> Fallible {
         let served = served().await?;
@@ -958,7 +958,7 @@ mod tests {
         Ok(())
     }
 
-    /// A player with no config store has nothing to save to (it was a 503).
+    /// A player with no config store has nothing to save to.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_save_without_a_config_store_is_unavailable() -> Fallible {
         let player = assets_player().audio(None).ready().await?;
@@ -1195,7 +1195,7 @@ mod tests {
     }
 
     /// A config that sets no profiles directory has none to list, read, save
-    /// into or delete from (it was a 503): `FAILED_PRECONDITION`.
+    /// into or delete from: `FAILED_PRECONDITION`.
     #[tokio::test(flavor = "multi_thread")]
     async fn no_profiles_directory_configured_is_a_failed_precondition() -> Fallible {
         let player = assets_player().audio(None).ready().await?;
