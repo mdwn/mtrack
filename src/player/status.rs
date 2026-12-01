@@ -207,8 +207,8 @@ impl Player {
     /// engine is read on the blocking pool, each read bounded by
     /// [`STATUS_DMX_READ_TIMEOUT`].
     ///
-    /// `is_playing()` briefly acquires the play-join lock, so this should
-    /// not be called from contexts that hold that lock.
+    /// It briefly acquires the play-join lock, so this should not be called
+    /// from contexts that hold that lock.
     pub async fn status_snapshot(&self) -> PlayerStatus {
         self.status_with_timeout(STATUS_DMX_READ_TIMEOUT).await
     }

@@ -131,8 +131,8 @@ struct HardwareState {
     midi_config: Option<String>,
     /// The MIDI device a reload took down, with its config, until a round
     /// keeps it, opens another or finds no MIDI config. Handed to the round
-    /// itself, it was lost with a round cancelled before its MIDI phase, and
-    /// the round after opened the device anew (#578).
+    /// itself, it would be lost with a round cancelled before its MIDI phase,
+    /// and the round after would open the device anew.
     midi_handoff: Option<(String, Arc<dyn midi::Device>)>,
     dmx_engine: Option<Arc<dmx::engine::Engine>>,
     sample_engine: Option<Arc<RwLock<SampleEngine>>>,
@@ -215,9 +215,9 @@ struct PlayHandles {
 #[derive(Clone, Copy, Debug)]
 enum PlayPosition {
     /// The playback started at this position and waits on its subsystems,
-    /// its clock not yet running: it is still there (#634). Without it the
-    /// position read as none, 0:00, for most of a second after a play from
-    /// part way in, while the lights already showed the start position.
+    /// its clock not yet running: it is still there. Without it the position
+    /// would read as none, 0:00, for most of a second after a play from part
+    /// way in, while the lights already show the start position.
     Starting(Duration),
     /// The clock runs: when the song's start would have been, on the wall.
     Running(SystemTime),
@@ -294,12 +294,11 @@ pub struct Player {
     /// Whether a song is playing: set as `join` becomes `Some`, and cleared
     /// as it goes back to `None`, but readable without the join lock. A
     /// playlist reload asks it rather than the lock, which every status
-    /// poll takes too, so a poll cannot pass for a song playing (#576).
+    /// poll takes too, so a poll cannot pass for a song playing.
     song_playing: Arc<AtomicBool>,
     /// After stop is set, this will be set to true. This will prevent stop from being run again until
     /// it is unset, which should be handled by a cleanup async process after playback finishes.
     stop_run: Arc<AtomicBool>,
-    /// The logging span.
     span: Span,
     /// Mutable configuration store for runtime config changes.
     config_store: Arc<parking_lot::Mutex<Option<Arc<config::ConfigStore>>>>,
@@ -312,7 +311,7 @@ pub struct Player {
     cli_playlist: Arc<parking_lot::RwLock<Option<PathBuf>>>,
     /// Held by a song rescan from its scan to its swap, on the blocking
     /// thread it runs on: a rescan outlives a request dropped mid-way, and
-    /// one let go with the request's lock overlapped the next, the older
+    /// one let go with the request's lock would overlap the next, the older
     /// scan swapping its songs in last.
     song_scans: Arc<parking_lot::Mutex<()>>,
     /// The status's reads of the DMX engine outstanding, one of each kind
@@ -347,8 +346,8 @@ pub struct Player {
     /// read the newest config.
     reload_lock: Arc<tokio::sync::Mutex<()>>,
     /// A hardware reload asked for while a song played or an auto play
-    /// waited, which runs once the player is idle. Refusing it instead left
-    /// a config save acknowledged while the rig kept the old config (#578).
+    /// waited, which runs once the player is idle. Refusing it instead would
+    /// leave a config save acknowledged while the rig kept the old config.
     hardware_reload_pending: Arc<AtomicBool>,
     /// The deferred hardware reloads started or refused, counted.
     deferred_reloads: Arc<parking_lot::Mutex<hardware::DeferredReloads>>,
@@ -473,8 +472,8 @@ impl TrackGainError {
 /// was armed, and the reactive loop's state. It belongs to one playback, or
 /// a paused song's, and [`SectionLoop::reset`] forgets it as each starts
 /// fresh and stops (a pause and its resume keep it): kept, the next playback
-/// -- the same song from the top, or another song -- looped the old section,
-/// at the old song's bounds, once it reached the section's end.
+/// -- the same song from the top, or another song -- would loop the old
+/// section, at the old song's bounds, once it reached the section's end.
 #[derive(Clone, Default)]
 pub(crate) struct SectionLoop {
     /// Active section loop bounds. When Some, audio/MIDI/DMX subsystems
@@ -503,7 +502,7 @@ impl SectionLoop {
     /// Takes the section loop up in the playback resuming a paused song:
     /// armed, offered, looping or breaking as the pause left it. A loop
     /// armed and not yet round counts its jumps from none in the new
-    /// playback's log; counted from the old log's, it never read as
+    /// playback's log; counted from the old log's, it would never read as
     /// looping.
     fn resume(&self) {
         *self.jumps_at_arm.lock() = 0;
@@ -589,10 +588,10 @@ impl Player {
     /// Creates a new player and spawns asynchronous hardware discovery.
     ///
     /// Returns immediately with no hardware initialized. Device discovery
-    /// runs in background tasks that retry perpetually until each device is
-    /// found or the init round is cancelled (via `reload_hardware`). Use
-    /// `await_hardware_ready()` to wait for init to complete (mainly useful
-    /// in tests).
+    /// runs in background tasks that retry until each device is found, is
+    /// given up as terminal, or the init round is cancelled (via
+    /// `reload_hardware`). Use `await_hardware_ready()` to wait for init to
+    /// complete (mainly useful in tests).
     pub fn new(
         playlists: HashMap<String, Arc<Playlist>>,
         active_playlist: String,
@@ -815,7 +814,7 @@ impl Player {
 
     /// Processes a MIDI event for triggered samples.
     /// This should be called by the MIDI controller when events are received.
-    /// Uses std::sync::RwLock for minimal latency (no async overhead).
+    /// Takes `parking_lot` locks rather than async ones: no async overhead.
     pub fn process_sample_trigger(&self, raw_event: &[u8]) {
         let sample_engine = self.hardware.read().sample_engine.clone();
         if let Some(ref sample_engine) = sample_engine {
@@ -990,8 +989,8 @@ impl Player {
     /// Computes the current transport snapshot from live player state: the
     /// player's status, without its DMX reads.
     ///
-    /// `is_playing()` briefly acquires the play-join lock, so this should
-    /// not be called from contexts that hold that lock.
+    /// It briefly acquires the play-join lock, so this should not be called
+    /// from contexts that hold that lock.
     pub async fn compute_transport_snapshot(&self) -> TransportSnapshot {
         self.transport_status().await.transport()
     }
@@ -1517,11 +1516,9 @@ fn decide_cleanup_action(
 }
 
 /// Where the player's songs and playlists are read from, resolved from the
-/// config by one resolver, [`SongSources::resolve`], whichever surface asks.
-/// Resolved per surface, the web UI and MCP reloaded different sets after a
-/// config change, MCP ignored a playlist named on the command line, and the
-/// web UI loaded a `playlist.yaml` beside the config that nothing had
-/// configured.
+/// config by one resolver, [`SongSources::resolve`], whichever surface asks,
+/// so the surfaces cannot disagree on which songs and playlists a config
+/// names.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SongSources {
     /// The songs directory, resolved.
@@ -1831,7 +1828,6 @@ mod test {
 
     #[tokio::test(flavor = "multi_thread")]
     async fn test_player_rejects_invalid_lighting_shows() -> Result<(), Box<dyn Error>> {
-        // Create a temporary directory for test files
         let temp_dir = tempfile::tempdir()?;
         let temp_path = temp_dir.path();
 
@@ -1843,7 +1839,6 @@ mod test {
         let lighting_file = temp_path.join("invalid_show.light");
         fs::write(&lighting_file, lighting_show_content)?;
 
-        // Create a song with the invalid lighting show
         let song_config = config::Song::new(
             "Test Song",
             None,
@@ -1878,7 +1873,6 @@ mod test {
         let lighting_config =
             config::Lighting::new(Some("test_venue".to_string()), Some(groups), None);
 
-        // Create DMX config with lighting
         let dmx_config = config::Dmx::new(
             Some(1.0),
             Some("0s".to_string()),
@@ -1887,7 +1881,6 @@ mod test {
             Some(lighting_config),
         );
 
-        // Create a simple playlist with one song
         let playlist_songs = vec!["Test Song".to_string()];
         let playlist_config = config::Playlist::new(&playlist_songs);
         let song = songs::Song::new(temp_path, &song_config)?;
@@ -1895,7 +1888,6 @@ mod test {
         let songs = Arc::new(songs::Songs::new(songs_map));
         let playlist = Playlist::new("Test Playlist", &playlist_config, songs.clone())?;
 
-        // Create player with DMX engine that has lighting config
         let player = Player::new(
             test_playlists(playlist, songs.clone()),
             "playlist".to_string(),
@@ -1981,7 +1973,7 @@ mod test {
             },
             "the failed song never ended",
         );
-        // The audio played the whole 20-second song on its own before.
+        // Left alone, the audio would play the whole 20-second song.
         assert!(
             started.elapsed() < Duration::from_secs(10),
             "the song played on for {:?}",
@@ -2163,7 +2155,6 @@ mod test {
 
     #[tokio::test(flavor = "multi_thread")]
     async fn test_player_rejects_song_with_multiple_invalid_groups() -> Result<(), Box<dyn Error>> {
-        // Create a temporary directory for test files
         let temp_dir = tempfile::tempdir()?;
         let temp_path = temp_dir.path();
 
@@ -2176,7 +2167,6 @@ mod test {
         let lighting_file = temp_path.join("invalid_groups.light");
         fs::write(&lighting_file, lighting_show_content)?;
 
-        // Create a song with the invalid lighting show
         let song_config = config::Song::new(
             "Test Song",
             None,
@@ -2211,7 +2201,6 @@ mod test {
         let lighting_config =
             config::Lighting::new(Some("test_venue".to_string()), Some(groups), None);
 
-        // Create DMX config with lighting
         let dmx_config = config::Dmx::new(
             Some(1.0),
             Some("0s".to_string()),
@@ -2220,7 +2209,6 @@ mod test {
             Some(lighting_config),
         );
 
-        // Create a simple playlist with one song
         let playlist_songs = vec!["Test Song".to_string()];
         let playlist_config = config::Playlist::new(&playlist_songs);
         let song = songs::Song::new(temp_path, &song_config)?;
@@ -2228,7 +2216,6 @@ mod test {
         let songs = Arc::new(songs::Songs::new(songs_map));
         let playlist = Playlist::new("Test Playlist", &playlist_config, songs.clone())?;
 
-        // Create player with DMX engine that has lighting config
         let player = Player::new(
             test_playlists(playlist, songs.clone()),
             "playlist".to_string(),
@@ -2345,7 +2332,7 @@ mod test {
         Ok(())
     }
 
-    /// #634: from the moment a play from part way in returns, the position
+    /// From the moment a play from part way in returns, the position
     /// is the start position, not none (0:00) until the subsystems are
     /// ready and the clock starts.
     #[tokio::test(flavor = "multi_thread")]
@@ -2447,8 +2434,8 @@ mod test {
 
     #[tokio::test(flavor = "multi_thread")]
     async fn seek_and_play_from_at_or_past_the_end_are_turned_down() -> Result<(), Box<dyn Error>> {
-        // #584: audio has nothing to play at the end, so a start there
-        // failed and the playlist skipped the song.
+        // Audio has nothing to play at the end: a start there would fail
+        // and the playlist skip the song.
         let player = make_test_player().await?;
         let binding = player
             .audio_device()
@@ -2601,8 +2588,7 @@ mod test {
             "MIDI device should be absent"
         );
 
-        // Song 2 has no midi_file, so barrier is audio-only.
-        // Navigate to Song 2 (default playlist starts at Song 1).
+        // Song 2 has no midi_file, so only the audio reports ready.
         player.get_playlist().next(); // Song 3
         player.get_playlist().next(); // Song 5
         // Use the all songs playlist to reach Song 2 more easily.
@@ -2633,7 +2619,7 @@ mod test {
             "Audio device should be absent"
         );
 
-        // Song 1 has midi_file. Barrier = 1 (MIDI only).
+        // Song 1 has a midi_file: only the MIDI reports ready.
         assert_eq!(player.get_playlist().current().unwrap().name(), "Song 1");
 
         player.play().await?;
@@ -2650,8 +2636,7 @@ mod test {
 
     #[tokio::test(flavor = "multi_thread")]
     async fn test_no_subsystems_completes_immediately() -> Result<(), Box<dyn Error>> {
-        // Build a Player directly with no subsystems to exercise the
-        // num_barriers == 0 early-return in play_files().
+        // No subsystems: play_files has none to wait for.
         let player = assets_player_with_devices(no_devices())?;
 
         assert!(player.audio_device().is_none());
@@ -2660,7 +2645,7 @@ mod test {
 
         player.play().await?;
 
-        // num_barriers == 0 → play_files returns immediately → playlist advances.
+        // So it finishes at once, and the playlist advances.
         eventually_async(
             || async { player.get_playlist().current().unwrap().name() != "Song 1" },
             "Playlist never advanced after no-subsystem playback",
@@ -2677,7 +2662,7 @@ mod test {
         // Song 1 is short (~0.7s). Let it finish naturally.
         player.play().await?;
 
-        // Wait for natural finish: playlist advances.
+        // Wait for it to finish.
         eventually_async(
             || async { !player.is_playing().await },
             "Player never stopped after natural finish",
@@ -3245,8 +3230,8 @@ mod test {
     }
 
     /// A song that ends by itself takes its section boundary poller with it.
-    /// The poller waited on a cancel, which a song ending by itself never
-    /// makes, and outlived it: one more task for each song played.
+    /// One waiting only on a cancel, which a song ending by itself never
+    /// makes, would outlive it: one more task for each song played.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_song_ending_by_itself_leaves_no_task_behind() -> Result<(), Box<dyn Error>> {
         let (_dir, player) = entry_ambient_player("- One\n").await?;
@@ -3374,7 +3359,7 @@ mod test {
     #[tokio::test(flavor = "multi_thread")]
     async fn play_song_from_past_the_end_of_a_song_off_the_playlist_stays_put()
     -> Result<(), Box<dyn Error>> {
-        // #584: a song only in all_songs must not switch the player to
+        // A song only in all_songs must not switch the player to
         // all_songs when its start is turned down.
         let player = make_test_player_with_playlist("songs:\n- Song 1\n").await?;
         assert!(
@@ -3486,9 +3471,9 @@ mod test {
     #[tokio::test(flavor = "multi_thread")]
     async fn a_stop_once_an_auto_plays_gap_is_up_keeps_its_song_from_starting()
     -> Result<(), Box<dyn Error>> {
-        // The gap ran out and the auto play, done waiting, went to start its
-        // song; a stop that took the join lock first found nothing playing
-        // and nothing waiting, and the song started after it regardless.
+        // The gap runs out while a stop holds the join lock: the auto play,
+        // done waiting, goes to start its song, and the stop finds nothing
+        // playing and nothing waiting. The song still does not start after it.
         let yaml = "songs:\n- Song 1\n- song: Song 3\n  auto_play: 100ms\n- Song 5\n";
         let player = make_test_player_with_playlist(yaml).await?;
         player.next().await;
@@ -3817,8 +3802,8 @@ mod test {
     /// shared handle so MIDI and DMX don't sit waiting on a frozen clock, then
     /// reports the failure. `StopCancelled` would be wrong: it skips clearing
     /// `join` and `play_start_time` because it assumes `stop()` already did.
-    /// Nothing called `stop()` here, so taking it left the player believing a
-    /// song was still playing, with no way back short of a restart.
+    /// Nothing called `stop()` here, so taking it would leave the player
+    /// believing a song was still playing, with no way back short of a restart.
     #[test]
     fn cleanup_self_cancelled_advances() {
         assert_eq!(
@@ -3833,10 +3818,9 @@ mod test {
     /// A seek cancels the in-flight playback and immediately starts a new one.
     /// That cancelled playback can report an error on its way out, so "failed
     /// and cancelled" is not enough to identify a self-cancellation — reading it
-    /// that way let this cleanup run and clear `join` and `play_start_time`
+    /// that way would let this cleanup clear the `join` and `play_start_time`
     /// belonging to the playback the seek had already started, leaving
-    /// `is_playing()` false in the middle of a seek. Caught by
-    /// `test_seek_spam_stays_consistent` under CI load, not locally.
+    /// `is_playing()` false in the middle of a seek.
     #[test]
     fn cleanup_deliberate_cancel_with_an_error_still_stops() {
         assert_eq!(
@@ -3896,7 +3880,6 @@ mod test {
         let cues = player.get_cues();
         assert!(cues.is_empty());
 
-        // broadcast_handles() returns Some when DMX engine is present
         assert!(
             player.broadcast_handles().is_some(),
             "broadcast_handles should be Some with DMX engine"
@@ -3906,13 +3889,11 @@ mod test {
         let (tx, _rx) = tokio::sync::broadcast::channel(1);
         player.set_broadcast_tx(tx);
 
-        // effect_engine() returns Some when DMX engine is present
         assert!(
             player.effect_engine().is_some(),
             "effect_engine should be Some with DMX engine"
         );
 
-        // format_active_effects() returns Some when DMX engine is present
         assert!(
             player.format_active_effects().is_some(),
             "format_active_effects should be Some with DMX engine"
@@ -4229,9 +4210,9 @@ mod test {
         Ok(dir)
     }
 
-    /// A reload asked for during playback was refused, and the config save
-    /// that asked for it answered as saved while the rig kept the old config
-    /// (#578). It waits for the song to stop instead.
+    /// A reload asked for during playback waits for the song to stop, rather
+    /// than being refused while the config save that asked for it answers as
+    /// saved and the rig keeps the old config.
     #[tokio::test(flavor = "multi_thread")]
     async fn test_reload_hardware_during_playback_is_deferred() -> Result<(), Box<dyn Error>> {
         let player = make_test_player().await?;
@@ -4312,8 +4293,8 @@ mod test {
     }
 
     /// A deferred reload is no longer pending once it starts applying, even
-    /// when a device it waits for is not there and its round retries: it
-    /// read as waiting for playback to stop, for good, while idle.
+    /// when a device it waits for is not there and its round retries, rather
+    /// than reading as waiting for playback to stop, for good, while idle.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_deferred_reload_waiting_on_an_absent_device_is_not_pending()
     -> Result<(), Box<dyn Error>> {
@@ -4384,9 +4365,9 @@ mod test {
         Ok(())
     }
 
-    /// A reload in an auto play's gap set the hardware initializing, and the
-    /// song failed to start when the gap ended, with nothing to retry it
-    /// (#578). The gap counts as playing: the reload waits for the song.
+    /// A reload in an auto play's gap would set the hardware initializing,
+    /// and the song fail to start when the gap ended, with nothing to retry
+    /// it. The gap counts as playing: the reload waits for the song.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_reload_in_an_auto_plays_gap_waits_for_its_song() -> Result<(), Box<dyn Error>> {
         let yaml = "songs:\n- Song 1\n- song: Song 3\n  auto_play: 300ms\n";
@@ -4767,8 +4748,8 @@ mod test {
     }
 
     /// A reload that cannot rescan says so, and leaves the songs as they
-    /// were: a surface answering "saved" over it left the player on stale
-    /// songs with nothing said.
+    /// were: a surface answering "saved" over it would leave the player on
+    /// stale songs with nothing said.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_reload_that_cannot_rescan_says_so_and_keeps_the_songs() -> Result<(), Box<dyn Error>>
     {
@@ -4888,9 +4869,8 @@ mod test {
         Ok(())
     }
 
-    /// With both `set.yaml` and `set.yml`, the loader takes `set.yaml` (it
-    /// took `set.yml`, the later file name, before); `all_songs.yaml` and
-    /// `loud.YAML` are not playlists.
+    /// With both `set.yaml` and `set.yml`, the loader takes `set.yaml`;
+    /// `all_songs.yaml` and `loud.YAML` are not playlists.
     #[test]
     fn load_playlists_takes_a_names_yaml_over_its_yml() -> Result<(), Box<dyn Error>> {
         let songs = songs::get_all_songs(Path::new("assets/songs"))?;
@@ -4976,8 +4956,8 @@ mod test {
         let announced = Arc::new(Announced(Default::default()));
         player.add_song_change_notifier(announced.clone());
         // The playlist moves to Song 3 as a navigation moves it, and says
-        // so: a MIDI controller showing the current song kept showing the
-        // one before.
+        // so, or a MIDI controller showing the current song would keep
+        // showing the one before.
         player
             .play_song_from("Song 3", std::time::Duration::ZERO)
             .await?;
@@ -5091,9 +5071,9 @@ mod test {
 
     /// Just past a section loop's jump, the position is already back in the
     /// section: it counts the jumps from the playback's log as they fall
-    /// due, not from the counter the audio bumped up to a monitor poll late,
-    /// which read past the section's end and flipped the reactive offer to
-    /// the next section and back at every loop.
+    /// due, not from a counter the audio bumps up to a monitor poll late,
+    /// which would read past the section's end and flip the reactive offer
+    /// to the next section and back at every loop.
     #[tokio::test(flavor = "multi_thread")]
     async fn the_position_counts_a_section_loop_jump_as_it_falls_due() -> Result<(), Box<dyn Error>>
     {
@@ -5136,10 +5116,10 @@ mod test {
     }
 
     /// The position runs on the playback's clock once it starts, as the
-    /// jumps it counts do. Taken from the wall clock instead, it read just
-    /// before the section's start after a jump whenever the playback clock
-    /// read a little ahead (the audio's counter, just after a callback): the
-    /// reactive offer reset at every loop.
+    /// jumps it counts do. Taken from the wall clock instead, it would read
+    /// just before the section's start after a jump whenever the playback
+    /// clock read a little ahead (the audio's counter, just after a
+    /// callback), resetting the reactive offer at every loop.
     #[tokio::test]
     async fn the_position_runs_on_the_playback_clock() -> Result<(), Box<dyn Error>> {
         let player = make_test_player().await?;
@@ -5172,8 +5152,7 @@ mod test {
 
     /// A looping song's passes count in the position as sections' jumps do,
     /// each as it falls due: a pass that crossfades starts the song over its
-    /// overlap before the last one ends. (They used to be counted by the
-    /// audio apart from the log.)
+    /// overlap before the last one ends.
     #[tokio::test(flavor = "multi_thread")]
     async fn the_position_counts_whole_song_passes_from_the_log() -> Result<(), Box<dyn Error>> {
         let player = make_test_player().await?;
@@ -5230,8 +5209,7 @@ mod test {
 
     /// Reactive looping, with sections back to back (as a song's are): a
     /// loop broken in one, playback goes straight on into the next, which is
-    /// offered for its own ack. It used to stay on the broken loop for good,
-    /// as only a stretch outside every section moved it on.
+    /// offered for its own ack.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_broken_loop_offers_the_section_after_it() -> Result<(), Box<dyn Error>> {
         let dir = tempfile::tempdir()?;
@@ -5290,8 +5268,7 @@ mod test {
     }
 
     /// A section loops in a song looping with a crossfade, as in any other:
-    /// `loop_section` takes it (it used to refuse such a song), and reactive
-    /// looping offers its sections.
+    /// `loop_section` takes it, and reactive looping offers its sections.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_section_loops_in_a_crossfading_song() -> Result<(), Box<dyn Error>> {
         let dir = tempfile::tempdir()?;
@@ -5436,8 +5413,8 @@ mod test {
 
     /// A section loop armed, then Stop: the section is forgotten. Kept, the
     /// next playback -- the same song from the top, or another song after
-    /// Next -- looped that section, at the old song's bounds, as soon as it
-    /// reached its end, and the status reported it looping.
+    /// Next -- would loop that section, at the old song's bounds, as soon as
+    /// it reached its end, and the status report it looping.
     #[tokio::test(flavor = "multi_thread")]
     async fn stop_forgets_the_armed_section() -> Result<(), Box<dyn Error>> {
         let (_dir, player) = two_section_songs_player().await?;
@@ -5538,10 +5515,9 @@ mod test {
     }
 
     /// Arming while another task holds `play_start_time` (a status poll in
-    /// `elapsed()`, a seek) counts the jumps due as any other time: it read
-    /// none (a `try_lock` that failed), so a section armed after an earlier
-    /// loop in the same playback showed Looping at once, before it had gone
-    /// round.
+    /// `elapsed()`, a seek) counts the jumps due as any other time: read as
+    /// none, a section armed after an earlier loop in the same playback
+    /// would show Looping at once, before it had gone round.
     #[tokio::test(flavor = "multi_thread")]
     async fn arming_under_contention_does_not_report_looping_early() -> Result<(), Box<dyn Error>> {
         let dir = tempfile::tempdir()?;
@@ -5717,7 +5693,7 @@ mod test {
             Some("A"),
             "previous names the song it moves to"
         );
-        // And goes there: the cleanup used to move on whatever the direction.
+        // And goes there, not on to the next.
         playing_eventually(&player, "A").await?;
         player.stop().await;
         Ok(())
@@ -5842,8 +5818,8 @@ mod test {
 
     #[tokio::test(flavor = "multi_thread")]
     async fn an_edit_moving_the_looping_song_keeps_its_ending() -> Result<(), Box<dyn Error>> {
-        // #576: the playlist kept its index, so C took B's place and a stop
-        // cut rather than fading B out.
+        // Were the playlist to keep its index, C would take B's place and a
+        // stop cut rather than fade B out.
         let (player, dir) =
             player_looping_b_with("songs:\n- A\n- song: B\n  fade_out: 2s\n- C\n").await?;
         edit_playlist(
@@ -5862,8 +5838,8 @@ mod test {
 
     #[tokio::test(flavor = "multi_thread")]
     async fn an_edit_moving_a_song_under_one_playing_leaves_it_be() -> Result<(), Box<dyn Error>> {
-        // #576: A playing, and an edit putting looping B where A was gave A
-        // B's ending.
+        // A playing, and an edit putting looping B where A was: A does not
+        // take B's ending.
         let (player, dir) = player_looping_b().await?;
         player.stop().await;
         player.get_playlist().navigate_to("A");
@@ -5884,7 +5860,7 @@ mod test {
 
     #[tokio::test(flavor = "multi_thread")]
     async fn deleting_the_active_playlist_keeps_the_playing_song() -> Result<(), Box<dyn Error>> {
-        // #576: with "playlist" deleted or renamed while B plays from it, the
+        // With "playlist" deleted or renamed while B plays from it, the
         // player falls back to all_songs, which took up its own place, on A.
         let (player, dir) = player_looping_b().await?;
         let empty = dir.path().join("playlists");
@@ -5903,8 +5879,8 @@ mod test {
 
     #[tokio::test(flavor = "multi_thread")]
     async fn a_song_taken_off_the_list_and_stopped_gives_way() -> Result<(), Box<dyn Error>> {
-        // #576: B, taken off the list while it plays, stayed current once
-        // stopped, so Play started it again. C took its place.
+        // B, taken off the list while it plays, gives way once stopped, so
+        // Play does not start it again: C takes its place.
         let (player, dir) = player_looping_b().await?;
         edit_playlist(&player, &dir, "songs:\n- A\n- C\n");
         player.stop().await;
@@ -5917,8 +5893,8 @@ mod test {
     #[tokio::test(flavor = "multi_thread")]
     async fn a_reload_does_not_lose_a_move_made_while_it_runs() -> Result<(), Box<dyn Error>> {
         // A reload copies each playlist's place, then swaps the new ones in.
-        // A song's end advancing the playlist between the two moved the old
-        // one, and the new one came in a song behind.
+        // A song's end advancing the playlist between the two must move the
+        // new one too, not leave it a song behind.
         let (player, dir) = player_looping_b().await?;
         player.stop().await;
         let reload = {
@@ -5946,8 +5922,8 @@ mod test {
 
     #[tokio::test(flavor = "multi_thread")]
     async fn a_looping_song_an_edit_takes_away_still_breaks() -> Result<(), Box<dyn Error>> {
-        // #576: with B gone from the list, the playlist named A, which does
-        // not loop, and next did nothing.
+        // With B gone from the list, the playlist must not name A, which
+        // does not loop, and leave Next doing nothing.
         let (player, dir) = player_looping_b().await?;
         edit_playlist(&player, &dir, "songs:\n- A\n- C\n");
         assert_eq!(current_name(&player).await, "B", "B plays on, off the list");
@@ -5963,7 +5939,8 @@ mod test {
 
     #[tokio::test(flavor = "multi_thread")]
     async fn a_stop_counts_measures_on_the_next_songs_grid() -> Result<(), Box<dyn Error>> {
-        // #569: B has no grid of its own, so a fade in measures cut.
+        // B has no grid of its own: its fade in measures is counted on C's
+        // (2 s a measure), not cut.
         let (player, _dir) =
             player_looping_b_with("songs:\n- A\n- song: B\n  fade_out: 1measure\n- C\n").await?;
         player.stop().await;
@@ -6201,7 +6178,7 @@ mod test {
     #[tokio::test(flavor = "multi_thread")]
     async fn a_cut_ending_brings_ambient_in_at_once() -> Result<(), Box<dyn Error>> {
         // A second Stop is "now": ambient doesn't wait out the rest of its
-        // delay over lights hurrying to dark, which left a dark gap.
+        // delay over lights hurrying to dark, which would leave a dark gap.
         let (_dir, player) = ending_ambient_player("30s").await?;
         let engine = player.dmx_engine().expect("DMX engine should be present");
         let state = || engine.ambient_status().map(|s| s.state);
@@ -6281,7 +6258,8 @@ mod test {
 
     #[tokio::test(flavor = "multi_thread")]
     async fn ambient_off_goes_dark_in_an_auto_play_gap() -> Result<(), Box<dyn Error>> {
-        // The song before held its lights through the gap, Off or not.
+        // With Off, the gap goes dark rather than holding the song before's
+        // lights.
         let (_dir, player) = auto_play_lit_player("5s").await?;
         player.set_ambient_mode(crate::dmx::engine::AmbientMode::Off);
         let engine = player.dmx_engine().expect("DMX engine should be present");
@@ -6393,8 +6371,8 @@ mod test {
     #[tokio::test(flavor = "multi_thread")]
     async fn a_paused_song_taken_off_the_list_stays_current_to_resume() -> Result<(), Box<dyn Error>>
     {
-        // #576: pause left no playback, so the edit gave B's place to C, and
-        // play then started C at B's paused position.
+        // Pause leaves no playback: the edit must not give B's place to C,
+        // and play then start C at B's paused position.
         let (player, dir) = player_looping_b().await?;
         tokio::time::sleep(Duration::from_millis(1500)).await;
         let paused_at = player.pause().await?.expect("paused");
@@ -6432,9 +6410,9 @@ mod test {
     #[tokio::test(flavor = "multi_thread")]
     async fn a_song_taken_off_the_list_while_ending_gives_way_once_stopped()
     -> Result<(), Box<dyn Error>> {
-        // #576: an edit while a looping song ended over its fade_out kept it
-        // current, off the list, as playing; the ending's cleanup stopped
-        // the player but left it there, so Play would start it again.
+        // An edit while a looping song ends over its fade_out keeps it
+        // current, off the list, as playing; once the ending's cleanup has
+        // stopped the player, it gives way, so Play does not start it again.
         let (player, dir) =
             player_looping_b_with("songs:\n- A\n- song: B\n  fade_out: 1s\n- C\n").await?;
         let mut caught = false;
@@ -6471,8 +6449,8 @@ mod test {
     #[tokio::test(flavor = "multi_thread")]
     async fn off_the_list_before_the_first_entry_previous_goes_to_it() -> Result<(), Box<dyn Error>>
     {
-        // #579: the web UI took position 0 as the start of the list, and
-        // turned Previous off, though Previous goes on to the entry there.
+        // Position 0 is not the start of the list here: Previous goes on to
+        // the entry there, so a surface must not turn Previous off.
         let (player, dir) = player_looping_b_with("songs:\n- B\n- A\n- C\n").await?;
         edit_playlist(&player, &dir, "songs:\n- A\n- C\n");
         let pl = player.get_playlist();
@@ -6488,9 +6466,9 @@ mod test {
     #[tokio::test(flavor = "multi_thread")]
     async fn a_stopped_song_taken_off_the_list_gives_way_during_a_status_poll()
     -> Result<(), Box<dyn Error>> {
-        // #576: the edit took any holder of the join lock for a song
-        // starting, so a status poll under way kept stopped B current, off
-        // the list, and Play would start it again.
+        // A holder of the join lock is not always a song starting: a status
+        // poll under way must not keep stopped B current, off the list, for
+        // Play to start again.
         let (player, dir) = player_looping_b().await?;
         player.stop().await;
         rests_stopped_on(&player, "B").await;
@@ -6511,8 +6489,8 @@ mod test {
     #[tokio::test(flavor = "multi_thread")]
     async fn next_past_the_end_keeps_a_paused_song_off_the_list_paused()
     -> Result<(), Box<dyn Error>> {
-        // #576: off the list after the last entry, Next had nowhere to go
-        // but cleared the pause anyway, and left B current off the list,
+        // Off the list after the last entry, Next has nowhere to go, and
+        // must not clear the pause anyway, leaving B current off the list,
         // neither paused nor on an entry.
         let (player, dir) = player_looping_b().await?;
         tokio::time::sleep(Duration::from_millis(500)).await;
@@ -6531,8 +6509,8 @@ mod test {
     {
         // No subsystems: every playback ends by itself at once, so a seek
         // straight after play races the song's own end. The end's cleanup
-        // moved the playlist on and dropped the seek's restart, whose own
-        // end then moved it on again.
+        // must not move the playlist on and drop the seek's restart, whose
+        // own end would then move it on again.
         let mut doubled = 0;
         for _ in 0..200 {
             let player = assets_player().audio(None).ready().await?;
@@ -6583,8 +6561,8 @@ mod test {
     #[tokio::test(flavor = "multi_thread")]
     async fn a_pause_racing_a_songs_own_end_keeps_its_position_for_that_song()
     -> Result<(), Box<dyn Error>> {
-        // The end's cleanup, behind the pause, moved the playlist on: the
-        // next song inherited the paused position.
+        // The end's cleanup, behind the pause, must not move the playlist on
+        // and hand the next song the paused position.
         let player = assets_player().audio(None).ready().await?;
         let first = player.get_playlist().entry();
         let paused_at = Duration::from_millis(100);
@@ -6610,8 +6588,8 @@ mod test {
     #[tokio::test(flavor = "multi_thread")]
     async fn a_stop_racing_a_songs_own_end_leaves_the_playlist_where_it_stopped()
     -> Result<(), Box<dyn Error>> {
-        // The end's cleanup, behind the stop, moved the playlist on past the
-        // song the stop stopped on.
+        // The end's cleanup, behind the stop, must not move the playlist on
+        // past the song the stop stopped on.
         let player = assets_player().audio(None).ready().await?;
         let first = player.get_playlist().entry();
         {
@@ -6658,9 +6636,9 @@ mod test {
 
     #[tokio::test(flavor = "multi_thread")]
     async fn a_stop_during_a_loop_break_stops_on_its_target() -> Result<(), Box<dyn Error>> {
-        // #576: Next on looping B had named C and begun fading into it, and
-        // a stop before the break's cleanup left the player stopped on B --
-        // with a `fade_out` on B's entry, ending B over it instead.
+        // Next on looping B has named C and begun fading into it: a stop
+        // before the break's cleanup stops on C, not B -- and with a
+        // `fade_out` on B's entry, does not end B over it instead.
         let (player, _dir) =
             player_looping_b_with("songs:\n- A\n- song: B\n  fade_out: 2s\n- C\n").await?;
         elapsed_eventually(&player).await?;
@@ -6685,8 +6663,8 @@ mod test {
 
     #[tokio::test(flavor = "multi_thread")]
     async fn a_pause_during_a_loop_break_stops_on_its_target() -> Result<(), Box<dyn Error>> {
-        // #576: Previous on looping B had named A, and a pause before the
-        // break's cleanup kept B's position on B instead.
+        // Previous on looping B has named A: a pause before the break's
+        // cleanup stops on A, not keeping B's position on B.
         let (player, _dir) = player_looping_b().await?;
         elapsed_eventually(&player).await?;
         let (target, paused) = during_a_loop_break(&player, true, |player| {
@@ -6735,9 +6713,8 @@ mod test {
     async fn a_stop_after_a_loop_breaks_cleanup_keeps_the_next_song_from_starting()
     -> Result<(), Box<dyn Error>> {
         // Next breaks looping B's loop, and its cleanup moves on to C and
-        // starts it. It let go of the join lock in between, and a stop that
-        // took the lock there found nothing playing to stop: C started
-        // after it regardless.
+        // starts it. A stop that takes the join lock in between finds nothing
+        // playing to stop, and C must not start after it regardless.
         let (player, _dir) = player_looping_b().await?;
         elapsed_eventually(&player).await?;
         let b = player.join.lock().await.as_ref().unwrap().cancel.clone();
@@ -6806,9 +6783,8 @@ mod test {
         Ok(())
     }
 
-    /// A pause before `play_files` has stamped the start time kept 0, so a
-    /// resume restarted the song: until the stamp, the song is where it
-    /// started (#576).
+    /// A pause before `play_files` has stamped the start time keeps the start
+    /// position, not 0: until the stamp, the song is where it started.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_pause_before_the_start_is_stamped_keeps_the_start_position()
     -> Result<(), Box<dyn Error>> {
@@ -6864,9 +6840,9 @@ mod test {
         Ok(())
     }
 
-    /// A reload deferred under a looping song ran as the song's ending
-    /// began, and tore the audio down under its fade-out. It waits for the
-    /// fade, and runs once it is over.
+    /// A reload deferred under a looping song does not run as the song's
+    /// ending begins, tearing the audio down under its fade-out: it waits
+    /// for the fade, and runs once it is over.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_deferred_reload_waits_for_a_looping_songs_ending_fade() -> Result<(), Box<dyn Error>>
     {
@@ -6938,10 +6914,10 @@ mod test {
         Ok(())
     }
 
-    /// A pause ran a reload deferred under the song, and a resume was then
-    /// refused while the hardware came back up, for good when the new
-    /// config's audio interface was slow or not there. A paused song is a
-    /// show in progress: the reload waits on, and the song resumes at once.
+    /// A paused song is a show in progress: a reload deferred under it waits
+    /// on, and the song resumes at once. Run at the pause, the reload would
+    /// have the resume refused while the hardware came back up, for good
+    /// when the new config's audio interface was slow or not there.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_deferred_reload_waits_out_a_pause() -> Result<(), Box<dyn Error>> {
         let player = make_test_player().await?;
@@ -7016,9 +6992,9 @@ mod test {
         Ok(())
     }
 
-    /// A position cued by a seek while stopped held a reload off as a pause
-    /// does, though nothing plays and no lights are held. Only a pause does;
-    /// a seek while paused leaves the song paused.
+    /// A position cued by a seek while stopped does not hold a reload off as
+    /// a pause does: nothing plays and no lights are held. A seek while
+    /// paused leaves the song paused.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_seek_while_stopped_does_not_hold_a_reload() -> Result<(), Box<dyn Error>> {
         let player = make_test_player().await?;
@@ -7047,9 +7023,9 @@ mod test {
         Ok(())
     }
 
-    /// A resume took the paused position before the join lock, and a reload
-    /// that took the lock in between found the player idle: it reset the
-    /// hardware, and the resume was refused with its position thrown away.
+    /// A resume and a reload race for the join lock, the reload first: the
+    /// reload finds the song still paused and waits on, and the resume keeps
+    /// its position rather than being refused with it thrown away.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_resume_racing_a_reload_keeps_the_pause() -> Result<(), Box<dyn Error>> {
         let player = make_test_player().await?;
@@ -7156,9 +7132,9 @@ mod test {
         Ok(())
     }
 
-    /// A hardware reload opens the MIDI device anew, and an unchanged MIDI
-    /// controller was kept listening to the old one, as gRPC and MCP
-    /// reload: a pedalboard moved to another interface went unheard.
+    /// A hardware reload that opens the MIDI device anew, as gRPC and MCP
+    /// reload, restarts an unchanged MIDI controller on the new one: kept on
+    /// the old one, a pedalboard moved to another interface would go unheard.
     #[tokio::test(flavor = "multi_thread")]
     async fn an_unchanged_midi_controller_follows_a_reloaded_midi_device()
     -> Result<(), Box<dyn Error>> {
@@ -7182,17 +7158,17 @@ mod test {
         press_next_on_midi_device(&player)
     }
 
-    /// A restarted MIDI controller watches the device its predecessor did.
-    /// The predecessor was aborted with its watch still on, the device
-    /// refused a second, and the restarted controller heard nothing.
+    /// A restarted MIDI controller watches the device its predecessor did:
+    /// the predecessor lets go of its watch, which the device would refuse
+    /// a second of, leaving the restarted controller hearing nothing.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_restarted_midi_controller_watches_its_device_again() -> Result<(), Box<dyn Error>> {
         let player = make_midi_controller_player("mock-midi-device").await?;
         player.restart_controllers_forced(vec![midi_controller()]);
         assert_eq!(player.controller_statuses()[0].status, "running");
         // The restart returns before the old controller has let go of the
-        // device and the new one watches it, and a press in between went to
-        // the old one as it stopped. Pressed once the second watch is on:
+        // device and the new one watches it, and a press in between would go
+        // to the old one as it stopped. Pressed once the second watch is on:
         // the first controller's, then the restarted one's.
         let midi = player.midi_device().expect("midi device").to_mock()?;
         eventually(
