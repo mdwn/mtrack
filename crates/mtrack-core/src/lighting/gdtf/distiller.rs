@@ -23,8 +23,8 @@
 //! [`crate::lighting::distill::DISTILLER_VERSION`], which keys the
 //! expansion cache.
 
+use crate::lighting::UNIVERSE_SIZE;
 use crate::lighting::names::NameMap;
-use mtrack_core::lighting::UNIVERSE_SIZE;
 use std::collections::HashMap;
 
 use super::GdtfError;

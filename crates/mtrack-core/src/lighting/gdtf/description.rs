@@ -24,7 +24,7 @@
 //! quick-xml performs no DTD processing or custom entity expansion, and the
 //! walk enforces a nesting-depth cap — the input is a stranger's file.
 
-use mtrack_core::lighting::UNIVERSE_SIZE;
+use crate::lighting::UNIVERSE_SIZE;
 use quick_xml::Reader;
 use quick_xml::events::{BytesStart, Event};
 
@@ -660,16 +660,14 @@ fn parse_finite(text: Option<&str>) -> Option<f64> {
     value.is_finite().then_some(value)
 }
 
-#[cfg(test)]
-pub(super) mod tests {
-    use super::*;
-
+#[cfg(any(test, feature = "test-util"))]
+pub mod fixtures {
     /// A PixelBrick-shaped synthetic description: two modes, a virtual
     /// dimmer, a strobe channel with function ranges, and a 16-bit mover
     /// mode. Structure mirrors the real Astera PB15 file.
-    pub(crate) const SYNTHETIC_DESCRIPTION: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
-<GDTF DataVersion="1.2">
-  <FixtureType Name="Synth Brick" ShortName="Brick" Manufacturer="mtrack synthetic" Description="  A brick that is not real. ">
+    pub const SYNTHETIC_DESCRIPTION: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+    <GDTF DataVersion="1.2">
+      <FixtureType Name="Synth Brick" ShortName="Brick" Manufacturer="mtrack synthetic" Description="  A brick that is not real. ">
     <AttributeDefinitions/>
     <Wheels>
       <Wheel Name="IgnoredWheel"><Slot Name="Open"/></Wheel>
@@ -747,9 +745,15 @@ pub(super) mod tests {
         </DMXChannels>
       </DMXMode>
     </DMXModes>
-  </FixtureType>
-</GDTF>
-"#;
+      </FixtureType>
+    </GDTF>
+    "#;
+}
+
+#[cfg(test)]
+pub(super) mod tests {
+    pub(crate) use super::fixtures::SYNTHETIC_DESCRIPTION;
+    use super::*;
 
     #[test]
     fn parses_the_consumed_subset() {

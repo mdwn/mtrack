@@ -36,16 +36,16 @@ mod distiller;
 mod rig;
 pub mod strict;
 
-#[cfg(test)]
-pub(crate) use archive::tests::build_zip;
-#[cfg(test)]
-pub(crate) use description::tests::SYNTHETIC_DESCRIPTION;
+#[cfg(any(test, feature = "test-util"))]
+pub use archive::fixtures::build_zip;
+#[cfg(any(test, feature = "test-util"))]
+pub use description::fixtures::SYNTHETIC_DESCRIPTION;
 
 /// [`SYNTHETIC_DESCRIPTION`] with a Robe-shaped strobe: a variable strobe
 /// over DMX 64..95 whose own table has twelve steps (each a band of hertz,
 /// with a gap to the next, as Robe's files have), then "Open" from 96.
-#[cfg(test)]
-pub(crate) fn robe_strobe_description() -> String {
+#[cfg(any(test, feature = "test-util"))]
+pub fn robe_strobe_description() -> String {
     let marks = [
         (64, 0.3),
         (68, 0.4),

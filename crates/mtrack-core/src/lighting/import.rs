@@ -146,7 +146,7 @@ fn annotate(target: crate::util::WriteTarget<'_>, error: std::io::Error) -> Box<
 /// type is the whole archive (design §22): every venue fixture of it states
 /// its own mode, so the record names none. Movement limits are added to the
 /// body by the fixture page when set.
-pub(crate) fn gdtf_definition(
+pub fn gdtf_definition(
     type_name: &str,
     library_rel: &str,
     archive_file_name: &str,

@@ -15,23 +15,40 @@
 //! effects it describes, the fixtures they are written for, the timeline of
 //! a song's shows and their lint. Sending the result to a rig is the player's.
 
+pub(crate) mod capped_zip;
 pub mod channels;
+pub mod distill;
 mod universe;
 pub use universe::{UNIVERSE_SIZE, channel_slot};
 pub mod effects;
 pub mod engine;
+pub mod export;
+pub mod files;
 pub mod findings;
 pub mod fixture_data;
+pub mod fixture_patch;
+pub mod gdtf;
 pub mod geometry;
+pub mod import;
 pub mod lengths;
+pub mod library;
 pub mod lint;
+pub mod mvr;
+pub mod mvr_types;
 pub mod names;
 pub mod parser;
+pub mod patch;
+pub mod project_files;
+pub mod stage_model;
+pub mod system;
 // Tempo lives at the crate root (shared with the metronome and song config);
 // re-exported here so existing `lighting::tempo::…` paths keep working.
 pub use crate::tempo;
 pub mod timeline;
 pub mod types;
+pub mod venue_patch;
+pub mod venue_rows;
+pub mod writes;
 
 pub use effects::EffectInstance;
 pub use engine::EffectEngine;

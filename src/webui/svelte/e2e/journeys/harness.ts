@@ -122,7 +122,7 @@ export function zip(entries: [string, Buffer][]): Buffer {
 /** The Rust tests' synthetic GDTF ("Synth Brick": "8: RGBS", "Mover 16bit"…). */
 export function synthGdtf(): Buffer {
   const xml = rustString(
-    "src/lighting/gdtf/description.rs",
+    "crates/mtrack-core/src/lighting/gdtf/description.rs",
     "SYNTHETIC_DESCRIPTION",
   );
   return zip([["description.xml", Buffer.from(xml)]]);

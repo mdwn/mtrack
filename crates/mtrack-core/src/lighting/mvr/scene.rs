@@ -26,7 +26,7 @@
 //! degrade to "absent" with a warning on the scene rather than failing the
 //! whole file — one console's quirk must not hide the rest of the patch.
 
-use mtrack_core::lighting::UNIVERSE_SIZE;
+use crate::lighting::UNIVERSE_SIZE;
 use quick_xml::Reader;
 use quick_xml::events::{BytesStart, Event};
 
@@ -679,17 +679,15 @@ fn parse_matrix(text: &str) -> Option<Matrix> {
     })
 }
 
-#[cfg(test)]
-pub(super) mod tests {
-    use super::*;
-
+#[cfg(any(test, feature = "test-util"))]
+pub mod fixtures {
     /// A small venue: two patched fixtures on different universes (one
     /// dotted, one absolute address), one with a transform, plus scenery
     /// (a deck and a truss), which is not fixtures.
-    pub(crate) const SYNTHETIC_SCENE: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
-<GeneralSceneDescription verMajor="1" verMinor="6">
-  <UserData/>
-  <Scene>
+    pub const SYNTHETIC_SCENE: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+    <GeneralSceneDescription verMajor="1" verMinor="6">
+      <UserData/>
+      <Scene>
     <AUXData>
       <Symdef uuid="sym-box" name="Box">
         <ChildList>
@@ -748,9 +746,15 @@ pub(super) mod tests {
         </ChildList>
       </Layer>
     </Layers>
-  </Scene>
-</GeneralSceneDescription>
-"#;
+      </Scene>
+    </GeneralSceneDescription>
+    "#;
+}
+
+#[cfg(test)]
+pub(super) mod tests {
+    pub(crate) use super::fixtures::SYNTHETIC_SCENE;
+    use super::*;
 
     /// A spec or mode written with an entity or a character reference, as
     /// a writer escapes `&`, reads back as the name it stands for: with the

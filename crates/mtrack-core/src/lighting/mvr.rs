@@ -37,8 +37,8 @@
 mod archive;
 mod scene;
 
-#[cfg(test)]
-pub(crate) use scene::tests::SYNTHETIC_SCENE;
+#[cfg(any(test, feature = "test-util"))]
+pub use scene::fixtures::SYNTHETIC_SCENE;
 
 pub use archive::{
     MAX_ARCHIVE_BYTES, MvrArchive, list_entries, list_gdtf_entries, read_gdtf_entry, read_scene_xml,

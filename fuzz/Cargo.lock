@@ -2153,7 +2153,6 @@ dependencies = [
  "pest",
  "prost 0.14.6",
  "prost-types 0.14.6",
- "quick-xml",
  "rand 0.10.4",
  "ratatui",
  "rayon",
@@ -2181,9 +2180,7 @@ dependencies = [
  "tower",
  "tracing",
  "tracing-subscriber",
- "unicode-normalization",
  "yaml-rust2 0.13.2",
- "zip",
 ]
 
 [[package]]
@@ -2198,6 +2195,7 @@ dependencies = [
  "parking_lot 0.13.0",
  "pest",
  "pest_derive",
+ "quick-xml",
  "rand 0.10.4",
  "rayon",
  "rtrb",
@@ -2207,10 +2205,13 @@ dependencies = [
  "sha2 0.11.3",
  "strum 0.28.0",
  "symphonia",
+ "tempfile",
  "thiserror 2.0.21",
  "tokio",
  "tracing",
+ "unicode-normalization",
  "yaml-rust2 0.13.2",
+ "zip",
 ]
 
 [[package]]

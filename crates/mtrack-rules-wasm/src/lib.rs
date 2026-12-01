@@ -17,7 +17,7 @@
 //! The module is the player's own `crates/mtrack-core/src/tempo.rs`, `crates/mtrack-core/src/config/tempo.rs`,
 //! `crates/mtrack-core/src/config/metronome.rs`,
 //! `crates/mtrack-core/src/audio/beat_grid.rs`,
-//! `src/lighting/patch.rs` and the light show parser (`crates/mtrack-core/src/lighting/parser/*`
+//! `crates/mtrack-core/src/lighting/patch.rs` and the light show parser (`crates/mtrack-core/src/lighting/parser/*`
 //! with the effect types it builds), compiled as they are, so the UI places
 //! measures, beats, signatures, accents and cues exactly where the player
 //! does, refuses the patch overlaps the player refuses, and reads a `.light`
@@ -61,9 +61,9 @@ pub mod metronome_config;
 #[allow(dead_code)]
 pub mod beat_grid;
 
-/// The player's DMX patch rules (`src/lighting/patch.rs`): which fixtures
+/// The player's DMX patch rules (`crates/mtrack-core/src/lighting/patch.rs`): which fixtures
 /// overlap, which gang, which run past the universe.
-#[path = "../../../src/lighting/patch.rs"]
+#[path = "../../mtrack-core/src/lighting/patch.rs"]
 #[allow(dead_code)]
 pub mod patch;
 

@@ -542,7 +542,7 @@ pub fn write(plan: &Plan, content: &str) -> Result<(), WriteError> {
 
 /// `std::fs::remove_file`, which a test can make fail for a path.
 fn remove_file(path: &Path) -> std::io::Result<()> {
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-util"))]
     if test_hook::refuses_removal(path) {
         return Err(std::io::Error::new(
             std::io::ErrorKind::PermissionDenied,
@@ -554,7 +554,7 @@ fn remove_file(path: &Path) -> std::io::Result<()> {
 
 /// Lets a test make the removal of a file fail, which a directory's
 /// permissions cannot do without failing its creation too.
-#[cfg(test)]
+#[cfg(any(test, feature = "test-util"))]
 pub mod test_hook {
     use std::path::{Path, PathBuf};
     use std::sync::Mutex;
