@@ -310,10 +310,10 @@ impl Engine {
         match (state.mode, state.phase, loaded) {
             (AmbientMode::Off, _, loaded) => {
                 // Off is dark between songs: what the last song left fades
-                // out rather than holding (#570). A loop break's fade going
-                // out over it -- a graceful ending's, or a vamp's under the
-                // song stopped -- goes on at its own length (#571), since it
-                // crosses out over everything after it.
+                // out rather than holding. A loop break's fade going out over
+                // it -- a graceful ending's, or a vamp's under the song
+                // stopped -- goes on at its own length, since it crosses out
+                // over everything after it.
                 self.darken_stage(&rebuilding, &mut state, fade_out(loaded.as_ref()));
                 state.phase = Phase::Off;
                 state.ambient = loaded;
@@ -354,8 +354,8 @@ impl Engine {
     /// The player stopped, by a stop or because an output failed and every
     /// output stopped with it: ambient light as [`Engine::idle_ambient`],
     /// but with none to go to, the stage goes dark over the default fade
-    /// rather than holding the stopped song's look (design/audit.md, #840).
-    /// A song that ends by itself holds its last frame, as before.
+    /// rather than holding the stopped song's look (design/audit.md).
+    /// A song that ends by itself holds its last frame.
     pub fn stop_ambient(&self, playlist: Option<&PlaylistAmbient>, hold: bool) {
         self.idle_ambient(playlist, hold);
         let rebuilding = self.rebuilding();
@@ -370,7 +370,7 @@ impl Engine {
     /// A stop, pause or seek cuts a loop break's fade short: the looping
     /// song's lights go the rest of the way out over ambient's `fade_out`,
     /// if that is sooner, rather than holding what they lit that nothing
-    /// after them does (#572).
+    /// after them does.
     pub fn cut_break_fade_lights(&self) {
         let fade = fade_out(self.ambient.lock().ambient.as_ref());
         self.hurry_break_fade(fade);
@@ -657,7 +657,7 @@ impl Engine {
     pub(super) fn dark_floor(&self, fade: Duration) -> Vec<crate::lighting::effects::DmxCommand> {
         // The channels the last frame wrote: one lit but not among them is
         // held by the universe from an effect long gone, which nothing will
-        // write again (#573).
+        // write again.
         let (written, positions) = {
             let engine = self.effect_engine.lock();
             (engine.wire().written().clone(), engine.position_channels())
@@ -935,10 +935,10 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn the_profiles_ambient_show_loads_from_outside_the_project() -> Result<(), Box<dyn Error>> {
-        // #578 refused an ambient show outside the project, the operator's
-        // own too: one named by absolute path in a shared directory, or
-        // reached through a symlinked one. Only a playlist's needs keeping
-        // in, and its writes refuse an absolute path or "..".
+        // The operator's own ambient show may be outside the project: named
+        // by absolute path in a shared directory, or reached through a
+        // symlinked one. Only a playlist's needs keeping in, and its writes
+        // refuse an absolute path or "..".
         let shared = tempfile::tempdir()?;
         let project = tempfile::tempdir()?;
         std::fs::write(shared.path().join("ambient.light"), BLUE)?;
@@ -1055,8 +1055,8 @@ mod tests {
     #[test]
     fn an_ambient_show_ending_on_a_freeze_holds_it() -> Result<(), Box<dyn Error>> {
         // Blue 0-1 s, then green, frozen at 1.5 s for good. The loop length
-        // is the show's end: cut to the last cue, the show started again at
-        // 1.5 s, the freeze never fired and green was never held.
+        // is the show's end: cut to the last cue, the show would start again
+        // at 1.5 s, the freeze never fire and green never be held.
         let show = "show \"ambient\" {\n    @0.000\n    wash: static, color: \"blue\", \
                     duration: 1s, layer: midground, blend_mode: replace\n    \
                     @1.000\n    wash: static, color: \"green\", duration: 5s, \
@@ -1088,7 +1088,8 @@ mod tests {
     #[test]
     fn a_playlist_can_change_the_show_or_turn_it_off() -> Result<(), Box<dyn Error>> {
         // A fade out long enough that a slow runner still reads it fading:
-        // at 300 ms, CI read the first frame 120 ms in, past a threshold.
+        // at 300 ms, one can read the first frame 120 ms in, past a
+        // threshold.
         let (dir, engine) = ambient_engine(BLUE, ("0s", "0s", "2s"))?;
         std::fs::write(dir.path().join("green.light"), GREEN)?;
         engine.idle_ambient(None, false);
@@ -1217,8 +1218,8 @@ mod tests {
 
     #[test]
     fn a_section_restart_holds_the_frame_until_its_state_is_in() -> Result<(), Box<dyn Error>> {
-        // The song time went back before the section's state went in, and
-        // with the replay off the engine's lock the effects loop rendered
+        // The song time goes back before the section's state goes in, and
+        // with the replay off the engine's lock the effects loop would render
         // the old effects at the section's start meanwhile: the red fade,
         // cued after it, at its first frame -- a step down and back.
         let (_dir, engine) = ambient_engine(BLUE, ("0s", "0s", "100ms"))?;
@@ -1267,8 +1268,8 @@ mod tests {
     #[test]
     fn rebuilds_wait_their_turn() -> Result<(), Box<dyn Error>> {
         // Two rebuilds at once -- a reload and a section's restart on the
-        // jump follower -- each replaced the engine's state whole as it
-        // went in: the older going in last put back the state of its time
+        // jump follower -- each replace the engine's state whole as they go
+        // in: the older going in last would put back the state of its time
         // under a timeline at the newer's. One at a time, the later wins.
         let (_dir, engine) = ambient_engine(BLUE, ("0s", "0s", "100ms"))?;
         start_song(&engine, GREEN_THEN_RED_FADE);
@@ -1287,10 +1288,10 @@ mod tests {
 
     #[test]
     fn the_effects_loop_ticks_on_while_off_waits_on_a_rebuild() -> Result<(), Box<dyn Error>> {
-        // Off set during a rebuild's replay waited on the rebuild lock
-        // holding the ambient state, and the effects loop's next tick waited
-        // on that: no frames, fades frozen, MIDI DMX stopped, for the rest
-        // of the replay.
+        // Off set during a rebuild's replay waits on the rebuild lock; were
+        // it holding the ambient state meanwhile, the effects loop's next
+        // tick would wait on that: no frames, fades frozen, MIDI DMX stopped,
+        // for the rest of the replay.
         let (_dir, engine) = ambient_engine(BLUE, ("10s", "100ms", "100ms"))?;
         start_song(&engine, GREEN_THEN_RED_FADE);
         song_frame(&engine, 5.0);
@@ -1327,8 +1328,9 @@ mod tests {
     #[test]
     fn a_stale_reload_during_a_restart_leaves_its_cues_firing() -> Result<(), Box<dyn Error>> {
         // A reload from a watcher since let go, coming in during a
-        // section's restart, overtook it and went no further: the restart's
-        // timeline stayed held, and no cue fired for the rest of the song.
+        // section's restart, must not overtake it and go no further: the
+        // restart's timeline would stay held, and no cue fire for the rest
+        // of the song.
         let (_dir, engine) = ambient_engine(BLUE, ("0s", "0s", "100ms"))?;
         start_song(&engine, GREEN_THEN_RED_FADE);
         song_frame(&engine, 5.0);
@@ -1350,9 +1352,9 @@ mod tests {
 
     #[test]
     fn a_reload_waiting_on_a_restart_goes_in_after_it() -> Result<(), Box<dyn Error>> {
-        // A live edit that met a section's jump came back false, which the
-        // watcher took for its own end: the edit lost, and hot reload with
-        // it for the rest of the song. It waits its turn now.
+        // A live edit that meets a section's jump waits its turn: coming
+        // back false, the watcher would take it for its own end, the edit
+        // lost, and hot reload with it for the rest of the song.
         let (_dir, engine) = ambient_engine(BLUE, ("0s", "0s", "100ms"))?;
         start_song(&engine, GREEN_THEN_RED_FADE);
         song_frame(&engine, 5.0);
@@ -1369,9 +1371,9 @@ mod tests {
 
     #[test]
     fn a_song_let_go_during_a_reload_goes_after_it() -> Result<(), Box<dyn Error>> {
-        // A song let go while a reload replayed went first, and the reload
-        // then put its show and tempo back under the next song. The song
-        // goes once the reload is in, and an edit after reloads nothing.
+        // A song let go while a reload replays goes once the reload is in,
+        // and an edit after reloads nothing: going first, the reload would
+        // then put its show and tempo back under the next song.
         let (_dir, engine) = ambient_engine(BLUE, ("0s", "0s", "100ms"))?;
         let generation = engine.retire_watcher();
         let release = contend(&engine, |engine| {
@@ -1389,9 +1391,9 @@ mod tests {
     #[test]
     fn a_song_change_lets_the_last_watcher_go_before_its_show_goes_in() -> Result<(), Box<dyn Error>>
     {
-        // A song with lights let the last song's watcher go only after its
-        // own timeline was in: a reload from it meanwhile replaced the new
-        // song's show with the last one's.
+        // Let go only after the new song's timeline is in, a reload from the
+        // last song's watcher meanwhile would replace the new song's show
+        // with the last one's.
         let (dir, engine) = ambient_engine(BLUE, ("0s", "0s", "100ms"))?;
         let last = dir.path().join("last.light");
         std::fs::write(&last, RED)?;
@@ -1451,9 +1453,9 @@ mod tests {
     fn a_song_without_lights_under_ambient_stops_the_last_songs_watcher()
     -> Result<(), Box<dyn Error>> {
         // A song with no lights of its own, ambient still fading in over
-        // the last song's frame, left that song's show file watcher running
-        // until ambient was all the way in: an edit meanwhile reloaded the
-        // last song's show under the new song.
+        // the last song's frame, stops that song's show file watcher at
+        // once: left running until ambient is all the way in, an edit
+        // meanwhile would reload the last song's show under the new song.
         let (dir, engine) = ambient_engine(BLUE, ("0s", "10s", "0s"))?;
         engine.idle_ambient(None, false);
         tick(&engine);
@@ -1663,8 +1665,9 @@ mod tests {
 
     #[test]
     fn a_stop_under_a_break_fade_leaves_nothing_lit() -> Result<(), Box<dyn Error>> {
-        // A Stop while the vamp still faded under the next song dropped its
-        // fade: the spot, which the next song does not light, held.
+        // A Stop while the vamp still fades under the next song hurries its
+        // fade: dropped, the spot, which the next song does not light, would
+        // hold.
         let (_dir, engine) = ambient_engine(BLUE, ("0s", "0s", "100ms"))?;
         engine.set_ambient_mode(AmbientMode::Off);
         // Ambient's settings loaded, as at the player's startup, and its
@@ -1708,8 +1711,8 @@ mod tests {
     #[test]
     fn a_song_ending_under_a_break_fade_lets_that_fade_run_its_length() -> Result<(), Box<dyn Error>>
     {
-        // With the mode Off, the song going dark as it ended took the vamp's
-        // fade under it dark at the same short pace.
+        // With the mode Off, the song going dark as it ends leaves the
+        // vamp's fade under it at its own length, not the same short pace.
         let (_dir, engine) = ambient_engine(BLUE, ("0s", "0s", "100ms"))?;
         engine.set_ambient_mode(AmbientMode::Off);
         vamp_into_green(&engine);
@@ -1726,8 +1729,8 @@ mod tests {
 
     #[test]
     fn a_loop_crossfade_under_a_break_fade_keeps_it() -> Result<(), Box<dyn Error>> {
-        // The next song looping with a crossfade dropped the vamp's fade
-        // under it, and what only the vamp lit held.
+        // The next song looping with a crossfade keeps the vamp's fade under
+        // it: dropped, what only the vamp lit would hold.
         let (_dir, engine) = ambient_engine(BLUE, ("0s", "0s", "100ms"))?;
         vamp_into_green(&engine);
         let before = spot_red(&engine);
@@ -1784,7 +1787,7 @@ mod tests {
     /// (`per_sec`), plus a little. The fades run on `clock`, moved on 20 ms
     /// a frame, not on the wall clock: every frame is at the time it says,
     /// however slow the machine, so a loaded runner cannot make one look
-    /// like a jump (#654).
+    /// like a jump.
     fn assert_pan_glides(engine: &Engine, clock: &TestClock, secs: f64, per_sec: f64) {
         const FRAME: Duration = Duration::from_millis(20);
         let mut last = pan(engine);
@@ -1802,8 +1805,8 @@ mod tests {
 
     #[test]
     fn a_shorter_fade_ending_first_does_not_jump_a_mover() -> Result<(), Box<dyn Error>> {
-        // A mover's pan, held by a newer fade that ended before an older
-        // one, jumped as that newer fade went.
+        // A mover's pan, held by a newer fade that ends before an older one,
+        // does not jump as that newer fade goes.
         let (_dir, engine) = ambient_engine(BLUE, ("0s", "0s", "100ms"))?;
         let clock = TestClock::start();
         add_mover(&engine);
@@ -1830,8 +1833,8 @@ mod tests {
     fn a_loop_pass_going_under_a_fade_does_not_jump_a_mover() -> Result<(), Box<dyn Error>> {
         // A looping song's pass going under an older fade -- its crossfade
         // over, or cut short by another break, the next pass, a stop or a
-        // seek -- jumped the pan it held. Held, it fires no more cues: B's
-        // at 5 s would pan the mover to 0.
+        // seek -- does not jump the pan it held. Held, it fires no more
+        // cues: B's at 5 s would pan the mover to 0.
         let b = "show \"song\" {\n    @0.000\n    mover: static, pan: 20%, duration: 60s\n    @5.000\n    mover: static, pan: 0%, duration: 60s\n}\n";
         for next in ["end", "break", "pass", "stop", "seek"] {
             let (_dir, engine) = ambient_engine(BLUE, ("0s", "0s", "100ms"))?;
@@ -1884,8 +1887,9 @@ mod tests {
     #[test]
     fn a_loop_pass_going_before_its_first_frame_does_not_jump_a_mover() -> Result<(), Box<dyn Error>>
     {
-        // A pass set aside before it had rendered held an empty frame, and
-        // the pan it drove fell through to the older fade's.
+        // A pass set aside before it has rendered holds the frame its engine
+        // shows: an empty one would let the pan it drove fall through to
+        // the older fade's.
         for next in ["pass", "stop"] {
             let (_dir, engine) = ambient_engine(BLUE, ("0s", "0s", "100ms"))?;
             add_mover(&engine);
@@ -1923,7 +1927,7 @@ mod tests {
     #[test]
     fn an_inner_pass_over_inside_a_fade_is_held() -> Result<(), Box<dyn Error>> {
         // A loop break during a crossfade between passes keeps the older
-        // pass crossing inside the fade (#560); its crossfade over, it
+        // pass crossing inside the fade; its crossfade over, it
         // stops rendering and holds its last frame.
         let (_dir, engine) = ambient_engine(BLUE, ("0s", "0s", "100ms"))?;
         start_song(&engine, RED);
@@ -1953,8 +1957,8 @@ mod tests {
 
     #[test]
     fn a_merged_held_pass_shows_what_it_sends() -> Result<(), Box<dyn Error>> {
-        // Two held passes merged into one showed the older one's pan while
-        // the rig got the newer one's.
+        // Two held passes merged into one show the newer one's pan, as the
+        // rig gets it.
         let (_dir, engine) = ambient_engine(BLUE, ("0s", "0s", "100ms"))?;
         add_mover(&engine);
         start_song(&engine, &pan_show("80%"));
@@ -1992,10 +1996,10 @@ mod tests {
 
     #[test]
     fn a_pass_crossfade_ending_shows_what_it_sends() -> Result<(), Box<dyn Error>> {
-        // The frame a loop pass's crossfade ended in sent the blend -- a
-        // mover only the outgoing pass drove holding its pan -- but showed
-        // the incoming pass alone, without the mover, where every other
-        // layer's blend shows what it sends (#555).
+        // The frame a loop pass's crossfade ends in sends the blend -- a
+        // mover only the outgoing pass drove holding its pan -- and shows
+        // it, as every other layer's blend shows what it sends, not the
+        // incoming pass alone without the mover.
         let (_dir, engine) = ambient_engine(BLUE, ("0s", "0s", "100ms"))?;
         add_mover(&engine);
         start_song(&engine, &pan_show("80%"));
@@ -2027,9 +2031,9 @@ mod tests {
 
     #[test]
     fn a_fade_over_under_an_older_one_fires_no_more_cues() -> Result<(), Box<dyn Error>> {
-        // A fade that was over, kept for an older one still going out, went
-        // on playing its song's show: B's cue at 1 s moved the mover under
-        // A's fade long after B had faded out.
+        // A fade that is over, kept for an older one still going out, plays
+        // its song's show no further: B's cue at 1 s would move the mover
+        // under A's fade long after B had faded out.
         let b = "show \"song\" {\n    @0.000\n    mover: static, pan: 20%, duration: 60s\n    @1.000\n    mover: static, pan: 0%, duration: 60s\n}\n";
         let (_dir, engine) = ambient_engine(BLUE, ("0s", "0s", "100ms"))?;
         let clock = TestClock::start();
@@ -2054,8 +2058,8 @@ mod tests {
     #[test]
     fn a_fade_ending_in_the_frame_its_cue_is_due_fires_it_not() -> Result<(), Box<dyn Error>> {
         // A frame late enough to find B's fade over and its cue at 1 s due
-        // fired the cue first: what the fade held moved (CI saw the pan
-        // step).
+        // holds the fade before it looks at the cue: firing the cue first
+        // would move what the fade held, a step in the pan.
         let b = "show \"song\" {\n    @0.000\n    mover: static, pan: 20%, duration: 60s\n    @1.000\n    mover: static, pan: 0%, duration: 60s\n}\n";
         let (_dir, engine) = ambient_engine(BLUE, ("0s", "0s", "100ms"))?;
         add_mover(&engine);
@@ -2085,8 +2089,8 @@ mod tests {
 
     #[test]
     fn a_song_looping_under_a_long_fade_adds_one_held_layer() -> Result<(), Box<dyn Error>> {
-        // Each pass that went under the fade stacked another layer, every
-        // one rendering a whole engine each frame until the fade was out.
+        // Passes going under the fade merge into one held layer: one each
+        // would render a whole engine each frame until the fade was out.
         let (_dir, engine) = ambient_engine(BLUE, ("0s", "0s", "100ms"))?;
         add_mover(&engine);
         start_song(&engine, &pan_show("80%"));
@@ -2113,9 +2117,9 @@ mod tests {
 
     #[test]
     fn a_show_over_before_its_song_still_goes_dark_while_off() -> Result<(), Box<dyn Error>> {
-        // #573: a show whose effects had all ended left their last frame on
-        // the rig -- nothing writes a channel no effect drives, and the
-        // engine darkened had nothing left to fade.
+        // A show whose effects have all ended goes dark too: nothing writes
+        // a channel no effect drives, and the engine darkened has nothing
+        // left to fade, so the last frame would stay on the rig.
         let (_dir, engine) = ambient_engine(BLUE, ("0s", "0s", "100ms"))?;
         engine.set_ambient_mode(AmbientMode::Off);
         engine.idle_ambient(None, false);
@@ -2127,7 +2131,7 @@ mod tests {
             "show \"song\" {\n    @0.000\n    wash: static, color: \"red\", duration: 200ms\n}\n",
         );
         assert_eq!(song_frame(&engine, 0.1), (255.0, 0.0, 0.0));
-        // The effect is over: its channels go as it does (#581).
+        // The effect is over: its channels go as it does.
         assert_eq!(song_frame(&engine, 0.5), (0.0, 0.0, 0.0));
         // Something no frame writes -- written straight to the universe, as
         // MIDI DMX on an unpatched channel is -- the rig holds lit.
@@ -2148,7 +2152,8 @@ mod tests {
     #[test]
     fn what_ambient_left_unlit_goes_dark_when_it_leaves() -> Result<(), Box<dyn Error>> {
         // Ambient at full leaves what it does not light as it was; when it
-        // then went (the mode set Off), that stayed lit for good.
+        // then goes (the mode set Off), that goes dark rather than staying
+        // lit for good.
         let (_dir, engine) = ambient_engine(BLUE, ("0s", "100ms", "100ms"))?;
         add_spot(&engine);
         start_song(&engine, GREEN);
@@ -2180,9 +2185,9 @@ mod tests {
 
     #[test]
     fn a_held_position_does_not_stack_dark_fades() -> Result<(), Box<dyn Error>> {
-        // A mover's pan the rig held with nothing writing it read as stale
-        // at every idle; no fade takes a position dark, so each pushed a
-        // fade that crossed the next song in from black.
+        // A mover's pan the rig holds with nothing writing it is not stale:
+        // no fade takes a position dark, so each idle would push a fade that
+        // crossed the next song in from black.
         let (_dir, engine) = ambient_engine(BLUE, ("0s", "0s", "100ms"))?;
         engine.set_ambient_mode(AmbientMode::Off);
         add_mover(&engine);
@@ -2212,8 +2217,8 @@ mod tests {
 
     #[test]
     fn midi_dmx_through_the_store_goes_dark_while_off() -> Result<(), Box<dyn Error>> {
-        // A patched channel MIDI DMX held went on being written from the
-        // store after the stage went dark.
+        // A patched channel MIDI DMX held is not written from the store
+        // after the stage goes dark.
         let (_dir, engine) = ambient_engine(BLUE, ("0s", "0s", "100ms"))?;
         engine.set_ambient_mode(AmbientMode::Off);
         {
@@ -2266,8 +2271,8 @@ mod tests {
 
     #[test]
     fn off_during_ambients_delay_goes_dark() -> Result<(), Box<dyn Error>> {
-        // Off set while ambient still waited out its delay left the last
-        // song's frame on, there being no ambient yet to take down.
+        // Off set while ambient still waits out its delay takes the last
+        // song's frame down, though there is no ambient yet to take down.
         let (_dir, engine) = ambient_engine(BLUE, ("10s", "100ms", "100ms"))?;
         start_song(&engine, RED);
         song_frame(&engine, 0.5);
@@ -2285,8 +2290,8 @@ mod tests {
     #[test]
     fn a_patched_channel_under_an_older_fade_is_not_floored() -> Result<(), Box<dyn Error>> {
         // Every patched channel has a MIDI DMX store slot, MIDI or not;
-        // going dark floored them all at their value, and one an older fade
-        // was still taking out came back up under it.
+        // going dark flooring them all at their value would bring one an
+        // older fade is still taking out back up under it.
         let (_dir, engine) = ambient_engine(BLUE, ("0s", "0s", "100ms"))?;
         engine.set_ambient_mode(AmbientMode::Off);
         {
@@ -2328,8 +2333,8 @@ mod tests {
     #[test]
     fn a_midi_held_channel_under_an_older_fade_does_not_jump() -> Result<(), Box<dyn Error>> {
         // A channel MIDI DMX drove, under an older fade still taking it
-        // out, was floored at what the rig showed -- the fade's blend
-        // already -- and that fade crossed over it again: it jumped up.
+        // out, is not floored at what the rig shows -- the fade's blend
+        // already -- for that fade to cross over again: it would jump up.
         let (_dir, engine) = ambient_engine(BLUE, ("0s", "0s", "100ms"))?;
         engine.set_ambient_mode(AmbientMode::Off);
         {
@@ -2434,8 +2439,8 @@ mod tests {
 
     #[test]
     fn midi_dmx_under_ambient_fades_as_ambient_goes() -> Result<(), Box<dyn Error>> {
-        // Ambient's engine renders the store too: clearing it cut the MIDI
-        // DMX ambient was showing -- the spot's, which ambient does not
+        // Ambient's engine renders the store too: clearing it would cut the
+        // MIDI DMX ambient is showing -- the spot's, which ambient does not
         // light -- to black at once.
         let (_dir, engine) = ambient_engine(BLUE, ("0s", "50ms", "500ms"))?;
         add_spot(&engine);
@@ -2483,8 +2488,8 @@ mod tests {
 
     #[test]
     fn midi_dmx_under_an_older_fade_fades_without_a_step() -> Result<(), Box<dyn Error>> {
-        // An older fade's engine renders the store too: clearing it took
-        // that side of its crossfade away at once, and the channel stepped.
+        // An older fade's engine renders the store too: clearing it would
+        // take that side of its crossfade away at once, and step the channel.
         let (_dir, engine) = ambient_engine(BLUE, ("0s", "0s", "500ms"))?;
         engine.set_ambient_mode(AmbientMode::Off);
         add_spot(&engine);
@@ -2509,8 +2514,8 @@ mod tests {
 
     #[test]
     fn midi_dmx_goes_dark_when_the_stage_darkens_before_a_frame() -> Result<(), Box<dyn Error>> {
-        // Gone dark before the engine swapped in had rendered, the channel
-        // MIDI DMX held was left out and stayed lit.
+        // Gone dark before the engine swapped in has rendered, the channel
+        // MIDI DMX held goes dark too rather than staying lit.
         let (_dir, engine) = ambient_engine(BLUE, ("0s", "0s", "100ms"))?;
         engine.set_ambient_mode(AmbientMode::Off);
         add_spot(&engine);
@@ -2533,7 +2538,8 @@ mod tests {
     #[test]
     fn midi_dmx_fading_out_finishes_under_the_next_song() -> Result<(), Box<dyn Error>> {
         // The next song's start clears the store: a slot still fading out
-        // went inactive, nothing wrote it again, and the rig held it.
+        // goes inactive, and with nothing writing it again the rig would
+        // hold it.
         let (_dir, engine) = ambient_engine(BLUE, ("0s", "0s", "1s"))?;
         engine.set_ambient_mode(AmbientMode::Off);
         add_spot(&engine);
@@ -2558,8 +2564,9 @@ mod tests {
 
     #[test]
     fn ambient_starting_over_leaves_midi_dmx_be() -> Result<(), Box<dyn Error>> {
-        // Ambient's show starting over at its loop cleared the store every
-        // engine shares: MIDI DMX went, and a fade of it under way stuck.
+        // Ambient's show starting over at its loop leaves the store every
+        // engine shares: cleared, MIDI DMX would go, and a fade of it under
+        // way stick.
         let short = "show \"ambient\" {\n    @0.000\n    wash: static, color: \"blue\", duration: 250ms\n    @0.250\n    wash: static, color: \"blue\", duration: 250ms\n}\n";
         let (_dir, engine) = ambient_engine(short, ("0s", "50ms", "1s"))?;
         add_spot(&engine);
@@ -2606,8 +2613,8 @@ mod tests {
 
     #[test]
     fn going_idle_again_does_not_slow_a_midi_dmx_fade() -> Result<(), Box<dyn Error>> {
-        // Each idle restarted the store's fade from where it was, over the
-        // whole fade again: pressed often, it crawled.
+        // An idle does not restart the store's fade from where it is, over
+        // the whole fade again: pressed often, it would crawl.
         let (_dir, engine) = ambient_engine(BLUE, ("0s", "0s", "1s"))?;
         engine.set_ambient_mode(AmbientMode::Off);
         add_spot(&engine);
@@ -2632,10 +2639,10 @@ mod tests {
 
     #[test]
     fn off_over_a_dark_stage_takes_what_is_lit_since_out() -> Result<(), Box<dyn Error>> {
-        // Off set over a stage already dark, with no ambient up, did
-        // nothing, where going idle while Off -- and ambient leaving --
-        // took out what the rig held lit that nothing writes. Off is dark
-        // between songs either way now.
+        // Off set over a stage already dark, with no ambient up, takes out
+        // what the rig holds lit that nothing writes, as going idle while
+        // Off -- and ambient leaving -- does. Off is dark between songs
+        // either way.
         let (_dir, engine) = ambient_engine(BLUE, ("10s", "100ms", "100ms"))?;
         engine.idle_ambient(None, true);
         engine.set_ambient_mode(AmbientMode::Off);
@@ -2657,8 +2664,8 @@ mod tests {
 
     #[test]
     fn off_after_ambient_with_no_show_goes_dark() -> Result<(), Box<dyn Error>> {
-        // Auto with no show for the playlist held the last song's frame, and
-        // Off set after left it there.
+        // Auto with no show for the playlist holds the last song's frame;
+        // Off set after takes it dark.
         let (_dir, engine) = ambient_engine(BLUE, ("0s", "100ms", "100ms"))?;
         start_song(&engine, RED);
         song_frame(&engine, 0.5);
@@ -2675,9 +2682,8 @@ mod tests {
 
     #[test]
     fn an_effect_ending_mid_song_lets_its_channels_go() -> Result<(), Box<dyn Error>> {
-        // #581: an effect that ended mid-song left its last value on the
-        // rig -- nothing wrote the channel again -- while the view showed
-        // it dark.
+        // An effect that ends mid-song takes its last value off the rig, as
+        // the view shows it: nothing writes the channel again otherwise.
         let (_dir, engine) = ambient_engine(BLUE, ("0s", "0s", "100ms"))?;
         add_spot(&engine);
         start_song(
@@ -2701,8 +2707,8 @@ mod tests {
     #[test]
     fn a_ganged_bar_lets_every_section_go() -> Result<(), Box<dyn Error>> {
         // A bar's sections ganged to its first, and a 16-bit dimmer's fine
-        // byte, were not let go as their effect ended: only the coarse byte
-        // of the first section was.
+        // byte, are let go as their effect ends, not only the coarse byte
+        // of the first section.
         let (_dir, engine) = ambient_engine(BLUE, ("0s", "0s", "100ms"))?;
         let mut defs = std::collections::HashMap::new();
         let mut red = crate::lighting::types::ChannelDef::at(1);
@@ -2746,9 +2752,9 @@ mod tests {
 
     #[test]
     fn a_cue_at_the_start_point_is_not_lost_to_the_start() -> Result<(), Box<dyn Error>> {
-        // The effects loop fired the cue at the start point between the
-        // timeline's arming and the old effects' clearing, which then took
-        // it: the look was gone until the next cue.
+        // The effects loop firing the cue at the start point between the
+        // timeline's arming and the old effects' clearing would see the
+        // clearing take it: the look gone until the next cue.
         let (_dir, engine) = ambient_engine(BLUE, ("0s", "0s", "100ms"))?;
         let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
         let looper = {
@@ -2784,8 +2790,9 @@ mod tests {
 
     #[test]
     fn a_held_timeline_taken_into_a_fade_plays_on_there() -> Result<(), Box<dyn Error>> {
-        // A loop break taking the song's timeline while a start held it
-        // left it held in the fade: none of its cues fired there.
+        // A loop break taking the song's timeline while a start holds it
+        // plays it on in the fade: left held there, none of its cues would
+        // fire.
         let (_dir, engine) = ambient_engine(BLUE, ("0s", "0s", "100ms"))?;
         add_spot(&engine);
         start_song(
@@ -2808,8 +2815,9 @@ mod tests {
 
     #[test]
     fn midi_dmx_held_goes_when_the_next_song_starts() -> Result<(), Box<dyn Error>> {
-        // A song start clears the store: what MIDI DMX held, steady, went
-        // unwritten and the rig held it through the next song.
+        // A song start clears the store: what MIDI DMX held, steady, goes
+        // too, rather than the rig holding it unwritten through the next
+        // song.
         let (_dir, engine) = ambient_engine(BLUE, ("0s", "0s", "100ms"))?;
         add_spot(&engine);
         midi_red_200(&engine);
@@ -2827,7 +2835,7 @@ mod tests {
 
     #[test]
     fn a_song_stopped_while_off_fades_to_dark() -> Result<(), Box<dyn Error>> {
-        // #570: with the mode Off, the song's last frame held for good.
+        // With the mode Off, the song's last frame fades, not holds.
         let (_dir, engine) = ambient_engine(BLUE, ("0s", "0s", "300ms"))?;
         engine.set_ambient_mode(AmbientMode::Off);
         start_song(&engine, RED);
@@ -2846,7 +2854,7 @@ mod tests {
 
     #[test]
     fn an_ending_while_off_fades_at_its_own_length() -> Result<(), Box<dyn Error>> {
-        // #571: ambient's short fade_out cut across a graceful ending's.
+        // Ambient's short fade_out does not cut across a graceful ending's.
         let (_dir, engine) = ambient_engine(BLUE, ("0s", "0s", "100ms"))?;
         engine.set_ambient_mode(AmbientMode::Off);
         start_song(&engine, RED);
@@ -2866,7 +2874,8 @@ mod tests {
 
     #[test]
     fn an_ending_cut_while_off_still_goes_dark() -> Result<(), Box<dyn Error>> {
-        // #572: a second Stop cut the ending's fade and froze its frame.
+        // A second Stop hurries the ending's fade rather than freezing its
+        // frame.
         let (_dir, engine) = ambient_engine(BLUE, ("0s", "0s", "100ms"))?;
         engine.set_ambient_mode(AmbientMode::Off);
         start_song(&engine, RED);
