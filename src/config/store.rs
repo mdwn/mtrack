@@ -93,7 +93,16 @@ pub struct ConfigStore {
     inner: RwLock<Player>,
     path: PathBuf,
     change_tx: broadcast::Sender<()>,
+    /// What each change is held to before it is saved, beyond the config's
+    /// own validation ([`Self::set_change_check`]).
+    change_check: parking_lot::RwLock<Option<ChangeCheck>>,
 }
+
+/// A check a change to the config must pass, given the config before and
+/// after it: what the player holds every save to (the lighting layers its
+/// shows use), whichever surface makes it.
+pub type ChangeCheck =
+    std::sync::Arc<dyn Fn(&Player, &Player) -> Result<(), ConfigError> + Send + Sync>;
 
 /// A config section a surface updates whole from a JSON body, through
 /// [`ConfigStore::update_section`].
@@ -190,7 +199,20 @@ impl ConfigStore {
             inner: RwLock::new(config),
             path,
             change_tx,
+            change_check: parking_lot::RwLock::new(None),
         }
+    }
+
+    /// Holds every change from now on to `check`: each mutation, and each
+    /// profile file a [`DiskWrite`] writes.
+    pub fn set_change_check(&self, check: ChangeCheck) {
+        *self.change_check.write() = Some(check);
+    }
+
+    /// Whether the change from `before` to `after` passes the change check.
+    fn check_change(&self, before: &Player, after: &Player) -> Result<(), ConfigError> {
+        let check = self.change_check.read().clone();
+        check.map_or(Ok(()), |check| check(before, after))
     }
 
     /// Returns a snapshot of the current config with its checksum.
@@ -367,7 +389,7 @@ impl ConfigStore {
         // Checked as the next start will check it. The running player took
         // a section on its own, so two MIDI controllers in one profile, say,
         // were written, applied, and then refused at the next load (#578).
-        if let Err(e) = Self::validate(&guard) {
+        if let Err(e) = Self::validate(&guard).and_then(|()| self.check_change(&rollback, &guard)) {
             *guard = rollback;
             return Err(e);
         }
@@ -930,6 +952,15 @@ pub struct DiskWrite<'a> {
 }
 
 impl DiskWrite<'_> {
+    /// Whether the config made `change` passes the store's change check:
+    /// what a write of the files under this lock is held to before it
+    /// writes, as a mutation is.
+    pub fn check(&self, change: impl FnOnce(&mut Player)) -> Result<(), ConfigError> {
+        let mut after = self.guard.clone();
+        change(&mut after);
+        self.store.check_change(&self.guard, &after)
+    }
+
     /// Re-reads the config from disk into the store, and lets go of it.
     pub async fn reload(mut self) -> Result<(), ConfigError> {
         self.read_back().await?;

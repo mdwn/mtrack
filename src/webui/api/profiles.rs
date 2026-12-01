@@ -374,14 +374,6 @@ pub(crate) async fn save(
         return Err(ProfileFileError::Invalid(errors.join("; ")));
     }
 
-    // A layer a show uses cannot be removed or renamed out from under it.
-    let losses = player.layer_losses(existing.as_ref(), &profile);
-    if !losses.is_empty() {
-        return Err(ProfileFileError::LayersInUse(
-            crate::player::layer_loss_message(&losses),
-        ));
-    }
-
     // Before `profile_path`, which canonicalizes the directory and fails if
     // it is missing -- a creation after that call can never run.
     let profiles_dir = ensure_dir(profiles_dir, project).await?;
@@ -401,6 +393,9 @@ pub(crate) async fn save(
     }
     let new = !file.exists();
     let file_path = file.path().to_path_buf();
+    // Held to the rule every save is: a layer a show uses cannot be removed
+    // or renamed out from under it.
+    held_to_changes(&disk_write, &file_path, Some(&profile))?;
 
     // Write the file off the async runtime. The version check and the write
     // happen under one lock so two saves cannot both pass the check. A new
@@ -481,6 +476,7 @@ pub(crate) async fn delete(
             "Profile '{filename}' not found"
         )));
     }
+    held_to_changes(&disk_write, target.path(), None)?;
     blocking_io("delete profile", move || {
         std::fs::remove_file(target.path())
     })
@@ -488,6 +484,39 @@ pub(crate) async fn delete(
 
     reload_after_write(disk_write, "deleted").await?;
     Ok(player.apply_config_change().await)
+}
+
+/// Whether the config, with the profile file at `file` made `profile` (taken
+/// out, with none), passes the store's change check, as a mutation of the
+/// store's own is held to it. Nothing to check without a store.
+fn held_to_changes(
+    disk_write: &Option<crate::config::store::DiskWrite<'_>>,
+    file: &Path,
+    profile: Option<&Profile>,
+) -> Result<(), ProfileFileError> {
+    let Some(disk_write) = disk_write else {
+        return Ok(());
+    };
+    let name = file.file_name().and_then(|n| n.to_str());
+    disk_write
+        .check(|config| {
+            let list = config.profiles_mut().get_or_insert_with(Vec::new);
+            let at = list.iter().position(|p| p.source_file() == name);
+            match (at, profile) {
+                (Some(i), Some(profile)) => list[i] = profile.clone(),
+                (None, Some(profile)) => list.push(profile.clone()),
+                (Some(i), None) => {
+                    list.remove(i);
+                }
+                (None, None) => {}
+            }
+        })
+        .map_err(|e| match e {
+            crate::config::ConfigError::LayersInUse(message) => {
+                ProfileFileError::LayersInUse(message)
+            }
+            e => ProfileFileError::Internal(e.to_string()),
+        })
 }
 
 /// The store's copy is what the hardware reload re-initialises from, and

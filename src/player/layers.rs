@@ -16,9 +16,12 @@
 //! list that would orphan one is refused (design §3.5).
 
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
 use super::Player;
 use crate::config;
+use crate::lighting::effects::LayerSet;
+use crate::songs::Songs;
 
 /// A layer a profile change would remove, and the shows that name it.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
@@ -42,80 +45,118 @@ pub fn layer_loss_message(losses: &[LayerLoss]) -> String {
     )
 }
 
-impl Player {
-    /// The layers `old` has that `new` lacks (a removed layer, or the old
-    /// name of a renamed one) that loaded shows name, each with the shows
-    /// that use it. Empty when nothing is lost. `old` is the profile before
-    /// the change, `None` for a profile that is new.
-    pub fn layer_losses(
-        &self,
-        old: Option<&config::Profile>,
-        new: &config::Profile,
-    ) -> Vec<LayerLoss> {
-        let layers_of = |profile: &config::Profile| -> Vec<String> {
-            config::lighting::layer_set(profile.dmx().and_then(|d| d.lighting()))
-                .names()
-                .to_vec()
-        };
-        let Some(old) = old else {
-            return Vec::new();
-        };
-        let kept = layers_of(new);
-        let removed: BTreeSet<String> = layers_of(old)
-            .into_iter()
-            .filter(|name| !kept.contains(name))
-            .collect();
-        if removed.is_empty() {
-            return Vec::new();
-        }
-        self.shows_using_layers(&removed)
-    }
+/// The layer names `profile` gives its lighting, bottom to top.
+fn profile_layers(profile: &config::Profile) -> Vec<String> {
+    config::lighting::layer_set(profile.dmx().and_then(|d| d.lighting()))
+        .names()
+        .to_vec()
+}
 
-    /// The loaded shows that name any of `names` as a layer, an effect's
-    /// `layer:` or a layer command's, by the names of the layers the shows
-    /// were parsed against (the player's own).
-    pub fn shows_using_layers(&self, names: &BTreeSet<String>) -> Vec<LayerLoss> {
-        let layers = self.layers();
-        let mut uses: std::collections::BTreeMap<String, BTreeSet<String>> = Default::default();
-        for song in self.songs().sorted_list() {
-            for dsl in song.dsl_lighting_shows() {
-                let file = crate::util::filename_display(dsl.file_path()).to_string();
-                for (show_name, show) in dsl.shows().iter() {
-                    let named = show.cues.iter().flat_map(|cue| {
-                        cue.effects
-                            .iter()
-                            .filter_map(|e| e.layer)
-                            .chain(cue.layer_commands.iter().filter_map(|c| c.layer))
-                    });
-                    for layer in named {
-                        if let Some(name) = layers.name(layer).filter(|n| names.contains(*n)) {
-                            uses.entry(name.to_string())
-                                .or_default()
-                                .insert(format!("{} ({file}, show \"{show_name}\")", song.name()));
-                        }
+/// The layers a change of the config from `before` to `after` removes or
+/// renames: from the set this host runs, and, when no profile was added or
+/// taken out, from any one profile. A profile not run here is checked too:
+/// the songs are the same on every host, so a show that needs a layer there
+/// needs it everywhere.
+fn removed_layers(before: &config::Player, after: &config::Player) -> BTreeSet<String> {
+    let lacking = |was: Vec<String>, now: Vec<String>| {
+        was.into_iter()
+            .filter(move |name| !now.contains(name))
+            .collect::<Vec<_>>()
+    };
+    let mut removed: BTreeSet<String> = lacking(
+        before.layer_set().names().to_vec(),
+        after.layer_set().names().to_vec(),
+    )
+    .into_iter()
+    .collect();
+    let (was, now) = (
+        before.profile_list().unwrap_or_default(),
+        after.profile_list().unwrap_or_default(),
+    );
+    if was.len() == now.len() {
+        for (old, new) in was.iter().zip(now) {
+            removed.extend(lacking(profile_layers(old), profile_layers(new)));
+        }
+    }
+    removed
+}
+
+/// The one rule every save of the config is held to (design §3.5): the
+/// layers the change from `before` to `after` removes or renames that the
+/// loaded `songs`' shows name (by the names of `layers`, which they were
+/// parsed against), each with the shows that use it. Empty to go ahead.
+pub fn layer_losses(
+    layers: &LayerSet,
+    songs: &Songs,
+    before: &config::Player,
+    after: &config::Player,
+) -> Vec<LayerLoss> {
+    let removed = removed_layers(before, after);
+    if removed.is_empty() {
+        return Vec::new();
+    }
+    shows_using_layers(layers, songs, &removed)
+}
+
+/// The loaded shows that name any of `names` as a layer, an effect's
+/// `layer:` or a layer command's, by the names of `layers`.
+fn shows_using_layers(
+    layers: &LayerSet,
+    songs: &Songs,
+    names: &BTreeSet<String>,
+) -> Vec<LayerLoss> {
+    let mut uses: std::collections::BTreeMap<String, BTreeSet<String>> = Default::default();
+    for song in songs.sorted_list() {
+        for dsl in song.dsl_lighting_shows() {
+            let file = crate::util::filename_display(dsl.file_path()).to_string();
+            for (show_name, show) in dsl.shows().iter() {
+                let named = show.cues.iter().flat_map(|cue| {
+                    cue.effects
+                        .iter()
+                        .filter_map(|e| e.layer)
+                        .chain(cue.layer_commands.iter().filter_map(|c| c.layer))
+                });
+                for layer in named {
+                    if let Some(name) = layers.name(layer).filter(|n| names.contains(*n)) {
+                        uses.entry(name.to_string())
+                            .or_default()
+                            .insert(format!("{} ({file}, show \"{show_name}\")", song.name()));
                     }
                 }
             }
         }
-        uses.into_iter()
-            .map(|(layer, shows)| LayerLoss {
-                layer,
-                shows: shows.into_iter().collect(),
-            })
-            .collect()
     }
+    uses.into_iter()
+        .map(|(layer, shows)| LayerLoss {
+            layer,
+            shows: shows.into_iter().collect(),
+        })
+        .collect()
 }
 
 impl Player {
-    /// What a save of `new` over the profile at `index` of the config store
-    /// would cost the loaded shows in layers: empty to go ahead.
-    pub async fn layer_losses_at(&self, index: usize, new: &config::Profile) -> Vec<LayerLoss> {
-        let Some(store) = self.config_store() else {
-            return Vec::new();
-        };
-        let current = store.read_config().await;
-        let old = current.profile_list().and_then(|list| list.get(index));
-        self.layer_losses(old, new)
+    /// [`layer_losses`] against the player's songs and layers.
+    pub fn layer_losses(&self, before: &config::Player, after: &config::Player) -> Vec<LayerLoss> {
+        layer_losses(&self.layers(), &self.songs(), before, after)
+    }
+
+    /// The check the config store holds each save to ([`layer_losses`]):
+    /// installed by [`Player::set_config_store`]. It holds the player's
+    /// songs and layers, not the player, which holds the store.
+    pub(super) fn layer_check(&self) -> config::store::ChangeCheck {
+        let playlists = self.playlists.clone();
+        let layers = self.layers.clone();
+        Arc::new(move |before, after| {
+            let songs = super::navigation::all_songs(&playlists.read());
+            let losses = layer_losses(&layers.read(), &songs, before, after);
+            if losses.is_empty() {
+                Ok(())
+            } else {
+                Err(config::ConfigError::LayersInUse(layer_loss_message(
+                    &losses,
+                )))
+            }
+        })
     }
 }
 
@@ -159,18 +200,15 @@ mod tests {
         player
     }
 
-    fn profile(layers: &str) -> config::Profile {
-        let mut temp = tempfile::NamedTempFile::with_suffix(".yaml").unwrap();
-        std::io::Write::write_all(
-            &mut temp,
-            format!("songs: s\nprofiles:\n  - dmx:\n      universes: []\n      lighting:\n        layers: {layers}\n")
-                .as_bytes(),
-        )
-        .unwrap();
-        config::Player::deserialize(temp.path())
-            .unwrap()
-            .all_profiles()[0]
-            .clone()
+    /// A config whose one profile, for any host, has `layers`.
+    fn config_with(layers: &str) -> config::Player {
+        config_of(&format!(
+            "songs: s\nprofiles:\n  - dmx:\n      universes: []\n      lighting:\n        layers: {layers}\n"
+        ))
+    }
+
+    fn config_of(yaml: &str) -> config::Player {
+        config::Player::deserialize_from_str(yaml).unwrap()
     }
 
     #[test]
@@ -194,10 +232,10 @@ mod tests {
     fn removing_or_renaming_a_layer_a_show_uses_is_a_loss_listing_the_shows() {
         let dir = songs_dir();
         let player = player_on(&dir, &["background", "accents", "blinders"]);
-        let old = profile("[background, accents, blinders]");
+        let old = config_with("[background, accents, blinders]");
 
         // Removed.
-        let losses = player.layer_losses(Some(&old), &profile("[background, blinders]"));
+        let losses = player.layer_losses(&old, &config_with("[background, blinders]"));
         assert_eq!(losses.len(), 1);
         assert_eq!(losses[0].layer, "accents");
         assert_eq!(losses[0].shows, ["One (show.light, show \"main\")"]);
@@ -206,7 +244,7 @@ mod tests {
         assert!(message.contains("show.light"), "{message}");
 
         // Renamed: the old name is lost, a layer command counts as a use.
-        let losses = player.layer_losses(Some(&old), &profile("[background, accents, glare]"));
+        let losses = player.layer_losses(&old, &config_with("[background, accents, glare]"));
         assert_eq!(losses.len(), 1);
         assert_eq!(losses[0].layer, "blinders");
 
@@ -216,20 +254,66 @@ mod tests {
             "[background, accents, blinders, extra]",
         ] {
             assert!(
-                player.layer_losses(Some(&old), &profile(ok)).is_empty(),
+                player.layer_losses(&old, &config_with(ok)).is_empty(),
                 "{ok}"
             );
         }
-        let with_spare = profile("[background, spare, accents, blinders]");
+        let with_spare = config_with("[background, spare, accents, blinders]");
         assert!(
             player
-                .layer_losses(
-                    Some(&with_spare),
-                    &profile("[background, accents, blinders]")
-                )
+                .layer_losses(&with_spare, &config_with("[background, accents, blinders]"))
                 .is_empty()
         );
-        // A new profile has nothing to lose.
-        assert!(player.layer_losses(None, &profile("[x]")).is_empty());
+    }
+
+    /// Taking out a profile that gave this host its layers, so another one
+    /// with fewer runs here, loses what the shows use: the remove_profile
+    /// the per-surface checks skipped (#844).
+    #[test]
+    fn removing_the_profile_that_gave_this_host_its_layers_is_a_loss() {
+        let dir = songs_dir();
+        let player = player_on(&dir, &["background", "accents", "blinders"]);
+        let host = crate::config::resolve_hostname();
+        let both = config_of(&format!(
+            "songs: s\nprofiles:\n  - hostname: {host}\n    dmx:\n      universes: []\n      \
+             lighting:\n        layers: [background, accents, blinders]\n  - dmx:\n      \
+             universes: []\n      lighting:\n        layers: [background]\n"
+        ));
+        let mut fallback = both.clone();
+        fallback.profiles_mut().as_mut().unwrap().remove(0);
+        let lost: Vec<String> = player
+            .layer_losses(&both, &fallback)
+            .into_iter()
+            .map(|loss| loss.layer)
+            .collect();
+        assert_eq!(lost, ["accents", "blinders"]);
+    }
+
+    /// The store holds every mutation to the check the player installs: a
+    /// DMX section update that drops a layer a show uses is refused, as a
+    /// profile update is, and the config is left as it was.
+    #[tokio::test]
+    async fn a_dmx_update_that_drops_a_used_layer_is_refused_by_the_store() {
+        let dir = songs_dir();
+        let player = player_on(&dir, &["background", "accents", "blinders"]);
+        let yaml = "songs: s\nprofiles:\n  - dmx:\n      universes: []\n      lighting:\n        \
+                    layers: [background, accents, blinders]\n";
+        let project = tempfile::tempdir().unwrap();
+        let path = project.path().join("mtrack.yaml");
+        std::fs::write(&path, yaml).unwrap();
+        let store = std::sync::Arc::new(config::ConfigStore::new(config_of(yaml), path.clone()));
+        player.set_config_store(store.clone());
+
+        let checksum = store.read().await.unwrap().checksum;
+        let dmx: config::Dmx = serde_json::from_value(serde_json::json!({
+            "universes": [], "lighting": {"layers": ["background", "blinders"]}
+        }))
+        .unwrap();
+        let refused = store.update_dmx(Some(dmx), &checksum).await.unwrap_err();
+        assert!(
+            matches!(refused, config::ConfigError::LayersInUse(ref m) if m.contains("'accents'")),
+            "{refused}"
+        );
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), yaml);
     }
 }

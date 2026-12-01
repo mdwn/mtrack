@@ -59,16 +59,6 @@ pub struct WebConfig {
     pub allowed_hosts: Vec<String>,
 }
 
-impl Default for WebConfig {
-    fn default() -> Self {
-        Self {
-            port: 8080,
-            address: "127.0.0.1".to_string(),
-            allowed_hosts: Vec::new(),
-        }
-    }
-}
-
 /// Shared state for the web UI.
 ///
 /// All path fields are canonicalized at construction time so that path
@@ -77,7 +67,9 @@ impl Default for WebConfig {
 #[derive(Clone)]
 pub struct WebUiState {
     pub player: Arc<Player>,
-    /// Canonicalized path to the player config file (mtrack.yaml).
+    /// The player config file (mtrack.yaml), its directory canonical
+    /// ([`crate::util::canonical_config_path`]): a symlinked file is not
+    /// followed, so it names the project the player runs.
     pub config_path: PathBuf,
     /// The hub's waveform cache.
     pub waveform_cache: ws_state::WaveformCache,
@@ -117,7 +109,7 @@ impl WebUiState {
         WebUiState {
             waveform_cache: params.player.watch_hub().waveform_cache().clone(),
             player: params.player,
-            config_path: canonicalize_or_keep(params.config_path),
+            config_path: crate::util::canonical_config_path(&params.config_path),
         }
     }
 }
@@ -477,13 +469,6 @@ mod test {
     #[test]
     fn mime_type_no_extension() {
         assert_eq!(mime_type_for_path("README"), "application/octet-stream");
-    }
-
-    #[test]
-    fn web_config_default() {
-        let config = WebConfig::default();
-        assert_eq!(config.port, 8080);
-        assert_eq!(config.address, "127.0.0.1");
     }
 
     fn test_webui_state() -> (WebUiState, tempfile::TempDir) {

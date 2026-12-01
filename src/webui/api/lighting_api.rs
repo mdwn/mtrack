@@ -32,16 +32,12 @@ use crate::lighting::files::Kind;
 
 /// The canonical project root the lighting endpoints write into.
 pub(crate) fn project_root(config_path: &std::path::Path) -> Result<std::path::PathBuf, Answer> {
-    let canonical = config_path.canonicalize().map_err(|_| {
+    crate::util::project_root(config_path).map_err(|_| {
         Answer::new(
             StatusCode::INTERNAL_SERVER_ERROR,
             "Failed to resolve config path",
         )
-    })?;
-    Ok(canonical
-        .parent()
-        .unwrap_or_else(|| std::path::Path::new("."))
-        .to_path_buf())
+    })
 }
 
 /// The name an uploaded archive is kept under in the library: the final

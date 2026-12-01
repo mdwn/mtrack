@@ -23,15 +23,12 @@ use crate::player::Player;
 use crate::songs;
 use crate::webui::wire::songs::{Browse, BrowseEntry, BulkImport, FileKind, ImportFailure};
 
-/// Resolves the project root (parent of `config_path`) as a VerifiedRoot.
+/// Resolves the project root ([`crate::util::project_root`]) as a
+/// VerifiedRoot.
 fn project_root(config_path: &std::path::Path) -> Result<VerifiedRoot, SongError> {
-    let config_canonical = config_path
-        .canonicalize()
+    let root = crate::util::project_root(config_path)
         .map_err(|e| SongError::Internal(format!("Failed to resolve config path: {e}")))?;
-    let parent = config_canonical.parent().ok_or_else(|| {
-        SongError::Internal("Unable to determine config root directory".to_string())
-    })?;
-    Ok(VerifiedRoot::new(parent)?)
+    Ok(VerifiedRoot::new(&root)?)
 }
 
 /// Resolves a project-relative path (e.g. "/songs") under the project root.

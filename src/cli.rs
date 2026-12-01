@@ -182,10 +182,10 @@ enum Commands {
         /// Enable the terminal UI.
         #[arg(long)]
         tui: bool,
-        /// Port for the web UI and lighting simulator (default: 8080).
+        /// Port for the web UI and lighting simulator.
         #[arg(long, default_value = "8080")]
         web_port: u16,
-        /// Bind address for the web UI and lighting simulator (default: 0.0.0.0).
+        /// Bind address for the web UI and lighting simulator.
         #[arg(long, default_value = "0.0.0.0")]
         web_address: String,
         /// A name the web UI is reached by, besides an address, localhost and

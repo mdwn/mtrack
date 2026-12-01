@@ -70,7 +70,11 @@ About 65 tools are available. They fall into a few groups:
   `playlist` or `entry`; `null` with no show), and `state` is `pending` while its delay runs,
   `playing`, `off`, or `unavailable` when `on` has no show to play; `{available: false,
   reason}` when its state could not be read; `null` without a DMX engine) and a song about to [auto play](../getting-started/playlists.md#auto-play)
-  (`auto_play: {song, starts_in_seconds}`, `null` when there is none).
+  (`auto_play: {song, starts_in_seconds}`, `null` when there is none). It says whether the
+  player is locked (`locked`; see [Lock mode](#lock-mode)) and the section loop
+  (`section_loop: {name, start_ms, end_ms}`, `null` when none is looping, and
+  `loop_state: {state, section_name}`, where `state` is `idle`, `section_offered`, `loop_armed`,
+  `looping` or `break_requested`).
 - **Playback control** — play, stop, next/previous, play-from-a-time, play-a-named-song-from-a-time,
   seek within the current song (to a time or a named section), switch playlist, stop triggered
   samples, and section-loop control (loop a section, stop the loop, acknowledge the current
@@ -158,7 +162,8 @@ release the lock.
 
 Three resources can be subscribed to (via `resources/subscribe`) for live push updates:
 
-- `mtrack://status` — a snapshot of player state (active playlist, current song, playback position).
+- `mtrack://status` — a snapshot of player state, the same as the `status` tool's (active
+  playlist, current song, playback position, whether the player is locked, the section loop).
 - `mtrack://config` — the current configuration as YAML, plus a checksum.
 - `mtrack://lighting/state` — live per-fixture DMX values, the effects running, and which effects
   drive each fixture. Notifications carry the payload, are coalesced to at most 10/second, and are

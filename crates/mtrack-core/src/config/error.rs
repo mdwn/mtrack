@@ -51,6 +51,11 @@ pub enum ConfigError {
     #[error("Missing field: {0}")]
     MissingField(String),
 
+    /// A change that would take a lighting layer from shows that use it:
+    /// what every surface refuses it with.
+    #[error("{0}")]
+    LayersInUse(String),
+
     #[error(transparent)]
     Other(Box<dyn std::error::Error + Send + Sync>),
 }
@@ -67,7 +72,9 @@ impl ConfigError {
     pub fn kind(&self) -> crate::util::FaultKind {
         use crate::util::FaultKind;
         match self {
-            ConfigError::StaleChecksum { .. } => FaultKind::Precondition,
+            ConfigError::StaleChecksum { .. } | ConfigError::LayersInUse(_) => {
+                FaultKind::Precondition
+            }
             ConfigError::InvalidProfileIndex { .. } | ConfigError::Validation(_) => {
                 FaultKind::Invalid
             }

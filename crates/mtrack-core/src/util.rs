@@ -1536,6 +1536,26 @@ pub fn project_dir_of(config_path: &Path) -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("."))
 }
 
+/// The project directory of the config at `config_path`, canonical, for
+/// joins that must stay inside it: the directory the path names
+/// ([`project_dir_of`]), its own symlinks resolved. A symlinked config file
+/// is not followed to where it points, as the player does not follow it:
+/// the project is where it was started from, and every surface reads and
+/// writes there.
+pub fn project_root(config_path: &Path) -> std::io::Result<PathBuf> {
+    project_dir_of(config_path).canonicalize()
+}
+
+/// `config_path` with its directory canonical ([`project_root`]) and its
+/// file name kept, so a symlinked config file still names the project it
+/// was started in. As it is, when its directory does not resolve.
+pub fn canonical_config_path(config_path: &Path) -> PathBuf {
+    match (project_root(config_path), config_path.file_name()) {
+        (Ok(dir), Some(name)) => dir.join(name),
+        _ => config_path.to_path_buf(),
+    }
+}
+
 /// Whether `path`, which need not exist, is `dir` or inside it. `path` is
 /// expected already resolved, as `SafePath` resolves a request's path: a
 /// `..` after a component that is not there is not normalised here. The
@@ -3047,6 +3067,32 @@ mod create_dir_within_tests {
         assert_eq!(
             torn, 0,
             "a reader saw an empty or partial file {torn} times"
+        );
+    }
+}
+
+#[cfg(all(test, unix))]
+mod project_root_tests {
+    use super::*;
+
+    /// A symlinked config file names the project it is in, not the one it
+    /// points into: the player loads from there, so every surface writes
+    /// there too (#844).
+    #[test]
+    fn a_symlinked_config_names_the_project_it_is_in() {
+        let show = tempfile::tempdir().unwrap();
+        let configs = tempfile::tempdir().unwrap();
+        let target = configs.path().join("mtrack.yaml");
+        std::fs::write(&target, "songs: songs\n").unwrap();
+        let link = show.path().join("mtrack.yaml");
+        std::os::unix::fs::symlink(&target, &link).unwrap();
+
+        let show_dir = show.path().canonicalize().unwrap();
+        assert_eq!(project_root(&link).unwrap(), show_dir);
+        assert_eq!(canonical_config_path(&link), show_dir.join("mtrack.yaml"));
+        assert_eq!(
+            project_root(&canonical_config_path(&link)).unwrap(),
+            show_dir
         );
     }
 }
