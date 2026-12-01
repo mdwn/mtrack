@@ -721,10 +721,8 @@ pub fn playlist_files(dir: &Path) -> std::io::Result<Vec<PlaylistFile>> {
 
 /// Creates an alphabetized playlist from all available songs.
 pub fn from_songs(songs: Arc<Songs>) -> Result<Arc<Playlist>, PlaylistError> {
-    // The easiest thing to do here is to gather the names of all of the songs and pass them
-    // to new. This is a little silly, since new is just going to double check that they
-    // all exist and then do an explicit mapping each time. However, the easiest way to
-    // make from_file work is to do it this way, so we'll just do this rigamarole for now.
+    // By name, through `Playlist::new`, the one constructor: it checks again
+    // that each song exists, which here it always does.
     let sorted = Vec::from_iter(
         songs
             .sorted_list()

@@ -986,7 +986,6 @@ impl EffectEngine {
             .collect();
     }
 
-    /// Start an effect
     /// `per: cell`: each target with cells becomes its cells, in cell
     /// order (spatial order is the effect's to apply); a target without
     /// cells stays itself, so a mixed group still works.

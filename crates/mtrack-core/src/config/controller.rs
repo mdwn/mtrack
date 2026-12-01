@@ -357,37 +357,30 @@ impl MidiController {
         self.cancel_auto_play = Some(event);
         self
     }
-    /// Gets the play event.
     pub fn play(&self) -> Result<LiveEvent<'static>, Box<dyn Error>> {
         self.play.to_midi_event()
     }
 
-    /// Gets the prev event.
     pub fn prev(&self) -> Result<LiveEvent<'static>, Box<dyn Error>> {
         self.prev.to_midi_event()
     }
 
-    /// Gets the next event.
     pub fn next(&self) -> Result<LiveEvent<'static>, Box<dyn Error>> {
         self.next.to_midi_event()
     }
 
-    /// Gets the stop event.
     pub fn stop(&self) -> Result<LiveEvent<'static>, Box<dyn Error>> {
         self.stop.to_midi_event()
     }
 
-    /// Gets the all songs event.
     pub fn all_songs(&self) -> Result<LiveEvent<'static>, Box<dyn Error>> {
         self.all_songs.to_midi_event()
     }
 
-    /// Gets the playlist event.
     pub fn playlist(&self) -> Result<LiveEvent<'static>, Box<dyn Error>> {
         self.playlist.to_midi_event()
     }
 
-    /// Gets the section ack event, if configured.
     pub fn section_ack(&self) -> Result<Option<LiveEvent<'static>>, Box<dyn Error>> {
         self.section_ack
             .as_ref()
@@ -395,7 +388,6 @@ impl MidiController {
             .transpose()
     }
 
-    /// Gets the stop section loop event, if configured.
     pub fn stop_section_loop(&self) -> Result<Option<LiveEvent<'static>>, Box<dyn Error>> {
         self.stop_section_loop
             .as_ref()
@@ -403,27 +395,22 @@ impl MidiController {
             .transpose()
     }
 
-    /// Gets the ambient on event, if configured.
     pub fn ambient_on(&self) -> Result<Option<LiveEvent<'static>>, Box<dyn Error>> {
         optional_event(&self.ambient_on)
     }
 
-    /// Gets the ambient off event, if configured.
     pub fn ambient_off(&self) -> Result<Option<LiveEvent<'static>>, Box<dyn Error>> {
         optional_event(&self.ambient_off)
     }
 
-    /// Gets the ambient auto event, if configured.
     pub fn ambient_auto(&self) -> Result<Option<LiveEvent<'static>>, Box<dyn Error>> {
         optional_event(&self.ambient_auto)
     }
 
-    /// Gets the cancel auto play event, if configured.
     pub fn cancel_auto_play(&self) -> Result<Option<LiveEvent<'static>>, Box<dyn Error>> {
         optional_event(&self.cancel_auto_play)
     }
 
-    /// Gets the optional Morningstar configuration.
     pub fn morningstar(&self) -> Option<&MorningstarConfig> {
         self.morningstar.as_ref()
     }
@@ -454,7 +441,7 @@ impl BleController {
         }
     }
 
-    /// Gets the advertised name, when the config sets one. An empty or
+    /// The advertised name, when the config sets one. An empty or
     /// blank name, as an emptied form field saves, is no name.
     pub fn name(&self) -> Option<&str> {
         self.name
@@ -534,14 +521,12 @@ impl GrpcController {
         }
     }
 
-    /// Gets the address to listen on.
     pub fn bind_address(&self) -> &str {
         self.bind_address
             .as_deref()
             .unwrap_or(DEFAULT_GRPC_BIND_ADDRESS)
     }
 
-    /// Gets the port to listen on.
     pub fn port(&self) -> u16 {
         self.port.unwrap_or(DEFAULT_GRPC_PORT)
     }
@@ -556,14 +541,14 @@ fn default_mcp_bind_address() -> String {
     DEFAULT_MCP_BIND_ADDRESS.to_string()
 }
 
-/// The configuration for the mtrack MCP (Model Context Protocol) server.
-///
 pub const DEFAULT_MCP_IDLE_TIMEOUT_SECS: u64 = 14400;
 
 fn default_mcp_idle_timeout_secs() -> Option<u64> {
     Some(DEFAULT_MCP_IDLE_TIMEOUT_SECS)
 }
 
+/// The configuration for the mtrack MCP (Model Context Protocol) server.
+///
 /// Exposes mtrack to MCP-compatible clients (such as Claude Desktop or Claude
 /// Code) over a streamable HTTP transport. The server is bound to localhost
 /// by default — set `bind_address: "0.0.0.0"` to expose it on the network.
@@ -662,17 +647,14 @@ impl McpController {
         }
     }
 
-    /// Gets the port to listen on.
     pub fn port(&self) -> u16 {
         self.port.unwrap_or(DEFAULT_MCP_PORT)
     }
 
-    /// Gets the bind address.
     pub fn bind_address(&self) -> &str {
         &self.bind_address
     }
 
-    /// Returns the configured bearer token, if any.
     pub fn bearer_token(&self) -> Option<&str> {
         self.bearer_token.as_deref()
     }
@@ -827,7 +809,6 @@ impl OscController {
         OscController::default()
     }
 
-    /// Gets the port to listen on.
     pub fn port(&self) -> u16 {
         self.port
     }
@@ -837,87 +818,70 @@ impl OscController {
         &self.broadcast_addresses
     }
 
-    /// Gets the play OSC address.
     pub fn play(&self) -> &str {
         &self.play
     }
 
-    /// Gets the pause OSC address.
     pub fn pause(&self) -> &str {
         &self.pause
     }
 
-    /// Gets the prev OSC address.
     pub fn prev(&self) -> &str {
         &self.prev
     }
 
-    /// Gets the next OSC address.
     pub fn next(&self) -> &str {
         &self.next
     }
 
-    /// Gets the stop OSC address.
     pub fn stop(&self) -> &str {
         &self.stop
     }
 
-    /// Gets the all songs OSC address.
     pub fn all_songs(&self) -> &str {
         &self.all_songs
     }
 
-    /// Gets the playlist OSC address.
     pub fn playlist(&self) -> &str {
         &self.playlist
     }
 
-    /// Gets the stop samples OSC address.
     pub fn stop_samples(&self) -> &str {
         &self.stop_samples
     }
 
-    /// Gets the section ack OSC address.
     pub fn section_ack(&self) -> &str {
         &self.section_ack
     }
 
-    /// Gets the stop section loop OSC address.
     pub fn stop_section_loop(&self) -> &str {
         &self.stop_section_loop
     }
 
-    /// Gets the loop section OSC address.
     pub fn loop_section(&self) -> &str {
         &self.loop_section
     }
 
-    /// Gets the seek OSC address.
     pub fn seek(&self) -> &str {
         &self.seek
     }
 
-    /// Gets the seek-to-section OSC address.
     pub fn seek_section(&self) -> &str {
         &self.seek_section
     }
 
-    /// Gets the ambient on OSC address.
     pub fn ambient_on(&self) -> &str {
         &self.ambient_on
     }
 
-    /// Gets the ambient off OSC address.
     pub fn ambient_off(&self) -> &str {
         &self.ambient_off
     }
 
-    /// Gets the ambient auto OSC address.
     pub fn ambient_auto(&self) -> &str {
         &self.ambient_auto
     }
 
-    /// Gets the cancel auto play OSC address.
     pub fn cancel_auto_play(&self) -> &str {
         &self.cancel_auto_play
     }
@@ -927,7 +891,6 @@ impl OscController {
         &self.track_gain
     }
 
-    /// Gets the player status.
     pub fn status(&self) -> &str {
         &self.status
     }
@@ -937,17 +900,14 @@ impl OscController {
         &self.audio_health
     }
 
-    /// Gets the playlist current OSC address.
     pub fn playlist_current(&self) -> &str {
         &self.playlist_current
     }
 
-    /// Gets the playlist current song OSC address.
     pub fn playlist_current_song(&self) -> &str {
         &self.playlist_current_song
     }
 
-    /// Gets the playlist current song elapsed OSC address.
     pub fn playlist_current_song_elapsed(&self) -> &str {
         &self.playlist_current_song_elapsed
     }
@@ -983,7 +943,6 @@ impl MorningstarConfig {
         self.model.device_id()
     }
 
-    /// Returns whether to save to flash.
     pub fn save(&self) -> bool {
         self.save
     }

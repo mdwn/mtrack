@@ -1871,12 +1871,12 @@ show "T" {
     #[test]
     fn an_effect_cut_by_a_stop_sequence_does_not_overrun_the_song() {
         // The same claim as the clear case, by the other mechanism that ends an
-        // effect early. `LightingEngine::stop_sequence` drops every effect cued
+        // effect early. `EffectEngine::stop_sequence` drops every effect cued
         // from the sequence, so the 60s bed really ends at 15s —
         // well inside a 30s song.
         //
-        // The stomp check already reasons this way. When only that one did, two
-        // lints in the same file disagreed about the same effect.
+        // The stomp check reasons this way too: two lints in the same file
+        // must not disagree about the same effect.
         let source = r#"
 sequence "X" {
     @00:00.000

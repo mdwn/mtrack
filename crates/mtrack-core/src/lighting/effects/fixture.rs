@@ -190,18 +190,17 @@ pub struct FixtureProfile {
 }
 
 impl FixtureProfile {
-    /// Create a fixture profile based on fixture capabilities
-    ///
-    /// This method analyzes the fixture's capabilities and selects the most appropriate
-    /// strategies for each type of lighting operation. The selection prioritizes:
-    /// 1. Dedicated channels when available (better performance and control)
-    /// 2. Color-preserving methods for RGB operations
-    /// 3. Fallback strategies for basic functionality
+    /// The fixture's profile, worked out once from its capabilities
+    /// ([`Self::from_capabilities`]) and kept with it.
     pub fn for_fixture(fixture: &FixtureInfo) -> &FixtureProfile {
         fixture.profile()
     }
 
-    /// Create a fixture profile from pre-computed capabilities
+    /// Selects the most appropriate strategy for each type of lighting
+    /// operation from the fixture's capabilities. The selection prioritizes:
+    /// 1. Dedicated channels when available (better performance and control)
+    /// 2. Color-preserving methods for RGB operations
+    /// 3. Fallback strategies for basic functionality
     pub(super) fn from_capabilities(capabilities: &FixtureCapabilities) -> Self {
         let brightness_strategy = Self::determine_brightness_strategy(capabilities);
         let color_strategy = Self::determine_color_strategy(capabilities);

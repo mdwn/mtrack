@@ -861,10 +861,10 @@ fn apply_chase(
                 // A chase has no colours to turn through; the parser
                 // accepts `hue` on cycles only.
                 CycleTransition::Fade | CycleTransition::Hue => {
-                    // Fade in/out: calculate smooth transitions
-                    // Each fixture fades in over the first 50% of its position, stays at 1.0 for the middle,
-                    // and fades out over the last 50% of its position
-                    let fade_ratio = 0.5; // 50% of position_duration for fade in, 50% for fade out
+                    // Each fixture fades in over the first half of its step
+                    // and stays full for the rest; the one before it fades
+                    // out over that same first half.
+                    let fade_ratio = 0.5;
 
                     // Check if this fixture is the current active fixture
                     let is_current = if current_pattern_index < pattern_length {
