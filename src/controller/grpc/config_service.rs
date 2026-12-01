@@ -1037,9 +1037,9 @@ mod tests {
         Ok(())
     }
 
-    /// A save restarted every controller after its reload had left the
-    /// unchanged ones running: each OSC, gRPC and MCP client lost its
-    /// connection over a change that was not its own.
+    /// A save does not restart the controllers its reload left running, so
+    /// no OSC, gRPC or MCP client loses its connection over a change that was
+    /// not its own.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_save_leaves_the_unchanged_controllers_running() -> Fallible {
         let served = served_with_audio(None).await?;
@@ -1075,8 +1075,8 @@ mod tests {
         Ok(())
     }
 
-    /// A position cued by a seek while stopped read as a pause, and a save was
-    /// refused as "playing or paused", though nothing plays and no lights are
+    /// A position cued by a seek while stopped is not a pause: a save is not
+    /// refused as "playing or paused", since nothing plays and no lights are
     /// held.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_save_after_a_seek_while_stopped_is_not_refused() -> Fallible {
@@ -1142,8 +1142,8 @@ mod tests {
     }
 
     /// A metronome save whose song reload fails is still answered with the
-    /// save and its new checksum, and the reason: an error left the UI the old
-    /// checksum, and its next save was refused as stale.
+    /// save and its new checksum, and the reason: an error would leave the UI
+    /// the old checksum, and its next save would be refused as stale.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_metronome_save_whose_song_reload_fails_answers_with_the_checksum() -> Fallible {
         let project = crate::testutil::player::playlist_project().await?;
