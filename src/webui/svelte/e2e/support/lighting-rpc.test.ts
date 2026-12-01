@@ -944,6 +944,7 @@ describe("the venue answers made from the page's own shapes", () => {
           beam_angle: 45,
           rig: "abc/rig.json",
           mode: "8: RGBS",
+          capabilities: ["color" as const, "pan_tilt" as const],
         },
       },
       venue: {

@@ -961,10 +961,7 @@ pub fn palette_resolve(palette: SongPaletteJs, entry: JsValue) -> Option<Ts<Play
     let colors = |texts: &mut dyn Iterator<Item = (&String, &String)>| {
         texts
             .filter_map(|(slot, text)| {
-                Some((
-                    slot.clone(),
-                    lighting::parser::utils::parse_color_string(text)?,
-                ))
+                Some((slot.clone(), lighting::parser::parse_override(text)?))
             })
             .collect::<std::collections::HashMap<_, _>>()
     };
@@ -1141,9 +1138,10 @@ pub fn tempo_defaults() -> Result<Ts<wire_messages::PlaybackTempo>, JsError> {
 
 /// Why `numerator`/`denominator` is not a light show's time signature, by
 /// the parser's own rule (`tempo::SignatureRange::Light`), or nothing when
-/// it is.
+/// it is. Taken as the page's numbers, so a negative or fractional one is
+/// refused by the parser rather than wrapped into a `u32` it takes.
 #[wasm_bindgen]
-pub fn light_signature_error(numerator: u32, denominator: u32) -> Option<String> {
+pub fn light_signature_error(numerator: f64, denominator: f64) -> Option<String> {
     tempo::parse_signature_in(
         &format!("{numerator}/{denominator}"),
         tempo::SignatureRange::Light,

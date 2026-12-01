@@ -50,8 +50,8 @@ pub use fixture_venue::{
 };
 pub use include::{IncludeReader, Sources};
 pub use palette::{
-    ColorRef, ColorSource, Palette, ResolvedSlot, declared_slots, layer_overrides, parse_overrides,
-    resolve_palette, resolve_shows, undeclared_slots, unknown_slots,
+    ColorRef, ColorSource, Palette, ResolvedSlot, declared_slots, layer_overrides, parse_override,
+    parse_overrides, resolve_palette, resolve_shows, undeclared_slots, unknown_slots,
 };
 pub use show::{
     parse_light_file_with, parse_light_shows, parse_light_shows_in, parse_light_shows_with_tempo,

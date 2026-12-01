@@ -253,3 +253,53 @@ profiles:
     page.getByRole("button", { name: "Save", exact: true }),
   ).toBeEnabled();
 });
+
+test("a profile save answered after another profile is opened keeps that one's edits", async ({
+  page,
+}) => {
+  const yaml = `songs: songs
+profiles:
+  - hostname: first-host
+    audio:
+      device: default
+  - hostname: second-host
+    audio:
+      device: default
+samples: {}
+`;
+  const rpc = await mockRpc(page);
+  rpc.unary(
+    PlayerService.method.getConfig,
+    getConfigReply({ ...CONFIG_STORE, yaml }),
+  );
+  rpc.unary(
+    PlayerService.method.updateProfile,
+    savedReply({
+      yaml: yaml.replace("first-host", "first-saved"),
+      checksum: "after-save",
+    }),
+  );
+  const held = await hold(page, "UpdateProfile");
+  await page.goto("/#/config");
+  const hostname = page.locator("#profile-hostname");
+
+  await page.locator(".profile-row", { hasText: "first-host" }).click();
+  await hostname.fill("first-saved");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await held.reached;
+  // The second profile, opened and edited while the first is saved.
+  await page.getByRole("button", { name: "Back" }).click();
+  const discard = page
+    .locator('[role="dialog"]')
+    .getByRole("button", { name: "Confirm" });
+  if (await discard.isVisible()) await discard.click();
+  await page.locator(".profile-row", { hasText: "second-host" }).click();
+  await hostname.fill("second-edited");
+  held.release();
+
+  await expect
+    .poll(() => rpc.calls(PlayerService.method.updateProfile).length)
+    .toBe(1);
+  await expect(hostname).toHaveValue("second-edited");
+  await expect(page.getByText("Unsaved").first()).toBeVisible();
+});

@@ -57,8 +57,8 @@ pub(crate) mod grammar {
 
 pub use include::{IncludeReader, Sources};
 pub use palette::{
-    ColorRef, ColorSource, Palette, ResolvedSlot, declared_slots, resolve_palette, resolve_shows,
-    undeclared_slots,
+    ColorRef, ColorSource, Palette, ResolvedSlot, declared_slots, parse_override, resolve_palette,
+    resolve_shows, undeclared_slots,
 };
 pub(crate) use show::file_items;
 pub use show::{parse_light_file_with, parse_light_shows, parse_light_shows_with_tempo};

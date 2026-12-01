@@ -110,5 +110,12 @@ test.describe("Light show time signature", () => {
     await again.dispatchEvent("change");
     await expect(page.getByRole("alert")).toContainText("64");
     expect(await written()).toContain("7/64");
+
+    // A negative numerator, which the check once took for a huge one.
+    const [negative] = await page.locator(".ts-input").all();
+    await negative.fill("-3");
+    await negative.dispatchEvent("change");
+    await expect(page.getByRole("alert")).toBeVisible();
+    expect(await written()).toContain("7/64");
   });
 });

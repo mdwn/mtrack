@@ -379,6 +379,7 @@
     saveOk = false;
     try {
       const index = selectedIndex;
+      const file = selectedFilename;
       const sent = JSON.stringify(profiles[index]);
       // A new profile's save is only a create: one reaching a file already
       // there is refused rather than merged into it.
@@ -389,6 +390,9 @@
         isNew,
         fileVersion,
       );
+      // Another profile opened while the save was in flight keeps its own
+      // version and state: this answer is not its.
+      if (selectedFilename !== file || selectedIndex !== index) return;
       fileVersion = written.version;
 
       isNew = false;
@@ -550,8 +554,11 @@
         isNew,
       );
       // An edit made while the save was in flight stays, unsaved: the
-      // answer's config is not read over it.
-      dirty = JSON.stringify(profiles[index]) !== sent;
+      // answer's config is not read over it. Another profile opened
+      // meanwhile keeps its own state.
+      if (selectedIndex === index) {
+        dirty = JSON.stringify(profiles[index]) !== sent;
+      }
       const snapshot = written.snapshot;
       if (snapshot) applySnapshot(snapshot);
       isNew = false;

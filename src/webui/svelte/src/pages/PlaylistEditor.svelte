@@ -214,6 +214,7 @@
           editAmbient,
         ]);
       const sent = edits();
+      const saved = selected;
       await savePlaylist(selected, editSongs, {
         auto_play: editAutoPlay,
         fades: editFades,
@@ -221,7 +222,8 @@
         entry_palette: editEntryPalette,
         ambient: editAmbient,
       });
-      dirty = edits() !== sent;
+      // Another playlist opened meanwhile has its own state: leave it.
+      if (selected === saved) dirty = edits() !== sent;
       await loadPlaylists();
       // Re-fetch to get updated available_songs
       detail = await fetchPlaylist(selected);

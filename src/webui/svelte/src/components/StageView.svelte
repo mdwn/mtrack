@@ -313,7 +313,6 @@
   async function loadFileView(name: string) {
     fileError = "";
     const current = fileLoad();
-    void loadFileCapabilities(name);
     try {
       const got = await fetchVenue(name, venuesDir || undefined);
       if (shownFile !== name || !current()) return;
@@ -337,6 +336,8 @@
     if (viewingFile && name) {
       untrack(() => {
         fileView = null;
+        // Another file's movers are not this one's.
+        fileCapabilities = {};
         void loadFileView(name);
       });
     } else {
@@ -378,15 +379,6 @@
     }
   }
 
-  // A change to the types can make a fixture a mover, or not.
-  $effect(() => {
-    if (!viewingFile) return;
-    void $fixtureTypeChanges;
-    void fixtureTypesDir;
-    untrack(() => {
-      if (shownFile) void loadFileCapabilities(shownFile);
-    });
-  });
 
   let fileFixtures = $derived.by<Record<string, FixtureMetadata>>(() => {
     if (!fileView) return {};
@@ -443,6 +435,20 @@
     threeD && !!shownVenue && (editable || !onFixtureClick),
   );
   let is3d = $derived(canView3d && (editable ? view : localView) === "3d");
+  // The plot's movers, read while the plot shows a file (the 3D view reads
+  // its own scene): again when the file is read again (a save), its
+  // directories change, or the types do, which can make a fixture a mover.
+  $effect(() => {
+    // Keyed on the file as read, so a file opened is asked once.
+    const name = viewingFile && !is3d ? (fileView?.name ?? null) : null;
+    void fileView?.version;
+    void venuesDir;
+    void fixtureTypesDir;
+    void $fixtureTypeChanges;
+    untrack(() => {
+      if (name) void loadFileCapabilities(name);
+    });
+  });
   let previewing = $derived(
     is3d && editable && !viewingFile && previewMode === "preview",
   );

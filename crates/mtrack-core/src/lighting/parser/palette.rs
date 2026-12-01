@@ -190,7 +190,7 @@ pub fn parse_overrides(
     written
         .iter()
         .map(|(slot, value)| {
-            parse_color_string(value.trim())
+            parse_override(value)
                 .map(|color| (slot.clone(), color))
                 .ok_or_else(|| {
                     format!(
@@ -200,6 +200,12 @@ pub fn parse_overrides(
                 })
         })
         .collect()
+}
+
+/// The colour one override's text gives its slot, as [`parse_overrides`]
+/// reads it (spaces around it ignored); `None` for text that is no colour.
+pub fn parse_override(value: &str) -> Option<Color> {
+    parse_color_string(value.trim())
 }
 
 /// `later` laid over `earlier`, slot by slot: the colour a slot is given

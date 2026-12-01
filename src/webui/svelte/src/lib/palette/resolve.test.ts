@@ -74,6 +74,16 @@ describe("a song's colors as they play", () => {
     ]);
   });
 
+  it("read an entry's colour with spaces around it as the player does", () => {
+    // The player trims an override before reading it (`parse_override`).
+    const { slots } = resolvePalette(RED_SONG, { primary: " cyan " });
+    expect(slots[0]).toEqual({
+      name: "primary",
+      color: "#00ffff",
+      source: "entry",
+    });
+  });
+
   it("keep the default for an override that is no color", () => {
     const { slots } = resolvePalette(RED_SONG, { primary: "notacolor" });
     expect(slots[0]).toEqual({

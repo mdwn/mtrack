@@ -189,6 +189,7 @@
     saveOk = false;
     try {
       const sent = JSON.stringify(profile);
+      const opened = selected;
       const written = await writeProfile(
         selected.ref,
         profile,
@@ -196,7 +197,10 @@
         false,
         fileVersion,
       );
-      fileVersion = written.version;
+      // The version and the state are the saved profile's: another opened
+      // while the save was in flight keeps its own.
+      const same = selected === opened;
+      if (same) fileVersion = written.version;
       const snapshot = written.snapshot;
       if (snapshot) {
         set.yaml = snapshot.yaml;
@@ -204,7 +208,7 @@
         set.inline = parseProfileYaml(snapshot.yaml).inline;
       }
       // An edit made while the save was in flight stays unsaved.
-      dirty = JSON.stringify(profile) !== sent;
+      if (same) dirty = JSON.stringify(profile) !== sent;
       savedNotice = reloadNotice(written.reload);
       if (!savedNotice) {
         saveOk = true;

@@ -719,20 +719,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   what they held after the save answered as saved, so text typed or a song moved meanwhile was
   never sent, and leaving the page asked nothing. Now what was sent is what is saved, and a later
   edit stays, unsaved. A save of one section of the Config page also no longer reads the config
-  back over another section's unsaved edits.
+  back over another section's unsaved edits, nor a save answered after another profile was
+  opened over that one's.
 
 - **Leaving the Config page with only a metronome edit asks first**: the browser's leave prompt
   had its own copy of what counts as unsaved, without the metronome.
 
 - **The dashboard is live again after Back**: a page restored from the browser's back/forward
-  cache kept its playback and stage streams closed while showing them connected. They now say
-  they are closed when the page is hidden, and open again when it is shown.
+  cache kept its playback and stage streams closed while showing them connected. Both open
+  again when the page is shown, and the playback stream shows itself disconnected while the page
+  is hidden.
 
-- **A venue file shows its moving heads as movers**: the stage plot and 3D view of a venue that
-  is not running decided which fixtures move by a rule of their own (written `pan` and `tilt`
-  channels), so a GDTF moving head or a pan-only fixture drew as fixed, with fixed-fixture
-  controls. They now take what each fixture can do from the player. A newer read of the file
-  also always wins over an older one answering late.
+- **A venue file shows its moving heads as movers**: the stage plot of a venue that is not
+  running decided which fixtures move by a rule of its own (written `pan` and `tilt` channels),
+  so a GDTF moving head or a pan-only fixture drew as fixed, with fixed-fixture controls. It now
+  takes what each fixture can do from the player. In the plot and the 3D view, a newer read of
+  the file also always wins over an older one answering late.
 
 - **A profile's empty lighting directory means the default, for every host**: editing another
   host's profile listed this host's venues for its current venue. The Lighting pages now leave

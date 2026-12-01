@@ -147,7 +147,7 @@
   const leaving = new AbortController();
   onDestroy(() => leaving.abort());
   const twoAtATime = limited(2);
-  const asked = new Set<string>();
+  const asked = new SvelteSet<string>();
   function loadWaveform(name: string) {
     if (asked.has(name)) return;
     asked.add(name);
@@ -189,6 +189,11 @@
   function onimported() {
     showImport = false;
     load();
+    // An import can replace a song's audio under its name: the waveforms
+    // already read are read again.
+    const shown = [...asked];
+    asked.clear();
+    for (const name of shown) loadWaveform(name);
   }
 
   async function handleDelete(e: MouseEvent, name: string) {
