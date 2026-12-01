@@ -11,20 +11,19 @@
 // You should have received a copy of the GNU General Public License along with
 // this program. If not, see <https://www.gnu.org/licenses/>.
 //
-import { describe, expect, it, vi } from "vitest";
-import type { SongPalette } from "../../gen/rules/mtrack_rules";
+import { readFileSync } from "node:fs";
+import { resolve as resolvePath } from "node:path";
+import { describe, expect, it } from "vitest";
+import init, { type SongPalette } from "../../gen/rules/mtrack_rules";
 
-// The colour reading is the player's (a wasm module); a stand-in that reads
-// `#rrggbb` and two names keeps this to the resolution order.
-vi.mock("../rules", () => ({
-  rules: {
-    color_hex: (text: string): string | undefined => {
-      const t = text.trim().replace(/^"|"$/g, "").toLowerCase();
-      if (/^#[0-9a-f]{6}$/.test(t)) return t;
-      return { cyan: "#00ffff", red: "#ff0000" }[t];
-    },
-  },
-}));
+// The resolution is the player's (a wasm module, `rules.palette_resolve`):
+// loaded from its file, as the page loads it, so these hold the page to the
+// player's rule rather than to a stand-in of it.
+await init({
+  module_or_path: readFileSync(
+    resolvePath(process.cwd(), "src/gen/rules/mtrack_rules_bg.wasm"),
+  ),
+});
 
 const {
   overrideColor,
@@ -73,6 +72,16 @@ describe("a song's colors as they play", () => {
       { name: "primary", color: "#00ffff", source: "entry" },
       { name: "secondary", color: "#00ff00", source: "entry" },
     ]);
+  });
+
+  it("read an entry's colour with spaces around it as the player does", () => {
+    // The player trims an override before reading it (`parse_override`).
+    const { slots } = resolvePalette(RED_SONG, { primary: " cyan " });
+    expect(slots[0]).toEqual({
+      name: "primary",
+      color: "#00ffff",
+      source: "entry",
+    });
   });
 
   it("keep the default for an override that is no color", () => {

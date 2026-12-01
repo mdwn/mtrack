@@ -24,6 +24,7 @@ import type { StageMetadata } from "../../gen/rules/mtrack_rules";
 import { BACKOFF_MS, runReconnecting, type Sleep } from "../grpc/reconnect";
 import { StageReader, type StageSink } from "./feed";
 import { stageTiming, TimingRecorder } from "./timing";
+import { whileShown } from "../util/shown";
 
 /** Backoff steps in ms between reconnects; the last repeats. The page's
  *  streams share them (../grpc/reconnect). */
@@ -166,25 +167,25 @@ export function installStageTiming(
 }
 
 /** Opens the page's stage stream into `sink`; returns what closes it. The
- *  player sends at its own rate. A page that goes away closes it. */
+ *  player sends at its own rate. A page that is hidden closes it, and one
+ *  shown again from the back/forward cache opens it again
+ *  ([`whileShown`]). */
 export function openStageStream(
   sink: StageSink,
   win: Window = window,
 ): () => void {
-  const abort = new AbortController();
-  const onHide = () => abort.abort();
-  win.addEventListener("pagehide", onHide, { once: true });
-  void (async () => {
-    const { playerClient } = await import("../grpc/client");
-    await runStageStream({
-      open: (signal) => playerClient.watchStage({}, { signal }),
-      sink: dedupingSink(sink),
-      signal: abort.signal,
-      onError: (e) => console.warn("stage stream:", e),
-    });
-  })();
-  return () => {
-    win.removeEventListener("pagehide", onHide);
-    abort.abort();
-  };
+  return whileShown(
+    (signal) =>
+      void (async () => {
+        const { playerClient } = await import("../grpc/client");
+        await runStageStream({
+          open: (signal) => playerClient.watchStage({}, { signal }),
+          sink: dedupingSink(sink),
+          signal,
+          onError: (e) => console.warn("stage stream:", e),
+        });
+      })(),
+    () => {},
+    win,
+  );
 }

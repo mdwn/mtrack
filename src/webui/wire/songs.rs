@@ -19,7 +19,7 @@
 
 use std::collections::BTreeMap;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::audio::beat_grid::BeatGrid;
 use crate::audio::guessed_tempo::GuessedTempo;
@@ -68,7 +68,7 @@ pub struct SongInfo {
 /// A song's lighting palette (`SongPalette`): what its shows declare, and
 /// the colours the song itself overrides.
 #[cfg_attr(feature = "tsify", derive(tsify::Tsify), tsify(hashmap_as_object))]
-#[derive(Serialize, Clone, Debug, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
 pub struct SongPalette {
     /// The slots its shows declare, in order, each with its default.
     pub slots: Vec<SlotColor>,
@@ -79,7 +79,7 @@ pub struct SongPalette {
 
 /// A palette slot and its default colour as `#rrggbb`.
 #[cfg_attr(feature = "tsify", derive(tsify::Tsify))]
-#[derive(Serialize, Clone, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct SlotColor {
     pub name: String,
     pub color: String,

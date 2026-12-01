@@ -38,7 +38,13 @@
    *  not the text input it falls back to with no venues listed: a choice
    *  made as the list arrived went into that input, not the dropdown. */
   let venuesLoaded = $state(false);
-  let venueDir = $derived(lighting.directories?.venues || "");
+  /** Where an empty directory points: the player's defaults, not this
+   *  host's directories (which the server takes an omitted one to mean). */
+  const defaults = rules.lighting_default_dirs();
+  /** This profile's venues directory, resolved as the player resolves it,
+   *  so the list is the one this profile will load from whatever host it
+   *  is for. */
+  let venueDir = $derived(lighting.directories?.venues || defaults.venues);
   let venueNames = $derived(Object.keys(venues).sort());
 
   const venuesLoad = latestLoad();
@@ -46,7 +52,7 @@
   async function loadVenues(dir: string) {
     const current = venuesLoad();
     try {
-      const list = await fetchVenues(dir || undefined);
+      const list = await fetchVenues(dir);
       // A list for a directory since changed answered late: not this one.
       if (current()) venues = list.venues;
     } catch {
@@ -347,7 +353,12 @@
     <div class="subsection">
       <h4 class="subsection-title">{$t("lighting.directories")}</h4>
       <span class="field-hint">
-        {$t("lighting.directoriesHint")}
+        {$t("lighting.directoriesHint", {
+          values: {
+            fixtureTypes: defaults.fixture_types,
+            venues: defaults.venues,
+          },
+        })}
       </span>
       <div class="field-row-2">
         <div class="field">
@@ -358,7 +369,7 @@
             id="lighting-fixture-types-dir"
             class="input"
             type="text"
-            placeholder={$t("lighting.fixtureTypesDirPlaceholder")}
+            placeholder={defaults.fixture_types}
             value={lighting.directories?.fixture_types ?? ""}
             onchange={(e) =>
               setDirectory(
@@ -373,7 +384,7 @@
             id="lighting-venues-dir"
             class="input"
             type="text"
-            placeholder={$t("lighting.venuesDirPlaceholder")}
+            placeholder={defaults.venues}
             value={lighting.directories?.venues ?? ""}
             onchange={(e) =>
               setDirectory(

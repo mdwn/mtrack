@@ -32,7 +32,7 @@ mod kind_data;
 #[path = "../../mtrack-core/src/config/length.rs"]
 pub mod length;
 #[path = "../../mtrack-core/src/config/lighting.rs"]
-mod lighting;
+pub mod lighting;
 #[path = "../../mtrack-core/src/config/midi.rs"]
 mod midi;
 #[path = "../../mtrack-core/src/config/midi_event.rs"]

@@ -51,6 +51,7 @@ const CLUB_SCENE: VenueScene = {
       rotation: [0, 0, 0],
       beam_angle: null,
       rig: null,
+      capabilities: [],
     },
     B: {
       tags: [],
@@ -60,6 +61,7 @@ const CLUB_SCENE: VenueScene = {
       rotation: null,
       beam_angle: null,
       rig: null,
+      capabilities: [],
     },
     C: {
       tags: [],
@@ -69,6 +71,7 @@ const CLUB_SCENE: VenueScene = {
       rotation: null,
       beam_angle: null,
       rig: null,
+      capabilities: [],
     },
   },
   venue: {

@@ -20,7 +20,8 @@
   } from "../../gen/rules/mtrack_rules";
   import { fetchSongs, fetchWaveform, deleteSong } from "../../lib/api/songs";
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
-  import { untrack } from "svelte";
+  import { onDestroy, untrack } from "svelte";
+  import { limited } from "../../lib/util/limited";
   import { t } from "svelte-i18n";
   import { get } from "svelte/store";
   import { showConfirm, showAlert } from "../../lib/dialog.svelte";
@@ -129,13 +130,6 @@
       const result = await fetchSongs();
       songs = result.songs;
       failures = result.failures;
-      for (const song of songs) {
-        fetchWaveform(song.name)
-          .then((w) => {
-            waveforms = { ...waveforms, [song.name]: compositePeaks(w) };
-          })
-          .catch(() => {});
-      }
     } catch (e) {
       error =
         e instanceof Error ? e.message : get(t)("songs.failedToLoadSongs");
@@ -145,6 +139,43 @@
   }
 
   load();
+
+  // A song's waveform is read as its row comes into view, two at a time:
+  // an uncached one decodes all of the song's audio on the player, which
+  // may be playing, so a library is not decoded at once to draw rows
+  // nobody scrolled to. Leaving the page drops what has not been read.
+  const leaving = new AbortController();
+  onDestroy(() => leaving.abort());
+  const twoAtATime = limited(2);
+  const asked = new SvelteSet<string>();
+  function loadWaveform(name: string) {
+    if (asked.has(name)) return;
+    asked.add(name);
+    twoAtATime(async () => {
+      if (leaving.signal.aborted) return;
+      const w = await fetchWaveform(name, leaving.signal);
+      waveforms = { ...waveforms, [name]: compositePeaks(w) };
+    }).catch(() => {});
+  }
+  let rowsShown: IntersectionObserver | undefined;
+  onDestroy(() => rowsShown?.disconnect());
+  /** Reads `name`'s waveform once its row is (nearly) in view. */
+  function waveformWhenShown(node: HTMLElement, name: string) {
+    rowsShown ??= new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          const song = (entry.target as HTMLElement).dataset.song;
+          rowsShown?.unobserve(entry.target);
+          if (song) loadWaveform(song);
+        }
+      },
+      { rootMargin: "200px" },
+    );
+    node.dataset.song = name;
+    rowsShown.observe(node);
+    return { destroy: () => rowsShown?.unobserve(node) };
+  }
 
   function navigate(name: string) {
     window.location.hash = `#/songs/${encodeURIComponent(name)}`;
@@ -158,6 +189,11 @@
   function onimported() {
     showImport = false;
     load();
+    // An import can replace a song's audio under its name: the waveforms
+    // already read are read again.
+    const shown = [...asked];
+    asked.clear();
+    for (const name of shown) loadWaveform(name);
   }
 
   async function handleDelete(e: MouseEvent, name: string) {
@@ -337,7 +373,10 @@
                       {/if}
                     </div>
                   </div>
-                  <div class="song-row__waveform">
+                  <div
+                    class="song-row__waveform"
+                    use:waveformWhenShown={item.name}
+                  >
                     <Waveform peaks={waveforms[item.name] ?? []} height={24} />
                   </div>
                   <div class="mono song-row__meta">

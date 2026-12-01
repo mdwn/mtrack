@@ -928,6 +928,76 @@ pub fn color_hex(text: &str) -> Option<String> {
     Some(format!("#{:02x}{:02x}{:02x}", c.r, c.g, c.b))
 }
 
+/// A slot of a song's palette as it plays ([`palette_resolve`]): its colour
+/// as `#rrggbb`, and where that came from.
+#[derive(Serialize, Tsify, Clone, Debug, PartialEq)]
+pub struct PlayedSlot {
+    pub name: String,
+    pub color: String,
+    pub source: lighting::parser::ColorSource,
+}
+
+/// A song's palette as it plays with an entry over it ([`palette_resolve`]).
+#[derive(Serialize, Tsify, Clone, Debug, PartialEq)]
+pub struct PlayedPalette {
+    /// In the order the song's shows declare them.
+    pub slots: Vec<PlayedSlot>,
+    /// Override slots (the song's and the entry's) no show declares.
+    pub unknown: Vec<String>,
+}
+
+type SongPaletteJs = <wire_songs::SongPalette as Tsify>::JsType;
+
+/// `palette` (a song's declared slots and its own overrides) as a play of
+/// it settles it with the playlist entry's overrides `entry` (slot to
+/// colour text) laid over it, by the player's rule
+/// (`parser::resolve_palette`). Colour text that is no colour colours
+/// nothing (the player refuses it at load; only an edit in progress holds
+/// it), but still names its slot.
+#[wasm_bindgen]
+pub fn palette_resolve(palette: SongPaletteJs, entry: JsValue) -> Option<Ts<PlayedPalette>> {
+    let palette = read::<wire_songs::SongPalette>(JsValue::from(palette))?;
+    let entry = read::<std::collections::BTreeMap<String, String>>(entry).unwrap_or_default();
+    let colors = |texts: &mut dyn Iterator<Item = (&String, &String)>| {
+        texts
+            .filter_map(|(slot, text)| {
+                Some((slot.clone(), lighting::parser::parse_override(text)?))
+            })
+            .collect::<std::collections::HashMap<_, _>>()
+    };
+    let declared: lighting::parser::Palette = palette
+        .slots
+        .iter()
+        .filter_map(|slot| {
+            Some((
+                slot.name.clone(),
+                lighting::parser::utils::parse_color_string(&slot.color)?,
+            ))
+        })
+        .collect();
+    let song = colors(&mut palette.overrides.iter());
+    let entry_colors = colors(&mut entry.iter());
+    let (slots, _) = lighting::parser::resolve_palette(&declared, &song, Some(&entry_colors));
+    // Every override named, a colour or not yet one (an edit in progress),
+    // by the player's rule for an override that names no slot.
+    let unknown =
+        lighting::parser::undeclared_slots(&declared, palette.overrides.keys().chain(entry.keys()));
+    give(&PlayedPalette {
+        slots: slots
+            .into_iter()
+            .map(|slot| PlayedSlot {
+                name: slot.name,
+                color: format!(
+                    "#{:02x}{:02x}{:02x}",
+                    slot.color.r, slot.color.g, slot.color.b
+                ),
+                source: slot.source,
+            })
+            .collect(),
+        unknown,
+    })
+}
+
 /// A text value as the DSL writes it (`edit::quoted`): in quotes, unless it
 /// is a `$param` or a `palette.slot`, which stay bare.
 #[wasm_bindgen]
@@ -1064,6 +1134,19 @@ pub fn tempo_defaults() -> Result<Ts<wire_messages::PlaybackTempo>, JsError> {
         bpm: tempo::DEFAULT_BPM,
         time_signature: (sig.numerator, sig.denominator),
     })
+}
+
+/// Why `numerator`/`denominator` is not a light show's time signature, by
+/// the parser's own rule (`tempo::SignatureRange::Light`), or nothing when
+/// it is. Taken as the page's numbers, so a negative or fractional one is
+/// refused by the parser rather than wrapped into a `u32` it takes.
+#[wasm_bindgen]
+pub fn light_signature_error(numerator: f64, denominator: f64) -> Option<String> {
+    tempo::parse_signature_in(
+        &format!("{numerator}/{denominator}"),
+        tempo::SignatureRange::Light,
+    )
+    .err()
 }
 
 /// How far a MIDI file's beats may miss the click before the tempo editor
@@ -1430,6 +1513,10 @@ pub struct Limits {
     /// denominators (`tempo::SONG_MAX_NUMERATOR`, `SONG_DENOMINATORS`).
     pub signature_numerator_max: u32,
     pub signature_denominators: Vec<u32>,
+    /// The largest denominator a light show's time signature takes; its
+    /// numerator is any (`tempo::LIGHT_MAX_DENOMINATOR`,
+    /// [`light_signature_error`]).
+    pub light_signature_denominator_max: u32,
     /// The widest beam angle a venue fixture is given, in degrees
     /// (`fixture_data::MAX_BEAM_ANGLE`).
     pub beam_angle_max: f64,
@@ -1443,7 +1530,26 @@ pub fn limits() -> Result<Ts<Limits>, JsError> {
         gain_db: (track_gains::MIN_GAIN_DB, track_gains::MAX_GAIN_DB),
         signature_numerator_max: tempo::SONG_MAX_NUMERATOR,
         signature_denominators: tempo::SONG_DENOMINATORS.to_vec(),
+        light_signature_denominator_max: tempo::LIGHT_MAX_DENOMINATOR,
         beam_angle_max: lighting::fixture_data::MAX_BEAM_ANGLE,
+    })
+}
+
+/// Where a profile's fixture types and venues are when it does not say
+/// (`config::lighting::DEFAULT_FIXTURE_TYPES_DIR`, `DEFAULT_VENUES_DIR`).
+#[derive(Serialize, Tsify, Clone, Debug, PartialEq)]
+pub struct LightingDirs {
+    pub fixture_types: String,
+    pub venues: String,
+}
+
+/// [`LightingDirs`], for the web UI: what a profile's empty directory
+/// means.
+#[wasm_bindgen]
+pub fn lighting_default_dirs() -> Result<Ts<LightingDirs>, JsError> {
+    give_or_throw(&LightingDirs {
+        fixture_types: config::lighting::DEFAULT_FIXTURE_TYPES_DIR.to_string(),
+        venues: config::lighting::DEFAULT_VENUES_DIR.to_string(),
     })
 }
 

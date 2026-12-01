@@ -365,6 +365,7 @@ describe("a venue", () => {
             beamAngle: 45,
             rig: "abc/rig.json",
             mode: "8: RGBS",
+            capabilities: ["color", "pan_tilt"],
           },
           B: { fixtureType: "Par" },
         },
@@ -383,12 +384,14 @@ describe("a venue", () => {
       beam_angle: 45,
       rig: "abc/rig.json",
       mode: "8: RGBS",
+      capabilities: ["color", "pan_tilt"],
     });
     expect(scene.fixtures.B).toMatchObject({
       position: null,
       beam_angle: null,
       rig: null,
       mode: null,
+      capabilities: [],
     });
     expect(scene.venue).toEqual({
       name: "s",

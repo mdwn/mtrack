@@ -190,7 +190,7 @@ pub fn parse_overrides(
     written
         .iter()
         .map(|(slot, value)| {
-            parse_color_string(value.trim())
+            parse_override(value)
                 .map(|color| (slot.clone(), color))
                 .ok_or_else(|| {
                     format!(
@@ -200,6 +200,12 @@ pub fn parse_overrides(
                 })
         })
         .collect()
+}
+
+/// The colour one override's text gives its slot, as [`parse_overrides`]
+/// reads it (spaces around it ignored); `None` for text that is no colour.
+pub fn parse_override(value: &str) -> Option<Color> {
+    parse_color_string(value.trim())
 }
 
 /// `later` laid over `earlier`, slot by slot: the colour a slot is given
@@ -220,7 +226,15 @@ pub fn unknown_slots<'a, 'b>(
     shows: impl IntoIterator<Item = &'a LightShow>,
     overrides: impl IntoIterator<Item = &'b String>,
 ) -> Vec<String> {
-    let declared = declared_slots(shows);
+    undeclared_slots(&declared_slots(shows), overrides)
+}
+
+/// The slots `overrides` names that `declared` does not, sorted, each once:
+/// an override the player warns of and plays on without.
+pub fn undeclared_slots<'b>(
+    declared: &Palette,
+    overrides: impl IntoIterator<Item = &'b String>,
+) -> Vec<String> {
     let mut unknown: Vec<String> = overrides
         .into_iter()
         .filter(|slot| !declared.contains_key(*slot))
@@ -229,4 +243,60 @@ pub fn unknown_slots<'a, 'b>(
     unknown.sort();
     unknown.dedup();
     unknown
+}
+
+/// Where a slot's colour comes from as a song plays.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "tsify", derive(tsify::Tsify))]
+pub enum ColorSource {
+    /// The show's default.
+    Show,
+    /// The song's own `palette:`.
+    Song,
+    /// The playlist entry's.
+    Entry,
+}
+
+/// A slot and the colour it plays in.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ResolvedSlot {
+    pub name: String,
+    pub color: Color,
+    pub source: ColorSource,
+}
+
+/// The slots `declared` (in order, with the shows' defaults) as a play of
+/// the song settles them: the song's overrides `song`, then the entry's
+/// `entry` laid over them ([`layer_overrides`], as
+/// `Song::palette_for_play` lays them), and the override slots none of the
+/// shows declares, which change nothing ([`unknown_slots`]).
+pub fn resolve_palette(
+    declared: &Palette,
+    song: &HashMap<String, Color>,
+    entry: Option<&HashMap<String, Color>>,
+) -> (Vec<ResolvedSlot>, Vec<String>) {
+    let played = layer_overrides(song, entry);
+    let slots = declared
+        .iter()
+        .map(|(name, default)| {
+            let source = if entry.is_some_and(|e| e.contains_key(name)) {
+                ColorSource::Entry
+            } else if song.contains_key(name) {
+                ColorSource::Song
+            } else {
+                ColorSource::Show
+            };
+            ResolvedSlot {
+                name: name.clone(),
+                color: played.get(name).copied().unwrap_or(*default),
+                source,
+            }
+        })
+        .collect();
+    let unknown = undeclared_slots(
+        declared,
+        song.keys().chain(entry.into_iter().flat_map(|e| e.keys())),
+    );
+    (slots, unknown)
 }

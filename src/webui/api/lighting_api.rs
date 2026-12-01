@@ -2372,10 +2372,22 @@ fn venue_scene(
         .fixtures()
         .iter()
         .map(|(name, fixture)| {
-            let rig = system
-                .resolve_fixture_type(fixture)
-                .ok()
-                .and_then(|t| t.rig().map(str::to_string));
+            let resolved = system.resolve_fixture_type(fixture).ok();
+            let rig = resolved.and_then(|t| t.rig().map(str::to_string));
+            // By the player's own rule, from the type as the engine would
+            // drive it (a GDTF type's mode included).
+            let capabilities = resolved
+                .map(|fixture_type| {
+                    let info = lighting::system::fixture_info_for(
+                        name,
+                        fixture.universe(),
+                        fixture.start_channel(),
+                        fixture.fixture_type(),
+                        fixture_type,
+                    );
+                    lighting::fit::FitFixture::from_info(&info, fixture.tags()).capability_names()
+                })
+                .unwrap_or_default();
             let scene = SceneFixture {
                 placement: FixturePlacement {
                     tags: fixture.tags().to_vec(),
@@ -2386,6 +2398,7 @@ fn venue_scene(
                     rig,
                 },
                 mode: fixture.mode().map(String::from),
+                capabilities,
             };
             (name.clone(), scene)
         })

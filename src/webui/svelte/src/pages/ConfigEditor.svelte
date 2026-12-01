@@ -38,7 +38,7 @@
   import type { ProfileFileInfo } from "../gen/rules/mtrack_rules";
   import { fetchSongs } from "../lib/api/songs";
   import { showConfirm, showPrompt } from "../lib/dialog.svelte";
-  import { registerDirtyGuard } from "../lib/dirtyGuard";
+  import { guardUnsaved } from "../lib/dirtyGuard";
   import {
     fileProfileLabel,
     inlineProfileName,
@@ -172,56 +172,35 @@
   let metronomeNotice = $state<ReloadNotice | null>(null);
   let metronomeSaveOk = $state(false);
 
-  $effect(() => {
-    return registerDirtyGuard(
+  // One predicate for in-app navigation and the browser's leave prompt:
+  // the prompt's own copy left the metronome out.
+  $effect(() =>
+    guardUnsaved(
       () => dirty || samplesDirty || metronomeDirty,
       get(t)("config.discardUnsaved"),
-    );
-  });
+    ),
+  );
 
-  $effect(() => {
-    if (dirty || samplesDirty) {
-      const handler = (e: BeforeUnloadEvent) => {
-        e.preventDefault();
-      };
-      window.addEventListener("beforeunload", handler);
-      return () => window.removeEventListener("beforeunload", handler);
-    }
-  });
+  /** The editors whose edits a re-read of the config leaves as they are:
+   *  each holds changes not saved yet. */
+  interface Kept {
+    profiles?: boolean;
+    samples?: boolean;
+    metronome?: boolean;
+  }
 
-  function parseProfiles() {
+  /** The config's sections into their editors, but those `keep` names,
+   *  which keep their edits (and stay dirty). */
+  function parseProfiles(keep: Kept = {}) {
     try {
       const parsed = YAML.parse(configYaml);
       profilesDir = parsed?.profiles_dir || null;
       samplesFile = parsed?.samples_file || null;
-      if (!profilesDir) {
+      if (!profilesDir && !keep.profiles) {
         profiles = parsed?.profiles || [];
       }
-      // Extract sample definitions from the config's samples map
-      const samples = parsed?.samples;
-      if (samples && typeof samples === "object") {
-        samplesMap = samples;
-        sampleNames = Object.keys(samples).sort();
-      } else {
-        samplesMap = {};
-        sampleNames = [];
-      }
-      samplesSnapshot = JSON.stringify(samplesMap);
-      maxSampleVoices =
-        typeof parsed?.max_sample_voices === "number"
-          ? parsed.max_sample_voices
-          : undefined;
-      maxSampleVoicesSnapshot = maxSampleVoices;
-      samplesDirty = false;
-      metronomeSounds = parsed?.metronome?.sounds ?? null;
-      metronomeEnabled = parsed?.metronome?.enabled === true;
-      metronomeVolume = parsed?.metronome?.volume ?? null;
-      metronomeSnapshot = JSON.stringify([
-        metronomeSounds,
-        metronomeEnabled,
-        metronomeVolume,
-      ]);
-      metronomeDirty = false;
+      if (!keep.samples) takeSamples(parsed);
+      if (!keep.metronome) takeMetronome(parsed);
     } catch {
       profiles = [];
       samplesMap = {};
@@ -229,6 +208,39 @@
       maxSampleVoices = undefined;
       maxSampleVoicesSnapshot = undefined;
     }
+  }
+
+  /** The config's sample definitions into the samples editor, clean. */
+  function takeSamples(parsed: any) {
+    const samples = parsed?.samples;
+    if (samples && typeof samples === "object") {
+      samplesMap = samples;
+      sampleNames = Object.keys(samples).sort();
+    } else {
+      samplesMap = {};
+      sampleNames = [];
+    }
+    samplesSnapshot = JSON.stringify(samplesMap);
+    maxSampleVoices =
+      typeof parsed?.max_sample_voices === "number"
+        ? parsed.max_sample_voices
+        : undefined;
+    maxSampleVoicesSnapshot = maxSampleVoices;
+    samplesDirty = false;
+  }
+
+  /** The config's metronome defaults into their editor, clean. */
+  function takeMetronome(parsed: any) {
+    metronomeSounds = parsed?.metronome?.sounds ?? null;
+    metronomeEnabled = parsed?.metronome?.enabled === true;
+    metronomeVolume = parsed?.metronome?.volume ?? null;
+    metronomeSnapshot = metronomeState();
+    metronomeDirty = false;
+  }
+
+  /** The metronome editor's values, as its snapshot holds them. */
+  function metronomeState(): string {
+    return JSON.stringify([metronomeSounds, metronomeEnabled, metronomeVolume]);
   }
 
   async function loadProfileFiles() {
@@ -366,19 +378,26 @@
     saveNotice = null;
     saveOk = false;
     try {
+      const index = selectedIndex;
+      const file = selectedFilename;
+      const sent = JSON.stringify(profiles[index]);
       // A new profile's save is only a create: one reaching a file already
       // there is refused rather than merged into it.
       const written = await writeProfile(
         { kind: "file", filename: selectedFilename },
-        profiles[selectedIndex],
+        profiles[index],
         checksum,
         isNew,
         fileVersion,
       );
+      // Another profile opened while the save was in flight keeps its own
+      // version and state: this answer is not its.
+      if (selectedFilename !== file || selectedIndex !== index) return;
       fileVersion = written.version;
 
       isNew = false;
-      dirty = false;
+      // An edit made while the save was in flight stays unsaved.
+      dirty = JSON.stringify(profiles[index]) !== sent;
       showSaved(reloadNotice(written.reload));
       // Select the file the save went to, as listed (a new `stage` is
       // `stage.yaml`), in the same step as the list arrives, so the route
@@ -498,10 +517,20 @@
     }
   }
 
-  function applySnapshot(snapshot: { yaml: string; checksum: string }) {
+  /** The config as a save answered it, into the editors that hold no
+   *  unsaved edits; `keep` adds those that do because of the save itself
+   *  (an edit made while it was in flight). */
+  function applySnapshot(
+    snapshot: { yaml: string; checksum: string },
+    keep: Kept = {},
+  ) {
     configYaml = snapshot.yaml;
     checksum = snapshot.checksum;
-    parseProfiles();
+    parseProfiles({
+      profiles: dirty || keep.profiles,
+      samples: samplesDirty || keep.samples,
+      metronome: metronomeDirty || keep.metronome,
+    });
   }
 
   async function saveProfile() {
@@ -516,16 +545,23 @@
     saveOk = false;
     try {
       const profile = profiles[selectedIndex];
+      const index = selectedIndex;
+      const sent = JSON.stringify(profile);
       const written = await writeProfile(
-        { kind: "inline", index: selectedIndex },
+        { kind: "inline", index },
         profile,
         checksum,
         isNew,
       );
+      // An edit made while the save was in flight stays, unsaved: the
+      // answer's config is not read over it. Another profile opened
+      // meanwhile keeps its own state.
+      if (selectedIndex === index) {
+        dirty = JSON.stringify(profiles[index]) !== sent;
+      }
       const snapshot = written.snapshot;
       if (snapshot) applySnapshot(snapshot);
       isNew = false;
-      dirty = false;
       showSaved(reloadNotice(written.reload));
     } catch (e: any) {
       saveMsg = e.message;
@@ -547,11 +583,13 @@
     saveNotice = null;
     try {
       const snapshot = await deleteProfile(selectedIndex, checksum);
+      // The removed profile's edits go with it (the delete was confirmed):
+      // the list is read again.
+      dirty = false;
       applySnapshot(snapshot);
       saveNotice = reloadNotice(snapshot);
       selectedIndex = null;
       isNew = false;
-      dirty = false;
     } catch (e: any) {
       saveMsg = e.message;
     } finally {
@@ -577,15 +615,18 @@
     samplesNotice = null;
     samplesSaveOk = false;
     try {
+      const [sent, sentVoices] = [JSON.stringify(samplesMap), maxSampleVoices];
       const snapshot = await updateSamples(
         samplesMap,
         checksum,
         maxSampleVoices,
       );
+      // What was sent is saved; an edit made while it was in flight stays,
+      // unsaved, and is not read over.
+      samplesSnapshot = sent;
+      maxSampleVoicesSnapshot = sentVoices;
+      onSamplesChange();
       applySnapshot(snapshot);
-      samplesSnapshot = JSON.stringify(samplesMap);
-      maxSampleVoicesSnapshot = maxSampleVoices;
-      samplesDirty = false;
       samplesNotice = reloadNotice(snapshot);
       if (!samplesNotice) {
         samplesSaveOk = true;
@@ -599,9 +640,7 @@
   }
 
   function onMetronomeChange() {
-    metronomeDirty =
-      JSON.stringify([metronomeSounds, metronomeEnabled, metronomeVolume]) !==
-      metronomeSnapshot;
+    metronomeDirty = metronomeState() !== metronomeSnapshot;
   }
 
   async function saveMetronome() {
@@ -614,19 +653,18 @@
     metronomeNotice = null;
     metronomeSaveOk = false;
     try {
+      const sent = metronomeState();
       const snapshot = await updateMetronomeDefaults(
         metronomeSounds,
         metronomeEnabled,
         metronomeVolume,
         checksum,
       );
+      // What was sent is saved; an edit made while it was in flight stays,
+      // unsaved, and is not read over.
+      metronomeSnapshot = sent;
+      onMetronomeChange();
       applySnapshot(snapshot);
-      metronomeSnapshot = JSON.stringify([
-        metronomeSounds,
-        metronomeEnabled,
-        metronomeVolume,
-      ]);
-      metronomeDirty = false;
       metronomeNotice = reloadNotice(snapshot);
       if (!metronomeNotice) {
         metronomeSaveOk = true;

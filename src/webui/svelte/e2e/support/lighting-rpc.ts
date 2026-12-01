@@ -1034,6 +1034,7 @@ export function venueSceneReply(
           beamAngle: f.beam_angle ?? undefined,
           rig: f.rig ?? undefined,
           mode: f.mode ?? undefined,
+          capabilities: [...f.capabilities],
         },
       ]),
     ),

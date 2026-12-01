@@ -4181,6 +4181,9 @@ message VenueSceneFixture {
     // The rig model's path in the asset store, when the type has one.
     optional string rig = 6;
     optional string mode = 7;
+    // What it can do, by the player's rule, as the fit report names it:
+    // `pan_tilt` is a mover. Empty when its type does not resolve.
+    repeated string capabilities = 8;
 }
 
 // VenueSceneStage is the venue's points and scenery.

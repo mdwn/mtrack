@@ -53,6 +53,7 @@
    * left where the user puts it.
    */
   import { onMount, untrack } from "svelte";
+  import { latestLoad } from "../../lib/util/latest";
   import { t } from "svelte-i18n";
   import {
     cellStore,
@@ -114,19 +115,24 @@
   let fileError = $state("");
   let fileMissing = $state(false);
 
+  /** Only the newest read of the file is drawn: an older one answering
+   *  last would draw the venue as it was before a save. */
+  const fileLoad = latestLoad();
+
   async function loadFile(name: string) {
+    const current = fileLoad();
     try {
       const got = await fetchVenueScene(
         name,
         venuesDir || undefined,
         fixtureTypesDir || undefined,
       );
-      if (venue !== name) return;
+      if (venue !== name || !current()) return;
       fileScene = got;
       fileError = "";
       fileMissing = false;
     } catch (e: unknown) {
-      if (venue !== name) return;
+      if (venue !== name || !current()) return;
       fileScene = null;
       fileMissing = e instanceof VenueNotFoundError;
       fileError = e instanceof Error ? e.message : String(e);
@@ -168,7 +174,7 @@
       ? Object.fromEntries(
           Object.entries(fileScene?.fixtures ?? {}).map(([name, f]) => [
             name,
-            { ...f, capabilities: [], cells: [] },
+            { ...f, cells: [] },
           ]),
         )
       : $metadataStore,

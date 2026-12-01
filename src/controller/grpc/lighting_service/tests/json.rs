@@ -725,6 +725,7 @@ pub(in super::super) fn venue_scene(s: &proto::VenueScene) -> Value {
             "beam_angle": f.beam_angle,
             "rig": f.rig,
             "mode": f.mode,
+            "capabilities": f.capabilities,
         }))).collect::<serde_json::Map<_, _>>(),
         "venue": {
             "name": stage.name,

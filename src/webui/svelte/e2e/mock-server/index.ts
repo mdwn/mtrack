@@ -1291,6 +1291,13 @@ lightingUnary(LightingService.method.getVenueScene, (req) => {
       rotation: f.rotation ?? null,
       beam_angle: f.beam_angle ?? null,
       rig: null,
+      // The player's rule, on the mock's types: pan or tilt is a mover.
+      capabilities: (() => {
+        const channels = FIXTURE_TYPES[f.fixture_type]?.fixture_type?.channels;
+        return channels && ("pan" in channels || "tilt" in channels)
+          ? ["pan_tilt" as const]
+          : [];
+      })(),
     };
   }
   return venueSceneReply({
