@@ -88,8 +88,19 @@ pub const OPERATIONS: &[Operation] = &[
 /// A part of a song's file that is set whole ([`SongOp::SetPart`]): every
 /// one its `song.yaml` has but its sections, tracks, tempo map and palette,
 /// which have operations of their own.
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(
+    Serialize,
+    Deserialize,
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    strum::VariantArray,
+    strum::IntoStaticStr,
+)]
 #[serde(rename_all = "snake_case")]
+#[strum(serialize_all = "snake_case")]
 pub enum SongPart {
     Name,
     MidiEvent,
@@ -110,24 +121,12 @@ pub enum SongPart {
 }
 
 impl SongPart {
-    /// Its key in the file.
+    pub const ALL: &[SongPart] = <SongPart as strum::VariantArray>::VARIANTS;
+
+    /// Its key in the file: its name as serde writes it (a test holds the
+    /// two, and the song's fields, together).
     pub fn key(self) -> &'static str {
-        match self {
-            SongPart::Name => "name",
-            SongPart::MidiEvent => "midi_event",
-            SongPart::MidiFile => "midi_file",
-            SongPart::MidiPlayback => "midi_playback",
-            SongPart::LightShows => "light_shows",
-            SongPart::Lighting => "lighting",
-            SongPart::Samples => "samples",
-            SongPart::SampleTriggers => "sample_triggers",
-            SongPart::LoopPlayback => "loop_playback",
-            SongPart::LoopCrossfade => "loop_crossfade",
-            SongPart::LoopCrossfadeCut => "loop_crossfade_cut",
-            SongPart::Metronome => "metronome",
-            SongPart::Pilot => "pilot",
-            SongPart::NotificationAudio => "notification_audio",
-        }
+        self.into()
     }
 }
 

@@ -39,8 +39,19 @@ pub const OPERATIONS: &[Operation] = &[Operation {
 
 /// A part of a hardware profile that is set whole ([`ProfileOp::SetPart`]):
 /// every key a profile has.
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(
+    Serialize,
+    Deserialize,
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    strum::VariantArray,
+    strum::IntoStaticStr,
+)]
 #[serde(rename_all = "snake_case")]
+#[strum(serialize_all = "snake_case")]
 pub enum ProfilePart {
     Hostname,
     Audio,
@@ -54,29 +65,13 @@ pub enum ProfilePart {
 
 impl ProfilePart {
     /// Every part, in the order the type declares them.
-    pub const ALL: &[ProfilePart] = &[
-        ProfilePart::Hostname,
-        ProfilePart::Audio,
-        ProfilePart::Midi,
-        ProfilePart::Dmx,
-        ProfilePart::Trigger,
-        ProfilePart::Controllers,
-        ProfilePart::Notifications,
-        ProfilePart::StatusEvents,
-    ];
+    pub const ALL: &[ProfilePart] = <ProfilePart as strum::VariantArray>::VARIANTS;
 
     /// Its key in the file.
+    /// The part's key in the file: its name as serde writes it (a test
+    /// holds the two, and the struct's fields, together).
     pub fn key(self) -> &'static str {
-        match self {
-            ProfilePart::Hostname => "hostname",
-            ProfilePart::Audio => "audio",
-            ProfilePart::Midi => "midi",
-            ProfilePart::Dmx => "dmx",
-            ProfilePart::Trigger => "trigger",
-            ProfilePart::Controllers => "controllers",
-            ProfilePart::Notifications => "notifications",
-            ProfilePart::StatusEvents => "status_events",
-        }
+        self.into()
     }
 }
 

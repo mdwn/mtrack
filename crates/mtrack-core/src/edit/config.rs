@@ -40,8 +40,19 @@ pub const OPERATIONS: &[Operation] = &[Operation {
 
 /// A part of the player's config that is set whole ([`ConfigOp::SetPart`]):
 /// every key `mtrack.yaml` has.
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(
+    Serialize,
+    Deserialize,
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    strum::VariantArray,
+    strum::IntoStaticStr,
+)]
 #[serde(rename_all = "snake_case")]
+#[strum(serialize_all = "snake_case")]
 pub enum ConfigPart {
     Songs,
     Playlist,
@@ -68,55 +79,13 @@ pub enum ConfigPart {
 
 impl ConfigPart {
     /// Every part, in the order the type declares them.
-    pub const ALL: &[ConfigPart] = &[
-        ConfigPart::Songs,
-        ConfigPart::Playlist,
-        ConfigPart::PlaylistsDir,
-        ConfigPart::ActivePlaylist,
-        ConfigPart::Profiles,
-        ConfigPart::ProfilesDir,
-        ConfigPart::Samples,
-        ConfigPart::SamplesFile,
-        ConfigPart::SampleTriggers,
-        ConfigPart::MaxSampleVoices,
-        ConfigPart::Metronome,
-        ConfigPart::Controller,
-        ConfigPart::Controllers,
-        ConfigPart::AudioDevice,
-        ConfigPart::Audio,
-        ConfigPart::TrackMappings,
-        ConfigPart::MidiDevice,
-        ConfigPart::Midi,
-        ConfigPart::Dmx,
-        ConfigPart::Trigger,
-        ConfigPart::StatusEvents,
-    ];
+    pub const ALL: &[ConfigPart] = <ConfigPart as strum::VariantArray>::VARIANTS;
 
     /// Its key in the file.
+    /// The part's key in the file: its name as serde writes it (a test
+    /// holds the two, and the struct's fields, together).
     pub fn key(self) -> &'static str {
-        match self {
-            ConfigPart::Songs => "songs",
-            ConfigPart::Playlist => "playlist",
-            ConfigPart::PlaylistsDir => "playlists_dir",
-            ConfigPart::ActivePlaylist => "active_playlist",
-            ConfigPart::Profiles => "profiles",
-            ConfigPart::ProfilesDir => "profiles_dir",
-            ConfigPart::Samples => "samples",
-            ConfigPart::SamplesFile => "samples_file",
-            ConfigPart::SampleTriggers => "sample_triggers",
-            ConfigPart::MaxSampleVoices => "max_sample_voices",
-            ConfigPart::Metronome => "metronome",
-            ConfigPart::Controller => "controller",
-            ConfigPart::Controllers => "controllers",
-            ConfigPart::AudioDevice => "audio_device",
-            ConfigPart::Audio => "audio",
-            ConfigPart::TrackMappings => "track_mappings",
-            ConfigPart::MidiDevice => "midi_device",
-            ConfigPart::Midi => "midi",
-            ConfigPart::Dmx => "dmx",
-            ConfigPart::Trigger => "trigger",
-            ConfigPart::StatusEvents => "status_events",
-        }
+        self.into()
     }
 }
 
