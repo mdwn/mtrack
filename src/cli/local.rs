@@ -118,7 +118,6 @@ pub fn songs(path: &str, init: bool, config: Option<&str>) -> Result<(), Box<dyn
     let mut all_tracks: HashSet<String> = HashSet::new();
     println!("Songs (count: {}):", songs.len());
     for song in songs.sorted_list() {
-        // Record all of the tracks found in the song repository.
         for track in song.tracks().iter() {
             all_tracks.insert(track.name().to_string());
         }
@@ -299,8 +298,8 @@ pub fn playlist(
 /// cannot reach its own library gives up — and on its own it reports only
 /// `Read-only file system (os error 30)` for a directory the operator owns.
 fn annotate_write(target: crate::util::WriteTarget<'_>, error: std::io::Error) -> Box<dyn Error> {
-    // The path goes in whether or not there is a hint to add. Propagating the
-    // bare `io::Error` reached the operator as `Error: Read-only file system
+    // The path goes in whether or not there is a hint to add: the bare
+    // `io::Error` would reach the operator as `Error: Read-only file system
     // (os error 30)` in a restart loop, naming no file at all.
     crate::util::write_failure_message(target, &error).into()
 }
@@ -330,11 +329,9 @@ pub async fn start(
         ),
     }
 
-    // Load or create config
     let player_config = match config::Player::deserialize(player_path) {
         Ok(cfg) => cfg,
         Err(e) => {
-            // Check if this is a file-not-found error
             if player_path.exists() {
                 return Err(e.into());
             }
@@ -348,9 +345,8 @@ pub async fn start(
             // bulk import after startup.
             default_config.set_songs(".");
             // `project_dir_of` rather than `parent()`: the latter answers
-            // `Some("")` for a bare filename, the trap this branch sat directly
-            // above, and is harmless here only because std short-circuits an
-            // empty path.
+            // `Some("")` for a bare filename, harmless here only because std
+            // short-circuits an empty path.
             let config_dir = crate::util::project_dir_of(player_path);
             if !config_dir.exists() {
                 crate::util::create_dir_all(&config_dir).map_err(|e| {
@@ -391,8 +387,8 @@ pub async fn start(
             }
             refused => Box::<dyn Error>::from(refused.to_string()),
         })?;
-    // Logged after the fact: announcing the creation first meant a refusal
-    // arrived immediately behind "Creating songs directory at ...".
+    // Logged after the fact: announcing the creation first would put a
+    // refusal immediately behind "Creating songs directory at ...".
     if creating {
         info!("Created songs directory at {}", songs_path.display());
     }
@@ -409,7 +405,6 @@ pub async fn start(
     let song_sources =
         crate::player::SongSources::resolve(&player_config, player_path, cli_playlist.as_deref());
 
-    // Load all playlists from directory + legacy file.
     let playlists = crate::player::load_playlists(
         song_sources.playlists_dir.as_deref(),
         song_sources.legacy_playlist.as_deref(),
@@ -517,7 +512,6 @@ pub fn verify_light_show(show_path: &str, config_path: Option<&str>) -> Result<(
         return Err(format!("Light show file not found: {}", show_path).into());
     }
 
-    // Read and parse the light show
     let content = crate::util::read_to_string(path)?;
     // Verified standalone, so there is no song to inherit a tempo from: a show
     // that relies on its song's tempo cannot be checked here, and will report
@@ -550,7 +544,6 @@ pub fn verify_light_show(show_path: &str, config_path: Option<&str>) -> Result<(
         println!("   - \"{}\" ({} cues)", name, show.cues.len());
     }
 
-    // Get lighting config if provided
     let (lighting_config, valid_groups_count) = if let Some(config_path) = config_path {
         let config_file = Path::new(config_path);
         if !config_file.exists() {
@@ -562,7 +555,6 @@ pub fn verify_light_show(show_path: &str, config_path: Option<&str>) -> Result<(
                     // This host's profile, as the player reads it.
                     if let Some(lighting) = player_config.host_lighting() {
                         let groups_count = lighting.groups().len();
-                        // Clone the lighting config to own it
                         (Some(lighting.clone()), groups_count)
                     } else {
                         eprintln!(
@@ -581,7 +573,6 @@ pub fn verify_light_show(show_path: &str, config_path: Option<&str>) -> Result<(
         (None, 0)
     };
 
-    // Use validation module to check groups
     let validation_result = validate_groups(&shows, lighting_config.as_ref());
 
     if validation_result.groups.is_empty() {
@@ -595,7 +586,6 @@ pub fn verify_light_show(show_path: &str, config_path: Option<&str>) -> Result<(
         }
     }
 
-    // Report validation results
     if lighting_config.is_some() {
         if !validation_result.is_valid() {
             eprintln!("\n❌ Invalid groups/fixtures referenced in show:");
