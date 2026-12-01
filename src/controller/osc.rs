@@ -60,13 +60,11 @@ enum OscAction {
 
 /// A controller that controls a player using OSC.
 pub struct Driver {
-    /// The player.
     player: Arc<Player>,
     /// The socket address to host the OSC server on.
     addr: SocketAddr,
     /// The addresses to broadcast OSC status to.
     broadcast_addresses: Vec<SocketAddr>,
-    /// OSC events.
     osc_events: Arc<OscEvents>,
     /// Where its socket is bound, once it is.
     bound: super::BoundAddr,
@@ -225,7 +223,6 @@ impl super::Driver for Driver {
                     .in_current_span(),
                 ));
 
-                // Start the broadcast async task.
                 let _broadcast_task = {
                     let player = player.clone();
                     let tx_sender = tx_sender.clone();
@@ -392,13 +389,11 @@ impl Driver {
     ) {
         match rosc::encoder::encode(packet) {
             Ok(buf) => {
-                // Send to configured broadcast addresses
                 for addr in broadcast_addresses.iter() {
                     if let Err(e) = socket.send_to(&buf, addr).await {
                         error!(err = e.to_string(), "Error sending UDP data.");
                     }
                 }
-                // Send to all connected clients
                 let clients = connected_clients.lock().await;
                 for addr in clients.iter() {
                     if let Err(e) = socket.send_to(&buf, addr).await {
@@ -553,7 +548,7 @@ impl Driver {
                     _ => None,
                 });
                 // A number too large for a duration is turned down with the
-                // rest: converting it panicked, and took the receive loop
+                // rest: converting it would panic and take the receive loop
                 // with it.
                 match seconds.and_then(|s| crate::util::duration_from_secs(s).map(|d| (s, d))) {
                     Some((seconds, position)) => {
@@ -918,7 +913,6 @@ mod test {
             Driver::handle_packet(&player, &driver.osc_events, &packet).await
         };
 
-        // Direct the player.
         println!("Playlist -> Song 1");
         assert_eq!(player.get_playlist().current().unwrap().name(), "Song 1");
 
@@ -1058,25 +1052,18 @@ mod test {
         player.await_hardware_ready().await;
         let _player = player;
 
-        // Test the client tracking by directly testing the handle_udp_comms logic
-        // with a controlled setup
-
-        // Create test UDP sockets
         let server_socket = UdpSocket::bind("127.0.0.1:0").await?;
         let server_addr = server_socket.local_addr()?;
 
         let client_socket = UdpSocket::bind("127.0.0.1:0").await?;
         let client_addr = client_socket.local_addr()?;
 
-        // Set up channels
         let (rx_sender, mut rx_receiver) = mpsc::channel::<(SocketAddr, OscPacket)>(10);
         let (tx_sender, tx_receiver) = mpsc::channel::<OscPacket>(10);
 
-        // Create connected clients tracker
         let connected_clients: Arc<tokio::sync::Mutex<Clients>> =
             Arc::new(tokio::sync::Mutex::new(Clients::default()));
 
-        // Spawn the UDP handler
         let handler_clients = connected_clients.clone();
         let handler_socket = server_socket;
         let handler_task = tokio::spawn(async move {
@@ -1090,7 +1077,6 @@ mod test {
             .await;
         });
 
-        // Send a message from the client to the server
         let test_message = OscPacket::Message(OscMessage {
             addr: "/test".to_string(),
             args: vec![],
@@ -1111,7 +1097,6 @@ mod test {
             .await
             .heard(client_addr, std::time::Instant::now());
 
-        // Send a broadcast packet
         let broadcast_packet = OscPacket::Message(OscMessage {
             addr: "/status".to_string(),
             args: vec![OscType::String("test".to_string())],
@@ -1121,7 +1106,6 @@ mod test {
         // Wait a bit for the broadcast to be sent
         tokio::time::sleep(Duration::from_millis(100)).await;
 
-        // Try to receive the broadcast on the client socket
         let mut recv_buf = [0u8; 1024];
         match timeout(
             Duration::from_secs(1),
@@ -1129,31 +1113,26 @@ mod test {
         )
         .await
         {
-            Ok(Ok((size, _))) => {
-                // Decode the received packet
-                match rosc::decoder::decode_udp(&recv_buf[..size]) {
-                    Ok((_, packet)) => {
-                        // Verify it's the status message we sent
-                        if let OscPacket::Message(msg) = packet {
-                            assert_eq!(msg.addr, "/status");
-                            assert_eq!(msg.args.len(), 1);
-                            if let OscType::String(s) = &msg.args[0] {
-                                assert_eq!(s, "test");
-                            } else {
-                                panic!("Expected string argument");
-                            }
+            Ok(Ok((size, _))) => match rosc::decoder::decode_udp(&recv_buf[..size]) {
+                Ok((_, packet)) => {
+                    if let OscPacket::Message(msg) = packet {
+                        assert_eq!(msg.addr, "/status");
+                        assert_eq!(msg.args.len(), 1);
+                        if let OscType::String(s) = &msg.args[0] {
+                            assert_eq!(s, "test");
                         } else {
-                            panic!("Expected OSC message");
+                            panic!("Expected string argument");
                         }
+                    } else {
+                        panic!("Expected OSC message");
                     }
-                    Err(e) => panic!("Failed to decode received packet: {}", e),
                 }
-            }
+                Err(e) => panic!("Failed to decode received packet: {}", e),
+            },
             Ok(Err(e)) => panic!("Failed to receive broadcast: {}", e),
             Err(_) => panic!("Timeout waiting for broadcast message"),
         }
 
-        // Clean up
         handler_task.abort();
 
         Ok(())
@@ -1168,7 +1147,6 @@ mod test {
         player.await_hardware_ready().await;
         let _player = player;
 
-        // Create test UDP sockets
         let server_socket = UdpSocket::bind("127.0.0.1:0").await?;
         let server_addr = server_socket.local_addr()?;
 
@@ -1178,15 +1156,12 @@ mod test {
         let client2_socket = UdpSocket::bind("127.0.0.1:0").await?;
         let client2_addr = client2_socket.local_addr()?;
 
-        // Set up channels
         let (rx_sender, mut rx_receiver) = mpsc::channel::<(SocketAddr, OscPacket)>(10);
         let (tx_sender, tx_receiver) = mpsc::channel::<OscPacket>(10);
 
-        // Create connected clients tracker
         let connected_clients: Arc<tokio::sync::Mutex<Clients>> =
             Arc::new(tokio::sync::Mutex::new(Clients::default()));
 
-        // Spawn the UDP handler
         let handler_clients = connected_clients.clone();
         let handler_socket = server_socket;
         let handler_task = tokio::spawn(async move {
@@ -1200,7 +1175,6 @@ mod test {
             .await;
         });
 
-        // Send messages from both clients
         let test_message = OscPacket::Message(OscMessage {
             addr: "/test".to_string(),
             args: vec![],
@@ -1239,7 +1213,6 @@ mod test {
         assert_eq!(clients.iter().count(), 2, "Should have exactly 2 clients");
         drop(clients);
 
-        // Send a broadcast packet
         let broadcast_packet = OscPacket::Message(OscMessage {
             addr: "/broadcast".to_string(),
             args: vec![OscType::String("test".to_string())],
@@ -1249,11 +1222,9 @@ mod test {
         // Wait for broadcasts to be sent
         tokio::time::sleep(Duration::from_millis(100)).await;
 
-        // Both clients should receive the broadcast
         let mut recv_buf1 = [0u8; 1024];
         let mut recv_buf2 = [0u8; 1024];
 
-        // Client 1 should receive it
         match timeout(
             Duration::from_secs(1),
             client1_socket.recv_from(&mut recv_buf1),
@@ -1269,7 +1240,6 @@ mod test {
             _ => panic!("Client 1 should receive broadcast"),
         }
 
-        // Client 2 should also receive it
         match timeout(
             Duration::from_secs(1),
             client2_socket.recv_from(&mut recv_buf2),
@@ -1285,7 +1255,6 @@ mod test {
             _ => panic!("Client 2 should receive broadcast"),
         }
 
-        // Clean up
         handler_task.abort();
 
         Ok(())
@@ -1632,8 +1601,7 @@ mod test {
         async fn handle_message_turns_down_a_seek_too_large_to_hold() {
             let player = make_player().await;
             let events = Arc::new(make_default_osc_events());
-            // Finite, but more seconds than a duration holds: converting it
-            // panicked, and the receive loop went with it.
+            // Finite, but more seconds than a duration holds.
             let packet = OscPacket::Message(OscMessage {
                 addr: "/mtrack/seek".to_string(),
                 args: vec![OscType::Double(1e30)],
@@ -1725,24 +1693,20 @@ mod test {
             }
         };
 
-        // Verify initial state.
         assert_eq!(player.get_playlist().current().unwrap().name(), "Song 1");
 
-        // Send a "next" command through the real UDP path.
         send_osc("/mtrack/next").await;
         eventually(
             || player.get_playlist().current().unwrap().name() == "Song 3",
             "Player never advanced to Song 3 via monitor_events",
         );
 
-        // Send play command.
         send_osc("/mtrack/play").await;
         eventually(
             || device.is_playing(),
             "Song never started playing via monitor_events",
         );
 
-        // Send stop command.
         send_osc("/mtrack/stop").await;
         eventually(
             || !device.is_playing(),
