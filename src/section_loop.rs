@@ -612,10 +612,8 @@ mod tests {
         }
     }
 
-    /// Validates that trigger times remain locked to the ideal metronomic
-    /// grid over many iterations — the core invariant that prevents timing
-    /// drift. See also `crossfade::tests::section_loop_triggers_stay_on_grid`
-    /// for the mathematical rationale.
+    /// Trigger times stay locked to the ideal metronomic grid over many
+    /// iterations — the invariant that prevents timing drift.
     #[test]
     fn stays_on_grid() {
         let section = make_section(10, 18); // 8-second section
@@ -1094,10 +1092,9 @@ mod late_passes {
 
     /// L=100s, loop_crossfade X=4s: passes start at 96. A section [94, 98]
     /// reaching into the crossfade is armed, then broken at 97 (inside the
-    /// tail). Played through, the next pass would have started at 96, so at
-    /// 97 it should come in 1s into itself (on the grid the crossfade
-    /// defines), crossing over the 3s left. The trigger starts it from the
-    /// top instead, 1s off the grid the outgoing tail plays on.
+    /// tail). The pass that follows joins the grid the crossfade defines
+    /// [`JOIN_AHEAD`] on, at 97.5s: 1.5s into itself, where a pass begun at
+    /// 96 would be, crossing over the 2.5s left.
     #[test]
     fn pass_after_break_in_tail_keeps_the_grid() {
         let whole = Some(WholeSongLoop {

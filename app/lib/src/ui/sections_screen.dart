@@ -24,7 +24,6 @@ import 'widgets.dart';
 
 /// The Sections tab: the song's sections, to jump to or loop.
 class SectionsScreen extends StatelessWidget {
-  /// The Sections tab.
   const SectionsScreen({super.key});
 
   @override

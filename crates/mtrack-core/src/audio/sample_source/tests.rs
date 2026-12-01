@@ -105,7 +105,6 @@ mod sample_source_tests {
         let _target_format = TargetFormat::default();
         let mut source = MemorySampleSource::new(samples.clone(), 1, 44100);
 
-        // Test that we get all samples
         for (i, expected) in samples.iter().enumerate() {
             let sample = source.next_sample().unwrap().unwrap();
             assert_eq!(sample, *expected);
@@ -117,14 +116,12 @@ mod sample_source_tests {
             }
         }
 
-        // Test that we get None when finished
         assert!(source.next_sample().unwrap().is_none());
         assert!(SampleSourceTestExt::is_finished(&source));
     }
 
     #[test]
     fn test_memory_sample_source_duration_mono() {
-        // Test duration calculation for mono audio
         let samples = vec![1.0, 2.0, 3.0, 4.0, 5.0]; // 5 samples
         let source = MemorySampleSource::new(samples.clone(), 1, 44100);
 
@@ -148,7 +145,6 @@ mod sample_source_tests {
 
     #[test]
     fn test_memory_sample_source_duration_stereo() {
-        // Test duration calculation for stereo audio
         let samples = vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0]; // 6 samples (3 frames * 2 channels)
         let source = MemorySampleSource::new(samples.clone(), 2, 44100);
 
@@ -172,13 +168,11 @@ mod sample_source_tests {
 
     #[test]
     fn test_resampling_quality() {
-        // Test actual resampling with simple input
         let source_format =
             TargetFormat::new(48000, crate::audio::SampleFormat::Float, 32).unwrap();
         let target_format =
             TargetFormat::new(44100, crate::audio::SampleFormat::Float, 32).unwrap();
 
-        // Create a mock source for testing
         let mock_source = MemorySampleSource::new(vec![0.1, 0.2, 0.3, 0.4, 0.5], 1, 44100);
         match AudioTranscoder::new(
             mock_source,
@@ -188,7 +182,6 @@ mod sample_source_tests {
             ResamplerType::Sinc,
         ) {
             Ok(mut converter) => {
-                // Test resampling by getting samples from the converter
                 let mut output_samples = Vec::with_capacity(100);
                 let mut sample_count = 0;
                 const MAX_SAMPLES: usize = 100; // Prevent infinite loops
@@ -204,7 +197,6 @@ mod sample_source_tests {
                     }
                 }
 
-                // Basic checks
                 assert!(!output_samples.is_empty(), "Output should not be empty");
                 assert!(
                     !output_samples.is_empty(),
@@ -232,7 +224,6 @@ mod sample_source_tests {
 
     #[test]
     fn test_rubato_resampler_creation() {
-        // Test that rubato resampler can be created for common ratios
         let test_cases = vec![
             (44100, 48000), // CD to DAT
             (48000, 44100), // DAT to CD
@@ -245,7 +236,6 @@ mod sample_source_tests {
             let target_format =
                 TargetFormat::new(target_rate, crate::audio::SampleFormat::Float, 32).unwrap();
 
-            // Create a mock source for testing
             let mock_source = MemorySampleSource::new(vec![0.1, 0.2, 0.3], 1, 44100);
             let converter = AudioTranscoder::new(
                 mock_source,
@@ -256,12 +246,10 @@ mod sample_source_tests {
             );
 
             if source_rate == target_rate {
-                // Should not need resampling
                 assert!(converter.is_ok());
                 let converter = converter.unwrap();
                 assert!(converter.resampler.is_none());
             } else {
-                // Should create resampler
                 match converter {
                     Ok(_converter) => {
                         if source_rate != target_rate {
@@ -284,7 +272,6 @@ mod sample_source_tests {
         let target_format =
             TargetFormat::new(44100, crate::audio::SampleFormat::Float, 32).unwrap();
 
-        // Create a mock source for testing
         let mock_source = MemorySampleSource::new(vec![1.0, 2.0, 3.0, 4.0, 5.0], 1, 44100);
         match AudioTranscoder::new(
             mock_source,
@@ -312,7 +299,6 @@ mod sample_source_tests {
 
     #[test]
     fn test_resampling_edge_cases() {
-        // Test that we can detect when resampling is needed
         let test_cases = vec![
             (44100, 48000, true),  // CD to DAT - should need resampling
             (48000, 44100, true),  // DAT to CD - should need resampling
@@ -325,7 +311,6 @@ mod sample_source_tests {
             let target_format =
                 TargetFormat::new(target_rate, crate::audio::SampleFormat::Float, 32).unwrap();
 
-            // Create a mock source for testing
             let mock_source = MemorySampleSource::new(vec![0.1, 0.2, 0.3], 1, 44100);
             let converter = AudioTranscoder::new(
                 mock_source,
@@ -348,12 +333,10 @@ mod sample_source_tests {
 
     #[test]
     fn test_no_resampling_needed() {
-        // Test when no resampling is needed
         let source_format =
             TargetFormat::new(44100, crate::audio::SampleFormat::Float, 32).unwrap();
         let target_format =
             TargetFormat::new(44100, crate::audio::SampleFormat::Float, 32).unwrap();
-        // Create a mock source for testing
         let mock_source = MemorySampleSource::new(vec![0.1, 0.2, 0.3, 0.4, 0.5], 1, 44100);
         let mut converter = AudioTranscoder::new(
             mock_source,
@@ -364,10 +347,6 @@ mod sample_source_tests {
         )
         .unwrap();
 
-        // Should not need resampling
-        // Transcoding is now handled internally by AudioSampleSource
-
-        // Test that samples are returned unchanged when no resampling is needed
         let mut output_samples = Vec::with_capacity(10);
         let mut sample_count = 0;
         const MAX_SAMPLES: usize = 10;
@@ -383,19 +362,16 @@ mod sample_source_tests {
             }
         }
 
-        // Should have some output samples
         assert!(!output_samples.is_empty());
     }
 
     #[test]
     fn test_resampling_quality_sine_wave() {
-        // Test resampling quality with a sine wave signal
         let source_format =
             TargetFormat::new(48000, crate::audio::SampleFormat::Float, 32).unwrap();
         let target_format =
             TargetFormat::new(44100, crate::audio::SampleFormat::Float, 32).unwrap();
 
-        // Generate a 1kHz sine wave at 48kHz
         let frequency = 1000.0; // 1kHz
         let duration = 0.1; // 100ms
         let num_samples = (48000.0 * duration) as usize;
@@ -407,7 +383,6 @@ mod sample_source_tests {
             input_samples.push(sample);
         }
 
-        // Create a mock source with the sine wave
         let mock_source = MemorySampleSource::new(input_samples, 1, 44100);
         match AudioTranscoder::new(
             mock_source,
@@ -417,7 +392,6 @@ mod sample_source_tests {
             ResamplerType::Sinc,
         ) {
             Ok(mut converter) => {
-                // Test resampling by getting samples from the converter
                 let mut output_samples = Vec::with_capacity(200);
                 let mut sample_count = 0;
                 const MAX_SAMPLES: usize = 200; // Allow more samples for sine wave
@@ -472,7 +446,6 @@ mod sample_source_tests {
 
     #[test]
     fn test_roundtrip_resampling_quality() {
-        // Test that resampling up and then down preserves quality
         let original_rate = 44100;
         let intermediate_rate = 48000;
         let final_rate = 44100;
@@ -539,7 +512,6 @@ mod sample_source_tests {
             }
         }
 
-        // Quality checks
         assert!(
             !final_samples.is_empty(),
             "Final samples should not be empty"
@@ -573,7 +545,6 @@ mod sample_source_tests {
 
     #[test]
     fn test_resampling_quality_impulse() {
-        // Test resampling quality with impulse signal
         let source_format =
             TargetFormat::new(48000, crate::audio::SampleFormat::Float, 32).unwrap();
         let target_format =
@@ -602,7 +573,6 @@ mod sample_source_tests {
             }
         }
 
-        // Basic quality checks
         assert!(!output_samples.is_empty(), "Output should not be empty");
 
         // The impulse will be spread by the sinc kernel; we just require that
@@ -617,13 +587,11 @@ mod sample_source_tests {
 
     #[test]
     fn test_resampling_quality_noise() {
-        // Test resampling quality with white noise
         let source_format =
             TargetFormat::new(44100, crate::audio::SampleFormat::Float, 32).unwrap();
         let target_format =
             TargetFormat::new(48000, crate::audio::SampleFormat::Float, 32).unwrap();
 
-        // Generate white noise
         let num_samples = 1000;
         let mut input_samples = Vec::new();
         for _ in 0..num_samples {
@@ -651,7 +619,6 @@ mod sample_source_tests {
             }
         }
 
-        // Basic quality checks
         assert!(!output_samples.is_empty(), "Output should not be empty");
 
         // Verify output length is approximately correct
@@ -686,14 +653,12 @@ mod sample_source_tests {
 
     #[test]
     fn test_resampling_multichannel_quality() {
-        // Test resampling quality with multichannel audio
         let source_format =
             TargetFormat::new(48000, crate::audio::SampleFormat::Float, 32).unwrap();
         let target_format =
             TargetFormat::new(44100, crate::audio::SampleFormat::Float, 32).unwrap();
         let channels = 2;
 
-        // Generate stereo test signal
         let duration = 0.1; // 100ms
         let num_frames = (48000.0 * duration) as usize;
         let mut input_samples = Vec::new();
@@ -729,7 +694,6 @@ mod sample_source_tests {
             }
         }
 
-        // Basic quality checks
         assert!(!output_samples.is_empty(), "Output should not be empty");
 
         // Should have approximately the right number of samples
@@ -761,7 +725,6 @@ mod sample_source_tests {
 
     #[test]
     fn test_resampling_empty_input() {
-        // Test behavior with empty input
         let source_format =
             TargetFormat::new(48000, crate::audio::SampleFormat::Float, 32).unwrap();
         let target_format =
@@ -783,7 +746,6 @@ mod sample_source_tests {
 
     #[test]
     fn test_resampling_single_sample() {
-        // Test with just one sample
         let source_format =
             TargetFormat::new(48000, crate::audio::SampleFormat::Float, 32).unwrap();
         let target_format =
@@ -817,7 +779,6 @@ mod sample_source_tests {
 
     #[test]
     fn test_resampling_extreme_ratios() {
-        // Test very high and very low sample rate ratios
         let test_cases = vec![
             (8000, 192000), // 24:1 upsampling
             (192000, 8000), // 1:24 downsampling
@@ -831,7 +792,6 @@ mod sample_source_tests {
             let target_format =
                 TargetFormat::new(target_rate, crate::audio::SampleFormat::Float, 32).unwrap();
 
-            // Generate a simple test signal
             let duration = 0.01; // 10ms
             let num_samples = (source_rate as f32 * duration) as usize;
             let mut input_samples = Vec::new();
@@ -889,13 +849,11 @@ mod sample_source_tests {
 
     #[test]
     fn test_resampling_long_duration() {
-        // Test with a longer duration signal to ensure stability
         let source_format =
             TargetFormat::new(48000, crate::audio::SampleFormat::Float, 32).unwrap();
         let target_format =
             TargetFormat::new(44100, crate::audio::SampleFormat::Float, 32).unwrap();
 
-        // Generate a 1-second signal
         let duration = 1.0;
         let num_samples = (48000.0 * duration) as usize;
         let mut input_samples = Vec::new();
@@ -954,7 +912,6 @@ mod sample_source_tests {
 
     #[test]
     fn test_resampling_high_frequency_content() {
-        // Test with high-frequency content to check for aliasing
         let source_format =
             TargetFormat::new(48000, crate::audio::SampleFormat::Float, 32).unwrap();
         let target_format =
@@ -1006,7 +963,6 @@ mod sample_source_tests {
 
     #[test]
     fn test_resampling_overflow_protection() {
-        // Test with very large values to check for overflow
         let source_format =
             TargetFormat::new(48000, crate::audio::SampleFormat::Float, 32).unwrap();
         let target_format =
@@ -1060,13 +1016,11 @@ mod sample_source_tests {
 
     #[test]
     fn test_resampling_dc_offset() {
-        // Test DC offset handling
         let source_format =
             TargetFormat::new(48000, crate::audio::SampleFormat::Float, 32).unwrap();
         let target_format =
             TargetFormat::new(44100, crate::audio::SampleFormat::Float, 32).unwrap();
 
-        // Generate signal with DC offset
         let dc_offset = 0.1;
         let num_samples = 100;
         let mut input_samples = Vec::new();
@@ -1120,7 +1074,6 @@ mod sample_source_tests {
         let target_format =
             TargetFormat::new(44100, crate::audio::SampleFormat::Float, 32).unwrap();
 
-        // Generate a simple sine wave
         let frequency = 1000.0; // 1kHz
         let duration = 0.01; // 10ms
         let num_samples = (48000.0 * duration) as usize;
@@ -1168,14 +1121,12 @@ mod sample_source_tests {
 
     #[test]
     fn test_resampling_snr_quality() {
-        // Test that resampling maintains reasonable SNR between input and output signals
         let source_format =
             TargetFormat::new(48000, crate::audio::SampleFormat::Float, 32).unwrap();
         let target_format =
             TargetFormat::new(44100, crate::audio::SampleFormat::Float, 32).unwrap();
         let back_format = TargetFormat::new(48000, crate::audio::SampleFormat::Float, 32).unwrap();
 
-        // Generate a clean 1kHz sine wave at 48kHz
         let frequency = 1000.0; // 1kHz
         let duration = 0.1; // 100ms
         let num_samples = (48000.0 * duration) as usize;
@@ -1249,7 +1200,6 @@ mod sample_source_tests {
 
     #[test]
     fn test_resampling_rms_preservation() {
-        // Test that RMS energy is preserved across different resampling ratios
         let test_cases = vec![
             (48000, 44100, 1000.0), // 48kHz -> 44.1kHz, 1kHz
             (48000, 96000, 2000.0), // 48kHz -> 96kHz, 2kHz
@@ -1262,7 +1212,6 @@ mod sample_source_tests {
             let target_format =
                 TargetFormat::new(target_rate, crate::audio::SampleFormat::Float, 32).unwrap();
 
-            // Generate sine wave at the specified frequency
             let duration = 0.05; // 50ms
             let num_samples = (source_rate as f32 * duration) as usize;
             let mut input_samples = Vec::with_capacity(num_samples);
@@ -1273,7 +1222,6 @@ mod sample_source_tests {
                 input_samples.push(sample);
             }
 
-            // Resample
             let source = MemorySampleSource::new(input_samples.clone(), 1, source_rate);
             let mut converter = AudioTranscoder::new(
                 source,
@@ -1293,7 +1241,6 @@ mod sample_source_tests {
                 }
             }
 
-            // Calculate RMS for input and output
             let input_rms = calculate_rms(&input_samples);
             let output_rms = calculate_rms(&output_samples);
 
@@ -1314,7 +1261,6 @@ mod sample_source_tests {
 
     #[test]
     fn test_resampling_snr_multichannel() {
-        // Test SNR preservation in multichannel (stereo) scenarios
         let source_format =
             TargetFormat::new(48000, crate::audio::SampleFormat::Float, 32).unwrap();
         let target_format =
@@ -1426,7 +1372,6 @@ mod sample_source_tests {
 
     #[test]
     fn test_resampling_rms_complex_signal() {
-        // Test RMS preservation with complex multi-frequency signals
         let source_format =
             TargetFormat::new(48000, crate::audio::SampleFormat::Float, 32).unwrap();
         let target_format =
@@ -1452,7 +1397,6 @@ mod sample_source_tests {
             input_samples.push(complex_signal);
         }
 
-        // Resample complex signal
         let source = MemorySampleSource::new(input_samples.clone(), 1, 44100);
         let mut converter = AudioTranscoder::new(
             source,
@@ -1472,7 +1416,6 @@ mod sample_source_tests {
             }
         }
 
-        // Calculate RMS for input and output
         let input_rms = calculate_rms(&input_samples);
         let output_rms = calculate_rms(&output_samples);
 
@@ -1507,7 +1450,6 @@ mod sample_source_tests {
 
     #[test]
     fn test_fft_resampler_basic_quality() {
-        // Verify FFT resampler produces reasonable output for a sine wave
         let source_rate = 48000;
         let target_rate = 44100;
         let num_samples = 4800; // 100ms at 48kHz
@@ -1700,11 +1642,9 @@ mod sample_source_tests {
         let tempdir = tempdir().unwrap();
         let wav_path = tempdir.path().join("test_16bit.wav");
 
-        // Create a 16-bit WAV file with known samples
         let samples: Vec<i16> = vec![1000, -2000, 3000, -4000, 5000];
         write_wav_with_bits(wav_path.clone(), vec![samples], 44100, 16).unwrap();
 
-        // Test reading the WAV file using generic function
         let mut wav_source = create_sample_source_from_file(&wav_path, None, 1024).unwrap();
 
         let mut read_samples = Vec::new();
@@ -1716,7 +1656,6 @@ mod sample_source_tests {
             }
         }
 
-        // Verify we got the expected number of samples
         assert_eq!(read_samples.len(), 5);
 
         // Verify the samples are scaled correctly (16-bit to f32)
@@ -1749,11 +1688,9 @@ mod sample_source_tests {
         let tempdir = tempdir().unwrap();
         let wav_path = tempdir.path().join("test_24bit.wav");
 
-        // Create a 24-bit WAV file with known samples
         let samples: Vec<i32> = vec![100000, -200000, 300000, -400000, 500000];
         write_wav_with_bits(wav_path.clone(), vec![samples], 44100, 24).unwrap();
 
-        // Test reading the WAV file using generic function
         let mut wav_source = create_sample_source_from_file(&wav_path, None, 1024).unwrap();
 
         let mut read_samples = Vec::new();
@@ -1765,7 +1702,6 @@ mod sample_source_tests {
             }
         }
 
-        // Verify we got the expected number of samples
         assert_eq!(read_samples.len(), 5);
 
         // Verify the samples are scaled correctly (24-bit to f32)
@@ -1798,11 +1734,9 @@ mod sample_source_tests {
         let tempdir = tempdir().unwrap();
         let wav_path = tempdir.path().join("test_32bit.wav");
 
-        // Create a 32-bit WAV file with known samples
         let samples: Vec<i32> = vec![1000000, -2000000, 3000000, -4000000, 5000000];
         write_wav(wav_path.clone(), vec![samples], 44100).unwrap();
 
-        // Test reading the WAV file using generic function
         let mut wav_source = create_sample_source_from_file(&wav_path, None, 1024).unwrap();
 
         let mut read_samples = Vec::new();
@@ -1814,7 +1748,6 @@ mod sample_source_tests {
             }
         }
 
-        // Verify we got the expected number of samples
         assert_eq!(read_samples.len(), 5);
 
         // Verify the samples are scaled correctly (32-bit to f32)
@@ -1847,12 +1780,10 @@ mod sample_source_tests {
         let tempdir = tempdir().unwrap();
         let wav_path = tempdir.path().join("test_stereo.wav");
 
-        // Create a stereo WAV file
         let left_samples: Vec<i32> = vec![1000, 2000, 3000];
         let right_samples: Vec<i32> = vec![-1000, -2000, -3000];
         write_wav(wav_path.clone(), vec![left_samples, right_samples], 44100).unwrap();
 
-        // Test reading the WAV file
         let mut wav_source = AudioSampleSource::from_file(&wav_path, None, 1024).unwrap();
 
         let mut read_samples = Vec::new();
@@ -1899,20 +1830,16 @@ mod sample_source_tests {
         let tempdir = tempdir().unwrap();
         let wav_path = tempdir.path().join("test_empty.wav");
 
-        // Create an empty WAV file
         write_wav(wav_path.clone(), vec![Vec::<i32>::new()], 44100).unwrap();
 
-        // Test reading the empty WAV file
         let mut wav_source = AudioSampleSource::from_file(&wav_path, None, 1024).unwrap();
 
-        // Should return None immediately
         match wav_source.next_sample() {
             Ok(None) => {} // Expected
             Ok(Some(sample)) => panic!("Expected None for empty file, got: {}", sample),
             Err(e) => panic!("Error reading empty file: {}", e),
         }
 
-        // Verify is_finished is true
         assert!(wav_source.is_finished());
     }
 
@@ -1934,16 +1861,13 @@ mod sample_source_tests {
         let tempdir = tempdir().unwrap();
         let wav_path = tempdir.path().join("test_finished.wav");
 
-        // Create a WAV file with a few samples
         let samples: Vec<i32> = vec![1000, 2000, 3000];
         write_wav(wav_path.clone(), vec![samples], 44100).unwrap();
 
         let mut wav_source = AudioSampleSource::from_file(&wav_path, None, 1024).unwrap();
 
-        // Initially not finished
         assert!(!wav_source.is_finished());
 
-        // Read all samples
         let mut sample_count = 0;
         loop {
             match wav_source.next_sample() {
@@ -1962,7 +1886,6 @@ mod sample_source_tests {
         // Verify we read the expected number of samples
         assert_eq!(sample_count, 3);
 
-        // Verify is_finished is true after reading all samples
         assert!(wav_source.is_finished());
     }
 
@@ -1984,12 +1907,10 @@ mod sample_source_tests {
             })
             .collect();
 
-        // Test 16-bit WAV
         let wav_16_path = tempdir.path().join("test_16bit_amplitude.wav");
         let samples_16: Vec<i16> = sine_wave.iter().map(|&x| (x * 32767.0) as i16).collect();
         write_wav_with_bits(wav_16_path.clone(), vec![samples_16], sample_rate, 16).unwrap();
 
-        // Test 24-bit WAV
         let wav_24_path = tempdir.path().join("test_24bit_amplitude.wav");
         let samples_24: Vec<i32> = sine_wave
             .iter()
@@ -1997,7 +1918,6 @@ mod sample_source_tests {
             .collect();
         write_wav_with_bits(wav_24_path.clone(), vec![samples_24], sample_rate, 24).unwrap();
 
-        // Test 32-bit WAV
         let wav_32_path = tempdir.path().join("test_32bit_amplitude.wav");
         let samples_32: Vec<i32> = sine_wave
             .iter()
@@ -2005,7 +1925,6 @@ mod sample_source_tests {
             .collect();
         write_wav_with_bits(wav_32_path.clone(), vec![samples_32], sample_rate, 32).unwrap();
 
-        // Read samples from each WAV file
         let mut wav_16_source = AudioSampleSource::from_file(&wav_16_path, None, 1024).unwrap();
         let mut wav_24_source = AudioSampleSource::from_file(&wav_24_path, None, 1024).unwrap();
         let mut wav_32_source = AudioSampleSource::from_file(&wav_32_path, None, 1024).unwrap();
@@ -2026,7 +1945,6 @@ mod sample_source_tests {
             }
         }
 
-        // Calculate RMS for each
         let rms_16: f32 = (samples_16_read.iter().map(|&x| x * x).sum::<f32>()
             / samples_16_read.len() as f32)
             .sqrt();
@@ -2088,13 +2006,11 @@ mod sample_source_tests {
 
         let tempdir = tempdir().unwrap();
 
-        // Test different sample rates
         let sample_rates = vec![22050, 44100, 48000, 96000];
 
         for sample_rate in sample_rates {
             let wav_path = tempdir.path().join(format!("test_{}.wav", sample_rate));
 
-            // Create a WAV file with a sine wave
             let duration = 0.01; // 10ms
             let num_samples = (sample_rate as f32 * duration) as usize;
             let samples: Vec<i32> = (0..num_samples)
@@ -2106,7 +2022,6 @@ mod sample_source_tests {
 
             write_wav(wav_path.clone(), vec![samples], sample_rate).unwrap();
 
-            // Test reading the WAV file
             let mut wav_source = AudioSampleSource::from_file(&wav_path, None, 1024).unwrap();
 
             let mut read_samples = Vec::new();
@@ -2118,7 +2033,6 @@ mod sample_source_tests {
                 }
             }
 
-            // Verify we got the expected number of samples
             assert_eq!(read_samples.len(), num_samples);
 
             // Verify the samples have reasonable amplitude (not all zeros)
@@ -2151,7 +2065,6 @@ mod sample_source_tests {
 
         write_wav(wav_path.clone(), vec![samples], sample_rate).unwrap();
 
-        // Test seeking to 5 seconds
         let seek_time = Duration::from_secs(5);
         let mut wav_source =
             AudioSampleSource::from_file(&wav_path, Some(seek_time), 1024).unwrap();
@@ -2218,8 +2131,8 @@ mod sample_source_tests {
             .expect("expected sample after seeking");
 
         // If leftover_samples were not cleared before seeking, we'd first see
-        // positive samples from the start of the file. With the bug fixed we
-        // should start in the negative region.
+        // positive samples from the start of the file; cleared, we start in
+        // the negative region.
         assert!(
             first_sample < 0.0,
             "expected first sample after seek to come from post‑seek (negative) region, got {}",
@@ -2264,7 +2177,7 @@ mod sample_source_tests {
     #[test]
     fn test_unbuffered_source_is_exhausted_returns_none() {
         // ChannelMappedSource inherits the default is_exhausted() → None.
-        // The mixer treats None as "short read = EOF", preserving legacy behavior.
+        // The mixer treats None as "short read = EOF".
         let memory = MemorySampleSource::new(vec![0.1, 0.2], 1, 44100);
         let source = ChannelMappedSource::new(Box::new(memory), vec![vec!["test".to_string()]], 1);
         assert_eq!(source.is_exhausted(), None);
@@ -2288,7 +2201,6 @@ mod sample_source_tests {
         // Before draining: source is not exhausted.
         assert_eq!(buffered.is_exhausted(), Some(false));
 
-        // Drain all samples.
         while buffered.next_sample().unwrap().is_some() {}
 
         // After draining: source is exhausted.
@@ -2303,7 +2215,6 @@ mod sample_source_tests {
         let tempdir = tempdir().unwrap();
         let wav_path = tempdir.path().join("test_4channel.wav");
 
-        // Create a 4-channel WAV file with known samples
         let channel_0: Vec<i32> = vec![1000, -2000, 3000];
         let channel_1: Vec<i32> = vec![4000, -5000, 6000];
         let channel_2: Vec<i32> = vec![7000, -8000, 9000];
@@ -2317,13 +2228,10 @@ mod sample_source_tests {
         )
         .unwrap();
 
-        // Test reading the WAV file
         let mut wav_source = AudioSampleSource::from_file(&wav_path, None, 1024).unwrap();
 
-        // Verify channel count
         assert_eq!(wav_source.channel_count(), 4);
 
-        // Read samples and verify interleaving
         let mut samples_read = Vec::new();
         for _ in 0..12 {
             // 3 samples per channel * 4 channels
@@ -2332,7 +2240,6 @@ mod sample_source_tests {
             }
         }
 
-        // Verify we got the expected number of samples
         assert_eq!(samples_read.len(), 12);
 
         // Verify interleaving: samples should be in order channel_0[0], channel_1[0], channel_2[0], channel_3[0], channel_0[1], etc.
@@ -2391,14 +2298,12 @@ mod sample_source_tests {
         )
         .unwrap();
 
-        // Test reading the WAV file
         let mut wav_source = AudioSampleSource::from_file(&wav_path, None, 1024).unwrap();
 
         // Verify channel count and sample rate
         assert_eq!(wav_source.channel_count(), 6);
         assert_eq!(wav_source.sample_rate(), 48000);
 
-        // Read samples and verify interleaving
         let mut samples_read = Vec::new();
         for _ in 0..12 {
             // 2 samples per channel * 6 channels
@@ -2407,7 +2312,6 @@ mod sample_source_tests {
             }
         }
 
-        // Verify we got the expected number of samples
         assert_eq!(samples_read.len(), 12);
 
         // Verify interleaving: samples should be in order channel_0[0], channel_1[0], ..., channel_5[0], channel_0[1], etc.
@@ -3072,7 +2976,6 @@ mod sample_source_tests {
 
     #[test]
     fn test_audio_transcoder_resampling_failed_error() {
-        // Verify that ResamplingFailed error formats correctly
         let e =
             crate::audio::sample_source::error::SampleSourceError::ResamplingFailed(44100, 48000);
         let msg = format!("{e}");
@@ -3108,7 +3011,6 @@ mod sample_source_tests {
         write_wav(wav_path.clone(), vec![vec![1000i32, 2000]], 44100).unwrap();
 
         let mut source = AudioSampleSource::from_file(&wav_path, None, 1024).unwrap();
-        // Drain all samples
         while source.next_sample().unwrap().is_some() {}
         assert!(source.is_finished());
 
@@ -3479,7 +3381,6 @@ mod sample_source_tests {
 
     #[test]
     fn test_decode_buffer_stereo_interleaving() {
-        // Verify interleaving works correctly with multi-channel audio.
         let mut buf = SymphAudioBuffer::<f32>::new(AudioSpec::new(44100, Channels::Discrete(2)), 2);
         buf.render_silence(Some(2));
         buf.plane_mut(0).unwrap().copy_from_slice(&[0.1, 0.3]); // L frames 0,1

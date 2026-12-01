@@ -33,7 +33,6 @@ pub mod mock;
 pub mod output_status;
 pub(crate) mod song_loop;
 
-// Re-export the format types for backward compatibility
 pub use context::PlaybackContext;
 pub use cpal::AudioDeviceInfo;
 pub use format::{SampleFormat, TargetFormat};
@@ -62,8 +61,9 @@ pub enum AudioError {
     /// plugged in, and waiting is exactly right; one that is sitting there
     /// refusing to open will still be refusing in an hour, and waiting is
     /// exactly wrong.
+    ///
     /// Displayed verbatim: the message already names the device and says it
-    /// would not open, and a prefix here made the reason read "Audio device
+    /// would not open, and a prefix here would make the reason read "Audio device
     /// found but could not be opened: 'X' was found but could not be opened:
     /// …" on the operator's screen.
     #[error("{0}")]
@@ -96,16 +96,16 @@ impl From<Box<dyn Error + Send + Sync>> for AudioError {
 impl AudioError {
     /// Whether this failure will still be a failure however long we wait.
     ///
-    /// Hardware init retries perpetually, which is right for a device that has
-    /// not appeared yet and wrong for one that has appeared and refuses its
-    /// configuration — the second spins at 2Hz forever and, because subsystems
-    /// are joined, takes the rest of the rig down with it.
+    /// Hardware init retries a failure that is not terminal for as long as it
+    /// lasts, which is right for a device that has not appeared yet. A terminal
+    /// one is given up after a grace window: retried forever, a device that has
+    /// appeared and refuses its configuration would spin at 2Hz and, because
+    /// subsystems are joined, hold the rest of the rig back with it.
     ///
-    /// Unclassified errors count as **retryable**. That is the pre-existing
-    /// behaviour, so a variant nobody has thought about keeps waiting rather
-    /// than newly abandoning a device that would have arrived. The cost of
-    /// guessing wrong that way is a spin; the other way it is a rig that
-    /// silently comes up without its audio.
+    /// Unclassified errors count as **retryable**, so a variant nobody has
+    /// thought about keeps waiting rather than abandoning a device that would
+    /// have arrived. The cost of guessing wrong that way is a spin; the other
+    /// way it is a rig that silently comes up without its audio.
     pub fn is_terminal(&self) -> bool {
         match self {
             AudioError::DeviceUnopenable(_)
@@ -121,9 +121,9 @@ impl AudioError {
 
 pub trait Device: Any + fmt::Display + std::marker::Send + std::marker::Sync {
     /// Plays the given song through the audio interface, starting from a specific time.
-    /// The `ready_tx` sender signals that setup is complete. The implementation should
-    /// then wait for `clock.elapsed() > Duration::ZERO` as the "go" signal before
-    /// starting playback.
+    /// `sync.ready_tx` signals that setup is complete; the implementation then
+    /// waits for the clock's start (`clock.wait_for_start_or_cancel`) as the "go"
+    /// signal before starting playback.
     fn play_from(
         &self,
         song: Arc<Song>,
@@ -380,7 +380,7 @@ pub fn get_device(config: Option<config::Audio>) -> Result<Arc<dyn Device>, Audi
 
     // Passed through rather than restated: `Device::get` is what knows whether
     // the device was absent or present-and-refusing, and flattening that here
-    // is what left init unable to tell them apart.
+    // would leave init unable to tell them apart.
     Ok(Arc::new(cpal::Device::get(config)?))
 }
 
@@ -407,7 +407,7 @@ mod test {
     }
 
     /// A device that has not turned up may still turn up, so init must keep
-    /// waiting for it. This is the case the perpetual retry exists for.
+    /// waiting for it. This is the case the retry exists for.
     #[test]
     fn a_missing_device_is_not_terminal() {
         let Err(err) = get_device(Some(config::Audio::new("definitely-not-a-real-device"))) else {
@@ -442,8 +442,8 @@ mod test {
         assert!(AudioError::Misconfigured("x".into()).is_terminal());
         assert!(AudioError::FormatMismatch("x".into()).is_terminal());
 
-        // Unclassified failures keep waiting: the pre-existing behaviour, so a
-        // variant nobody has considered cannot newly abandon a device.
+        // Unclassified failures keep waiting, so a variant nobody has
+        // considered cannot abandon a device.
         assert!(!AudioError::DeviceNotFound("x".into()).is_terminal());
         assert!(!AudioError::Playback("x".into()).is_terminal());
         assert!(!AudioError::Stream("x".into()).is_terminal());
@@ -557,7 +557,6 @@ mod test {
 
     #[test]
     fn get_device_mock_prefix_variants() {
-        // Any device starting with "mock" should return a mock device
         for name in &["mock", "mock-test", "mock_custom", "mockDevice"] {
             let config = config::Audio::new(name);
             let result = get_device(Some(config));

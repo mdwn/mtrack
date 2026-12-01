@@ -76,7 +76,6 @@ class FrameError implements Exception {
   /// The stable name of the error, as the golden vectors give it.
   final String name;
 
-  /// A human-readable description.
   final String message;
 
   @override

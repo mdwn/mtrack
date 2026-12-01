@@ -58,10 +58,11 @@ import { mockRpc, type GrpcReply } from "./rpc";
 export type { GrpcReply };
 
 /** The calls a page makes to read the song library, the playlists, the
- *  config, the profile files, the device lists and a song's config, waveform
- *  and files. A spec that stubs the transport controls still needs the pages to
- *  have their songs, playlists and config, so these are answered as the mock
- *  server answers them, and are not the calls `onCall` counts. */
+ *  config, the profile files, the device lists, a song's config, waveform and
+ *  files, and the lighting readiness, fit and groups. A spec that stubs the
+ *  transport controls still needs the pages to have these, so they are
+ *  answered as the mock server answers them, and are not the calls `onCall`
+ *  counts. */
 const LIBRARY_READS = new Set<string>([
   PlayerService.method.listSongs.name,
   PlayerService.method.listPlaylists.name,
@@ -79,10 +80,10 @@ const LIBRARY_READS = new Set<string>([
   LightingService.method.listLightingGroups.name,
 ]);
 
-/** Answers every PlayerService, ConfigService and LightingService call but the streams (`WatchStage`) with
- *  success (see {@link GrpcReply}), calling `onCall` first, if given, for
- *  each but the reads of the song library and the playlists, which are
- *  answered with the mock server's songs and playlists. */
+/** Answers every PlayerService, ConfigService and LightingService call but
+ *  the streams with success (see {@link GrpcReply}), calling `onCall` first,
+ *  if given, for each but {@link LIBRARY_READS}, which are answered as the
+ *  mock server answers them. */
 export async function stubPlayerService(
   page: Page,
   options: { reply?: GrpcReply; onCall?: (method: string) => void } = {},

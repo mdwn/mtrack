@@ -64,7 +64,6 @@ class FakeStageHost implements StageHost {
   /// Every surface made, oldest first.
   final List<FakeStageSurface> surfaces = [];
 
-  /// The newest surface.
   FakeStageSurface get surface => surfaces.last;
 
   @override

@@ -25,9 +25,9 @@ where
     F: Fn() -> bool,
 {
     let start = SystemTime::now();
-    let mut tick = Duration::from_millis(5); // Start with shorter interval
+    let mut tick = Duration::from_millis(5);
     let timeout = super::PATIENCE;
-    let max_tick = Duration::from_millis(100); // Cap the polling interval
+    let max_tick = Duration::from_millis(100);
 
     loop {
         let elapsed = start.elapsed();

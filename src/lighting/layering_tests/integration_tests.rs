@@ -119,10 +119,9 @@ fn test_multiple_effects_simultaneous() {
 }
 #[test]
 fn test_permanent_vs_temporary_effects() {
-    // Test that permanent effects lock channels while temporary effects don't
+    // A foreground Replace static keeps its channels from a background one.
     let mut engine = EffectEngine::new();
 
-    // Register test fixture
     let mut channels = HashMap::new();
     channels.insert("dimmer".to_string(), 1);
     channels.insert("red".to_string(), 2);
@@ -140,7 +139,6 @@ fn test_permanent_vs_temporary_effects() {
 
     engine.register_fixture(fixture);
 
-    // Test 1: Permanent effect (Static) should be indefinite and active
     let mut static_effect = EffectInstance::new(
         "static_red".to_string(),
         EffectType::Static {
@@ -152,7 +150,7 @@ fn test_permanent_vs_temporary_effects() {
                 params.insert("dimmer".to_string(), 1.0);
                 params.into()
             },
-            duration: Duration::from_secs(5), // Indefinite static effect
+            duration: Duration::from_secs(5),
         },
         vec!["test_fixture".to_string()],
         None,
@@ -164,10 +162,9 @@ fn test_permanent_vs_temporary_effects() {
 
     engine.start_effect(static_effect).unwrap();
 
-    // Let the static effect run for a bit
     engine.update(Duration::from_secs(1), None).unwrap();
 
-    // Now add a background effect that should be blocked by the locked channels
+    // A background effect under it.
     let mut background_effect = EffectInstance::new(
         "background_blue".to_string(),
         EffectType::Static {
@@ -231,10 +228,10 @@ fn test_permanent_vs_temporary_effects() {
 }
 #[test]
 fn test_grandma_style_fade_out() {
-    // Test that fade-out effects work like grandMA - final state persists
+    // A timed fade to black on the foreground: once it ends, the background
+    // static underneath shows again.
     let mut engine = EffectEngine::new();
 
-    // Register test fixtures
     let mut front_wash_channels = HashMap::new();
     front_wash_channels.insert("dimmer".to_string(), 1);
     front_wash_channels.insert("red".to_string(), 2);
@@ -252,7 +249,7 @@ fn test_grandma_style_fade_out() {
 
     engine.register_fixture(front_wash);
 
-    // Start with a static blue background effect (indefinite)
+    // A static blue background effect.
     let mut blue_effect = EffectInstance::new(
         "blue_bg".to_string(),
         EffectType::Static {
@@ -276,7 +273,6 @@ fn test_grandma_style_fade_out() {
 
     engine.start_effect(blue_effect).unwrap();
 
-    // Let the blue effect run for a bit
     engine.update(Duration::from_secs(1), None).unwrap();
 
     // Now add a fade-out effect (2 seconds) - crossfade all channels to black
@@ -343,7 +339,7 @@ fn test_grandma_style_fade_out() {
         );
     }
 
-    // Test after fade-out (should stay at 0 - grandMA behavior)
+    // After the fade-out.
     let commands_3s = engine.update(Duration::from_secs(1), None).unwrap();
     println!("\nAt 3s (after fade-out - should stay at 0):");
     for cmd in commands_3s {
@@ -391,8 +387,6 @@ fn test_real_layering_show_file() {
     use super::super::engine::EffectEngine;
     use super::super::parser::parse_light_shows;
 
-    // Initialize tracing
-
     // Read the actual layering show file
     let dsl_content = std::fs::read_to_string("examples/lighting/shows/layering_show.light")
         .expect("Failed to read layering show file");
@@ -407,7 +401,6 @@ fn test_real_layering_show_file() {
 
     let show = shows.get("Effect Layering Demo").unwrap();
 
-    // Create a test fixture (Astera PixelBlock style)
     let mut channels = HashMap::new();
     channels.insert("red".to_string(), 1);
     channels.insert("green".to_string(), 2);
@@ -426,7 +419,6 @@ fn test_real_layering_show_file() {
     let mut engine = EffectEngine::new();
     engine.register_fixture(fixture);
 
-    // Also register back_wash fixture
     let mut back_channels = HashMap::new();
     back_channels.insert("red".to_string(), 1);
     back_channels.insert("green".to_string(), 2);
@@ -511,8 +503,6 @@ fn test_layering_show_effect_execution() {
     use super::super::engine::EffectEngine;
     use super::super::parser::parse_light_shows;
 
-    // Initialize tracing
-
     // Test the exact DSL from layering_show.light
     let dsl_content = r#"show "Effect Layering Demo" {
     @00:00.000
@@ -532,7 +522,6 @@ fn test_layering_show_effect_execution() {
 
     let show = shows.get("Effect Layering Demo").unwrap();
 
-    // Create a test fixture (Astera PixelBlock style)
     let mut channels = HashMap::new();
     channels.insert("red".to_string(), 1);
     channels.insert("green".to_string(), 2);
@@ -551,7 +540,6 @@ fn test_layering_show_effect_execution() {
     let mut engine = EffectEngine::new();
     engine.register_fixture(fixture);
 
-    // Also register back_wash fixture
     let mut back_channels = HashMap::new();
     back_channels.insert("red".to_string(), 1);
     back_channels.insert("green".to_string(), 2);
@@ -835,7 +823,6 @@ fn test_software_strobing_rgb_only_fixture() {
         BlendMode::Overlay,
     );
 
-    // Start the strobe effect
     engine.start_effect(strobe_effect).unwrap();
 
     // Test at different time points to verify strobing behavior
@@ -878,7 +865,6 @@ fn test_software_strobing_rgb_only_fixture() {
 fn test_software_strobing_with_layering() {
     let mut engine = EffectEngine::new();
 
-    // Create RGB-only fixture
     let mut channels = HashMap::new();
     channels.insert("red".to_string(), 1);
     channels.insert("green".to_string(), 2);
@@ -924,7 +910,6 @@ fn test_software_strobing_with_layering() {
         BlendMode::Overlay,
     );
 
-    // Start both effects
     engine.start_effect(blue_effect).unwrap();
     engine.start_effect(strobe_effect).unwrap();
 
@@ -953,7 +938,6 @@ fn test_software_strobing_with_layering() {
 fn test_software_strobing_simple() {
     let mut engine = EffectEngine::new();
 
-    // Create RGB-only fixture
     let mut channels = HashMap::new();
     channels.insert("red".to_string(), 1);
     channels.insert("green".to_string(), 2);
@@ -981,7 +965,6 @@ fn test_software_strobing_simple() {
         BlendMode::Overlay,
     );
 
-    // Start strobe effect
     engine.start_effect(strobe_effect).unwrap();
 
     // Test basic strobe functionality
@@ -1009,7 +992,6 @@ fn test_software_strobing_simple() {
 fn test_software_strobing_frequency_zero() {
     let mut engine = EffectEngine::new();
 
-    // Create RGB-only fixture
     let mut channels = HashMap::new();
     channels.insert("red".to_string(), 1);
     channels.insert("green".to_string(), 2);
@@ -1055,7 +1037,6 @@ fn test_software_strobing_frequency_zero() {
         BlendMode::Overlay,
     );
 
-    // Start both effects
     engine.start_effect(blue_effect).unwrap();
     engine.start_effect(strobe_effect).unwrap();
 
@@ -1198,7 +1179,7 @@ fn test_complex_multi_layer_multi_effect_scenarios() {
     engine.start_effect(conflicting_static).unwrap();
     engine.start_effect(conflicting_strobe).unwrap();
 
-    // With replacement semantics removed, all effects coexist
+    // Effects on one layer coexist: nothing replaces another.
     assert_eq!(engine.active_effects_count(), 6);
     assert!(engine.has_effect("background_static"));
     assert!(engine.has_effect("midground_dimmer"));
@@ -1234,10 +1215,8 @@ fn test_complex_multi_layer_multi_effect_scenarios() {
 }
 /// Every shipped example show must parse.
 ///
-/// This walks the directory rather than naming files. An earlier hardcoded list
-/// covered four of the six shows, and `measure_timing_demo.light` sat broken in
-/// the gap — it used `direction: forward` on a `chase`, which only `cycle`
-/// accepts. Adding an example is now enough to get it covered.
+/// This walks the directory rather than naming files, so adding an example
+/// is enough to get it covered: a list would leave out whatever it forgot.
 #[test]
 fn test_example_files_parse() {
     use crate::lighting::parser::parse_light_shows;
@@ -1273,13 +1252,11 @@ fn test_example_files_parse() {
     }
 }
 
-/// End-to-end reproduction of the show that surfaced #345 and #346: a red bed with
-/// an authored intensity, plus a chase over the top, on Astera PixelBricks (RGB +
-/// strobe, no dimmer channel).
-///
-/// Before the fix the bed rendered at full because `intensity:` was discarded, and
-/// the chase painted white over it because it wrote RGB directly. This drives the
-/// real parser so both the DSL spelling and the render path are covered.
+/// End to end: a red bed with an authored intensity, plus a chase over the
+/// top, on Astera PixelBricks (RGB + strobe, no dimmer channel). The bed
+/// renders at its `intensity:`, not full, and the chase scales it rather than
+/// painting white over it. This drives the real parser so both the DSL
+/// spelling and the render path are covered.
 ///
 /// The chase multiplies: a chase that replaces (the default blend) sets the
 /// level, so its active fixture would leave the bed's 45% behind and show at

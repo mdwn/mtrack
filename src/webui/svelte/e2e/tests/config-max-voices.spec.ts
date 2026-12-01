@@ -31,7 +31,6 @@ test.describe("Global Max Sample Voices", () => {
     const input = page.locator("#max-sample-voices-list");
     await input.fill("64");
     await input.dispatchEvent("change");
-    // The save button should become enabled
     const saveBtn = page
       .locator(".samples-top-section")
       .getByRole("button", { name: /Save Samples/i });

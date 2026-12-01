@@ -22,7 +22,6 @@ import 'fake_player.dart';
 /// A [PlayerLink] that connects to an in-memory [FakePlayer] and records what
 /// the session asks of it, in order.
 class FakeLink implements PlayerLink {
-  /// A link whose player is [player].
   FakeLink(this.player);
 
   /// The player every connection reaches.
@@ -126,7 +125,6 @@ class FakeLink implements PlayerLink {
 
 /// A [PlayerStore] in memory.
 class MemoryStore implements PlayerStore {
-  /// A store holding [player], if any.
   MemoryStore([this.player]);
 
   /// What is remembered.

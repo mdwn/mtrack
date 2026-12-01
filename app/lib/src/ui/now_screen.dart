@@ -27,7 +27,6 @@ import 'widgets.dart';
 
 /// The Now tab: what is playing, where it is, and the transport.
 class NowScreen extends StatefulWidget {
-  /// The Now tab.
   const NowScreen({super.key});
 
   @override

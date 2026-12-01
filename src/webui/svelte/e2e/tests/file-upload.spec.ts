@@ -55,7 +55,6 @@ test.describe("File Upload - MIDI Upload", () => {
   test.beforeEach(async ({ page }) => {
     await page.goto("/#/songs/Test%20Song%20Alpha/tracks");
     await expect(page.locator(".tab.active")).toContainText("Tracks");
-    // Expand the MIDI collapsible section
     await page.locator(".collapsible-header", { hasText: "MIDI" }).click();
   });
 
@@ -80,7 +79,6 @@ test.describe("File Upload - Sample Upload", () => {
   });
 
   test("sample card has file input field", async ({ page }) => {
-    // Verify the sample card has a file-related input
     await expect(
       page.locator('.sample-card input[id^="sample-file-"]'),
     ).toBeVisible();

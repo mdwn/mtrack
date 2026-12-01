@@ -172,8 +172,8 @@
   let metronomeNotice = $state<ReloadNotice | null>(null);
   let metronomeSaveOk = $state(false);
 
-  // One predicate for in-app navigation and the browser's leave prompt:
-  // the prompt's own copy left the metronome out.
+  // One predicate for in-app navigation and the browser's leave prompt, so
+  // neither can leave an editor out.
   $effect(() =>
     guardUnsaved(
       () => dirty || samplesDirty || metronomeDirty,

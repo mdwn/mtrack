@@ -17,9 +17,9 @@ doctest = false
 
 [features]
 default = ["tsify"]
-# Derives the TypeScript types of the included structs. The player declares
-# the same feature (as a no-op) so the `cfg_attr` in the shared sources is a
-# known one there.
+# Derives the TypeScript types of the included structs. The player has a
+# feature of the same name that derives them in its own build too, so the
+# `cfg_attr` in the shared sources is a known one in both.
 tsify = []
 # The constructors the player's tests reach for in the sources `mtrack-core`
 # shares. Nothing here uses them: it is declared so the `cfg` in those

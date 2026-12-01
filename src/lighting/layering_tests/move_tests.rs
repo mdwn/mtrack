@@ -633,7 +633,7 @@ fn a_pitched_lens_does_not_mistake_an_ordinary_target_for_the_pan_axis() {
     assert!((pose.tilt - (14.04 - 30.0)).abs() < 0.01, "{pose:?}");
 }
 
-/// A move started part way on a slowed layer is judged at that speed (#589):
+/// A move started part way on a slowed layer is judged at that speed:
 /// 2 s of base time on a half-speed layer is 1 s of a 1.5 s move, still on
 /// its way, not arrived.
 #[test]

@@ -172,7 +172,7 @@ fn analyze_between(
                 // outside the span and make the two numbers contradict each
                 // other. Trailing silence is dropped below for the same reason.
                 // Nor does one too short to see: a window of a few
-                // nanoseconds between abutting effects is rounding (#534).
+                // nanoseconds between abutting effects is rounding.
                 if first_active.is_some()
                     && start.saturating_sub(from) >= super::lint::MIN_REPORTED_SPAN
                 {
@@ -231,8 +231,8 @@ fn stand_in_fixture(name: &str) -> FixtureInfo {
 ///
 /// The ends are the ones the show really has: a freeze holds an effect past
 /// its authored end, and the speed master moves it, so splitting at the
-/// authored ends probed a frozen look's extra time nowhere and a sped-up
-/// look's early end in the middle of a lit interval (#598). The show's end
+/// authored ends would probe a frozen look's extra time nowhere and a
+/// sped-up look's early end in the middle of a lit interval. The show's end
 /// is one too: a look left frozen for good has no end of its own, and the
 /// show keeps at least the one it was written with.
 fn boundaries(timeline: &LightingTimeline) -> Vec<Duration> {
@@ -329,7 +329,7 @@ show "T" {
         assert_eq!(analysis.per_group_seconds["spot"], 2.0);
     }
 
-    /// A gap shorter than a millisecond is rounding, not a blackout (#534);
+    /// A gap shorter than a millisecond is rounding, not a blackout;
     /// one of a couple of milliseconds is still reported.
     #[test]
     fn a_sub_millisecond_gap_is_not_a_dark_window() {
@@ -566,7 +566,7 @@ show "T" {
     #[test]
     fn silence_before_the_first_effect_is_not_a_gap() {
         // Opening with layer commands to reset the rig puts a boundary at zero
-        // before anything runs. Counting that as a dark window made
+        // before anything runs. Counting that as a dark window would make
         // `dark_seconds` exceed `span` — two numbers in one report
         // contradicting each other.
         let analysis = analyze(
@@ -603,7 +603,7 @@ show "T" {
     }
 
     /// A freeze holds a look past its authored end: the span and the group's
-    /// time run to where it really ends (#598).
+    /// time run to where it really ends.
     #[test]
     fn a_frozen_look_counts_its_time_held() {
         let analysis = analyze(
@@ -630,7 +630,7 @@ show "T" {
     }
 
     /// A look sped up to end early leaves the rig dark until the next cue,
-    /// and that one ends early too (#598).
+    /// and that one ends early too.
     #[test]
     fn a_sped_up_look_leaves_a_gap_where_it_really_ends() {
         let analysis = analyze(
@@ -650,8 +650,8 @@ show "T" {
         assert_eq!(analysis.per_group_seconds["wash"], 2.5);
     }
 
-    /// The analysis split only at cue times and authored ends, as before the
-    /// real ends were used.
+    /// The analysis split only at cue times and authored ends, not the real
+    /// ends.
     fn analyze_at_authored_ends(source: &str) -> Analysis {
         let shows = shows(source);
         let cue_count = shows.iter().map(|s| s.cues.len()).sum();
@@ -668,7 +668,8 @@ show "T" {
     }
 
     /// Without a freeze or a speed master, an effect's real end is its
-    /// authored one or a cue that cuts it, so the analysis is what it was.
+    /// authored one or a cue that cuts it, so the analysis is the same as
+    /// one split at the authored ends.
     #[test]
     fn a_show_without_holds_analyses_as_before() {
         let sources = [

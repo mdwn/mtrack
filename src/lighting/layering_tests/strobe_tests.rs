@@ -25,7 +25,6 @@ fn test_effect_layering_with_strobe() {
     let fixture = create_test_fixture("test_fixture", 1, 1);
     engine.register_fixture(fixture.clone());
 
-    // Create static blue effect
     let mut blue_params = HashMap::new();
     blue_params.insert("red".to_string(), 0.0);
     blue_params.insert("green".to_string(), 0.0);
@@ -42,7 +41,6 @@ fn test_effect_layering_with_strobe() {
         BlendMode::Replace,
     );
 
-    // Create strobe effect
     let strobe_effect = create_effect_with_layering(
         "strobe".to_string(),
         EffectType::Strobe {
@@ -54,7 +52,6 @@ fn test_effect_layering_with_strobe() {
         BlendMode::Overlay,
     );
 
-    // Start effects
     engine.start_effect(blue_effect).unwrap();
     engine.start_effect(strobe_effect).unwrap();
 
@@ -76,7 +73,6 @@ fn test_effect_layering_with_strobe() {
 fn test_strobe_effect_crossfade() {
     let mut engine = EffectEngine::new();
 
-    // Create a test fixture with strobe capability
     let mut channels = HashMap::new();
     channels.insert("strobe".to_string(), 1);
     let fixture = FixtureInfo::new(

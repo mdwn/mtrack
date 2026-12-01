@@ -21,16 +21,12 @@ pub trait SampleSource: Send + Sync {
     /// Returns Err(error) if an error occurred
     fn next_sample(&mut self) -> Result<Option<f32>, SampleSourceError>;
 
-    /// Get the number of channels in this source
     fn channel_count(&self) -> u16;
 
-    /// Get the sample rate of this source
     fn sample_rate(&self) -> u32;
 
-    /// Get the bits per sample of this source
     fn bits_per_sample(&self) -> u16;
 
-    /// Get the sample format of this source
     fn sample_format(&self) -> crate::audio::SampleFormat;
 
     /// Get the duration of this source (if known)
@@ -139,7 +135,6 @@ pub trait ChannelMappedSampleSource: Send + Sync {
     /// Empty Vec means that source channel is not mapped to any output
     fn channel_mappings(&self) -> &[Vec<String>];
 
-    /// Get the number of source channels in this sample source
     fn source_channel_count(&self) -> u16;
 
     /// Reports whether this source has permanently exhausted its data.

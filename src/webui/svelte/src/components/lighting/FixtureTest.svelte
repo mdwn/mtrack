@@ -137,7 +137,7 @@
     ),
   );
   // The running profile's address in the config editor: its file
-  // (`stage.yml`), or, for an inline profile, its hostname as before.
+  // (`stage.yml`), or, for an inline profile, its hostname.
   const profileName = $derived(
     $statusStore?.hardware.profile_file ??
       $statusStore?.hardware.profile ??

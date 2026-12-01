@@ -148,7 +148,7 @@ pub(crate) async fn import_gdtf(
 ) -> Result<lighting::import::GdtfImport, Answer> {
     let project = project_root(config_path)?;
     // Where the engine reads fixture types on this host, as the CLI and MCP
-    // import into (#673): its name check and a pinned record go there.
+    // import into: its name check and a pinned record go there.
     let types_dir = lighting_dir(config_path, None, LightingDir::FixtureTypes)?;
     let name = name.map(str::to_string);
     // The inner Result survives the blocking call so an import refusal (bad
@@ -157,7 +157,7 @@ pub(crate) async fn import_gdtf(
     let report = super::helpers::blocking_answer("import gdtf", move || {
         let bytes = file.read().map_err(|e| e.to_string())?;
         // A pinned name writes a fixture type record, in turn with the
-        // other fixture type and venue saves (#578).
+        // other fixture type and venue saves.
         let _guard = VENUE_WRITES.blocking_lock();
         Ok::<_, String>(
             lighting::import::import_gdtf_bytes(
@@ -561,7 +561,7 @@ pub(crate) fn validate_light_show_text(
 /// One of the project's lighting directories. A request names it (`?dir=`
 /// and the like), or it is the one the engine reads on this host, by the
 /// shared reader ([`crate::config::Player::lighting_dirs_at`]) the CLI and
-/// MCP ask (#673): the defaults only where the config sets none.
+/// MCP ask: the defaults only where the config sets none.
 #[derive(Clone, Copy, Debug)]
 pub(super) enum LightingDir {
     FixtureTypes,
@@ -631,7 +631,7 @@ pub(super) async fn locate_fixture_type_file(
 /// fixture type file, which a fixture's settings save rewrites with its
 /// venues. MCP's venue and fixture type writes take it too, and its edits
 /// hold it from their read to their write, or a save made between the two
-/// would be lost (#578). The saves here run on a blocking thread, and take
+/// would be lost. The saves here run on a blocking thread, and take
 /// it with `blocking_lock`.
 pub(crate) static VENUE_WRITES: super::write_lock::WriteLock = super::write_lock::WriteLock::new();
 
@@ -1343,7 +1343,7 @@ pub(crate) struct TypeSaveAsk<'a> {
 /// cannot be; the answer's `rename` says what changed). A `.light` whose
 /// new text needs a `.fixture` (rich channels, a GDTF reference, or `ext`
 /// `fixture`) moves to `<stem>.fixture`. There is no version to send: the
-/// file is replaced as it stands, as it always was.
+/// file is replaced as it stands.
 pub(crate) async fn put_fixture_type(
     player: &std::sync::Arc<crate::player::Player>,
     config_path: &std::path::Path,
@@ -2755,7 +2755,7 @@ mod test {
     }
 
     // -----------------------------------------------------------------------
-    // Unit tests: fixture_type_json_to_dsl
+    // Unit tests: channel_map_to_dsl
     // -----------------------------------------------------------------------
 
     #[test]

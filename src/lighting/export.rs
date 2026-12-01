@@ -332,7 +332,7 @@ pub fn export_mvr_bytes(
     // to no focus point here. A referential type's channels live in its
     // archive, per mode — one archive can be a mover in one mode and not in
     // another; one that cannot be distilled counts as moving, and so goes
-    // unlinked, which is what every export did before links existed.
+    // unlinked.
     let mut moves_in: HashMap<(&str, &str), bool> = HashMap::new();
     let mut moving: HashSet<&str> = HashSet::new();
     for fixture in &fixtures {

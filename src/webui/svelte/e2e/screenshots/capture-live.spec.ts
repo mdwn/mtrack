@@ -189,9 +189,9 @@ test("bulk-import-result", async ({ page }) => {
   const importPath =
     process.env.MTRACK_IMPORT_PATH ?? (await pickImportParent());
 
-  // Bulk import is a config change, and a live player starts locked
-  // (the server answers 423 while locked). Unlock for the shot, and
-  // restore the lock afterwards so the instance is left as found.
+  // Bulk import is a config change, and a live player starts locked and
+  // refuses it. Unlock for the shot, and restore the lock afterwards so the
+  // instance is left as found.
   await player().setLock({ locked: false });
   try {
     await page.goto("/#/songs");
@@ -200,7 +200,6 @@ test("bulk-import-result", async ({ page }) => {
       timeout: 5000,
     });
 
-    // Type the path and hit Enter to navigate.
     const pathInput = page.locator(".path-input");
     await pathInput.fill(importPath);
     await pathInput.press("Enter");
@@ -208,7 +207,6 @@ test("bulk-import-result", async ({ page }) => {
       timeout: 5000,
     });
 
-    // Trigger bulk import and wait for the result step.
     await page
       .getByRole("button", { name: /import all subdirectories/i })
       .click();

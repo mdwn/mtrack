@@ -40,10 +40,10 @@ fn color_to_normalized_params(color: &Color) -> (f64, f64, f64) {
 
 /// A `color:` value, or an error naming it.
 ///
-/// An unparseable colour used to be dropped without a word: a `static` set no
-/// colour at all and rendered as if it were not there, and a `cycle` ran on
-/// its other colours -- while the show validated clean (#538). It is an error
-/// like any other bad parameter value.
+/// An unparseable colour is an error like any other bad parameter value.
+/// Dropped, it would leave a `static` with no colour, rendering as if it were
+/// not there, and a `cycle` running on its other colours, while the show
+/// validated clean.
 fn parse_color_value(value: &str) -> Result<crate::lighting::effects::Color, Box<dyn Error>> {
     parse_color_string(value).ok_or_else(|| {
         format!(
@@ -76,9 +76,8 @@ fn palette_slot(reference: &Pair<Rule>, ctx: &ParseContext) -> Result<String, Bo
 }
 
 /// A level parameter's value -- a number or a percentage -- or an error
-/// naming it. A value that did not parse used to be dropped, leaving the
-/// effect at its default level with no word about why (the same silence as
-/// an invalid colour, #538).
+/// naming it, rather than the effect left at its default level with no word
+/// about why.
 fn parse_level(key: &str, value: &str) -> Result<f64, Box<dyn Error>> {
     parse_percentage_to_f64(value).map_err(|_| {
         format!(
@@ -422,7 +421,7 @@ fn keyword_value<T: Clone>(
 }
 
 /// Parses one effect line. An error names the line it is on, so a bad value
-/// in a long show can be found (#538).
+/// in a long show can be found.
 pub(crate) fn parse_effect_definition(
     pair: Pair<Rule>,
     ctx: &ParseContext<'_>,
@@ -753,7 +752,6 @@ pub(crate) fn apply_parameters_to_effect_type(
             transition,
             duration,
         } => {
-            // Add all color parameters
             for color_str in color_parameters {
                 colors.push(parse_color_value(color_str)?);
             }
@@ -1085,9 +1083,9 @@ mod tests {
         }
     }
 
-    /// `intensity` is documented as a common parameter applying to all effects, and
-    /// used to be dropped on the floor by static's catch-all (it isn't a bare f64).
-    /// Regression test for #346.
+    /// `intensity` is documented as a common parameter applying to all
+    /// effects, and must not be dropped by static's catch-all (it isn't a
+    /// bare f64).
     #[test]
     fn apply_static_intensity_is_a_synonym_for_dimmer() {
         let et = EffectType::Static {

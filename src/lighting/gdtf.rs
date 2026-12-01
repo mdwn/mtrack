@@ -27,9 +27,8 @@
 //! expansion. Per the venue-exchange design, parsing happens at import or
 //! prewarm time only, never at show time.
 //!
-//! Nothing in the player runtime calls this module yet: it ships ahead of
-//! the importer (P1a) with its consumers being tests, and the import
-//! surface arrives together with the referential fixture syntax.
+//! The importer, the library and the venue loader call it, the loader
+//! through the distill cache (`super::distill`).
 
 mod archive;
 mod description;

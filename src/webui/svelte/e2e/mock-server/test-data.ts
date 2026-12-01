@@ -106,9 +106,8 @@ export const SONGS: SongList = {
     },
     {
       // A song of its own for the section editor's clamping, rather than a
-      // third section on Beta: song-detail.spec.ts asserts Beta's section count
-      // in five places and drags on what it expects to be empty bar space, so
-      // adding one there broke six unrelated tests.
+      // third section on Beta: song-detail.spec.ts counts Beta's sections and
+      // drags on what it expects to be empty bar space.
       //
       // "stab" has both boundaries inside measure 10. A section can only be
       // inverted when its start and end are close enough for one step to cross
@@ -414,8 +413,8 @@ export const LIGHTING_GROUPS: LightingGroup[] = [
 ];
 
 /** The readiness of a rig where everything lines up, its facts and the
- *  player's verdicts on them. Specs that need a problem route their own copy
- *  of this with `page.route`; nothing mutates it. */
+ *  player's verdicts on them. Specs that need a problem answer their own copy
+ *  of this with `mockRpc`; nothing mutates it. */
 export const READINESS = {
   dmx: true,
   venue: {
@@ -484,7 +483,7 @@ export const READINESS = {
 /** The Fit shows page's facts: an imported venue with no tags, three groups
  *  (one with a suggestion and an alternative, one nothing fits, one that
  *  already finds a fixture), a focus point the venue lacks and a universe
- *  with no output. Tests serve their own copy with `page.route`. */
+ *  with no output. Tests answer their own copy with `mockRpc`. */
 export const FIT: FitReport = {
   venue: {
     name: "fit-venue",
@@ -969,9 +968,9 @@ export function songConfigYaml(song: (typeof SONGS.songs)[number]): string {
     yaml += `sections:\n`;
     for (const s of song.sections) {
       yaml += `  - name: ${s.name}\n    start_measure: ${s.start_measure}\n    end_measure: ${s.end_measure}\n`;
-      // Beat offsets are what make a boundary sub-measure accurate. Omitting
-      // them here made the section editor's clamping paths unreachable from a
-      // test, since a boundary can only invert when the beats are in play.
+      // Beat offsets are what make a boundary sub-measure accurate, and a
+      // boundary can only invert when they are in play: without them the
+      // section editor's clamping cannot be reached from a test.
       if (s.start_beat !== undefined) {
         yaml += `    start_beat: ${s.start_beat}\n`;
       }
@@ -1072,8 +1071,6 @@ export const FIXTURE_TYPES: Record<string, FixtureTypeEntry> = {
     },
   },
 };
-
-// (The fixture types' calls are LightingService's: below, with the others.)
 
 // The PB15's modes, as the inspect endpoint and the details view answer them.
 export const GDTF_INSPECTION: GdtfInspection = {

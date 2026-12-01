@@ -82,15 +82,15 @@ const RESOURCE_CONFIG_URI: &str = "mtrack://config";
 const RESOURCE_LIGHTING_URI: &str = "mtrack://lighting/state";
 
 /// Fastest a lighting subscriber is woken. The sampler runs at 20Hz; sending
-/// every tick is more than a monitoring client needs and is the load the
-/// polling in #338 was standing in for. Ticks between notifications are
-/// coalesced — the next payload sent is the current state, not a backlog.
+/// every tick is more than a monitoring client needs. Ticks between
+/// notifications are coalesced — the next payload sent is the current state,
+/// not a backlog.
 const LIGHTING_NOTIFY_INTERVAL_MS: u64 = 100;
 
 /// The coalescing window, in milliseconds.
 ///
-/// Overridable only so a test can widen it. The bug this guards against is a
-/// change landing *inside* this window and then holding steady, which at 100ms
+/// Overridable only so a test can widen it. The case to test is a change
+/// landing *inside* this window and then holding steady, which at 100ms
 /// is a race no test can hit reliably; widening it makes the same code path
 /// deterministic. Nothing in production changes it.
 static LIGHTING_NOTIFY_INTERVAL_OVERRIDE_MS: std::sync::atomic::AtomicU64 =
@@ -742,7 +742,7 @@ impl McpServer {
 
     /// The reply for a play the player did not start: why, as the player
     /// reads it (one already playing, an empty playlist), and what to do.
-    /// Echoing a requested time back here is what once read as success.
+    /// Echoing a requested time back here would read as success.
     async fn declined(&self) -> Value {
         json!({
             "started": false,
@@ -3043,7 +3043,7 @@ struct Registration {
 
 /// Removes the `lighting:` entry referencing `relative_path`, and the whole
 /// part if that was its last entry, by mtrack-core's song operations, so the
-/// rest of the hand-written file stays as written (decision 0402 of the hub).
+/// rest of the hand-written file stays as written.
 ///
 /// Returns `None` when nothing referenced it.
 pub(crate) fn unregister_lighting_file(yaml: &str, relative_path: &str) -> Option<String> {
@@ -3173,7 +3173,7 @@ fn compute_bpm_from_intervals(intervals: &[f64]) -> Option<f64> {
 /// A click is not always a quarter note: in 12/8 it is usually the dotted
 /// quarter, and a click track may switch to eighths for a bar or two. Read
 /// raw, those report the click rate (112 for a 12/8 song at 169) rather than
-/// the tempo a `tempo` block is written in (#515). Bars come from the accented
+/// the tempo a `tempo` block is written in. Bars come from the accented
 /// clicks, so each bar's length is known whatever its clicks subdivide into;
 /// a click in a bar of `n` clicks is worth `beats_per_measure / n` quarters.
 /// Clicks before the first downbeat or after the last take the nearest bar's
@@ -3518,7 +3518,7 @@ async fn build_status_snapshot(player: &Player) -> Result<Value, McpError> {
         .map_err(internal_err)?
         .unwrap_or_default();
     // Whether the lighting will actually fire, answerable here rather than by
-    // polling for effects and inferring from their absence (#332). A timeout
+    // polling for effects and inferring from their absence. A timeout
     // or a panicked read is reported as such, not silently flattened into
     // "no show loaded" -- that is the one field meant to tell those apart.
     let lighting = match &status.lighting {
@@ -3802,8 +3802,8 @@ impl McpServer {
             .await
             .map_err(create_within_err)?;
         // The created path, not the configured spelling: VerifiedRoot
-        // canonicalizes, and a `..` spelling no longer resolves now that the
-        // stray intermediate is not made.
+        // canonicalizes, and a `..` spelling through an intermediate that is
+        // not made does not resolve.
         crate::webui::safe_path::VerifiedRoot::new(created.as_path()).map_err(safepath_err)
     }
 
@@ -4018,14 +4018,12 @@ impl McpServer {
         self.reload_and_respond(snapshot).await
     }
 
-    /// Applies a saved config change to the running hardware and answers
-    /// with the new snapshot, as every surface's config change does. A
-    /// change saved here was otherwise not applied until something else
-    /// reloaded the hardware or mtrack restarted. While a song plays or is
-    /// paused the reload waits for the player to be idle, and a reload that
-    /// fails leaves the change for the next one; the reply says either with
-    /// `applied: false` and a `message`. Controllers are restarted only by a
-    /// change to them.
+    /// Applies a saved config change to the running hardware and answers with
+    /// the new snapshot, as every surface's config change does. While a song
+    /// plays or is paused the reload waits for the player to be idle, and a
+    /// reload that fails leaves the change for the next one; the reply says
+    /// either with `applied: false` and a `message`. Controllers are restarted
+    /// only by a change to them.
     async fn reload_and_respond(
         &self,
         snapshot: crate::config::store::ConfigSnapshot,
@@ -4132,7 +4130,7 @@ pub(crate) fn find_song_lighting_path(
     if there(&lighting_dir) {
         return Some(lighting_dir);
     }
-    // (3) Root-level (Esaweg-style flat layout).
+    // (3) Root-level.
     let root_level = song.base_path().join(file);
     if there(&root_level) {
         return Some(root_level);
@@ -4144,8 +4142,8 @@ pub(crate) fn find_song_lighting_path(
 /// [`find_song_lighting_path`], except that an unreferenced file at the root
 /// of a directory-layout song is not reused. That is a stray (an old draft
 /// beside `song.yaml`), not a location anyone chose for this show — reusing it
-/// put one song's show at the root while every other new show went under
-/// `lighting/` (#516). A referenced root-level file is still reused: it was
+/// would put one song's show at the root while every other new show goes
+/// under `lighting/`. A referenced root-level file is still reused: it was
 /// loaded. In flat layout the root-level file is the documented way to pick
 /// a location, so it is kept.
 fn find_song_lighting_write_path(
@@ -4257,11 +4255,6 @@ pub(crate) fn patch_response(path: &std::path::Path, before: &str, after: &str) 
     }))
 }
 
-/// Reads a file as UTF-8, returning an MCP-friendly error on I/O failure.
-///
-/// Read as [`crate::util::read_file`] reads, in turn with the writers: a
-/// save rewrites a file in place, and a plain read midway through it finds
-/// the file empty or short (#578).
 /// Reads a song's light show `path` (named `file`), as `read_song_lighting`
 /// and `patch_song_lighting` both do: a link that leads nowhere, which
 /// the lookup finds so that it can be deleted, is refused as one, not
@@ -4283,6 +4276,11 @@ async fn read_song_show(path: &std::path::Path, file: &str) -> Result<String, Mc
     read_text(path).await
 }
 
+/// Reads a file as UTF-8, returning an MCP-friendly error on I/O failure.
+///
+/// Read as [`crate::util::read_to_string`] reads, in turn with the writers:
+/// a save rewrites a file in place, and a plain read midway through it finds
+/// the file empty or short.
 pub(crate) async fn read_text(path: &std::path::Path) -> Result<String, McpError> {
     let owned = path.to_path_buf();
     tokio::task::spawn_blocking(move || crate::util::read_to_string(&owned))
@@ -4311,7 +4309,7 @@ fn listing_of(
 
 /// An answer of the web UI's venue and fixture type writers as a tool
 /// error: the same message and body, `invalid_params` for a refusal and
-/// `internal_error` for a server-side failure, by the web API's status.
+/// `internal_error` for a server-side failure, by the answer's status.
 fn answer_err(answer: lighting_writes::Answer) -> McpError {
     let message = answer.message();
     if answer.status.is_server_error() {
@@ -4364,7 +4362,7 @@ fn song_web<T>(result: Result<T, songs_api::SongError>) -> Result<T, McpError> {
     result.map_err(|e| answer_err(e.into()))
 }
 
-/// `path` as the web API names it: relative to `root`, with `/`.
+/// `path` as the web UI names it: relative to `root`, with `/`.
 fn shown_in(root: &std::path::Path, path: &std::path::Path) -> String {
     path.strip_prefix(root)
         .unwrap_or(path)
@@ -4457,9 +4455,9 @@ mod snapshot_response_tests {
     }
 
     /// A config change's reply says what became of it on the hardware, as
-    /// the web UI's and gRPC's do. A reload that failed after the save used
-    /// to answer with an error, leaving the client without the new checksum
-    /// of a change that was saved.
+    /// the web UI's and gRPC's do: a reload that fails after the save is not
+    /// an error, so the client has the new checksum of a change that was
+    /// saved.
     #[test]
     fn a_config_changes_reply_says_what_became_of_it() {
         let applied = reply(ConfigApply::Applied);
@@ -4495,7 +4493,7 @@ mod parse_duration_tests {
             super::parse_duration("90s").unwrap(),
             std::time::Duration::from_secs(90)
         );
-        // Finite, but more seconds than a duration holds: it panicked.
+        // Finite, but more seconds than a duration holds.
         assert!(super::parse_duration("1e30").is_err());
         assert!(super::parse_duration("999999999999999999:00").is_err());
     }
@@ -4509,8 +4507,8 @@ mod read_text_tests {
 
     #[tokio::test(flavor = "multi_thread")]
     async fn read_text_never_sees_a_file_midway_through_a_save() {
-        // #578: a plain read, between a save truncating the file and
-        // writing it back, found it empty or short.
+        // A plain read, between a save truncating the file and writing it
+        // back, would find it empty or short.
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("song.yaml");
         let body =
@@ -4837,8 +4835,8 @@ mod register_lighting_tests {
 mod bpm_tests {
 
     /// An argument a tool does not take is refused, naming the ones it does:
-    /// `play_song_from` took `position` for `start_time` without a word and
-    /// played from the top.
+    /// `play_song_from` given `position` for `start_time` would otherwise
+    /// play from the top without a word.
     #[test]
     fn an_unknown_argument_is_refused() {
         let refused = serde_json::from_value::<crate::controller::mcp::service::PlaySongFromArgs>(
@@ -4948,8 +4946,8 @@ mod bpm_tests {
     #[test]
     fn segments_detect_half_time_bridge() {
         // A song with: 100 beats at 120, then 100 at 60 (half-time), then 100 at 120.
-        // This is the canonical "Sigurd's Song" shape we want to surface
-        // cleanly instead of hiding behind a single median BPM.
+        // A half-time bridge, surfaced rather than hidden behind a single
+        // median BPM.
         let mut beats = Vec::new();
         let t1 = extend_at(&mut beats, 0.0, 120.0, 100);
         let t2 = extend_at(&mut beats, t1, 60.0, 100);
@@ -4997,7 +4995,7 @@ mod bpm_tests {
     }
 
     /// A grid of `bars` bars at `clicks` clicks each, `spacing` seconds apart,
-    /// with `odd_bar` (if any) clicked `odd_clicks` times across the same span.
+    /// with bar `odd.0` (if any) clicked `odd.1` times across the same span.
     fn bar_grid(bars: usize, clicks: usize, spacing: f64, odd: Option<(usize, usize)>) -> BeatGrid {
         let bar_len = clicks as f64 * spacing;
         let mut beats = Vec::new();
@@ -5031,7 +5029,7 @@ mod bpm_tests {
 
     #[test]
     fn a_dotted_quarter_click_reports_the_quarter_note_tempo() {
-        // 12/8 at 169: four dotted-quarter clicks a bar at 112.67 (#515).
+        // 12/8 at 169: four dotted-quarter clicks a bar at 112.67.
         let grid = bar_grid(16, 4, 60.0 / (169.0 / 1.5), None);
         let (intervals, weights) = quarter_note_intervals(&grid, &twelve_eight()).unwrap();
         let bpm = compute_bpm_from_intervals(&intervals).unwrap();
@@ -5285,7 +5283,7 @@ profiles:
         drop(fixture);
     }
 
-    /// #689: `write_song` refuses a rename onto a name another song holds,
+    /// `write_song` refuses a rename onto a name another song holds,
     /// by the web UI's rule, and leaves the file; a save that keeps the
     /// name, or renames onto a free one, is written.
     #[tokio::test(flavor = "multi_thread")]
@@ -5319,7 +5317,7 @@ profiles:
                              by name, on the Lighting page or with MCP's venue tools; this endpoint \
                              is for song light shows";
 
-    /// #675: `write_song` creates a new song as the web UI's create does:
+    /// `write_song` creates a new song as the web UI's create does:
     /// a name the YAML declares that another song holds, or a body that is
     /// not a song config, is refused before any folder is made.
     #[tokio::test(flavor = "multi_thread")]
@@ -5369,7 +5367,7 @@ profiles:
         }
     }
 
-    /// #675: `patch_song` saves as the song editor does: a patch renaming
+    /// `patch_song` saves as the song editor does: a patch renaming
     /// the song onto another's name is refused and leaves the file.
     #[tokio::test(flavor = "multi_thread")]
     async fn patch_song_saves_by_the_web_rules() {
@@ -5406,7 +5404,7 @@ profiles:
 
     const SET: &str = "kind: playlist\nsongs:\n- DSL Light Show Song\n";
 
-    /// #675: `write_playlist` names and finds its file as the web UI's
+    /// `write_playlist` names and finds its file as the web UI's
     /// playlist save does: the reserved name is refused with its message,
     /// and a playlist whose file is a `.yml` is written there.
     #[tokio::test(flavor = "multi_thread")]
@@ -5461,7 +5459,7 @@ profiles:
         );
     }
 
-    /// #675: `patch_playlist` checks and writes as `write_playlist` does.
+    /// `patch_playlist` checks and writes as `write_playlist` does.
     #[tokio::test(flavor = "multi_thread")]
     async fn patch_playlist_saves_by_the_web_rules() {
         let (server, fixture) = server(&[("playlists/set.yml", SET)]).await;
@@ -5513,7 +5511,7 @@ profiles:
         }
     }
 
-    /// #675: `write_song_lighting` saves as the web UI's light show save
+    /// `write_song_lighting` saves as the web UI's light show save
     /// does: never into the venues directory, and checked first.
     #[tokio::test(flavor = "multi_thread")]
     async fn write_song_lighting_saves_by_the_web_rules() {
@@ -5553,7 +5551,7 @@ profiles:
         );
     }
 
-    /// #675: `patch_song_lighting` saves as `write_song_lighting` does.
+    /// `patch_song_lighting` saves as `write_song_lighting` does.
     #[tokio::test(flavor = "multi_thread")]
     async fn patch_song_lighting_saves_by_the_web_rules() {
         let (server, fixture) = light_show_server().await;
@@ -5589,7 +5587,7 @@ profiles:
         );
     }
 
-    /// #675: `delete_song_lighting` deletes as the web UI's light show
+    /// `delete_song_lighting` deletes as the web UI's light show
     /// delete does: never a file in the venues directory, refused before
     /// the song's config is touched.
     #[tokio::test(flavor = "multi_thread")]
@@ -5622,7 +5620,7 @@ profiles:
     }
 
     /// The light show tools hold a song's show to the songs root, as the
-    /// web UI's lighting endpoints do: a song whose `lighting/` is a link
+    /// web UI's lighting calls do: a song whose `lighting/` is a link
     /// out of the songs root is not written through it.
     #[tokio::test(flavor = "multi_thread")]
     async fn write_song_lighting_stays_inside_the_songs_root() {
@@ -5649,7 +5647,7 @@ profiles:
     /// A song whose `lighting:` names a show outside the songs root
     /// (`../../x/show.light`) loads it, but neither `patch_song_lighting`
     /// nor `delete_song_lighting` writes or deletes it, as the web UI's
-    /// lighting endpoints would not.
+    /// lighting calls would not.
     #[tokio::test(flavor = "multi_thread")]
     async fn song_lighting_outside_the_songs_root_is_not_patched_or_deleted() {
         let qux = "name: Qux\ntracks: []\nlighting:\n  - file: ../../x/show.light\n";
@@ -6192,8 +6190,8 @@ mod status_snapshot_tests {
     use crate::testutil::player::{assets_player_with_devices, no_devices};
 
     /// `status` says what its subscription wakes on: the lock, which every
-    /// write tool is refused under, and the section loop (#844). It said
-    /// neither, so a notification of either change read as the last one.
+    /// write tool is refused under, and the section loop, so a notification
+    /// of either change does not read as the last one.
     #[tokio::test]
     async fn status_says_whether_the_player_is_locked_and_the_section_loop() {
         let player = assets_player_with_devices(no_devices()).unwrap();

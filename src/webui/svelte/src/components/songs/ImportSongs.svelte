@@ -109,7 +109,7 @@
       onimported();
     } catch (e) {
       if (e instanceof SongNameTakenError) {
-        // A name another song has already (#674).
+        // A name another song has already.
         createError = get(t)("songs.import.nameTaken", {
           values: { name: e.taken },
         });

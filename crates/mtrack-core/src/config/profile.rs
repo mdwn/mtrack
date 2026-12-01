@@ -70,7 +70,6 @@ impl AudioConfig {
         self.track_gains = track_gains;
     }
 
-    /// Returns the audio configuration.
     pub fn audio(&self) -> &Audio {
         &self.audio
     }
@@ -190,11 +189,11 @@ impl Profile {
     /// The profile a whole-profile update means: `body` laid over `current`.
     ///
     /// A section `body` does not mention keeps its current value; a section
-    /// it sets to `null` is removed. Deserializing `body` on its own read
-    /// every section it left out as absent, so a client that sent the
-    /// sections it was editing -- adding a controller, say -- wiped the rest:
-    /// `trigger`, `status_events` and `notifications` came back as `~` and
-    /// the audio trigger silently stopped (#523).
+    /// it sets to `null` is removed. Deserializing `body` on its own would
+    /// read every section it leaves out as absent, so a client that sent the
+    /// sections it was editing -- adding a controller, say -- would wipe the
+    /// rest: `trigger`, `status_events` and `notifications` would come back
+    /// as `~` and the audio trigger silently stop.
     pub fn from_update(
         current: Option<&Profile>,
         body: serde_json::Value,
@@ -267,22 +266,18 @@ impl Profile {
         self.source_file = file;
     }
 
-    /// Returns the optional hostname constraint.
     pub fn hostname(&self) -> Option<&str> {
         self.hostname.as_deref()
     }
 
-    /// Returns the audio configuration, if present.
     pub fn audio_config(&self) -> Option<&AudioConfig> {
         self.audio.as_ref()
     }
 
-    /// Returns a mutable reference to the audio configuration, if present.
     pub fn audio_config_mut(&mut self) -> Option<&mut AudioConfig> {
         self.audio.as_mut()
     }
 
-    /// Returns the MIDI configuration.
     pub fn midi(&self) -> Option<&Midi> {
         self.midi.as_ref()
     }
@@ -292,7 +287,6 @@ impl Profile {
         self.midi = midi;
     }
 
-    /// Returns the DMX configuration.
     pub fn dmx(&self) -> Option<&Dmx> {
         self.dmx.as_ref()
     }
@@ -321,12 +315,10 @@ impl Profile {
         }
     }
 
-    /// Returns a mutable reference to the DMX configuration.
     pub fn dmx_mut(&mut self) -> Option<&mut Dmx> {
         self.dmx.as_mut()
     }
 
-    /// Returns the trigger configuration, if present.
     pub fn trigger(&self) -> Option<&TriggerConfig> {
         self.trigger.as_ref()
     }
@@ -336,7 +328,6 @@ impl Profile {
         self.trigger = trigger;
     }
 
-    /// Returns the controllers associated with this profile.
     pub(super) fn controllers_mut(&mut self) -> std::slice::IterMut<'_, Controller> {
         self.controllers.iter_mut()
     }
@@ -364,12 +355,10 @@ impl Profile {
         self.controllers = controllers;
     }
 
-    /// Returns the notification audio configuration, if present.
     pub fn notifications(&self) -> Option<&NotificationConfig> {
         self.notifications.as_ref()
     }
 
-    /// Returns the status events configuration, if present.
     pub fn status_events(&self) -> Option<&super::statusevents::StatusEvents> {
         self.status_events.as_ref()
     }
@@ -473,7 +462,7 @@ mod tests {
         .unwrap()
     }
 
-    /// #523: an update naming only the controllers keeps every other section.
+    /// An update naming only the controllers keeps every other section.
     #[test]
     fn an_update_keeps_the_sections_it_leaves_out() {
         let current = rig_with_trigger();

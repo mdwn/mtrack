@@ -351,17 +351,14 @@ impl PrecomputedMidi {
         &self.events[idx..]
     }
 
-    /// Returns all events.
     pub fn events(&self) -> &[TimedMidiEvent] {
         &self.events
     }
 
-    /// Returns true if there are no events.
     pub fn is_empty(&self) -> bool {
         self.events.is_empty()
     }
 
-    /// Returns the number of events.
     pub fn len(&self) -> usize {
         self.events.len()
     }

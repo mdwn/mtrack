@@ -465,7 +465,6 @@ class DemoPlayer {
 
   // Playback.
 
-  /// Plays the current song.
   player.PlayResponse play() => _play(null);
 
   /// Plays the current song from [start].
@@ -544,7 +543,6 @@ class DemoPlayer {
     }
   }
 
-  /// Stops the song playing.
   player.StopResponse stop() {
     _catchUp();
     if (!_playing) {
@@ -675,7 +673,6 @@ class DemoPlayer {
   player.NextResponse next() =>
       player.NextResponse(song: _navigate(back: false));
 
-  /// Moves to the previous entry.
   player.PreviousResponse previous() =>
       player.PreviousResponse(song: _navigate(back: true));
 
@@ -1326,7 +1323,6 @@ class DemoPlayer {
     return player.SetTrackGainResponse(appliedGainDb: applied);
   }
 
-  /// Mutes or unmutes a track.
   player.SetTrackMuteResponse setTrackMute(String name, bool muted) {
     final track = _track(name);
     if (track.muted != muted) {

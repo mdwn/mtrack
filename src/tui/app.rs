@@ -94,7 +94,6 @@ impl App {
 
     /// Polls the player for current state. Called each tick (~15 FPS).
     pub async fn tick(&mut self) {
-        // Update playlist state
         let playlist = self.player.get_playlist();
         self.playlist_name = playlist.name().to_string();
         self.song_names = playlist.songs().to_vec();
@@ -114,7 +113,6 @@ impl App {
             self.current_song_tracks = vec![];
         }
 
-        // Update playback state
         self.is_playing = self.player.is_playing().await;
         self.elapsed = self.player.elapsed().await.unwrap_or(None);
 

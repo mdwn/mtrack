@@ -324,7 +324,6 @@ fn evaluate_snapshots(
     let mut failures = Vec::new();
     let mut verdict = Verdict::Pass;
 
-    // Check mix time against budget
     let mix_threshold = max_mix_override.unwrap_or((budget_us * 0.8) as u64);
     let mix_warn_threshold = (budget_us * 0.5) as u64;
 
@@ -338,7 +337,6 @@ fn evaluate_snapshots(
         verdict = Verdict::Warn;
     }
 
-    // Check callback gap
     let gap_threshold = max_gap_override.unwrap_or((budget_us * 2.0) as u64);
 
     if cb_max_gap_us > gap_threshold {
@@ -424,10 +422,8 @@ fn run_scenario(
         duration.as_secs()
     );
 
-    // Clear previous snapshots
     ctx.snapshots.lock().clear();
 
-    // Build audio config
     let audio_config = config::Audio::new(ctx.device_name)
         .with_sample_rate(sample_rate)
         .with_buffer_size(buffer_size)
@@ -435,7 +431,6 @@ fn run_scenario(
         .with_bits_per_sample(bits)
         .with_stream_buffer_size(config::StreamBufferSize::Fixed(buffer_size));
 
-    // Create device
     let device = audio::get_device(Some(audio_config))?;
 
     let source_tx = device
@@ -443,11 +438,9 @@ fn run_scenario(
         .ok_or("Device does not support source_sender")?;
     let mixer = device.mixer().ok_or("Device does not support mixer")?;
 
-    // Use 2 channels (stereo)
     let channels = 2u16;
-    let volume = 0.1 / num_sources.max(1) as f32; // Scale down with source count
+    let volume = 0.1 / num_sources.max(1) as f32;
 
-    // Create and add sources with different frequencies
     let mut cancel_handles = Vec::new();
     for i in 0..num_sources {
         let freq = 220.0 * (i as f32 + 1.0); // 220, 440, 660, ...
@@ -458,18 +451,14 @@ fn run_scenario(
         cancel_handles.push(cancel_handle);
     }
 
-    // Let it run
     std::thread::sleep(duration);
 
-    // Cancel all sources
     for handle in &cancel_handles {
         handle.cancel();
     }
 
-    // Brief pause for cleanup
     std::thread::sleep(Duration::from_millis(100));
 
-    // Evaluate collected metrics
     let collected = ctx.snapshots.lock().clone();
     let budget_us = compute_budget_us(buffer_size, sample_rate);
 
@@ -480,7 +469,7 @@ fn run_scenario(
         ctx.max_mix_override,
     );
 
-    // Drop the device (joins output thread)
+    // Joins the output thread.
     drop(device);
     std::thread::sleep(Duration::from_millis(500));
 
@@ -549,11 +538,10 @@ fn run_ramp_scenario(
         }
         current_sources += to_add;
 
-        // Clear snapshots for this step only
+        // This step's snapshots only.
         ctx.snapshots.lock().clear();
         std::thread::sleep(step_duration);
 
-        // Evaluate this step
         let collected = ctx.snapshots.lock().clone();
         let (mix_avg, mix_max, _gap_avg, gap_max, _total_cb, verdict, _failures) =
             evaluate_snapshots(
@@ -586,7 +574,6 @@ fn run_ramp_scenario(
         max_clean_sources, config_desc,
     );
 
-    // Cleanup
     for handle in &cancel_handles {
         handle.cancel();
     }
@@ -638,7 +625,6 @@ fn run_churn_scenario(
     while start.elapsed() < duration {
         let now = Instant::now();
 
-        // Add a new source on schedule
         if now >= next_add {
             let freq = 220.0 + (sources_created % 10) as f32 * 110.0;
             let sine_buffer = generate_sine_buffer(freq, sample_rate, channels);
@@ -664,7 +650,6 @@ fn run_churn_scenario(
         std::thread::sleep(Duration::from_millis(10));
     }
 
-    // Cancel remaining
     for (handle, _) in &cancel_handles {
         handle.cancel();
     }
@@ -711,12 +696,10 @@ fn run_churn_scenario(
 fn main() -> Result<(), Box<dyn Error>> {
     let args = Args::parse();
 
-    // Enable profiler unconditionally
     unsafe {
         std::env::set_var("MTRACK_PROFILE_AUDIO", "1");
     }
 
-    // Set up tracing with our metrics collector layer
     let snapshots: Arc<Mutex<Vec<ProfileSnapshot>>> = Arc::new(Mutex::new(Vec::new()));
     let collector = MetricsCollector {
         snapshots: snapshots.clone(),
@@ -731,7 +714,6 @@ fn main() -> Result<(), Box<dyn Error>> {
         .with(collector)
         .init();
 
-    // Handle --list
     if args.list {
         let devices = audio::list_devices()?;
         if devices.is_empty() {
@@ -752,7 +734,6 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     let duration = Duration::from_secs(args.duration_secs);
 
-    // Estimate total runtime.
     let sweep_scenarios = args.buffer_sizes.len() + args.sample_rates.len() + args.formats.len();
     let ramp_steps = args.max_sources.div_ceil(4); // sources_per_step = 4
     let estimated_secs = (sweep_scenarios as u64) * args.duration_secs
@@ -781,9 +762,8 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     let mut all_results: Vec<ScenarioResult> = Vec::new();
 
-    // Use the lowest sample rate and first buffer size as baselines for non-sweep scenarios.
-    // Lowest rate is deterministic regardless of argument order and represents the most
-    // standard/common rate. First buffer size lets the user control the baseline via ordering.
+    // The lowest sample rate and the smallest buffer size are the baselines for the
+    // non-sweep scenarios, whatever order they were given in.
     let base_rate = *args.sample_rates.iter().min().unwrap_or(&44100);
     let base_buffer = *args.buffer_sizes.iter().min().unwrap_or(&256);
 

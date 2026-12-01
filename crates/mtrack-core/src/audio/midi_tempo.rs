@@ -228,7 +228,7 @@ pub fn extract_tempo_from_midi(
     // Convert ticks to measure/beat position, counting from the offset tick
     // in quarter notes, which is what a tick counts: a bar is as many of
     // them as the tempo map has it (`TimeSignature::beats_per_measure`), so
-    // a 6/8 bar is three, not six (#636).
+    // a 6/8 bar is three, not six.
     let mut tick_cursor: u64 = offset_tick;
     let mut measure: u32 = 1;
     let mut beat_in_measure: f64 = 0.0;
@@ -803,7 +803,7 @@ mod tests {
     }
 
     /// A bar is as many quarter notes as the tempo map has it, so a 6/8
-    /// file's tempo change at bar 5 is guessed at bar 5, not bar 3 (#636).
+    /// file's tempo change at bar 5 is guessed at bar 5, not bar 3.
     #[test]
     fn a_compound_metre_rolls_bars_over_by_quarter_notes() {
         // 6/8 at 480 tpb: a bar is three quarter notes, 1440 ticks; bar 5
@@ -1091,8 +1091,8 @@ mod tests {
     //
     // Against the author's backing tracks, which are not in the repository:
     // ignored unless asked for (`cargo test -p mtrack-core -- --ignored`).
-    // They used to return early when the files were missing, and so passed
-    // having run nothing on every machine but one.
+    // Ignored rather than returning early when the files are missing, which
+    // would pass having run nothing.
 
     /// Where the backing tracks are.
     fn corpus_root() -> std::path::PathBuf {

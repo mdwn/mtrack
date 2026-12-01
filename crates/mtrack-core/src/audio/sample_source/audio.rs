@@ -90,7 +90,6 @@ impl SampleSource for AudioSampleSource {
             return Ok(None);
         }
 
-        // Check if we need to refill the buffer
         if self.buffer_position >= self.sample_buffer.len() {
             self.refill_buffer()?;
 
@@ -101,7 +100,6 @@ impl SampleSource for AudioSampleSource {
             }
         }
 
-        // Return the next sample from the buffer
         let sample = self.sample_buffer[self.buffer_position];
         self.buffer_position += 1;
         Ok(Some(sample))
@@ -226,7 +224,6 @@ impl AudioSampleSource {
             crate::audio::SampleFormat::Int
         };
 
-        // Calculate duration
         let duration = if let Some(n_frames) = num_frames {
             std::time::Duration::from_secs_f64(n_frames as f64 / sample_rate as f64)
         } else {
@@ -502,7 +499,6 @@ impl AudioSampleSource {
                 }
             }
 
-            // Add samples to the buffer
             if !samples.is_empty() {
                 let remaining = target_samples.saturating_sub(samples_read);
                 let to_take = remaining.min(samples.len());
@@ -768,8 +764,7 @@ mod tests {
 
     #[test]
     fn accurate_seek_trims_block_residual_flac() {
-        // Regression for the section-loop "shifted region" bug: block-based
-        // codecs (FLAC here, also MP3/AAC/Ogg) only seek to a packet boundary at
+        // Block-based codecs (FLAC here, also MP3/AAC/Ogg) only seek to a packet boundary at
         // or before the target, and the `required_ts - actual_ts` residual must
         // be trimmed so the first emitted sample is exactly at the requested
         // time. The whole suite otherwise seeks WAV, which is sample-addressable
@@ -806,7 +801,7 @@ mod tests {
 
     #[test]
     fn accurate_seek_is_sample_aligned_lossy() {
-        // Regression: block/frame-based codecs (MP3 frames + bit reservoir,
+        // Block/frame-based codecs (MP3 frames + bit reservoir,
         // Vorbis MDCT overlap-add) need seek pre-roll to warm the decoder and a
         // packet.ts() anchor (not SeekedTo.actual_ts) to land sample-accurately.
         // Vorbis in particular precedes its first output packet with an empty
@@ -815,7 +810,8 @@ mod tests {
         // For each lossy tone fixture, compare seeking to sample T against
         // decoding linearly to T. The same decoder runs both ways, so general
         // lossy compression error cancels and the streams must match closely;
-        // without the fix the post-seek head diverges (warmup) or is offset.
+        // a seek that mishandles the decoder's warmup diverges at its head,
+        // or comes out offset.
         let read_n = |src: &mut AudioSampleSource, n: usize| -> Vec<f32> {
             let mut v = Vec::with_capacity(n);
             while v.len() < n {

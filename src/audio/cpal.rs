@@ -22,7 +22,7 @@ pub(crate) mod stream;
 /// A shared notify handle: a boolean flag protected by a mutex with a condvar for signaling.
 type CondvarNotify = Arc<(Mutex<bool>, Condvar)>;
 
-// Re-export public types so external callers see the same paths as before.
+// Callers name these as `audio::cpal::…`, not through `device`.
 pub use device::{AudioDeviceInfo, Device, Silenced, SupportedFormat, silence_enumeration};
 pub use device::{
     InputDeviceInfo, find_input_device, find_output_device, list_device_info,

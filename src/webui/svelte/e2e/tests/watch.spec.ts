@@ -27,7 +27,7 @@ test.describe("Watch stream integration", () => {
 
   test("playback store populates from WS message", async ({ page }) => {
     await page.goto("/#/");
-    // Playback data comes from the Watch stream, not REST
+    // Playback data comes from the Watch stream.
     await expect(page.locator(".playback-card__title")).toContainText(
       "Test Song Alpha",
     );

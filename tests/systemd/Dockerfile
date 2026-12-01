@@ -54,7 +54,7 @@ WORKDIR /build
 COPY Cargo.toml Cargo.lock build.rs ./
 COPY .git/ .git/
 COPY src/ src/
-# Required to parse the manifest: Cargo.toml declares the mixer bench.
+# Required to parse the manifest: Cargo.toml declares the benches.
 COPY benches/ benches/
 # Likewise: Cargo.toml declares a workspace with the harness as a member, so its
 # manifest must exist for the workspace to load. Only the manifest is copied --

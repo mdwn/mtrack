@@ -15,8 +15,8 @@
 // The player's lighting layers, bottom to top (`dmx.lighting.layers`): the
 // names a cue's `layer:` takes, the lanes the timeline draws, and what the
 // layout is parsed against. The player reports them with the lighting
-// groups (`GET /api/lighting/groups`); until that answers, the parser's
-// default three stand in.
+// groups (`ListLightingGroups`); until that answers, the parser's default
+// three stand in.
 
 import { derived, get, writable } from "svelte/store";
 import { rules } from "../rules";

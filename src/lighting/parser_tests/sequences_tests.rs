@@ -17,7 +17,7 @@ use std::time::Duration;
 
 use crate::lighting::parser::*;
 
-/// #534: at 180 BPM a beat is a third of a second, which whole nanoseconds
+/// At 180 BPM a beat is a third of a second, which whole nanoseconds
 /// cannot hold. A looped one-bar sequence must still start every pass exactly
 /// on its bar (no creep), and effects lasting to the next downbeat must end
 /// exactly where the next cue starts (no nanosecond gap).

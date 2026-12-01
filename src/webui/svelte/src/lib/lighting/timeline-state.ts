@@ -15,8 +15,8 @@
 // The timeline's drawing helpers. Where a cue lands, how long an effect
 // runs, where the bars and beats are and what the tempo lane says all come
 // from the player's own layout of the file (`rules.layout`) and its tempo
-// map (`rules.tempo_query`); what is here turns
-// those answers into pixels, labels and the snap steps the toolbar offers.
+// map (`rules.tempo_query`); what is here turns those answers into pixels,
+// labels and the snap steps the toolbar offers.
 
 import type {
   GridLine,
@@ -101,8 +101,6 @@ export function getGridLines(
   return lines;
 }
 
-/** Format milliseconds as MM:SS.mmm */
-
 /** Where a timestamp is in the tempo map, in milliseconds: its place
  *  before any offset. A bar and beat with no tempo to place it is at 0. */
 export function timestampToMs(
@@ -141,7 +139,7 @@ export function msToTimestamp(
  *  `--lane-label-width`. */
 export const LANE_LABEL_WIDTH = 100;
 
-/** Pixel <-> time conversion helpers */
+/** Pixel <-> time conversion at a zoom of `pixelsPerMs`. */
 export function msToPixel(ms: number, pixelsPerMs: number): number {
   return ms * pixelsPerMs;
 }
@@ -150,7 +148,7 @@ export function pixelToMs(px: number, pixelsPerMs: number): number {
   return px / pixelsPerMs;
 }
 
-/** Snap a time to the nearest grid line */
+/** The steps the toolbar offers to snap a time to. */
 export type SnapResolution =
   "measure" | "beat" | "1/2" | "1/4" | "1/8" | "1/16";
 

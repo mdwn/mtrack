@@ -18,7 +18,7 @@ import { card } from "../support/locators";
 import { mockRpc } from "../support/rpc";
 
 // What a user typed is never thrown away without a word. Saves are caught
-// here with page.route, so the shared mock is untouched.
+// here with `mockRpc`, so the shared mock is untouched.
 
 test("a fixture type's blank or repeated channel blocks the save", async ({
   page,

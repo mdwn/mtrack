@@ -100,7 +100,7 @@ impl TempoAwareValue {
 
     /// [`TempoAwareValue::to_rate`] against the tempo map shifted by a show
     /// `offset` of `offset_secs`, as the effect's cue time was. Without the
-    /// shift a `beats` speed changed tempo `offset` early (#525).
+    /// shift a `beats` speed would change tempo `offset` early.
     pub fn to_rate_with_offset(
         &self,
         tempo_map: Option<&crate::lighting::tempo::TempoMap>,

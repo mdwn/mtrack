@@ -21,7 +21,6 @@ use std::time::Duration;
 
 #[test]
 fn test_format_active_effects_all_effect_types() {
-    // Tests all effect type name branches in format_active_effects
     let mut engine = EffectEngine::new();
     let fixture = create_test_fixture("fix1", 1, 1);
     engine.register_fixture(fixture);

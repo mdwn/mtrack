@@ -54,16 +54,15 @@ import type {
  *  version the file is at (src/controller/grpc/config_service.rs). */
 const CURRENT_VERSION_KEY = "x-current-version";
 
-/** The error a failed call shows, as the REST routes' errors were: the
- *  server's own message, whatever the code (a locked player is
- *  `FAILED_PRECONDITION` with "Player is locked...", an invalid playlist
- *  `INVALID_ARGUMENT` with what is wrong with it, a missing one `NOT_FOUND`,
- *  one that exists `ALREADY_EXISTS`, one changed elsewhere `ABORTED`, which is
- *  a `ConflictError` as a stale version was, carrying the version the file is
- *  at when the server says it; a refusal of something that is there already
- *  has `kind` "exists"); with
- *  none, `fallback` and the code. Anything that is not a failed call (an
- *  error in the page's own code) passes through. */
+/** The error a failed call shows: the server's own message, whatever the
+ *  code (a locked player is `FAILED_PRECONDITION` with "Player is locked...",
+ *  an invalid playlist `INVALID_ARGUMENT` with what is wrong with it, a
+ *  missing one `NOT_FOUND`, one that exists `ALREADY_EXISTS`; one changed
+ *  elsewhere, `ABORTED`, is a `ConflictError` carrying the version the file
+ *  is at when the server says it; a refusal of something that is there
+ *  already has `kind` "exists"); with none, `fallback` and the code.
+ *  Anything that is not a failed call (an error in the page's own code)
+ *  passes through. */
 export function callError(e: unknown, fallback: string): Error {
   const err = ConnectError.from(e);
   if (!(e instanceof ConnectError)) return e instanceof Error ? e : err;

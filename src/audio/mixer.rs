@@ -193,7 +193,7 @@ impl Retired {
 /// is, its labels, its cut and its fades) is here, read without a lock and
 /// set atomically; what the audio callback renders with is in `render`,
 /// which only the callback locks, so it never waits on another thread for
-/// it (#841).
+/// it.
 pub struct SourceEntry {
     pub id: u64,
     /// The source's channel labels, copied in: what a fade or a cut picks by.
@@ -825,9 +825,10 @@ impl AudioMixer {
         self.retired.envelope(slot.swap(Some(Arc::new(envelope))));
     }
 
-    /// Processes one frame of audio mixing with performance monitoring (test only)
-    /// This is the core mixing logic extracted from the CPAL callback
-    /// Minimizes lock duration by cloning Arc references and processing without holding the lock
+    /// Processes one frame of audio mixing with performance monitoring (test only):
+    /// a frame-at-a-time mix of its own, not the callback's batch path
+    /// ([`AudioMixer::process_into_output`]). Clones the Arc references so the
+    /// lock is not held while mixing.
     #[cfg(test)]
     pub fn process_frame(&self) -> Vec<f32> {
         #[cfg(test)]
@@ -927,7 +928,7 @@ impl AudioMixer {
             self.total_frame_time
                 .fetch_add(frame_time_us, Ordering::Relaxed);
 
-            // Update max frame time (using compare_and_swap for thread safety)
+            // Update max frame time (compare_exchange_weak, for thread safety)
             let mut current_max = self.max_frame_time.load(Ordering::Relaxed);
             while frame_time_us > current_max {
                 match self.max_frame_time.compare_exchange_weak(
@@ -1494,7 +1495,7 @@ mod tests {
         mixer.set_track_gains(Arc::new(TrackGains::from_config(&HashMap::new(), None)));
         // Kept by the swap, wherever they wait: the retire list, or the log
         // thread's aging queue, which it may already have moved them to (a
-        // check of the list alone raced that move, #855).
+        // check of the list alone would race that move).
         assert!(watched.upgrade().is_some(), "not dropped by the swap");
         // ... and dropped by the log thread once they have aged.
         let deadline = std::time::Instant::now() + RETIRE_AFTER * 4;
@@ -1651,7 +1652,7 @@ mod tests {
 
     #[test]
     fn test_cancel_before_start_does_not_panic() {
-        // Regression: when cancel_at_sample < start_at_sample, the subtraction
+        // When cancel_at_sample < start_at_sample, the subtraction
         // end_frame - start_frame would underflow. The mixer must handle this
         // gracefully (produce silence, no panic).
         let mixer = AudioMixer::new(2, 44100);
@@ -1674,7 +1675,7 @@ mod tests {
         // Process a buffer that spans both cancel and start points.
         // current_sample starts at 0, buffer covers samples 0..512.
         // end_frame = (200 - 0) = 200, start_frame = (400 - 0) = 400.
-        // Without the fix this would panic on 200 - 400.
+        // Unguarded, this would panic on 200 - 400.
         let mut output = vec![0.0f32; 512 * 2];
         mixer.process_into_output(&mut output, 512);
 
@@ -2158,12 +2159,12 @@ mod tests {
 
     #[test]
     fn section_loop_crossfade_has_no_gap_with_production_buffer() {
-        // Reproduces the first-repeat stutter: with the real-world 1024-frame
-        // device buffer and the 5ms (240-sample @ 48k) crossfade, the boundary
-        // crossfade falls *inside* a single callback buffer. Gain is computed
-        // once per batch, so the outgoing source is cut at loop_sample while the
-        // incoming source is still at fade-in position 0 (gain 0) for the rest
-        // of that buffer -> a silence gap.
+        // With the real-world 1024-frame device buffer and the 5ms
+        // (240-sample @ 48k) crossfade, the boundary crossfade falls *inside* a
+        // single callback buffer. A gain computed once per batch would cut the
+        // outgoing source at loop_sample while the incoming source sat at
+        // fade-in position 0 (gain 0) for the rest of that buffer -> a silence
+        // gap. Gain applied per frame while a fade runs leaves none.
         let mixer = AudioMixer::new(1, 48_000);
 
         let crossfade_samples = 240u64; // 5ms @ 48k, matches DEFAULT_CROSSFADE
@@ -2401,9 +2402,8 @@ mod tests {
 
     #[test]
     fn test_mixer_keeps_source_alive_during_transient_underrun() {
-        // Regression: before the livelock fix, a short read from a buffered
-        // source was unconditionally treated as EOF, causing the mixer to
-        // discard the source even though it still had data.
+        // A short read from a buffered source (an underrun) is not EOF: the
+        // mixer must not discard the source while it still has data.
         let mixer = AudioMixer::new(2, 44100);
 
         let samples = vec![0.5, 0.8, 0.3, 0.6]; // 4 frames of 1 channel
@@ -3042,8 +3042,8 @@ mod tests {
             // A source that returns Err on next_frame → triggers the Err path.
             let mixer = AudioMixer::new(2, 44100);
 
-            // ErrorAfterN with 0 remaining errors immediately on next_sample.
-            // Wrap it in a ChannelMappedSource.
+            // ErroringSource errors on every next_sample; wrapped in a
+            // ChannelMappedSource.
             let error_source = ErroringSource;
             let source: Box<dyn ChannelMappedSampleSource> =
                 Box::new(crate::audio::sample_source::ChannelMappedSource::new(

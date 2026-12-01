@@ -71,8 +71,8 @@ pub trait Device: Any + fmt::Display + std::marker::Send + std::marker::Sync {
     }
 
     /// Plays the given song through the MIDI interface, starting from a specific time.
-    /// The `ready_tx` sender signals that setup is complete. The implementation should
-    /// then wait for `clock.elapsed() > Duration::ZERO` as the "go" signal.
+    /// `sync.ready_tx` signals that setup is complete; the implementation then
+    /// waits for the clock's start (`clock.wait_for_start_or_cancel`) as the "go" signal.
     fn play_from(&self, song: Arc<Song>, sync: PlaybackSync) -> Result<(), Box<dyn Error>>;
 
     /// Emits an event.
@@ -247,12 +247,10 @@ mod test {
         let midi_device: &dyn Device = &device;
         midi_device.watch_events(tx1).unwrap();
 
-        // Second call should fail
         let result = midi_device.watch_events(tx2);
         assert!(result.is_err());
         assert!(result.unwrap_err().to_string().contains("Already watching"));
 
-        // Clean up
         midi_device.stop_watch_events();
     }
 }

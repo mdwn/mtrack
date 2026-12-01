@@ -13,9 +13,9 @@
 //
 
 //! A file nested past what a thread's stack can parse is refused, not
-//! parsed: the grammar recurses through a step's parameters, and with pest
-//! 2.8 a few thousand levels overflowed a player thread's stack, which
-//! aborts the whole process (#839). pest 2.9 measures the stack left and
+//! parsed: the grammar recurses through a step's parameters, and a few
+//! thousand levels would overflow a player thread's stack, which aborts the
+//! whole process. pest (2.9 on) measures the stack left and
 //! stops with "stack limit reached" before it runs out (its `std` feature,
 //! on by default); these hold the player to that.
 

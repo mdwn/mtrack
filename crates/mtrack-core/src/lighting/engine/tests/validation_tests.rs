@@ -19,7 +19,6 @@ use std::time::Duration;
 
 #[test]
 fn test_validate_fixture_capabilities_rgb_missing_red() {
-    // Test validation catches RGB fixture missing red channel
     let mut engine = EffectEngine::new();
     let mut channels = HashMap::new();
     channels.insert("green".to_string(), 2);
@@ -41,7 +40,6 @@ fn test_validate_fixture_capabilities_rgb_missing_red() {
 
 #[test]
 fn test_validate_fixture_capabilities_rgb_missing_green() {
-    // Test validation catches RGB fixture missing green channel
     let mut engine = EffectEngine::new();
     let mut channels = HashMap::new();
     channels.insert("red".to_string(), 1);
@@ -61,7 +59,6 @@ fn test_validate_fixture_capabilities_rgb_missing_green() {
 
 #[test]
 fn test_validate_fixture_capabilities_rgb_missing_blue() {
-    // Test validation catches RGB fixture missing blue channel
     let mut engine = EffectEngine::new();
     let mut channels = HashMap::new();
     channels.insert("red".to_string(), 1);
@@ -81,7 +78,6 @@ fn test_validate_fixture_capabilities_rgb_missing_blue() {
 
 #[test]
 fn test_validate_fixture_capabilities_strobe_missing() {
-    // Test validation catches Strobe fixture missing strobe channel
     let mut engine = EffectEngine::new();
     let mut channels = HashMap::new();
     channels.insert("dimmer".to_string(), 1);
@@ -100,7 +96,6 @@ fn test_validate_fixture_capabilities_strobe_missing() {
 
 #[test]
 fn test_validate_fixture_capabilities_moving_head_missing_pan() {
-    // Test validation catches MovingHead fixture missing pan channel
     let mut engine = EffectEngine::new();
     let mut channels = HashMap::new();
     channels.insert("tilt".to_string(), 2);
@@ -120,7 +115,6 @@ fn test_validate_fixture_capabilities_moving_head_missing_pan() {
 
 #[test]
 fn test_validate_fixture_capabilities_moving_head_missing_tilt() {
-    // Test validation catches MovingHead fixture missing tilt channel
     let mut engine = EffectEngine::new();
     let mut channels = HashMap::new();
     channels.insert("pan".to_string(), 1);
@@ -140,7 +134,6 @@ fn test_validate_fixture_capabilities_moving_head_missing_tilt() {
 
 #[test]
 fn test_validate_effect_nonexistent_fixture() {
-    // Test validation rejects effects targeting nonexistent fixtures
     let mut engine = EffectEngine::new();
     let fixture = create_test_fixture("test_fixture", 1, 1);
     engine.register_fixture(fixture);
@@ -171,7 +164,6 @@ fn test_validate_effect_nonexistent_fixture() {
 
 #[test]
 fn test_validate_effect_static_parameter_out_of_range() {
-    // Test validation rejects static effects with parameters out of 0.0-1.0 range
     let mut engine = EffectEngine::new();
     let fixture = create_test_fixture("test_fixture", 1, 1);
     engine.register_fixture(fixture);
@@ -227,7 +219,6 @@ fn test_validate_effect_static_parameter_out_of_range() {
 
 #[test]
 fn test_validate_effect_static_parameter_valid_range() {
-    // Test validation accepts static effects with parameters in valid range
     let mut engine = EffectEngine::new();
     let fixture = create_test_fixture("test_fixture", 1, 1);
     engine.register_fixture(fixture);
@@ -268,7 +259,6 @@ fn test_validate_effect_static_parameter_valid_range() {
 
 #[test]
 fn test_validate_effect_strobe_negative_frequency() {
-    // Test validation rejects strobe effects with negative frequency
     let mut engine = EffectEngine::new();
     let fixture = create_test_fixture("test_fixture", 1, 1);
     engine.register_fixture(fixture);
@@ -296,7 +286,6 @@ fn test_validate_effect_strobe_negative_frequency() {
 
 #[test]
 fn test_validate_effect_strobe_zero_frequency() {
-    // Test validation accepts strobe effects with zero frequency (valid)
     let mut engine = EffectEngine::new();
     let fixture = create_test_fixture("test_fixture", 1, 1);
     engine.register_fixture(fixture);
@@ -318,7 +307,6 @@ fn test_validate_effect_strobe_zero_frequency() {
 
 #[test]
 fn test_validate_effect_pulse_zero_frequency() {
-    // Test validation rejects pulse effects with zero or negative frequency
     let mut engine = EffectEngine::new();
     let fixture = create_test_fixture("test_fixture", 1, 1);
     engine.register_fixture(fixture);
@@ -348,7 +336,6 @@ fn test_validate_effect_pulse_zero_frequency() {
 
 #[test]
 fn test_validate_effect_pulse_negative_frequency() {
-    // Test validation rejects pulse effects with negative frequency
     let mut engine = EffectEngine::new();
     let fixture = create_test_fixture("test_fixture", 1, 1);
     engine.register_fixture(fixture);
@@ -378,7 +365,6 @@ fn test_validate_effect_pulse_negative_frequency() {
 
 #[test]
 fn test_validate_effect_compatibility_color_cycle_no_rgb() {
-    // Test validation rejects color cycle effects on fixtures without RGB capability
     let mut engine = EffectEngine::new();
     let mut channels = HashMap::new();
     channels.insert("dimmer".to_string(), 1);
@@ -421,7 +407,6 @@ fn test_validate_effect_compatibility_color_cycle_no_rgb() {
 
 #[test]
 fn test_validate_effect_compatibility_rainbow_no_rgb() {
-    // Test validation rejects rainbow effects on fixtures without RGB capability
     let mut engine = EffectEngine::new();
     let mut channels = HashMap::new();
     channels.insert("dimmer".to_string(), 1);
@@ -461,7 +446,6 @@ fn test_validate_effect_compatibility_rainbow_no_rgb() {
 
 #[test]
 fn test_validate_effect_compatibility_strobe_with_dimmer() {
-    // Test validation accepts strobe effects on fixtures with dimmer capability
     let mut engine = EffectEngine::new();
     let fixture = create_test_fixture("test_fixture", 1, 1);
     engine.register_fixture(fixture);
@@ -484,7 +468,6 @@ fn test_validate_effect_compatibility_strobe_with_dimmer() {
 
 #[test]
 fn test_validate_effect_compatibility_chase_with_rgb() {
-    // Test validation accepts chase effects on fixtures with RGB capability
     let mut engine = EffectEngine::new();
     let fixture = create_test_fixture("test_fixture", 1, 1);
     engine.register_fixture(fixture);
@@ -509,7 +492,6 @@ fn test_validate_effect_compatibility_chase_with_rgb() {
 
 #[test]
 fn test_validate_effect_timing_negative_duration() {
-    // Test validation rejects effects with negative total duration
     let mut engine = EffectEngine::new();
     let fixture = create_test_fixture("test_fixture", 1, 1);
     engine.register_fixture(fixture);

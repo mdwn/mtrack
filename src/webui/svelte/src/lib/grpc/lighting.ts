@@ -1053,7 +1053,7 @@ function venueFixture(f: LightingFixture): Venue["fixtures"][string] {
     position: optionalPoint(f.position),
     rotation: optionalPoint(f.rotation),
   };
-  // Present only when the venue says it, as the venue always served them.
+  // Present only when the venue says it.
   if (f.mode !== undefined) fixture.mode = f.mode;
   if (f.beamAngle !== undefined) fixture.beam_angle = f.beamAngle;
   return fixture;

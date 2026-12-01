@@ -25,8 +25,7 @@
 //! `PUT /uploads/{id}` and `GET /downloads/{id}` carry bytes for a transfer
 //! id that `BeginUpload` and `ExportMvr` issued under this table (the id is
 //! the permission), and `GET /lighting-assets/*` is a read of the asset
-//! store, open while locked as every web `GET` always was (as is the
-//! `GetLightingAsset` RPC).
+//! store, open while locked (as is the `GetLightingAsset` RPC).
 
 /// The surface an operation is named on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -145,8 +144,8 @@ pub const OPEN_WHILE_LOCKED: &[(Surface, &str)] = &[
     // and forgetting a phone stay locked out: who may control the player is
     // not for a locked player to change.
     (Grpc, "GetBluetooth"),
-    // The controller restart: open while locked, as it always was (it
-    // changes nothing but restarting what the config already says).
+    // The controller restart: open while locked, as it changes nothing but
+    // restarting what the config already says.
     (Grpc, "RestartControllers"),
     // The lock itself: the phone's only way to unlock, and the web UI's
     // toggle. SavePlaylist and DeletePlaylist are playlist writes and stay
@@ -165,23 +164,21 @@ pub const OPEN_WHILE_LOCKED: &[(Surface, &str)] = &[
     (Grpc, "StopFixtureTest"),
     (Grpc, "GetFixtureTestOptions"),
     // The fixture types' reads. Saving and deleting a type, and saving (or
-    // planning) a fixture's settings, stay locked out, as the PUT, DELETE
-    // and POST routes were.
+    // planning) a fixture's settings, stay locked out.
     (Grpc, "ListFixtureTypes"),
     (Grpc, "GetFixtureType"),
     (Grpc, "GetFixtureTypeGdtfDetails"),
     (Grpc, "GetFixtureTypeSettings"),
     // The venues' reads, and the MVR export's summary (it writes nothing).
     // Saving, deleting, adding aim points and keeping an export stay locked
-    // out, as the PUT, DELETE and POST routes were.
+    // out.
     (Grpc, "ListVenues"),
     (Grpc, "GetVenue"),
     (Grpc, "GetVenuePatch"),
     (Grpc, "GetVenueScene"),
     (Grpc, "GetMvrExportSummary"),
-    // The file bytes. InspectMvr is the MVR inspector, a pure read that was
-    // a POST. ExportMvr stages a download and writes nothing to the project,
-    // as the GET it replaced. BeginUpload is open here, and refuses every
+    // The file bytes. InspectMvr is the MVR inspector, a pure read. ExportMvr
+    // stages a download and writes nothing to the project. BeginUpload is open here, and refuses every
     // purpose but MVR_INSPECT itself while locked (the purpose is in the
     // request, not in the RPC's name): the claiming calls (AddTrackFiles,
     // AddSampleFile, ImportGdtf, ImportMvr) stay locked out.

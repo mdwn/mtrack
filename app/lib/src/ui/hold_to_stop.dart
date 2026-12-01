@@ -25,7 +25,6 @@ const Duration holdToStopDuration = Duration(milliseconds: 600);
 /// A [HoldButton] in the Stop button's colours. For a screen reader it has a
 /// long-press action that stops at once, and a tap that gives the hint.
 class HoldToStop extends StatelessWidget {
-  /// A Stop button.
   const HoldToStop({
     required this.onStop,
     required this.onEarlyRelease,
@@ -77,7 +76,6 @@ class HoldToStop extends StatelessWidget {
 /// For a screen reader the button has a long-press action that completes at
 /// once, and a tap that gives the hint.
 class HoldButton extends StatefulWidget {
-  /// A button that says [label].
   const HoldButton({
     required this.label,
     required this.semanticLabel,
@@ -95,7 +93,6 @@ class HoldButton extends StatefulWidget {
     super.key,
   });
 
-  /// The text on the button.
   final String label;
 
   /// The label size before text scaling.
@@ -119,7 +116,6 @@ class HoldButton extends StatefulWidget {
   /// The button's height before text scaling.
   final double height;
 
-  /// The button's fill.
   final Color fill;
 
   /// The colour that grows over the fill while it is held.
@@ -128,7 +124,6 @@ class HoldButton extends StatefulWidget {
   /// The colour of the label.
   final Color foreground;
 
-  /// The colour of the border.
   final Color borderColor;
 
   /// Whether to draw the hard shadow.

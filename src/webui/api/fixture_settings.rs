@@ -54,11 +54,10 @@ fn error(status: StatusCode, message: String) -> Answer {
     }
 }
 
-/// A GDTF fixture's
-/// settings, for the form: `{name, movement, strobe_curve, strobe, version}`. A fixture that is
-/// its archive alone (no record) answers its derived name, no limits and the
-/// version [`UNRECORDED`]. A native type
-/// is a 404 here (it is edited as before).
+/// A GDTF fixture's settings, for the form: `{name, movement, strobe_curve,
+/// strobe, version}`. A fixture that is its archive alone (no record) answers
+/// its derived name, no limits and the version [`UNRECORDED`]. A native type
+/// is a 404 here (it is edited as text).
 pub(crate) async fn settings(
     config_path: &FsPath,
     name: &str,
@@ -606,7 +605,7 @@ fn current_venue_name(player: &crate::player::Player, config_path: &FsPath) -> O
 /// After a fixture type's save that may have rewritten venues: one reload of
 /// the running engine's types and venues together, so it never sees a
 /// venue naming a type it has not read yet; then whether the current venue
-/// still loads ([`super::lighting_api::venue_error_after_save`]). The web UI's and MCP's.
+/// still loads ([`super::lighting_api::venue_error_of`]). The web UI's and MCP's.
 pub(crate) async fn reload_types_and_venues(
     player: &std::sync::Arc<crate::player::Player>,
     config_path: &FsPath,

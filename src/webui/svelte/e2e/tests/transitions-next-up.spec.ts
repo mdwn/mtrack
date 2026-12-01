@@ -207,8 +207,8 @@ test.describe("Dashboard: next up", () => {
   test("next and previous end a looping song at the ends of the list", async ({
     page,
   }) => {
-    // #579: they were disabled there, though pressing them ends the song
-    // over its fade out.
+    // Pressing them at the ends of the list ends the song over its fade out,
+    // so they are enabled there.
     const wsId = `loop-end-${test.info().parallelIndex}-${++testCounter}-${Date.now()}`;
     await page.goto(`/?wsId=${wsId}#/`);
     await expect(page.locator(".playback-card__title")).toBeVisible();
@@ -304,9 +304,9 @@ test.describe("Dashboard: next up", () => {
   });
 
   test("a song taken off the list is none of its rows", async ({ page }) => {
-    // #576: an edit took the looping song playing off the list, which sits
-    // before the entry that took its place. That row showed as playing, and
-    // Next, which lands on it, was off on the last entry.
+    // An edit can take the looping song that is playing off the list, which
+    // sits before the entry that took its place. No row is playing then, and
+    // Next, which lands on that entry, is on at the last one.
     const wsId = `off-list-${test.info().parallelIndex}-${++testCounter}-${Date.now()}`;
     await page.goto(`/?wsId=${wsId}#/`);
     await expect(page.locator(".playback-card__title")).toBeVisible();
@@ -360,9 +360,8 @@ test.describe("Dashboard: next up", () => {
   test("Previous stays on off the list before the first entry", async ({
     page,
   }) => {
-    // #579: off the list at position 0, Previous lands on the first entry,
-    // but the dashboard and the mini player took it as the start of the
-    // list and turned Previous off.
+    // Off the list at position 0, Previous lands on the first entry: the
+    // dashboard and the mini player do not take it as the start of the list.
     const wsId = `off-list-first-${test.info().parallelIndex}-${++testCounter}-${Date.now()}`;
     await page.goto(`/?wsId=${wsId}#/`);
     await expect(page.locator(".playback-card__title")).toBeVisible();

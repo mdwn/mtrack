@@ -16,10 +16,11 @@
   /**
    * What a GDTF-referential fixture type's archive holds, above its text:
    * the fixture in 3D beside the facts the archive states, then every mode
-   * of the archive, the default (when there is one) and the modes in use marked.
-   * Choosing a mode shows what a show could do in it, its channels, and which venue fixtures use it. Below
-   * them, the user's own settings for the fixture (`FixtureSettingsForm`)
-   * (mtrack keeps those in a record of its own, never shown as a file).
+   * of the archive, the modes in use marked. Choosing a mode shows what a
+   * show could do in it, its channels, and which venue fixtures use it.
+   * Below them, the user's own settings for the fixture
+   * (`FixtureSettingsForm`; mtrack keeps those in a record of its own,
+   * never shown as a file).
    */
   import type { FixtureTypeGdtf } from "../../gen/rules/mtrack_rules";
   import { t } from "svelte-i18n";
@@ -51,8 +52,8 @@
     onsaved?: (name: string, notice: { ok: boolean; text: string }) => void;
     /** The last settings save's message, kept across a rename's reload. */
     notice?: { ok: boolean; text: string } | null;
-    /** Bumped after a save: the archive's answer is fetched again (the
-     *  default's pill, who uses which mode) without blanking the page. */
+    /** Bumped after a save: the archive's answer is fetched again (who uses
+     *  which mode) without blanking the page. */
     refresh?: number;
   }
 
@@ -64,8 +65,6 @@
     notice = null,
     refresh = 0,
   }: Props = $props();
-
-  /** The default mode as the settings form is editing it. */
 
   /** Past this many characters the archive's description is clamped. */
   const LONG_ABOUT = 240;
@@ -130,7 +129,7 @@
   const beam = $derived(beamFacts(data?.beam ?? null));
   const output = $derived(outputFacts(data?.beam ?? null));
   const power = $derived(powerFact(data?.beam ?? null));
-  // Every venue fixture of the type is in the pinned mode today.
+  // Every venue fixture of the type, in whichever mode.
   const uses = $derived(venueUse(data?.venues ?? []));
   const counts = $derived(modeCounts(data?.venues ?? []));
   const unresolved = $derived(unresolvedFixtures(data?.venues ?? []));

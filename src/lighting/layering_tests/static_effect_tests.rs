@@ -24,8 +24,6 @@ fn test_static_replace_blend_mode() {
     use super::super::effects::*;
     use super::super::engine::EffectEngine;
 
-    // Initialize tracing
-
     // Create a test fixture (Astera PixelBlock style)
     let mut channels = HashMap::new();
     channels.insert("red".to_string(), 1);
@@ -45,7 +43,6 @@ fn test_static_replace_blend_mode() {
     let mut engine = EffectEngine::new();
     engine.register_fixture(fixture);
 
-    // Also register back_wash fixture
     let mut back_channels = HashMap::new();
     back_channels.insert("red".to_string(), 1);
     back_channels.insert("green".to_string(), 2);
@@ -62,7 +59,7 @@ fn test_static_replace_blend_mode() {
     );
     engine.register_fixture(back_fixture);
 
-    // Test static effect with replace blend mode (like in your DSL)
+    // A static effect with replace blend mode.
     let mut static_params = HashMap::new();
     static_params.insert("red".to_string(), 0.0);
     static_params.insert("green".to_string(), 0.0);
@@ -77,7 +74,7 @@ fn test_static_replace_blend_mode() {
         },
         vec!["front_wash".to_string()],
         EffectLayer::BACKGROUND,
-        BlendMode::Replace, // This is what your DSL uses
+        BlendMode::Replace,
     );
 
     engine.start_effect(static_effect).unwrap();
@@ -130,7 +127,7 @@ fn test_static_effect_timing() {
 
     engine.register_fixture(fixture);
 
-    // Test 1: Static effect with no duration (indefinite)
+    // A 5 s static on the foreground.
     let mut indefinite_static = EffectInstance::new(
         "indefinite_static".to_string(),
         EffectType::Static {
@@ -141,7 +138,7 @@ fn test_static_effect_timing() {
                 params.insert("blue".to_string(), 0.0);
                 params.into()
             },
-            duration: Duration::from_secs(5), // Indefinite
+            duration: Duration::from_secs(5),
         },
         vec!["test_fixture".to_string()],
         None,
@@ -153,7 +150,6 @@ fn test_static_effect_timing() {
 
     engine.start_effect(indefinite_static).unwrap();
 
-    // Let it run for a bit
     engine.update(Duration::from_secs(1), None).unwrap();
 
     let commands_1s = engine
@@ -176,7 +172,7 @@ fn test_static_effect_timing() {
         );
     }
 
-    // Test 2: Static effect with duration (timed)
+    // A 3 s static, from 2 s.
     let mut timed_static = EffectInstance::new(
         "timed_static".to_string(),
         EffectType::Static {
@@ -243,7 +239,6 @@ fn test_static_effect_timing() {
         );
     }
 
-    // Verify behavior
     let red_1s = commands_1s_timed
         .iter()
         .find(|cmd| cmd.channel == 1)
@@ -261,8 +256,8 @@ fn test_static_effect_timing() {
     );
     assert_eq!(green_1s, 255, "Green should be 255 (timed static active)");
 
-    // After timed static ends, no effects remain and no state persists
-    // (timed static ended and is not permanent, indefinite was removed by conflict)
+    // At 6 s both have ended, the 5 s static at 5 s and the 3 s one at 5 s:
+    // nothing is left to send.
     assert!(
         commands_4s.is_empty(),
         "No commands after timed static ends (not permanent, no effects active)"
@@ -272,10 +267,9 @@ fn test_static_effect_timing() {
 }
 #[test]
 fn test_static_effect_with_up_time() {
-    // Test that static effects can have up_time (fade-in) from DSL
+    // A static with no up_time is at full from its start.
     let mut engine = EffectEngine::new();
 
-    // Register test fixture
     let mut channels = HashMap::new();
     channels.insert("dimmer".to_string(), 1);
     channels.insert("red".to_string(), 2);
@@ -293,7 +287,6 @@ fn test_static_effect_with_up_time() {
 
     engine.register_fixture(fixture);
 
-    // Create a static effect with up_time using the new constructor
     let static_effect = EffectInstance::new(
         "fade_in_static".to_string(),
         EffectType::Static {
@@ -305,18 +298,16 @@ fn test_static_effect_with_up_time() {
                 params.insert("dimmer".to_string(), 1.0);
                 params.into()
             },
-            duration: Duration::from_secs(5), // Indefinite
+            duration: Duration::from_secs(5),
         },
         vec!["test_fixture".to_string()],
         None,
         None,
         None,
     );
-    // Don't set up_time - keep it as truly indefinite
 
     engine.start_effect(static_effect).unwrap();
 
-    // Test at various times during fade-in
     let commands_0s = engine
         .update(Duration::from_secs(0), None)
         .unwrap()
@@ -401,7 +392,6 @@ fn test_static_effect_with_up_time() {
         );
     }
 
-    // Verify behavior
     let red_0s = commands_0s
         .iter()
         .find(|cmd| cmd.channel == 2)
@@ -438,7 +428,6 @@ fn test_static_effect_with_down_time() {
     // Test that static effects can have down_time (fade-out) from DSL
     let mut engine = EffectEngine::new();
 
-    // Register test fixture
     let mut channels = HashMap::new();
     channels.insert("dimmer".to_string(), 1);
     channels.insert("red".to_string(), 2);
@@ -648,7 +637,6 @@ fn test_static_effect_with_down_time() {
         );
     }
 
-    // Verify behavior
     let red_0s = commands_0s
         .iter()
         .find(|cmd| cmd.channel == 2)
@@ -721,7 +709,6 @@ fn test_static_effect_fade_out() {
     // Test that static effects with timing work correctly
     let mut engine = EffectEngine::new();
 
-    // Register test fixture
     let mut channels = HashMap::new();
     channels.insert("dimmer".to_string(), 1);
     channels.insert("red".to_string(), 2);
@@ -796,7 +783,6 @@ fn test_static_effect_fade_out() {
         }
     }
 
-    // Verify the behavior
     let final_commands = engine
         .update(Duration::from_millis(2000), None)
         .unwrap()
@@ -844,13 +830,13 @@ fn static_with_level(level: f64, green: f64) -> EffectInstance {
 }
 
 /// A static level must dim a fixture that has no dimmer channel, rather than being
-/// filtered out and rendering at full. Regression test for #346.
+/// filtered out and rendering at full.
 #[test]
 fn test_static_level_dims_a_dimmerless_fixture() {
     let mut engine = EffectEngine::new();
     engine.register_fixture(dimmerless_rgb_fixture("back_wash", 1));
 
-    // The case from the issue: green at full, level 22%.
+    // Green at full, level 22%.
     engine.start_effect(static_with_level(0.22, 1.0)).unwrap();
 
     let commands = engine.update(Duration::from_millis(0), None).unwrap();

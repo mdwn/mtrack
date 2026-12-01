@@ -23,9 +23,8 @@ test.describe("Playback State Transitions", () => {
   let wsId: string;
 
   test.beforeEach(async ({ page }) => {
-    // Generate a unique wsId for this test to isolate Watch messages.
-    // The worker index keeps ids unique across parallel workers, whose
-    // per-worker counters can otherwise collide within the same millisecond.
+    // A wsId of this test's own isolates its Watch messages. The worker index
+    // keeps ids unique across parallel workers.
     wsId = `playback-${test.info().parallelIndex}-${++testCounter}-${Date.now()}`;
 
     // Intercept gRPC calls so play/stop don't fail
@@ -45,7 +44,6 @@ test.describe("Playback State Transitions", () => {
   });
 
   test("play button becomes pause when playing", async ({ page }) => {
-    // Click play
     await page.getByRole("button", { name: "Play" }).click();
 
     // Simulate server responding with playing state
@@ -70,7 +68,6 @@ test.describe("Playback State Transitions", () => {
       locked: false,
     });
 
-    // Status should change to playing
     await expect(page.locator(".playback-card__state")).toContainText(
       /playing/i,
     );
@@ -126,7 +123,6 @@ test.describe("Playback State Transitions", () => {
   });
 
   test("next song changes current song", async ({ page }) => {
-    // Verify Next button is enabled before clicking
     await expect(page.getByRole("button", { name: "Next" })).toBeEnabled();
     await page.getByRole("button", { name: "Next" }).click();
 
@@ -253,7 +249,6 @@ test.describe("Playback State Transitions", () => {
   test("section chips appear when playing song with sections", async ({
     page,
   }) => {
-    // Send playing state with available_sections.
     await sendWatch(page, wsId, {
       ...PLAYBACK_STATE,
       is_playing: true,
@@ -316,7 +311,6 @@ test.describe("Playback State Transitions", () => {
   test("active section chip shows name and is the only active chip", async ({
     page,
   }) => {
-    // Send playing state with an active section loop.
     await sendWatch(page, wsId, {
       ...PLAYBACK_STATE,
       is_playing: true,
@@ -408,7 +402,6 @@ test.describe("Playback State Transitions", () => {
     const regions = page.locator(".scrub__region");
     await expect(regions).toHaveCount(2);
 
-    // Verify they have title attributes for tooltip.
     await expect(regions.nth(0)).toHaveAttribute("title", "verse");
     await expect(regions.nth(1)).toHaveAttribute("title", "chorus");
   });
@@ -473,7 +466,6 @@ test.describe("Playback State Transitions", () => {
     await expect(activeRegions).toHaveCount(1);
     await expect(activeRegions).toHaveAttribute("title", "verse");
 
-    // The other section should not have the active class.
     const allRegions = page.locator(".scrub__region");
     await expect(allRegions).toHaveCount(2);
   });

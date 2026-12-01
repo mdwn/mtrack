@@ -46,18 +46,15 @@ message Section {
     optional string color = 6;
 }
 
-// Song is a message that contains information about a song.
 message Song {
     reserved 4;
     reserved "is_transcoded";
 
-    // Name is the name of the song.
     string name = 1;
 
     // Duration is the length of the song.
     google.protobuf.Duration duration = 2;
 
-    // Tracks are the tracks available for the song.
     repeated string tracks = 3;
 
     // Beat grid derived from click track analysis.
@@ -67,37 +64,27 @@ message Song {
     repeated Section sections = 6;
 }
 
-// PlayRequest is the message for requesting the player to play the current song.
 message PlayRequest {}
 
-// PlayResponse is the response message after playing a song.
 message PlayResponse {
     // Song is the song that is now playing.
     Song song = 1;
 }
 
-// PreviousRequest is the message for requesting the player to move to the previous
-// song.
 message PreviousRequest {}
 
-// PreviousResponse is the response message after moving to the previous song.
 message PreviousResponse {
     // Song is the song the playlist is now pointing at.
     Song song = 1;
 }
 
-// NextRequest is the message for requesting the player to move to the next
-// song.
 message NextRequest {}
 
-// NextResponse is the response message after moving to the next song.
 message NextResponse {
     // Song is the song the playlist is now pointing at.
     Song song = 1;
 }
 
-// NavigateToSongRequest is the message for making an entry of the active
-// playlist the current one without playing it.
 message NavigateToSongRequest {
     // The index of the entry in the active playlist, as GetPlaylist lists
     // them. A song listed twice is reached at either entry.
@@ -108,7 +95,6 @@ message NavigateToSongRequest {
     string song_name = 2;
 }
 
-// NavigateToSongResponse is the response message after the playlist moved.
 message NavigateToSongResponse {
     // Song is the song the playlist is now pointing at. While a song plays
     // the playlist does not move, and this is the song playing. When the
@@ -117,36 +103,25 @@ message NavigateToSongResponse {
     Song song = 1;
 }
 
-// StopRequest is the message for requesting the player to stop the currently
-// playing song.
 message StopRequest {}
 
 message PauseRequest {}
 message PauseResponse {}
 
-// StopResponse is the response message after requesting the player to stop.
 message StopResponse {
     // Song is the song that was stopped.
     Song song = 1;
 }
 
-// SwitchToPlaylistRequest is the message for requesting the player to switch
-// to a different playlist.
 message SwitchToPlaylistRequest {
-    // PlaylistName is the name of the playlist to switch to.
     string playlist_name = 1;
 }
 
-// SwitchToPlaylistResponse is the response message after requesting the player
-// to switch to a different playlist.
 message SwitchToPlaylistResponse {}
 
-// StatusRequest is the message for requesting a streaming status from the player.
 message StatusRequest {}
 
-// StatusResponse is the response message after requesting the status from the player.
 message StatusResponse {
-    // PlaylistName is the name of the current playlist.
     string playlist_name = 1;
 
     // CurrentSong is the current song that the current playlist is pointing to.
@@ -219,7 +194,6 @@ message SetAmbientModeRequest {
     string mode = 1;
 }
 
-// SetAmbientModeResponse is returned after setting the ambient mode.
 message SetAmbientModeResponse {
     // Ambient is ambient light's mode and state after the change. Absent
     // without a DMX engine.
@@ -229,7 +203,6 @@ message SetAmbientModeResponse {
 // CancelAutoPlayRequest calls off an auto play waiting to start.
 message CancelAutoPlayRequest {}
 
-// CancelAutoPlayResponse is returned after cancelling an auto play.
 message CancelAutoPlayResponse {
     // Cancelled is true when an auto play was waiting and is now called off.
     bool cancelled = 1;
@@ -241,8 +214,8 @@ message CancelAutoPlayResponse {
 message AudioHealth {
     // Status is one of "healthy", "recovering", "stalled" or "never_started".
     //
-    // A string rather than an enum so there is one vocabulary across gRPC, the
-    // JSON status endpoint and the web UI, which switches on these exact names.
+    // A string rather than an enum so there is one vocabulary across gRPC,
+    // MCP's host_info and the web UI, which switches on these exact names.
     string status = 1;
 
     // CallbackAlive is true when the output callback has run recently. False
@@ -267,7 +240,6 @@ message AudioHealth {
     optional string last_error = 6;
 }
 
-// PlayFromRequest is the message for requesting the player to play from a specific time.
 message PlayFromRequest {
     // StartTime is the time to start playback from, as a Duration (the CLI
     // takes "1:23.456" or "45.5s" and sends it as one). If not provided or
@@ -275,31 +247,23 @@ message PlayFromRequest {
     google.protobuf.Duration start_time = 1;
 }
 
-// PlaySongFromRequest is the message for requesting the player to play a specific song
-// from a specific time.
 message PlaySongFromRequest {
-    // SongName is the name of the song to play.
     string song_name = 1;
     // StartTime is the time to start playback from.
     google.protobuf.Duration start_time = 2;
 }
 
-// SeekRequest is the message for seeking to a position within the current song.
 message SeekRequest {
     // Position is the absolute position to seek to within the current song.
     google.protobuf.Duration position = 1;
 }
 
-// SeekResponse is returned after a seek.
 message SeekResponse {}
 
-// SeekToSectionRequest is the message for seeking to the start of a named section.
 message SeekToSectionRequest {
-    // SectionName is the name of the section to seek to.
     string section_name = 1;
 }
 
-// GetCuesRequest is the message for requesting the list of cues in the current song.
 message GetCuesRequest {}
 
 // Cue represents a single cue in the lighting timeline.
@@ -310,31 +274,24 @@ message Cue {
     uint32 index = 2;
 }
 
-// GetCuesResponse is the response containing the list of cues.
 message GetCuesResponse {
     // Cues is the list of cues in the current song's lighting timeline.
     repeated Cue cues = 1;
 }
 
-// GetActiveEffectsRequest is the message for requesting active lighting effects.
 message GetActiveEffectsRequest {}
 
-// GetActiveEffectsResponse is the response containing active lighting effects information.
 message GetActiveEffectsResponse {
     // ActiveEffects is a formatted string listing all active lighting effects.
     string active_effects = 1;
 }
 
-// StopSamplesRequest is the message for requesting the player to stop all triggered samples.
 message StopSamplesRequest {}
 
-// StopSamplesResponse is the response message after stopping triggered samples.
 message StopSamplesResponse {}
 
-// GetConfigRequest is the message for requesting the current configuration.
 message GetConfigRequest {}
 
-// GetConfigResponse is the response containing the current configuration.
 message GetConfigResponse {
     // The full configuration as a YAML string. An MCP controller's
     // bearer_token reads "(hidden)": a write sending that back keeps it.
@@ -343,7 +300,6 @@ message GetConfigResponse {
     string checksum = 2;
 }
 
-// UpdateAudioRequest is the message for updating the audio configuration.
 message UpdateAudioRequest {
     // The audio configuration as a JSON string.
     string audio_json = 1;
@@ -351,7 +307,6 @@ message UpdateAudioRequest {
     string expected_checksum = 2;
 }
 
-// UpdateMidiRequest is the message for updating the MIDI configuration.
 message UpdateMidiRequest {
     // The MIDI configuration as a JSON string.
     string midi_json = 1;
@@ -359,7 +314,6 @@ message UpdateMidiRequest {
     string expected_checksum = 2;
 }
 
-// UpdateDmxRequest is the message for updating the DMX configuration.
 message UpdateDmxRequest {
     // The DMX configuration as a JSON string.
     string dmx_json = 1;
@@ -367,7 +321,6 @@ message UpdateDmxRequest {
     string expected_checksum = 2;
 }
 
-// UpdateControllersRequest is the message for updating the controllers configuration.
 message UpdateControllersRequest {
     // The controllers configuration as a JSON string (array).
     string controllers_json = 1;
@@ -375,7 +328,6 @@ message UpdateControllersRequest {
     string expected_checksum = 2;
 }
 
-// AddProfileRequest is the message for adding a new profile.
 message AddProfileRequest {
     // The profile as a JSON string.
     string profile_json = 1;
@@ -383,7 +335,6 @@ message AddProfileRequest {
     string expected_checksum = 2;
 }
 
-// UpdateProfileRequest is the message for updating a profile at a specific index.
 message UpdateProfileRequest {
     // The index of the profile to update.
     uint32 index = 1;
@@ -393,7 +344,6 @@ message UpdateProfileRequest {
     string expected_checksum = 3;
 }
 
-// RemoveProfileRequest is the message for removing a profile at a specific index.
 message RemoveProfileRequest {
     // The index of the profile to remove.
     uint32 index = 1;
@@ -401,7 +351,6 @@ message RemoveProfileRequest {
     string expected_checksum = 2;
 }
 
-// UpdateConfigResponse is the response after a configuration mutation.
 message UpdateConfigResponse {
     // The full configuration as a YAML string after the update.
     string yaml = 1;
@@ -437,19 +386,16 @@ message LoopSectionRequest {
     string section_name = 1;
 }
 
-// LoopSectionResponse is returned after activating a section loop.
 message LoopSectionResponse {}
 
 // StopSectionLoopRequest deactivates section looping.
 message StopSectionLoopRequest {}
 
-// StopSectionLoopResponse is returned after stopping a section loop.
 message StopSectionLoopResponse {}
 
 // SectionAckRequest acknowledges the current section in reactive looping mode.
 message SectionAckRequest {}
 
-// SectionAckResponse is returned after acknowledging a section.
 message SectionAckResponse {}
 
 // TrackGain is the gain of a single output track.
@@ -471,7 +417,6 @@ message SetTrackGainRequest {
     double gain_db = 2;
 }
 
-// SetTrackGainResponse is returned after setting a track gain.
 message SetTrackGainResponse {
     // The applied gain in dB after clamping.
     double applied_gain_db = 1;
@@ -486,7 +431,6 @@ message SetTrackMuteRequest {
     bool muted = 2;
 }
 
-// SetTrackMuteResponse is returned after setting a track mute.
 message SetTrackMuteResponse {
     // The applied mute state.
     bool muted = 1;
@@ -501,7 +445,6 @@ message GetTrackGainsResponse {
     repeated TrackGain gains = 1;
 }
 
-// ListPlaylistsRequest is the message for listing the player's playlists.
 message ListPlaylistsRequest {
     // Whether to answer `playlists` as well as `names`: what the web UI's
     // playlist list shows. Left unset (as the phone app does) the answer is
@@ -531,7 +474,6 @@ message PlaylistSummary {
     bool reserved = 3;
 }
 
-// GetPlaylistRequest is the message for reading one playlist's songs.
 message GetPlaylistRequest {
     // The playlist's name. Empty means the active playlist.
     string name = 1;
@@ -1143,7 +1085,7 @@ message StageFixture {
     // The rig model's path under the player's /lighting-assets/, when
     // the type has one.
     optional string rig = 7;
-    // What the fixture can do, as the web API names it: "color", "pan_tilt",
+    // What the fixture can do: "color", "pan_tilt",
     // "strobe", "cells", "dimmer", "white", "zoom", "focus", "gobo",
     // "color_wheel".
     repeated string capabilities = 8;
@@ -2662,7 +2604,7 @@ service LightingService {
     // the songs directory; INVALID_ARGUMENT for one that is not a .light
     // file or is in the venues or fixture types directory; NOT_FOUND when
     // the folder is not there. There is no expected_revision: the file is
-    // replaced as it stands, as it always was. Refused while locked.
+    // replaced as it stands. Refused while locked.
     rpc SaveLightShow(SaveLightShowRequest) returns (SaveLightShowResponse);
 
     // DeleteLightShow removes a song's light show file (a link itself, never
@@ -2740,7 +2682,7 @@ service LightingService {
     // name in `venues_dir` (refused, nothing written, when any venue file
     // cannot be). INVALID_ARGUMENT, with the parser's message, for text that
     // does not parse. There is no expected_revision: the file is replaced as
-    // it stands, as it always was. Refused while locked.
+    // it stands. Refused while locked.
     rpc SaveFixtureType(SaveFixtureTypeRequest) returns (SaveFixtureTypeResponse);
 
     // DeleteFixtureType deletes a fixture type's file: only one that is the

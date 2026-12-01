@@ -101,7 +101,6 @@ class GrpcChannel implements PlayerChannel {
   /// The host the channel was opened to.
   final String host;
 
-  /// The port.
   final int port;
 
   final ClientChannel _channel;

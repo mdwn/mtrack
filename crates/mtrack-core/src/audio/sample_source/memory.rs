@@ -28,7 +28,6 @@ pub struct MemorySampleSource {
     current_index: usize,
     /// Number of channels.
     channel_count: u16,
-    /// Sample rate.
     sample_rate: u32,
     /// Volume scale factor (0.0 to 1.0).
     volume: f32,

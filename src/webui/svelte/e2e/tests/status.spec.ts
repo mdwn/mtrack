@@ -186,10 +186,9 @@ test.describe("Status Page", () => {
   /** The failure this whole surface exists for.
    *
    * `audio.status` stays `connected` while the interface is physically gone —
-   * it only means a device handle exists. On the rig, unplugging the interface
-   * mid-song left it reporting `connected` for the entire outage. If the page
-   * takes that at face value it shows a green dot to someone standing in a
-   * silent room. */
+   * it only means a device handle exists, so an interface unplugged mid-song
+   * reports `connected` for the entire outage. If the page takes that at face
+   * value it shows a green dot to someone standing in a silent room. */
   test("audio row reports a stalled callback, not a green Connected", async ({
     page,
   }) => {
@@ -220,8 +219,8 @@ test.describe("Status Page", () => {
 
   /** The point of coming up degraded: init gives up on a device that will never
    * open, so the rest of the rig starts and the operator can reach this page to
-   * fix the config. The reason has to be here — "Failed" alone leaves them
-   * exactly where the perpetual retry did. */
+   * fix the config. The reason has to be here: "Failed" alone gives them
+   * nothing to fix. */
   test("a subsystem that gave up reports Failed with the reason", async ({
     page,
   }) => {
@@ -288,8 +287,8 @@ test.describe("Status Page", () => {
   });
 
   /** A rig whose audio gave up must not read as healthy anywhere. `init_done`
-   * now fires on a degraded rig, so the nav indicator no longer has the
-   * "still initializing" amber to hide behind. */
+   * fires on a degraded rig, so the nav indicator has no "still initializing"
+   * amber to hide behind. */
   test("a failed subsystem shows as an error in the nav health indicator", async ({
     page,
   }) => {

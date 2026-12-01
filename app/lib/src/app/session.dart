@@ -79,10 +79,8 @@ enum ActionKind {
 /// What the app knows of the current song beyond the status: its sections
 /// placed on its beat grid.
 class SongDetails {
-  /// Details of the song [name].
   const SongDetails(this.name, this.song, this.sections);
 
-  /// The song's name.
   final String name;
 
   /// The player's description of the song.
@@ -97,10 +95,8 @@ class PlaylistChoices {
   /// The playlists, [names] sorted as the player sorts them.
   const PlaylistChoices(this.names, this.active);
 
-  /// Every playlist's name.
   final List<String> names;
 
-  /// The active playlist's name.
   final String active;
 }
 
@@ -328,13 +324,11 @@ class Session extends ChangeNotifier {
   bool _disposed = false;
   bool _demo = false;
 
-  /// Where the connection stands.
   ConnectionPhase get phase => _phase;
 
   /// The player being connected to or connected, or null.
   RememberedPlayer? get target => _target;
 
-  /// The name of that player.
   String? get playerName => _target?.name;
 
   /// True while the demo is on: the player is simulated inside the app, and
@@ -489,13 +483,11 @@ class Session extends ChangeNotifier {
   /// The playlists, once the picker has asked for them.
   PlaylistChoices? get choices => _choices;
 
-  /// True while the list of playlists is being fetched.
   bool get loadingChoices => _loadingChoices;
 
   /// The players found by the scan, strongest first.
   List<DiscoveredPlayer> get found => _found;
 
-  /// True while a scan is running.
   bool get scanning => _scanning;
 
   /// The players found on the network, by name. Kept up to date while the
@@ -517,7 +509,6 @@ class Session extends ChangeNotifier {
   /// Whether this session can scan the network: it has the means to.
   bool get canScanNetwork => _probe != null && _wifi != null;
 
-  /// Where the scan of the network stands.
   NetworkScan get networkScan => _networkScan;
 
   /// True when browsing the network failed, so the screen says it could not
@@ -1659,7 +1650,6 @@ class Session extends ChangeNotifier {
     _notify();
   }
 
-  /// Ends browsing the network.
   void _stopBrowse() {
     final browse = _browse;
     _browse = null;
@@ -1709,16 +1699,12 @@ class Session extends ChangeNotifier {
   // Actions. Each returns the failure in words, or null when it worked; the
   // same words go to [notices].
 
-  /// Plays the current song.
   Future<String?> play() => _act(ActionKind.play, (c) => c.play());
 
-  /// Stops the song that is playing.
   Future<String?> stop() => _act(ActionKind.stop, (c) => c.stop());
 
-  /// Moves to the next song.
   Future<String?> next() => _act(ActionKind.next, (c) => c.next());
 
-  /// Moves to the previous song.
   Future<String?> previous() => _act(ActionKind.previous, (c) => c.previous());
 
   /// Makes the playlist entry at [position], which the caller sees holding
@@ -1743,19 +1729,15 @@ class Session extends ChangeNotifier {
     });
   }
 
-  /// Switches the player to the playlist named [name].
   Future<String?> switchPlaylist(String name) =>
       _act(ActionKind.switchPlaylist, (c) => c.switchToPlaylist(name));
 
-  /// Jumps to the start of the section named [name].
   Future<String?> seekToSection(String name) =>
       _act(ActionKind.seekSection, (c) => c.seekToSection(name));
 
-  /// Loops the section named [name].
   Future<String?> loopSection(String name) =>
       _act(ActionKind.loopSection, (c) => c.loopSection(name));
 
-  /// Ends the section loop.
   Future<String?> stopLoop() =>
       _act(ActionKind.stopLoop, (c) => c.stopSectionLoop());
 

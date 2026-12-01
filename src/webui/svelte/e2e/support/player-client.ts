@@ -14,7 +14,7 @@
 
 // The player's gRPC service, called from a spec's own process (not a page)
 // over gRPC-Web on the web server's port: what a spec that sets up or reads
-// a real server does where it once called the REST API.
+// a real server calls.
 import { createClient } from "@connectrpc/connect";
 import { createGrpcWebTransport } from "@connectrpc/connect-web";
 import {

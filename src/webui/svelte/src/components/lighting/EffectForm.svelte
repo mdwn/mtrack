@@ -95,11 +95,10 @@
     edit({ op: "colors", colors });
   }
 
-  // Only the effect types that actually use a colour. `EffectType::Strobe`,
-  // `Chase`, `Pulse` and `Dimmer` have no colour field: the parser accepts a
-  // `color:` on them and drops it, so offering the control wrote a setting that
-  // never did anything — the same defect as the rainbow direction control
-  // removed in #398, which is how these were found.
+  // Only the effect types that read a colour, by the parser's table.
+  // `EffectType::Strobe`, `Chase`, `Pulse` and `Dimmer` have no colour field:
+  // the parser accepts a `color:` on them and drops it, so a control for it
+  // would write a setting that never does anything.
   let showsColor = $derived(
     words.effects
       .find((e) => e.kind === effect.effect.type)
@@ -330,8 +329,7 @@
             />
           </label>
           <!-- No intensity or duty cycle: `EffectType::Strobe` carries only a
-               frequency and a duration, so the parser accepted both and dropped
-               them. -->
+               frequency and a duration, and the parser drops both. -->
         {:else if effect.effect.type === "pulse"}
           <label class="param">
             <span class="param-label">{$t("effect.frequency")}</span><input

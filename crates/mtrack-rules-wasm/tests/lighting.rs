@@ -13,9 +13,8 @@
 //
 //! The light show exports answer what the player's tempo map and parser
 //! answer: the positions, ramps, metres and offsets the web UI's timeline
-//! used to work out for itself (its `timeline-tempo-math` cases, held to
-//! the server's values), now read off the player through `tempo_query`,
-//! `TempoDistance`, `layout`, `document` and the length names.
+//! reads off the player through `tempo_query`, `TempoDistance`, `layout`,
+//! `document` and the length names.
 
 use std::time::Duration;
 

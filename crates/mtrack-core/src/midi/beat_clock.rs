@@ -108,7 +108,6 @@ impl PrecomputedBeatClock {
         &self.ticks[idx..]
     }
 
-    /// Returns all ticks.
     #[cfg(test)]
     pub(crate) fn ticks(&self) -> &[Duration] {
         &self.ticks

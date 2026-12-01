@@ -53,11 +53,10 @@ macro_rules! entry {
 /// The distinction matters and is easy to lose. A world-level control breaks an
 /// input and requires the check to notice; a predicate-level one swaps the
 /// string or number the assertion compares. The second proves the assertion is
-/// wired up and reachable, but **cannot detect the class of vacuity that
-/// motivated the self-test**: if such a check were later made vacuous the way
-/// `bogus_*_device_degrades_gracefully` was -- reading a value that is the same
-/// whatever mtrack does -- a predicate-level control would still score
-/// "assertion fired", because it replaces the value after the read.
+/// wired up and reachable, but **cannot detect vacuity**: a check reading a
+/// value that is the same whatever mtrack does would still score "assertion
+/// fired" under a predicate-level control, because it replaces the value after
+/// the read.
 ///
 /// The weaker class is the *default*: anything absent from this list counts as
 /// predicate-level, so a new check, or one whose control is later weakened, is
@@ -65,9 +64,9 @@ macro_rules! entry {
 /// weak ones instead would let an omission overstate the score.
 ///
 /// Absences are usually deliberate trade-offs.
-/// `configured_midi_device_transmits` is predicate-level because its
-/// world-level control pointed the profile at a bogus device and timed out
-/// during startup, never reaching the assertion;
+/// `configured_midi_device_transmits` is predicate-level because pointing the
+/// profile at a bogus device times out during startup, never reaching the
+/// assertion;
 /// `plays_a_song_to_completion` because making a transport clock misbehave
 /// needs a broken player. The self-test prints how many of its passes rest on
 /// this class rather than burying it in one number.
@@ -101,12 +100,8 @@ const WORLD_LEVEL: &[&str] = &[
     "a_colour_is_the_same_colour_on_an_rgb_par_and_a_cmy_head",
 ];
 
-/// Whether this check's negative control only substitutes the asserted value.
-///
-/// Unlisted means predicate-level, so a new check -- or one whose control is
-/// later weakened -- is counted as weak evidence until someone says otherwise.
-/// Listing the weak ones instead would let an omission silently overstate the
-/// score, which is the exact failure this accounting exists to prevent.
+/// Whether this check's negative control only substitutes the asserted value:
+/// true for any name not in [`WORLD_LEVEL`].
 pub fn is_predicate_level(name: &str) -> bool {
     !WORLD_LEVEL.contains(&name)
 }

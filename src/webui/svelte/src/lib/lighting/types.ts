@@ -13,11 +13,11 @@
 //
 
 // The editor's model of a `.light` file is the player's own document model
-// (`crates/mtrack-core/src/lighting/parser/document.rs`), read off the one grammar by
-// `rules.document`, edited through `rules.effect_edit` and written back by
-// the player's writer (`rules.document_write`); its types are generated
-// from the Rust structs. What is here is the editor's own: the
-// constructors its forms use (the option lists are `rules.vocabulary`).
+// (`crates/mtrack-core/src/lighting/parser/document.rs`), read off the one
+// grammar by `rules.document`, edited through `rules.effect_edit` and
+// written back by the player's writer (`rules.document_write`); its types
+// are generated from the Rust structs. What is here is the editor's own:
+// the constructors its forms use (the option lists are `rules.vocabulary`).
 
 import type {
   Cue,
@@ -49,22 +49,19 @@ export type {
 export type SubLaneType =
   "effects" | `effects:${string}` | "commands" | "sequences";
 
-/** Creates an empty EffectParams of a given type */
 export function emptyEffect(type: EffectKind): EffectParams {
   return { type, params: [] };
 }
 
-/** Creates an empty cue at a given timestamp */
 export function emptyCue(timestamp: Timestamp): Cue {
   return { timestamp, effects: [], commands: [], sequences: [] };
 }
 
-/** Creates an absolute timestamp from MM:SS.mmm */
+/** An absolute timestamp `ms` milliseconds in. */
 export function absoluteTimestamp(ms: number): Timestamp {
   return { type: "absolute", ms };
 }
 
-/** Creates a measure/beat timestamp */
 export function measureBeatTimestamp(measure: number, beat: number): Timestamp {
   return { type: "measure_beat", measure, beat };
 }

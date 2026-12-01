@@ -110,7 +110,7 @@ impl Evaluation {
 /// tempo). Note that today it can never fire: the parser rejects every musical
 /// construct — `@bar/beat` cues, `Nbeats` durations, `Nbeat` frequencies — when
 /// the `.light` file has no `tempo` block of its own, so a show that would need
-/// the fallback fails before it can be evaluated (see #337). The parameter is
+/// the fallback fails before it can be evaluated. The parameter is
 /// here so this evaluator keeps matching the live path when that changes.
 ///
 /// `focus_points` are the venue's named stage points, the same map the DMX
@@ -534,12 +534,12 @@ pub fn snapshot(engine: &EffectEngine, at: Duration) -> Evaluation {
         })
         .collect();
     // Ordered by nothing that depends on the id. Ids come from a
-    // process-global counter and were compared as strings, so
-    // `song_effect_10` sorted before `song_effect_9` and the order shifted as
-    // the counter advanced -- two evaluations of the same instant in one call
-    // could disagree. Elapsed descending puts the earliest-started effect
-    // first; the rest of the key is stable content, then the order the
-    // engine started them in, which is how it stacks them (#669).
+    // process-global counter, and compared as strings `song_effect_10` sorts
+    // before `song_effect_9`, the order shifting as the counter advances --
+    // two evaluations of the same instant in one call could disagree.
+    // Elapsed descending puts the earliest-started effect first; the rest of
+    // the key is stable content, then the order the engine started them in,
+    // which is how it stacks them.
     active_effects.sort_by(|(order_a, a), (order_b, b)| {
         b.elapsed
             .cmp(&a.elapsed)
@@ -554,7 +554,7 @@ pub fn snapshot(engine: &EffectEngine, at: Duration) -> Evaluation {
         .collect();
 
     let registry = engine.get_fixture_registry();
-    // What the rig shows: mid-crossfade, the blend going out (#555).
+    // What the rig shows: mid-crossfade, the blend going out.
     let mut fixtures = crate::state::fixture_snapshots_with_cells(
         engine.shown_fixture_states(),
         registry,
@@ -588,7 +588,7 @@ pub(crate) fn apply_timeline_update<F>(
 {
     update.map_effects(resolve_groups);
     // A cue targeting a group with no fixtures in this venue fails validation.
-    // That is a fact about the show worth surfacing elsewhere (#340), not a
+    // That is a fact about the show worth surfacing elsewhere, not a
     // reason to abandon the sample.
     let _ = engine.apply_timeline_update(update);
 }
@@ -825,7 +825,7 @@ show "T" {
         assert!(results[2].active_effects.is_empty());
     }
 
-    /// #536: an effect is live right up to its own end. Two back-to-back
+    /// An effect is live right up to its own end. Two back-to-back
     /// 8-bar sequences cued from the show at 180 BPM meet at 10.695666667 s;
     /// sampled a microsecond or less before that, the first is still lit, and
     /// on the downbeat the second is.
@@ -948,7 +948,7 @@ show "t" {
 
     #[test]
     fn elapsed_counts_a_freeze_and_the_speed_master() {
-        // #589: elapsed is how far into itself the effect is, as the engine
+        // Elapsed is how far into itself the effect is, as the engine
         // renders it, not score time since its cue -- a frozen effect is
         // still where it froze, a slowed one half way along.
         let fixtures = vec![rgb_fixture("wash", 1)];
@@ -1089,7 +1089,7 @@ show "T" {
         // Pins today's behaviour, and explains why `fallback_tempo_map` cannot
         // rescue a bar/beat show: the parser rejects musical timing outright
         // when the `.light` file carries no `tempo` block, long before any
-        // fallback map is consulted. #337 is the issue that would change this.
+        // fallback map is consulted.
         let bar_beat_cue = r#"
 show "T" {
     @3/1
@@ -1355,9 +1355,6 @@ show "T" {
         assert!(results.iter().all(|r| r.active_effects.is_empty()));
     }
 
-    /// Drives the show forward from zero in small steps, the way a playback loop
-    /// does, sampling the fixture state at each requested time. This is the
-    /// thing `evaluate_show` claims to be a shortcut for.
     /// The live frame period [`play_through`] plays at.
     const FRAME: Duration = Duration::from_millis(5);
 
@@ -1367,7 +1364,8 @@ show "T" {
     /// last frame before a cue is anywhere up to a frame period earlier,
     /// and one landing right on it is the play-through an evaluation reads
     /// (the limit of a fast enough output). A setting or a head moving
-    /// when a cue cuts it then holds what both say, exactly.
+    /// when a cue cuts it then holds what both say, exactly. This is the
+    /// thing `evaluate_show` claims to be a shortcut for.
     fn play_through(
         source: &str,
         fixtures: &[FixtureInfo],
@@ -1506,7 +1504,7 @@ show "T" {
     fn a_setting_an_ended_effect_left_reads_as_the_rig_holds_it() {
         // An effect that ends leaves a gobo, a zoom, a focus as it set them:
         // the universe holds a byte until it is sent another. Its levels and
-        // colours go to 0 as it ends (#581). `red: 100%` alone is red on
+        // colours go to 0 as it ends. `red: 100%` alone is red on
         // the CMY head as on the RGB par: the green and blue it does not
         // name are none of them, magenta and yellow closed.
         let source = r#"
@@ -1841,7 +1839,7 @@ show "T" {
     }
 
     /// A CMY fixture driven through red, green and blue is judged by the
-    /// flags the head is sent (#661): red at 0 closes cyan, and the open
+    /// flags the head is sent: red at 0 closes cyan, and the open
     /// magenta and yellow still pass green and blue. The snapshot says
     /// what the head is sent: cyan closed, no red of its own.
     #[test]
@@ -1917,7 +1915,7 @@ show "T" {
         assert_eq!(cyan.is_dark(), Some(false), "cyan open alone is open white");
     }
 
-    /// A CMY fixture driven through its flags directly reads as before.
+    /// A CMY fixture driven through its flags directly reads them as set.
     #[test]
     fn a_cmy_fixture_driven_through_its_flags_is_unchanged() {
         let fixtures = [fixture_of("wash", &["dimmer", "cyan", "magenta", "yellow"])];
@@ -1934,7 +1932,7 @@ show "T" {
         assert_eq!(channel(&one[0], "wash", "magenta"), 0);
     }
 
-    /// An RGB fixture reads its own red, green and blue, as before.
+    /// An RGB fixture reads its own red, green and blue.
     #[test]
     fn an_rgb_fixture_is_unchanged() {
         let fixtures = [fixture_of("wash", &["dimmer", "red", "green", "blue"])];

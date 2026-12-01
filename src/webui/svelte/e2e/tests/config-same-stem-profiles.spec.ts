@@ -15,13 +15,13 @@
 // stem (`stage.yaml`, `stage.yml`) both load, since a profile is matched by
 // the `hostname` inside it, and a third may be named the first one's name
 // (`stage.yaml.yaml`). The config editor lists each, keyed and linked by its
-// full file name (a key on the stem threw `each_key_duplicate`), and each
-// row opens its own file. An old link by stem opens the file the server's
-// rule gives it (`.yaml`, else `.yml`), in the editor and on the lighting
-// groups page; a link naming no file says so and opens none, not even the
-// running profile. A new profile is saved as a create (`If-None-Match: *`),
-// is a draft under the name typed, and once saved is selected by the file
-// the save made, so nothing re-selects it and clears the "Saved" notice.
+// full file name (a key on the stem would throw `each_key_duplicate`), and
+// each row opens its own file. An old link by stem opens the file the
+// server's rule gives it (`.yaml`, else `.yml`), in the editor and on the
+// lighting groups page; a link naming no file says so and opens none, not
+// even the running profile. A new profile is saved as a create, is a draft
+// under the name typed, and once saved is selected by the file the save
+// made, so nothing re-selects it and clears the "Saved" notice.
 
 import { test, expect, type Page } from "@playwright/test";
 import { Code } from "@connectrpc/connect";

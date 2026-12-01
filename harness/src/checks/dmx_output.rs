@@ -350,8 +350,8 @@ pub async fn a_focus_point_resolves_through_the_venue() -> CheckOutcome {
 
     // Worked by hand (design §18.2), not by mtrack's own pointing math:
     // d = (2, −0.7, −2.8); the 180° yaw flips x and y → (−2, 0.7, −2.8),
-    // unit (−0.5675, 0.1986, −0.7994). tilt = acos(0.7994) = 37.12°,
-    // pan = atan2(0.5675, 0.1986) = 70.71°. Over ±270° and ±135° on 16
+    // unit (−0.5696, 0.1994, −0.7974). tilt = acos(0.7974) = 37.12°,
+    // pan = atan2(0.5696, 0.1994) = 70.71°. Over ±270° and ±135° on 16
     // bits: pan (340.71/540)·65535 = 41349, tilt (172.12/270)·65535 = 41777.
     let expected = Pose {
         pan: 70.71,
@@ -572,12 +572,12 @@ async fn settled(sink: &DmxSink) -> Result<Frame, crate::outcome::CheckError> {
 }
 
 /// Dimming on a layer stops at that layer: a colour on a higher layer plays
-/// at full, on both kinds of fixture (the brightness fix, #752). A level on
-/// the colour's own layer still dims it.
+/// at full, on both kinds of fixture. A level on the colour's own layer
+/// still dims it.
 ///
-/// Before the fix a dimmer-channel par carried the background's 25% into
-/// the foreground's red (dimmer byte 64), while an RGB-only par showed full
-/// red: the same show looked different on the two fixtures.
+/// A dimmer-channel par that carried the background's 25% into the
+/// foreground's red (dimmer byte 64), while an RGB-only par showed full red,
+/// would make the same show look different on the two fixtures.
 pub async fn dimming_below_leaves_the_colour_above_alone() -> CheckOutcome {
     crate::runner::require_area("dmx-output")?;
     let show = show_file(
@@ -795,7 +795,7 @@ fn colour_pair(frame: &Frame) -> ([u8; 3], [u8; 3]) {
 
 /// A colour is the same colour on an RGB par and a CMY head: the head's
 /// flags are exactly the complement of the par's bytes, for a hex colour,
-/// a named one, and one given in CMY with `cmy()` (#780, #783).
+/// a named one, and one given in CMY with `cmy()`.
 ///
 /// One song cues three colours on a group holding both fixtures, three
 /// seconds each: web pink `#FFC0CB` (255, 192, 203; flags 0, 63, 52), red

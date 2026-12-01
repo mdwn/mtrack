@@ -534,7 +534,7 @@ fn test_freeze_unfreeze_different_layers_independently() {
     assert_eq!(engine.active_effects_count(), 2);
 }
 
-// ── Layer master lifetime (#343) ───────────────────────────────────
+// ── Layer master lifetime ───────────────────────────────────
 
 fn static_dimmer_effect(id: &str, layer: EffectLayer, level: f64) -> EffectInstance {
     let mut effect = EffectInstance::new(
@@ -626,7 +626,7 @@ fn test_stop_all_effects_resets_layer_masters() {
     );
 }
 
-/// The live symptom from #343, at the DMX level: song A ducks the background layer
+/// At the DMX level: song A ducks the background layer
 /// and is stopped before its reset cue; song B must not play at 15%.
 #[test]
 fn test_duck_does_not_leak_into_the_next_song() {

@@ -131,8 +131,8 @@ pub(super) fn run_beat_clock(
                 // A jump committed is taken at once, however far ahead it
                 // falls: no tick is left before it, and the schedule then
                 // sleeps to its first tick as to any other. Waiting for it to
-                // fall due polled the next pass's first pulse, up to a poll
-                // late.
+                // fall due would poll the next pass's first pulse, up to a
+                // poll late.
                 if let Some(jump) = follow.due(Duration::MAX) {
                     if lands_in(ticks, &jump) {
                         let relocated;
@@ -162,7 +162,7 @@ pub(super) fn run_beat_clock(
         // A loop's jump due by this tick takes the song back, as it takes the
         // notes and audio: the tick due there is the start's. Due within half
         // a pulse of it, too: a loop's length is whole samples, so a loop of
-        // whole pulses can come out a hair long, which put the pass's last
+        // whole pulses can come out a hair long, which would put the pass's last
         // pulse microseconds before the next's first -- a pulse too many at
         // every seam.
         let half_pulse = schedule.pulse() / 2;
@@ -746,11 +746,11 @@ impl Discipline {
     }
 
     /// Sleeps until `target` on `wall`, taking a reading of `reference` at a
-    /// random point on the way. Readings taken at the ticks themselves fell
-    /// at one place in the playback clock's steps for a tempo whose pulse is
-    /// a whole number of audio buffers (117.1875 BPM at 48kHz), so the most
-    /// a window read was not the top of a step, and wandered as the two
-    /// drifted: the steering then put the clock off by up to a buffer.
+    /// random point on the way. Readings taken at the ticks themselves would
+    /// fall at one place in the playback clock's steps for a tempo whose pulse
+    /// is a whole number of audio buffers (117.1875 BPM at 48kHz), so the most
+    /// a window read would not be the top of a step, and would wander as the
+    /// two drifted: the steering would put the clock off by up to a buffer.
     fn sleep_until(
         &mut self,
         target: Duration,
@@ -823,8 +823,8 @@ pub(super) enum BeatClockCommand {
 /// and the engine plays it (see [`run_beat_clock`]), then, if `persist_tempo` is
 /// set, keeps emitting timing clocks (0xF8) at the song's final tempo so
 /// downstream gear holds its tempo until the next song retunes the engine. With
-/// `persist_tempo` off it stays silent between songs, matching the original
-/// send-Start/clocks/Stop-then-silent behavior.
+/// `persist_tempo` off it sends Start, clocks and Stop, then nothing between
+/// songs.
 pub(super) struct BeatClockEngine {
     pub(super) tx: mpsc::Sender<BeatClockCommand>,
     pub(super) join: Mutex<Option<thread::JoinHandle<()>>>,
@@ -962,7 +962,7 @@ pub(super) fn beat_clock_engine_loop(
             const COMMAND_CHECK: Duration = Duration::from_millis(50);
             let mut hold = held.map(|interval| hold_at(&mut hold, interval));
             // From the playback clock's start, as the notes count it, not
-            // from when this thread noticed it (#600).
+            // from when this thread noticed it.
             let delay = PlaybackClock::wall_from(started_at);
             let mut interrupted = false;
             while delay.elapsed() < play.playback_delay && !play.cancel.is_cancelled() {
@@ -1023,7 +1023,7 @@ pub(super) fn beat_clock_engine_loop(
         // Only replace the held tempo when this schedule actually established
         // one. `run_beat_clock` reports `None` when it delivered fewer than two
         // ticks -- a stop within ~42ms at 120 BPM, or a seek leaving one tick to
-        // play -- and overwriting with that dropped a tempo the engine was
+        // play -- and overwriting with that would drop a tempo the engine was
         // successfully holding, silencing gear mid-set for no reason. Keep the
         // last tempo we actually know.
         if let Some(interval) = outcome.interval() {
@@ -1112,8 +1112,8 @@ impl TempoHold {
     ///
     /// The pacing decisions are split from the clock that feeds them so they can
     /// be tested by handing over the times to reason about, with no threads and
-    /// no sleeping. Timing-derived tests of this logic were flaky on a loaded
-    /// runner and proved nothing a table of elapsed values does not.
+    /// no sleeping. Timing-derived tests of this logic are flaky on a loaded
+    /// runner and prove nothing a table of elapsed values does not.
     pub(super) fn until_next_at(&self, elapsed: Duration) -> Duration {
         self.next_tick.saturating_sub(elapsed)
     }

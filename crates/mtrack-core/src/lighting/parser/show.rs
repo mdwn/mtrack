@@ -916,8 +916,8 @@ impl<'a> Passes<'a> {
 
     /// How many beats into the sequence a time on its own timeline is.
     /// Snapped: a time is whole nanoseconds, and its rounding error
-    /// multiplied by the iteration count crept the loop later every pass
-    /// (#534).
+    /// multiplied by the iteration count would creep the loop later every
+    /// pass.
     fn beats_in(&self, time: Duration) -> f64 {
         match &self.sequence.tempo_map {
             Some(tm) => tm.beats_between(self.base_time, time),
@@ -955,7 +955,7 @@ impl<'a> Passes<'a> {
 
 /// Lays `passes` into `cues` (see [`merge_into`]), each effect's
 /// tempo-aware rates and durations in beats or measures read at the tempo
-/// where it plays (#525, #529). Under a sequence's `name`, each pass after
+/// where it plays. Under a sequence's `name`, each pass after
 /// the first stops the one before it, so its effects do not pile up; the
 /// first starts the sequence afresh after any earlier `stop sequence`
 /// (the later passes' stops are marked as pass restarts, so the timeline
@@ -1453,8 +1453,8 @@ mod tests {
 
     #[test]
     fn parse_keeps_the_shows_in_file_order() {
-        // #597: the shows came back in a HashMap, in an order that changed
-        // from one parse to the next.
+        // In file order, not in a HashMap's, which changes from one parse to
+        // the next.
         let names = ["m", "c", "x", "a", "q", "b", "z", "k"];
         let content: String = names
             .iter()

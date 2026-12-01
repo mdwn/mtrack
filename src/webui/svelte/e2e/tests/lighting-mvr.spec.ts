@@ -54,9 +54,9 @@ const MVR_FILE = {
   buffer: Buffer.from("PK-not-really-an-mvr"),
 };
 
-/** The choices a call carried, as the form fields the wizard used to send:
- *  `name`, `origin` ("x,y,z" millimeters), `write`, `venues_dir`,
- *  `fixture_types_dir` and `keep` (JSON); a choice not made has no key. */
+/** The choices a call carried, flattened to named fields: `name`, `origin`
+ *  ("x,y,z" millimeters), `write`, `venues_dir`, `fixture_types_dir` and
+ *  `keep` (JSON); a choice not made has no key. */
 function fields(
   request: InspectMvrRequest | ImportMvrRequest,
 ): Record<string, string> {

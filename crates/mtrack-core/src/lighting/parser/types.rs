@@ -34,11 +34,11 @@ impl ParseContext<'_> {
     /// A duration parameter's value -- `duration`, `up_time`, `hold_time`,
     /// `down_time`, on any effect -- read at the cue's place in the score:
     /// its time less the offset, on the unshifted map, which is the map
-    /// shifted by the offset as the cue was (#525). One in beats or
+    /// shifted by the offset as the cue was. One in beats or
     /// measures so integrates through the tempo changes and ramps from
     /// there, as the cue times do. Two other rules apply on purpose: a
     /// sequence's effects are resolved again where the sequence is
-    /// expanded (`Effect::resolve_musical_durations`, #529), and its
+    /// expanded (`Effect::resolve_musical_durations`), and its
     /// `length:` is read from its origin (`declared_length`), there
     /// being no cue to read it at.
     pub fn duration(&self, value: &str) -> Result<Duration, Box<dyn std::error::Error>> {
@@ -51,7 +51,7 @@ impl ParseContext<'_> {
 
 /// A file's shows by name, in the order the file has them: the timeline
 /// fires same-time cues from different shows in that order, so it must not
-/// change from one parse to the next as a `HashMap`'s does (#597).
+/// change from one parse to the next as a `HashMap`'s does.
 pub type LightShows = indexmap::IndexMap<String, LightShow>;
 
 // Light show DSL data structures
@@ -186,12 +186,12 @@ pub struct Effect {
     pub color_refs: Vec<super::palette::ColorRef>,
     /// The show's `offset` in force at this effect's cue, in seconds. Cue
     /// times are shifted by it, and so is the tempo map its `beats` /
-    /// `measures` speeds and frequencies are read against at runtime (#525).
+    /// `measures` speeds and frequencies are read against at runtime.
     pub tempo_offset_secs: f64,
     /// The durations written in beats or measures, as written. A sequence's
     /// effects are parsed at the sequence's own tempo; when it is expanded
     /// into a show these are resolved again at the expansion point, as the
-    /// sequence's cue times are (#529).
+    /// sequence's cue times are.
     pub musical: MusicalDurations,
 }
 

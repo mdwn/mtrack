@@ -2416,7 +2416,8 @@ show "S" {
 
     #[test]
     fn a_cue_operation_reads_a_show_as_it_was_written_before_sequences() {
-        // Written with `show`, as before there were sequences' cues to edit.
+        // Written with `show` alone, as a client that knows no sequences
+        // writes it.
         let old: LightShowOp =
             serde_json::from_str(r#"{"op": "remove_cue", "show": 1, "cue": 2}"#).unwrap();
         assert_eq!(

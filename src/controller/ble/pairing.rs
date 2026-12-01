@@ -356,7 +356,8 @@ impl Pairing {
 }
 
 /// How the rest of mtrack reaches the pairing policy of a running Bluetooth
-/// controller: the web API takes it from the player. Cloning is cheap, and
+/// controller: `webui::api::bluetooth`, which `ConfigService` calls, takes it
+/// from the player. Cloning is cheap, and
 /// every clone sees the controller as it is now: before it has started, or
 /// after it stopped or failed, an operation says [`BleError::NotRunning`].
 #[derive(Clone, Default)]

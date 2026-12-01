@@ -22,10 +22,9 @@ use std::time::Duration;
 #[test]
 fn test_dimmer_multiplier_passes_through_locks_rgb_only() {
     // RGB-only fixture: foreground replace static should lock RGB channels,
-    // but a dimmer fade (implemented via _dimmer_multiplier) must still affect output.
+    // but a dimmer fade must still affect output.
     let mut engine = EffectEngine::new();
 
-    // Register an RGB-only fixture (no dedicated dimmer)
     let mut channels = HashMap::new();
     channels.insert("red".to_string(), 1);
     channels.insert("green".to_string(), 2);
@@ -63,7 +62,6 @@ fn test_dimmer_multiplier_passes_through_locks_rgb_only() {
     static_blue.blend_mode = BlendMode::Replace;
     engine.start_effect(static_blue).unwrap();
 
-    // Advance so static applies
     engine.update(Duration::from_millis(100), None).unwrap();
 
     // Foreground multiply dimmer fade to black over 2s
@@ -128,7 +126,6 @@ fn test_dedicated_dimmer_preserves_rgb() {
     // Fixture with a dedicated dimmer: dimmer fades should not change RGB channel values.
     let mut engine = EffectEngine::new();
 
-    // Register fixture with dedicated dimmer channel
     let mut channels = HashMap::new();
     channels.insert("dimmer".to_string(), 1);
     channels.insert("red".to_string(), 2);
@@ -168,7 +165,6 @@ fn test_dedicated_dimmer_preserves_rgb() {
     static_blue.blend_mode = BlendMode::Replace;
     engine.start_effect(static_blue).unwrap();
 
-    // Allow static to apply
     engine.update(Duration::from_millis(50), None).unwrap();
 
     // Foreground replace dimmer fade from 1.0 to 0.0 over 2s
@@ -222,13 +218,10 @@ fn test_dedicated_dimmer_preserves_rgb() {
 }
 #[test]
 fn test_effect_layering_static_blue_and_dimmer() {
-    // Initialize tracing for this test
-
     let mut engine = EffectEngine::new();
     let fixture = create_test_fixture("test_fixture", 1, 1);
     engine.register_fixture(fixture.clone());
 
-    // Create static blue effect on background layer
     let mut blue_params = HashMap::new();
     blue_params.insert("red".to_string(), 0.0);
     blue_params.insert("green".to_string(), 0.0);
@@ -245,7 +238,6 @@ fn test_effect_layering_static_blue_and_dimmer() {
         BlendMode::Replace,
     );
 
-    // Create dimmer effect on midground layer
     let dimmer_effect = create_effect_with_layering(
         "dimmer".to_string(),
         EffectType::Dimmer {
@@ -259,7 +251,6 @@ fn test_effect_layering_static_blue_and_dimmer() {
         BlendMode::Multiply,
     );
 
-    // Start effects
     engine.start_effect(blue_effect).unwrap();
     engine.start_effect(dimmer_effect).unwrap();
 
@@ -269,7 +260,6 @@ fn test_effect_layering_static_blue_and_dimmer() {
     // Should have 3 commands: red, green, blue (dimmer uses Multiply mode, affects all RGB channels)
     assert_eq!(commands.len(), 3);
 
-    // Find the commands
     let red_cmd = commands.iter().find(|cmd| cmd.channel == 1).unwrap();
     let green_cmd = commands.iter().find(|cmd| cmd.channel == 2).unwrap();
     let blue_cmd = commands.iter().find(|cmd| cmd.channel == 3).unwrap();
@@ -304,7 +294,6 @@ fn test_dimmer_without_dedicated_channel() {
     use super::super::effects::*;
     use super::super::engine::EffectEngine;
 
-    // Create a fixture without a dedicated dimmer channel
     let mut channels = HashMap::new();
     channels.insert("red".to_string(), 1);
     channels.insert("green".to_string(), 2);
@@ -323,7 +312,6 @@ fn test_dimmer_without_dedicated_channel() {
     let mut engine = EffectEngine::new();
     engine.register_fixture(fixture.clone());
 
-    // Create a static blue effect (indefinite - no timing)
     let mut blue_effect = EffectInstance::new(
         "blue".to_string(),
         EffectType::Static {
@@ -344,7 +332,6 @@ fn test_dimmer_without_dedicated_channel() {
     blue_effect.layer = EffectLayer::BACKGROUND;
     blue_effect.blend_mode = BlendMode::Replace;
 
-    // Create a dimmer effect (1s duration, permanent)
     let mut dimmer_effect = EffectInstance::new(
         "dimmer".to_string(),
         EffectType::Dimmer {
@@ -361,7 +348,6 @@ fn test_dimmer_without_dedicated_channel() {
     dimmer_effect.layer = EffectLayer::MIDGROUND;
     dimmer_effect.blend_mode = BlendMode::Multiply;
 
-    // Start effects
     engine.start_effect(blue_effect).unwrap();
     engine.start_effect(dimmer_effect).unwrap();
 
@@ -371,7 +357,6 @@ fn test_dimmer_without_dedicated_channel() {
     // Should have only RGB commands (no dedicated dimmer channel)
     assert_eq!(commands.len(), 3);
 
-    // Find the commands
     let red_cmd = commands.iter().find(|cmd| cmd.channel == 1).unwrap();
     let green_cmd = commands.iter().find(|cmd| cmd.channel == 2).unwrap();
     let blue_cmd = commands.iter().find(|cmd| cmd.channel == 3).unwrap();
@@ -412,7 +397,6 @@ fn test_dimmer_precedence_and_selective_dimming() {
     use super::super::effects::*;
     use super::super::engine::EffectEngine;
 
-    // Create a fixture with RGB channels only (no dedicated dimmer)
     let mut channels = HashMap::new();
     channels.insert("red".to_string(), 1);
     channels.insert("green".to_string(), 2);
@@ -520,13 +504,12 @@ fn test_dimmer_precedence_and_selective_dimming() {
     );
     println!("- Blue channel: Gets dimmer values multiplied with static blue value (for layering)");
 
-    // Verify the behavior is correct
     let final_commands = engine.update(Duration::from_millis(2000), None).unwrap();
     // At the end (4000ms), the dimmer effect has completed and been removed.
     // The static blue effect shows through at full brightness.
     assert_eq!(final_commands.len(), 1); // Only blue channel from static effect
 
-    // Blue channel should be at full brightness (dimmer no longer persists)
+    // Blue channel at full brightness: the completed dimmer is gone.
     let blue_cmd = final_commands.iter().find(|cmd| cmd.channel == 3).unwrap();
     assert_eq!(
         blue_cmd.value, 255,
@@ -539,11 +522,8 @@ fn test_dimmer_precedence_and_selective_dimming() {
 }
 #[test]
 fn test_dimmer_debug() {
-    // Initialize tracing
-
     let mut engine = EffectEngine::new();
 
-    // Create a test fixture with RGB channels
     let mut channels = HashMap::new();
     channels.insert("red".to_string(), 1);
     channels.insert("green".to_string(), 2);
@@ -559,7 +539,6 @@ fn test_dimmer_debug() {
     );
     engine.register_fixture(fixture.clone());
 
-    // Create static blue effect
     let mut blue_params = HashMap::new();
     blue_params.insert("red".to_string(), 0.0);
     blue_params.insert("green".to_string(), 0.0);
@@ -576,7 +555,6 @@ fn test_dimmer_debug() {
         BlendMode::Replace,
     );
 
-    // Create dimmer effect with Multiply blend mode
     let dimmer_effect = create_effect_with_layering(
         "dimmer".to_string(),
         EffectType::Dimmer {
@@ -590,11 +568,9 @@ fn test_dimmer_debug() {
         BlendMode::Multiply,
     );
 
-    // Start effects
     engine.start_effect(blue_effect).unwrap();
     engine.start_effect(dimmer_effect).unwrap();
 
-    // Update engine and check results
     let commands = engine.update(Duration::from_millis(16), None).unwrap();
 
     println!("Commands at start:");
@@ -631,7 +607,6 @@ fn test_static_with_dimmer_parameter() {
     use super::super::effects::*;
     use super::super::engine::EffectEngine;
 
-    // Create a test fixture (Astera PixelBlock style)
     let mut channels = HashMap::new();
     channels.insert("red".to_string(), 1);
     channels.insert("green".to_string(), 2);
@@ -650,7 +625,6 @@ fn test_static_with_dimmer_parameter() {
     let mut engine = EffectEngine::new();
     engine.register_fixture(fixture);
 
-    // Also register back_wash fixture
     let mut back_channels = HashMap::new();
     back_channels.insert("red".to_string(), 1);
     back_channels.insert("green".to_string(), 2);
@@ -722,11 +696,8 @@ fn test_static_with_dimmer_parameter() {
 }
 #[test]
 fn test_dimmer_replace_vs_multiply() {
-    // Initialize tracing
-
     let mut engine = EffectEngine::new();
 
-    // Create a test fixture with RGB channels
     let mut channels = HashMap::new();
     channels.insert("red".to_string(), 1);
     channels.insert("green".to_string(), 2);
@@ -742,7 +713,6 @@ fn test_dimmer_replace_vs_multiply() {
     );
     engine.register_fixture(fixture.clone());
 
-    // Create static blue effect
     let mut blue_params = HashMap::new();
     blue_params.insert("red".to_string(), 0.0);
     blue_params.insert("green".to_string(), 0.0);
@@ -759,7 +729,7 @@ fn test_dimmer_replace_vs_multiply() {
         BlendMode::Replace,
     );
 
-    // Test 1: Dimmer with Replace blend mode (should turn white)
+    // Dimmer with Replace blend mode.
     let dimmer_replace = create_effect_with_layering(
         "dimmer_replace".to_string(),
         EffectType::Dimmer {
@@ -773,11 +743,9 @@ fn test_dimmer_replace_vs_multiply() {
         BlendMode::Replace,
     );
 
-    // Start effects
     engine.start_effect(blue_effect.clone()).unwrap();
     engine.start_effect(dimmer_replace).unwrap();
 
-    // Update engine and check results
     let commands = engine.update(Duration::from_millis(16), None).unwrap();
 
     println!("Commands with Replace blend mode:");
@@ -785,7 +753,6 @@ fn test_dimmer_replace_vs_multiply() {
         println!("  Channel {}: {}", cmd.channel, cmd.value);
     }
 
-    // Check that all channels have the same value (white)
     let red_cmd = commands.iter().find(|cmd| cmd.channel == 1).unwrap();
     let green_cmd = commands.iter().find(|cmd| cmd.channel == 2).unwrap();
     let blue_cmd = commands.iter().find(|cmd| cmd.channel == 3).unwrap();
@@ -795,10 +762,9 @@ fn test_dimmer_replace_vs_multiply() {
         red_cmd.value, green_cmd.value, blue_cmd.value
     );
 
-    // With fixture profile system, RGB-only fixtures use RgbMultiplication strategy
-    // which preserves color instead of creating white light
-    // The dimmer effect uses _dimmer_multiplier, so we expect only blue channel
-    // to be set by the static effect, not all channels by the dimmer
+    // An RGB-only fixture dims by multiplying its RGB
+    // (`BrightnessStrategy::RgbMultiplication`), which keeps the colour rather
+    // than making white: only blue, as the static effect set it, is lit.
     assert_eq!(red_cmd.value, 0);
     assert_eq!(green_cmd.value, 0);
     assert!(blue_cmd.value > 0);
@@ -823,7 +789,6 @@ fn test_dimmer_replace_vs_multiply() {
 
     engine2.start_effect(dimmer_multiply).unwrap();
 
-    // Update engine and check results
     let commands = engine2.update(Duration::from_millis(16), None).unwrap();
 
     println!("Commands with Multiply blend mode:");
@@ -848,11 +813,8 @@ fn test_dimmer_replace_vs_multiply() {
 }
 #[test]
 fn test_astera_pixelblock_dimmer() {
-    // Initialize tracing
-
     let mut engine = EffectEngine::new();
 
-    // Create Astera PixelBlock fixture (no dimmer channel, only RGB + strobe)
     let mut channels = HashMap::new();
     channels.insert("red".to_string(), 1);
     channels.insert("green".to_string(), 2);
@@ -869,7 +831,6 @@ fn test_astera_pixelblock_dimmer() {
     );
     engine.register_fixture(fixture.clone());
 
-    // Create static blue effect
     let mut blue_params = HashMap::new();
     blue_params.insert("red".to_string(), 0.0);
     blue_params.insert("green".to_string(), 0.0);
@@ -886,7 +847,6 @@ fn test_astera_pixelblock_dimmer() {
         BlendMode::Replace,
     );
 
-    // Create dimmer effect with Multiply blend mode (as specified in DSL)
     let dimmer_effect = create_effect_with_layering(
         "dimmer".to_string(),
         EffectType::Dimmer {
@@ -900,11 +860,9 @@ fn test_astera_pixelblock_dimmer() {
         BlendMode::Multiply,
     );
 
-    // Start effects
     engine.start_effect(blue_effect.clone()).unwrap();
     engine.start_effect(dimmer_effect).unwrap();
 
-    // Update engine and check results
     let commands = engine.update(Duration::from_millis(16), None).unwrap();
 
     println!("Commands with Astera PixelBlock fixture:");
@@ -963,10 +921,9 @@ fn test_astera_pixelblock_dimmer() {
         red_cmd.value, green_cmd.value, blue_cmd.value
     );
 
-    // With fixture profile system, RGB-only fixtures use RgbMultiplication strategy
-    // which preserves color instead of creating white light
-    // The dimmer effect uses _dimmer_multiplier, so we expect only blue channel
-    // to be set by the static effect, not all channels by the dimmer
+    // An RGB-only fixture dims by multiplying its RGB
+    // (`BrightnessStrategy::RgbMultiplication`), which keeps the colour rather
+    // than making white: only blue, as the static effect set it, is lit.
     assert_eq!(red_cmd.value, 0);
     assert_eq!(green_cmd.value, 0);
     assert!(blue_cmd.value > 0);
@@ -975,7 +932,6 @@ fn test_astera_pixelblock_dimmer() {
 fn test_chase_effect_without_dimmer_channel() {
     let mut engine = EffectEngine::new();
 
-    // Create RGB-only fixture (no dimmer)
     let mut channels = HashMap::new();
     channels.insert("red".to_string(), 1);
     channels.insert("green".to_string(), 2);
@@ -1013,10 +969,9 @@ fn test_chase_effect_without_dimmer_channel() {
         "Chase effect should work with RGB-only fixture"
     );
 
-    // Update engine to generate commands
     let commands = engine.update(Duration::from_millis(100), None).unwrap();
 
-    // The chase is a level, not a colour (#345): with nothing beneath it, it
+    // The chase is a level, not a colour: with nothing beneath it, it
     // shows white at its level (design 3.4, rule 7), never a colour of its own.
     assert_eq!(commands.len(), 3);
     assert!(
@@ -1028,7 +983,6 @@ fn test_chase_effect_without_dimmer_channel() {
 fn test_chase_effect_with_dimmer_channel() {
     let mut engine = EffectEngine::new();
 
-    // Create fixture with both RGB and dimmer
     let mut channels = HashMap::new();
     channels.insert("red".to_string(), 1);
     channels.insert("green".to_string(), 2);
@@ -1060,14 +1014,12 @@ fn test_chase_effect_with_dimmer_channel() {
         BlendMode::Replace,
     );
 
-    // Should start successfully
     let result = engine.start_effect(chase_effect);
     assert!(
         result.is_ok(),
         "Chase effect should work with dimmer fixture"
     );
 
-    // Update engine to generate commands
     let commands = engine.update(Duration::from_millis(100), None).unwrap();
 
     // Should have dimmer command (not RGB commands)
@@ -1089,7 +1041,6 @@ fn test_chase_effect_with_dimmer_channel() {
 fn test_software_strobing_dimmer_only_fixture() {
     let mut engine = EffectEngine::new();
 
-    // Create dimmer-only fixture (no strobe or RGB channels)
     let mut channels = HashMap::new();
     channels.insert("dimmer".to_string(), 1);
     // No strobe or RGB channels!
@@ -1116,7 +1067,6 @@ fn test_software_strobing_dimmer_only_fixture() {
         BlendMode::Overlay,
     );
 
-    // Start the strobe effect
     engine.start_effect(strobe_effect).unwrap();
 
     // Test at different time points to verify strobing behavior
@@ -1131,7 +1081,7 @@ fn test_software_strobing_dimmer_only_fixture() {
     assert_eq!(dimmer_cmd.value, 255); // Should still be ON
 
     // At t=125ms (1/2 cycle) - should be OFF
-    let commands = engine.update(Duration::from_millis(63), None).unwrap(); // 62ms more = 125ms total
+    let commands = engine.update(Duration::from_millis(63), None).unwrap(); // 63ms more = 125ms total
     let dimmer_cmd = commands.iter().find(|cmd| cmd.channel == 1).unwrap();
     assert_eq!(dimmer_cmd.value, 0); // Should be OFF (0.0 * 255)
 
@@ -1150,7 +1100,6 @@ fn test_multiple_dimmer_fade_to_black() {
     // Test multiple fixtures dimming to black simultaneously
     let mut engine = EffectEngine::new();
 
-    // Register test fixtures
     let mut channels = HashMap::new();
     channels.insert("dimmer".to_string(), 1);
     channels.insert("red".to_string(), 2);
@@ -1211,7 +1160,6 @@ fn test_multiple_dimmer_fade_to_black() {
     back_wash_fade.layer = EffectLayer::FOREGROUND;
     back_wash_fade.blend_mode = BlendMode::Replace;
 
-    // Start the effects
     engine.start_effect(front_wash_fade).unwrap();
     engine.start_effect(back_wash_fade).unwrap();
 
@@ -1252,7 +1200,6 @@ fn test_multiple_dimmer_fade_to_black() {
         }
     }
 
-    // Verify the behavior
     let final_commands = engine.update(Duration::from_millis(2000), None).unwrap();
     // Dimmers persist at 0.0, so dimmer channels should be 0
     // (or no commands if fixtures have no RGB to emit)
@@ -1267,7 +1214,6 @@ fn test_dimmer_effect_mid_level_start() {
     // Test dimmer starting at a mid-level value (0.5) and fading to 0.0
     let mut engine = EffectEngine::new();
 
-    // Register a test fixture with RGB channels (no dedicated dimmer)
     let mut channels = HashMap::new();
     channels.insert("red".to_string(), 1);
     channels.insert("green".to_string(), 2);
@@ -1319,7 +1265,6 @@ fn test_dimmer_effect_mid_level_start() {
     );
     engine.start_effect(static_effect).unwrap();
 
-    // Start the dimmer effect
     engine.start_effect(dimmer_effect.clone()).unwrap();
 
     // Test the fade behavior at various time points
@@ -1357,7 +1302,6 @@ fn test_dimmer_curves() {
     // Test that different dimmer curves produce different fade shapes
     let mut engine = EffectEngine::new();
 
-    // Register a test fixture with RGB channels
     let mut channels = HashMap::new();
     channels.insert("red".to_string(), 1);
     channels.insert("green".to_string(), 2);

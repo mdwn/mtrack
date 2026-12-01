@@ -562,7 +562,7 @@ impl ConfigService for ConfigServer {
 /// A refusal of a pairing call as a status: Bluetooth not running is
 /// `FAILED_PRECONDITION`, an address that is none `INVALID_ARGUMENT`, one
 /// that is not a paired phone `NOT_FOUND`, a radio stack that refused
-/// `UNAVAILABLE`. The message is the one the REST route gave.
+/// `UNAVAILABLE`, each with the error's message.
 fn bluetooth_status(e: BluetoothError) -> Status {
     let message = e.to_string();
     match e {
@@ -600,7 +600,7 @@ fn bluetooth_to_proto(
 /// that is not valid is `INVALID_ARGUMENT`, a device that is not there
 /// `NOT_FOUND`, a call the player's state does not fit (playing, or no
 /// calibration session) `FAILED_PRECONDITION`, a device that would not open
-/// `UNAVAILABLE`. The message is the one the REST route gave.
+/// `UNAVAILABLE`, each with the error's message.
 fn device_status(e: DeviceError) -> Status {
     let message = e.to_string();
     match e {
@@ -921,9 +921,9 @@ mod tests {
         Ok(())
     }
 
-    /// A save that sends no checksum is as stale as a wrong one (it was a 400
-    /// "missing expected_checksum"); samples that are missing or do not parse
-    /// are the caller's to fix. None of them changes the config.
+    /// A save that sends no checksum is as stale as a wrong one; samples that
+    /// are missing or do not parse are the caller's to fix. None of them
+    /// changes the config.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_samples_save_that_is_stale_or_not_valid_is_refused() -> Fallible {
         let served = served().await?;
@@ -958,7 +958,7 @@ mod tests {
         Ok(())
     }
 
-    /// A player with no config store has nothing to save to (it was a 503).
+    /// A player with no config store has nothing to save to.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_save_without_a_config_store_is_unavailable() -> Fallible {
         let player = assets_player().audio(None).ready().await?;
@@ -980,9 +980,9 @@ mod tests {
         Ok(())
     }
 
-    /// A save in an auto play's gap reset the hardware, and the song failed to
-    /// start when the gap ended (#578): the gap counts as playing. The save
-    /// is made, and its reload waits for the song; the reply says so.
+    /// A save in an auto play's gap is made, and its reload waits for the
+    /// song, as it would while playing: a hardware reset in the gap would
+    /// fail the song's start when the gap ends. The reply says so.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_save_while_an_auto_play_waits_is_saved_and_waits() -> Fallible {
         let served =
@@ -1005,8 +1005,8 @@ mod tests {
     /// A paused song is a show in progress, which a reload waits for, as for a
     /// playing one. The save is made, the reply says the reload waits (for
     /// the generation a client clears its notice by), and it runs once the
-    /// song is stopped; a play landing before a save's reload is no different
-    /// (#578).
+    /// song is stopped; a play landing before a save's reload is no
+    /// different.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_save_while_a_song_is_paused_is_saved_and_applied_once_stopped() -> Fallible {
         let served = served_with_audio(None).await?;
@@ -1037,9 +1037,9 @@ mod tests {
         Ok(())
     }
 
-    /// A save restarted every controller after its reload had left the
-    /// unchanged ones running: each OSC, gRPC and MCP client lost its
-    /// connection over a change that was not its own.
+    /// A save does not restart the controllers its reload left running, so
+    /// no OSC, gRPC or MCP client loses its connection over a change that was
+    /// not its own.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_save_leaves_the_unchanged_controllers_running() -> Fallible {
         let served = served_with_audio(None).await?;
@@ -1075,8 +1075,8 @@ mod tests {
         Ok(())
     }
 
-    /// A position cued by a seek while stopped read as a pause, and a save was
-    /// refused as "playing or paused", though nothing plays and no lights are
+    /// A position cued by a seek while stopped is not a pause: a save is not
+    /// refused as "playing or paused", since nothing plays and no lights are
     /// held.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_save_after_a_seek_while_stopped_is_not_refused() -> Fallible {
@@ -1142,8 +1142,8 @@ mod tests {
     }
 
     /// A metronome save whose song reload fails is still answered with the
-    /// save and its new checksum, and the reason: an error left the UI the old
-    /// checksum, and its next save was refused as stale.
+    /// save and its new checksum, and the reason: an error would leave the UI
+    /// the old checksum, and its next save would be refused as stale.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_metronome_save_whose_song_reload_fails_answers_with_the_checksum() -> Fallible {
         let project = crate::testutil::player::playlist_project().await?;
@@ -1195,7 +1195,7 @@ mod tests {
     }
 
     /// A config that sets no profiles directory has none to list, read, save
-    /// into or delete from (it was a 503): `FAILED_PRECONDITION`.
+    /// into or delete from: `FAILED_PRECONDITION`.
     #[tokio::test(flavor = "multi_thread")]
     async fn no_profiles_directory_configured_is_a_failed_precondition() -> Fallible {
         let player = assets_player().audio(None).ready().await?;
@@ -1280,10 +1280,10 @@ mod tests {
     ///
     /// `Player::deserialize` copies `profiles_dir` files into the in-memory
     /// config at startup, and the hardware reload re-initialises from that
-    /// copy. Writing the file alone left the save acknowledged, followed by a
-    /// hardware reload that rebuilt everything from the profile as it was at
-    /// boot -- so a trigger disabled through the editor stayed live until the
-    /// process restarted, which is what #380 was reported as.
+    /// copy. Writing the file alone would leave the save acknowledged,
+    /// followed by a hardware reload that rebuilt everything from the profile
+    /// as it was at boot -- so a trigger disabled through the editor would
+    /// stay live until the process restarted.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_saved_profile_file_updates_the_config_the_reload_reads() -> Fallible {
         let served = served().await?;
@@ -1424,7 +1424,7 @@ mod tests {
         assert!(served.player.songs().get("One").is_ok());
 
         // Held to the same rule by what the loader would make of the files,
-        // not by the one file alone (#844):
+        // not by the one file alone:
         let refused = |result: SaveResult| {
             let refusal = result.unwrap_err();
             assert_eq!(refusal.code(), tonic::Code::FailedPrecondition);
@@ -1467,7 +1467,7 @@ mod tests {
         Ok(())
     }
 
-    /// #523: a save that leaves sections out keeps them in the file; a
+    /// A save that leaves sections out keeps them in the file; a
     /// section sent as `null` is removed.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_save_keeps_omitted_sections_and_removes_null_ones() -> Fallible {

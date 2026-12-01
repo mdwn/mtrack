@@ -15,7 +15,7 @@
 // Documentation screenshots of the Lighting area (mock-server backed), run
 // with capture.spec.ts by `npm run screenshots:mock`.
 //
-// One small rig, "house", is served for every shot with `page.route`, the
+// One small rig, "house", is served for every shot with `mockRpc`, the
 // way the e2e specs serve their own state: five PB15 PixelBricks from a GDTF
 // (four in 8: RGBS, one in 9: RGBWS overlapping its neighbour) on universe 1
 // and two hand-written LED pars on universe 2, which olad has no port

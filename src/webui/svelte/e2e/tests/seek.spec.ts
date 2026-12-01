@@ -33,8 +33,7 @@ test.describe("Seek", () => {
   let wsId: string;
 
   test.beforeEach(async ({ page }) => {
-    // The worker index keeps ids unique across parallel workers, whose
-    // per-worker counters can otherwise collide within the same millisecond.
+    // The worker index keeps ids unique across parallel workers.
     wsId = `seek-${test.info().parallelIndex}-${++testCounter}-${Date.now()}`;
 
     await stubPlayerService(page);

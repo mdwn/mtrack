@@ -16,8 +16,8 @@
 #
 # Usage: fit-release-notes.sh <notes-file> <changelog-url>
 #
-# A GitHub release body is refused past 125000 characters, and 0.18.0's
-# changelog section is 170000. Notes that fit are left alone. Longer ones are
+# A GitHub release body is refused past 125000 characters, and a changelog
+# section can run past that. Notes that fit are left alone. Longer ones are
 # cut after the last whole changelog entry that fits (a `- ` bullet or a `###`
 # heading at the start of a line), and a closing line points at the changelog
 # for the rest. The file is rewritten in place.

@@ -25,7 +25,6 @@ import 'widgets.dart';
 /// player is remembered, and while a connection to one is being made for the
 /// first time.
 class ConnectScreen extends StatefulWidget {
-  /// The connect screen.
   const ConnectScreen({super.key});
 
   @override

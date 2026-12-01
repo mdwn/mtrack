@@ -133,8 +133,8 @@ pub(super) struct CpalOutputStreamFactory {
     /// Gates re-resolution: a handle that has worked and then stopped may have
     /// gone stale, but one that has never worked is simply wrong, and
     /// re-resolving it would just find the same device again. Without this, a
-    /// config the device rejects makes every attempt of the perpetual 500ms
-    /// retry enumerate twice — once in `Device::get` and once here — holding the
+    /// config the device rejects makes every attempt of init's 500ms retry
+    /// enumerate twice — once in `Device::get` and once here — holding the
     /// enumeration lock for a good fraction of every second.
     has_built: std::sync::atomic::AtomicBool,
     target_format: TargetFormat,
@@ -353,9 +353,6 @@ impl CpalOutputStreamFactory {
 
 /// The stream error handler, shared by all three sample-format arms.
 ///
-/// Was written out three times, identically, which is how the health recording
-/// below would have ended up on two of the three paths.
-///
 /// Records the error before waking the output thread, so a status read that
 /// races the rebuild sees the reason rather than an unexplained stall.
 fn error_handler(
@@ -379,12 +376,9 @@ fn error_handler(
         // replaces a glitch of about a millisecond with a full reopen — measured
         // at ~29ms on the test rig. Same outcome, thirty times the interruption.
         //
-        // Under cpal 0.17 POLLERR was the exception and did still rebuild, because
-        // cpal returned it as an error *before* reaching the `avail()` call whose
-        // EPIPE would have taken the recovery path, leaving the PCM stuck in XRUN.
-        // 0.18 fixed that: POLLERR now falls through to `avail_delay()`, comes back
-        // as `Xrun`, and the worker's `prepare()` clears it. So POLLERR lands here
-        // too, and the reopen it used to force is no longer needed.
+        // POLLERR lands here too: from cpal 0.18 it falls through to
+        // `avail_delay()`, comes back as `Xrun`, and the worker's `prepare()`
+        // clears it, so it needs no reopen either.
         if err.kind() == cpal::ErrorKind::Xrun {
             health.record_underrun();
             return;
@@ -479,8 +473,8 @@ pub(super) fn process_int_callback<T: cpal::Sample + cpal::FromSample<f32>>(
     health.record_callback(has_output_signal(temp_slice));
 }
 
-/// f32 callback: read directly into CPAL buffer (true zero-copy)
-/// Direct mixer callback for f32 output - no intermediate ring buffer
+/// Direct mixer callback for f32 output: mixes straight into cpal's buffer,
+/// with no intermediate ring buffer.
 fn create_direct_f32_callback(
     mixer: AudioMixer,
     source_rx: crossbeam_channel::Receiver<PreparedSource>,

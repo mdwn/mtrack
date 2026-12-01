@@ -162,9 +162,10 @@ fn end_silent(knots: &mut Knots) {
 /// `None` when that pass outlasts it (with a little to spare: a pass ending
 /// in the fade's last moments is not worth a new one).
 pub(crate) fn plan_break_carry(t: BreakCarryTiming) -> Option<BreakCarry> {
-    /// A pass the fade would hardly be heard in is not started; nor are more
-    /// than this many, however short the song.
+    /// A pass the fade would hardly be heard in, within this of its end, is
+    /// not started.
     const SPARE_MS: u64 = 50;
+    /// Nor are more passes than this, however short the song.
     const MAX_PASSES: usize = 32;
     let spare = t.sample_rate as u64 * SPARE_MS / 1000;
     let step = (t.sample_rate as u64 / 50).max(1);

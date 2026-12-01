@@ -839,9 +839,9 @@ export function settingsSavedReply(
   };
 }
 
-/** What a `SaveFixtureType` call sent, as the page's old `PUT` carried it:
- *  the name, the directories and the old name of a rename, the form asked
- *  for, and the body (the file's text, or the channel-map form). */
+/** What a `SaveFixtureType` call sent, flattened for a spec to compare: the
+ *  name, the directories and the old name of a rename, the form asked for,
+ *  and the body (the file's text, or the channel-map form). */
 export function savedTypeRequest(r: SaveFixtureTypeRequest) {
   const ext =
     r.fileForm === FixtureTypeFile.LIGHT
@@ -868,9 +868,8 @@ export function savedTypeRequest(r: SaveFixtureTypeRequest) {
   };
 }
 
-/** What a `SaveFixtureTypeSettings` call sent, as the page's old `POST`
- *  carried it: the body, and the revision it was made against (the old
- *  `If-Match`). */
+/** What a `SaveFixtureTypeSettings` call sent, flattened for a spec to
+ *  compare: the body, and the revision it was made against. */
 export function savedSettingsRequest(
   r: SaveFixtureTypeSettingsRequest,
 ): SettingsRequest & {
@@ -1102,7 +1101,7 @@ export function keptReply(
   };
 }
 
-/** What a `SaveVenue` call sent, as the page's old `PUT` carried it: the
+/** What a `SaveVenue` call sent, flattened for a spec to compare: the
  *  venue's fixtures as rows, its focus points and its provenance. */
 export function savedVenueRequest(r: SaveVenueRequest): VenueBody & {
   name: string;

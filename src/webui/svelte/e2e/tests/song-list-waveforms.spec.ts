@@ -12,8 +12,8 @@
 // this program. If not, see <https://www.gnu.org/licenses/>.
 //
 // The song list reads a song's waveform as its row comes into view, not
-// every song's at once (#845): an uncached one decodes all of the song's
-// audio on the player, which may be playing.
+// every song's at once: an uncached one decodes all of the song's audio on
+// the player, which may be playing.
 
 import { test, expect } from "@playwright/test";
 import {

@@ -83,7 +83,7 @@ describe("wantsStageTiming", () => {
     expect(wantsStageTiming({ search: "?stageTiming=0", hash: "" })).toBe(
       false,
     );
-    // The old switch is gone: it asks for nothing.
+    // Another parameter (`?stageFeed=grpc`) asks for no timing.
     expect(wantsStageTiming({ search: "?stageFeed=grpc", hash: "" })).toBe(
       false,
     );

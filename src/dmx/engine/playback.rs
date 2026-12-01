@@ -44,7 +44,7 @@ pub(super) enum Release {
     Replaced,
     /// The stage goes dark between songs: everything the song left fades
     /// out over `fade` as a loop break's fade, and with `floor` what the
-    /// rig holds lit that nothing writes any more too (#573) -- left as it
+    /// rig holds lit that nothing writes any more too -- left as it
     /// is under ambient at full, still in view where ambient does not light.
     Dark { fade: Duration, floor: bool },
 }
@@ -79,7 +79,7 @@ impl NextPassTimeline {
             .spawn(move || {
                 let _ = tx.send(super::timeline::song_lighting_timeline(&song, &palette));
             });
-        // Without a thread, it is built at the jump, as it always was.
+        // Without a thread, it is built at the jump.
         self.building = spawned.is_ok().then_some((jump.clone(), rx));
     }
 
@@ -138,7 +138,6 @@ impl Engine {
         let span = span!(Level::INFO, "play song (dmx)");
         let _enter = span.enter();
 
-        // Check if there are any lighting systems to play
         let light_shows = song.light_shows();
         let dsl_lighting_shows = song.dsl_lighting_shows();
         let has_lighting = !dsl_lighting_shows.is_empty();
@@ -167,14 +166,12 @@ impl Engine {
         // under the song's show.
         dmx_engine.leave_ambient();
 
-        // Register fixtures with the effects engine if lighting system is available
         if let Err(_e) = dmx_engine.register_venue_fixtures_safe() {
             // The song plays without fixtures; the failure is recorded and
             // logged by the registration (`venue_registration`), and shown
             // in the status and readiness views.
         }
 
-        // Setup song lighting if available - work directly with DSL shows
         if has_lighting {
             info!(
                 "Setup lighting timeline with {} DSL light shows",
@@ -226,7 +223,7 @@ impl Engine {
         // sees empty playbacks + no timeline and sets finished=true. The
         // events run on delayed song time, as the DSL timeline starts from:
         // those up to the start point are skipped, and the state they built
-        // up put back as the start clears the store (#583).
+        // up put back as the start clears the store.
         let mut midi_dmx_playbacks = Vec::new();
         for (universe_name, (midi_sheet, channels)) in dmx_midi_sheets.drain() {
             let Some(&universe_id) = dmx_engine.universe_name_to_id.get(&universe_name) else {
@@ -247,7 +244,6 @@ impl Engine {
         }
         let has_midi_dmx = !midi_dmx_playbacks.is_empty();
 
-        // Start the lighting timeline at the specified time
         // The song time goes to the start time inside the start, before its
         // timeline arms, so the effects loop uses the right time from there.
         dmx_engine.start_playback_lighting(
@@ -282,8 +278,6 @@ impl Engine {
                 }
             }
         }
-
-        // Note: Effects loop is now persistent and started in Engine::new()
 
         if !has_midi_dmx && !has_lighting {
             info!(song = song.name(), "Song has no matching light shows.");
@@ -351,7 +345,7 @@ impl Engine {
         //
         // It follows the log until the playback is over, past the show's
         // last cue: a section looping there, or armed then, re-cues it each
-        // time round (#606).
+        // time round.
         let follow_done = Arc::new(AtomicBool::new(false));
         let stop_following = Arc::new(AtomicBool::new(false));
         let section_loop_thread = {
@@ -403,9 +397,9 @@ impl Engine {
                         section_owns_time.store(true, Ordering::Relaxed);
                         if jump.overlap.is_zero() {
                             // The restart clears the MIDI DMX store: what the
-                            // events before the section set goes back with it
-                            // (#583). A crossfade still crossing out carries
-                            // on from where it is, before the song time goes
+                            // events before the section set goes back with
+                            // it. A crossfade still crossing out carries on
+                            // from where it is, before the song time goes
                             // back under it.
                             dmx_engine.keep_crossfade_on_own_time();
                             dmx_engine.restart_section_rewinding(position, &|| {
@@ -442,9 +436,9 @@ impl Engine {
                         }
                         // A jump committed and coming: this takes the time
                         // from the tracker now, not once the jump falls due.
-                        // Left to the tracker until then, the time went on
-                        // past the section's end, and a cue on it played for
-                        // a frame before the restart.
+                        // Left to the tracker until then, the time would go
+                        // on past the section's end, and a cue on it play
+                        // for a frame before the restart.
                         section_owns_time.store(true, Ordering::Relaxed);
                         dmx_engine
                             .update_song_time_for_generation(position.min(next.from), generation);
@@ -468,8 +462,8 @@ impl Engine {
         // Wait for the show to finish and no jump to be left to take it back
         // (the log closed: the audio, or its stand-in, has stopped), or for
         // the playback to be cancelled or its loop broken. A song without
-        // loops ends as it did: its show's end comes before, or with, the end
-        // of its audio, which closes the log as it stops. The timeline is
+        // loops ends with its show: its show's end comes before, or with, the
+        // end of its audio, which closes the log as it stops. The timeline is
         // watched with a heartbeat, so a dead effects loop is recovered from,
         // each time the show is (re)started.
         let mut timeline_watcher: Option<JoinHandle<()>> = None;
@@ -524,7 +518,6 @@ impl Engine {
             error!("Error joining section loop thread: {:?}", e);
         }
 
-        // Final cleanup.
         dmx_engine.release_song(Release::Ended);
 
         info!("DMX playback stopped.");
@@ -764,7 +757,7 @@ mod test {
     }
 
     /// The next pass's timeline is the one built ahead for its jump, and
-    /// built at the jump for one it was not built for, as it always was.
+    /// built at the jump for one it was not built for.
     #[test]
     fn the_next_pass_timeline_is_built_ahead_for_its_jump() -> Result<(), Box<dyn Error>> {
         let dir = tempfile::tempdir()?;

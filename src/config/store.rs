@@ -33,13 +33,6 @@ use super::profile::Profile;
 use crate::util::to_yaml_string;
 use crate::webui::config_io::staged_write;
 
-/// A snapshot of the current configuration with its checksum.
-///
-/// The `yaml` field holds the exact serialized YAML string whose SHA-256
-/// produces `checksum`. Consumers must use this string directly rather
-/// than re-serializing `config`, because `HashMap` iteration order is
-/// non-deterministic and a second serialization may produce different
-/// key ordering — breaking the checksum invariant.
 /// The config as YAML for serving to a client: an MCP controller's bearer
 /// token shown as [`mtrack_core::config::controller::HIDDEN_TOKEN`], since
 /// the config is read on unauthenticated surfaces. A write that sends the
@@ -50,6 +43,8 @@ pub fn outward_yaml(config: &Player) -> Result<String, ConfigError> {
     to_yaml_string(&outward).map_err(|e| ConfigError::StoreSerialization(e.to_string()))
 }
 
+/// A snapshot of the current configuration with its checksum
+/// (`compute_checksum`: keyed, of the whole config, secrets included).
 pub struct ConfigSnapshot {
     pub config: Player,
     /// The config as it is served to a client: its secrets hidden
@@ -175,7 +170,8 @@ fn serialized_profiles(config: &Player) -> Result<Vec<String>, ConfigError> {
         .collect()
 }
 
-/// Computes a deterministic hex-encoded SHA-256 hash of a YAML string.
+/// A hex-encoded SHA-256 of a YAML string, keyed with a secret of this
+/// process's: the same within a run, different across runs.
 fn compute_checksum(yaml: &str) -> String {
     use sha2::{Digest, Sha256};
     // Keyed with a secret of this process's: the checksum is served beside
@@ -253,14 +249,10 @@ impl ConfigStore {
     /// The file-based profile endpoints write YAML straight to `profiles_dir`,
     /// and `Player::reload_hardware` re-initialises from *this* copy — which
     /// `Player::deserialize` populated from those files at startup and which a
-    /// later file write does not touch. Without this, saving a profile is
-    /// written, acknowledged with a 200, followed by a hardware reload, and
-    /// still has no effect until the process restarts: the reload rebuilds
-    /// everything from the profile as it was at boot.
-    ///
-    /// That is what made a disabled trigger stay live — the checkbox wrote a
-    /// profile with no trigger, and the reload built one anyway from the copy
-    /// that still had it.
+    /// later file write does not touch. Without this, a saved profile would
+    /// be acknowledged, followed by a hardware reload, and still have no
+    /// effect until the process restarts: the reload rebuilds everything from
+    /// the profile as it was at boot.
     pub async fn reload_from_disk(&self) -> Result<(), ConfigError> {
         self.lock_for_disk_write().await.reload().await
     }
@@ -271,9 +263,10 @@ impl ConfigStore {
     ///
     /// A mutation persists the store's copy of those files, not what is on
     /// disk. One landing between a file written outside the store and the
-    /// reload that follows it wrote the copy from before the save back over
-    /// it, and the save, acknowledged, was lost. Held from before the write,
-    /// the mutation waits, then finds its checksum stale against the reload.
+    /// reload that follows it would write the copy from before the save back
+    /// over it, and the save, acknowledged, would be lost. Held from before the
+    /// write, the mutation waits, then finds its checksum stale against the
+    /// reload.
     pub async fn lock_for_disk_write(&self) -> DiskWrite<'_> {
         DiskWrite {
             store: self,
@@ -286,7 +279,8 @@ impl ConfigStore {
         &self.path
     }
 
-    /// Returns the serialized YAML and checksum without cloning the config.
+    /// The config as served to a client ([`outward_yaml`]) and its checksum,
+    /// without cloning the config.
     pub async fn read_yaml(&self) -> Result<(String, String), ConfigError> {
         let guard = self.inner.read().await;
         let yaml =
@@ -350,7 +344,6 @@ impl ConfigStore {
     {
         let mut guard = self.inner.write().await;
 
-        // Compute current checksum and validate.
         let current_yaml =
             to_yaml_string(&*guard).map_err(|e| ConfigError::StoreSerialization(e.to_string()))?;
         let current_checksum = compute_checksum(&current_yaml);
@@ -370,10 +363,9 @@ impl ConfigStore {
         // in memory too. Persistence rejects some edits (adding a profile to a
         // `profiles_dir` layout, for one), and a rejected edit that survived in
         // memory would be served to every reader and silently lost on the next
-        // restart -- the same class of bug this change exists to fix.
+        // restart.
         let rollback = guard.clone();
 
-        // Apply the mutation.
         if let Err(e) = mutate_fn(&mut guard) {
             *guard = rollback;
             return Err(e);
@@ -386,9 +378,10 @@ impl ConfigStore {
             return Err(ConfigError::Validation(e));
         }
 
-        // Checked as the next start will check it. The running player took
-        // a section on its own, so two MIDI controllers in one profile, say,
-        // were written, applied, and then refused at the next load (#578).
+        // Checked as the next start will check it. The running player takes
+        // a section on its own, so a change it accepts (two MIDI controllers
+        // in one profile, say) would otherwise be written, applied, and then
+        // refused at the next load.
         if let Err(e) = Self::validate(&guard).and_then(|()| self.check_change(&rollback, &guard)) {
             *guard = rollback;
             return Err(e);
@@ -429,8 +422,8 @@ impl ConfigStore {
     }
 
     /// Folds a legacy-layout mtrack.yaml into the profile layout before the
-    /// save that writes it, the file backed up first (design/audit.md,
-    /// #843): written as it was, a save would add `profiles:` beside the
+    /// save that writes it, the file backed up first (design/audit.md):
+    /// written as it was, a save would add `profiles:` beside the
     /// legacy keys, which that makes dead. Every write to the main config
     /// comes through here. Answers the backup when it folded: what the save,
     /// once written, says it did ([`Self::folded`]), and, when it could not
@@ -483,18 +476,15 @@ impl ConfigStore {
     /// With `profiles_dir`, the in-memory `profiles` list is a load-time copy
     /// of the files in that directory, and those files -- not the main config
     /// -- are what the loader reads. Serializing the whole `Player` back to
-    /// `mtrack.yaml` therefore inlined a duplicate of every profile into the
-    /// one file the layout exists to avoid, while the edit itself still had no
-    /// effect. So the main config is written without the inline copy, and each
+    /// `mtrack.yaml` would inline a duplicate of every profile into the one
+    /// file the layout exists to avoid, while the edit itself had no effect.
+    /// So the main config is written without the inline copy, and each
     /// profile that actually changed is written to the file it came from.
-    ///
-    /// Only changed profiles are rewritten. Rewriting all of them would drop
-    /// the comments from files that had nothing to do with the edit.
     ///
     /// Leaves the config warnings remembered. Every write here is a typed
     /// change to a config already loaded, which cannot bring back a legacy
     /// top-level field, so it has nothing new to warn about; forgetting here
-    /// made every playlist switch repeat every legacy warning. A legacy field
+    /// would make every playlist switch repeat every legacy warning. A legacy field
     /// comes back only through raw YAML, which is read back through
     /// [`DiskWrite::read_back`], and that forgets.
     fn persist(&self, config: &Player, profiles_before: &[String]) -> Result<(), ConfigError> {
@@ -545,7 +535,7 @@ impl ConfigStore {
         write_config(&self.path, &main)?;
 
         // In turn with the web UI's profile saves, which read a file to keep
-        // what their editor does not send (#578).
+        // what their editor does not send.
         let _writing = crate::webui::api::profiles::PROFILE_WRITES
             .lock()
             .unwrap_or_else(|e| e.into_inner());
@@ -629,10 +619,10 @@ impl ConfigStore {
             .await
     }
 
-    /// Updates `section` from its JSON form, as MCP, gRPC and the web API
-    /// take it: `null` removes the audio, MIDI or DMX section; the
-    /// controllers are a list. A body that is not the section's shape, or a
-    /// section that does not validate, is a validation error.
+    /// Updates `section` from its JSON form, as MCP and gRPC take it: `null`
+    /// removes the audio, MIDI or DMX section; the controllers are a list. A
+    /// body that is not the section's shape, or a section that does not
+    /// validate, is a validation error.
     pub async fn update_section(
         &self,
         section: ConfigSection,
@@ -675,9 +665,9 @@ impl ConfigStore {
     ///
     /// `Player::normalize` makes `profiles` the source of truth and *discards*
     /// the top-level `audio`/`midi`/`dmx` blocks the moment `profiles:` is
-    /// present, warning as it goes. Writing to the top level therefore produced
-    /// a value that the served config showed, the checksum covered, and the
-    /// next restart threw away -- silently, unless someone was reading logs.
+    /// present, warning as it goes. Written to the top level, a value would be
+    /// shown in the served config and covered by the checksum, and the next
+    /// restart would throw it away -- silently, unless someone read the logs.
     /// So the update goes to the active profile whenever there is one, and to
     /// the legacy top-level block only on a config that has no profiles at all.
     async fn update_subsystem(
@@ -699,7 +689,7 @@ impl ConfigStore {
                 // Nothing configured yet: the update starts the one profile,
                 // for any host. Written to the legacy top-level keys, it
                 // would read back as the legacy layout, and the next save
-                // would fold it (design/audit.md, #843).
+                // would fold it (design/audit.md).
                 let mut profile = Profile::new(None, None, None, None);
                 update.apply_to_profile(&mut profile);
                 *config.profiles_mut() = Some(vec![profile]);
@@ -716,8 +706,9 @@ impl ConfigStore {
     /// *reads* controllers — `init_hardware_async`, `reload_controllers` —
     /// takes them from the active profile, and `Player::normalize` discards the
     /// top-level list whenever profiles are present, which after normalization
-    /// is always. Writing there returned a fresh checksum, persisted a value,
-    /// reloaded, changed nothing, and lost the value on the next restart.
+    /// is always. Written there, a change would return a fresh checksum,
+    /// persist a value, reload, change nothing, and lose the value on the next
+    /// restart.
     pub async fn update_controllers(
         &self,
         controllers: Vec<Controller>,
@@ -854,7 +845,7 @@ impl ConfigStore {
     ///
     /// When profiles are loaded from `profiles_dir`, the owning profile file
     /// is rewritten (inline profiles in the main config are ignored at load
-    /// time in that layout). Rewriting a profile file drops YAML comments.
+    /// time in that layout).
     pub async fn set_track_gains(
         &self,
         hostname: &str,
@@ -913,8 +904,8 @@ impl ConfigStore {
     ///
     /// Goes through [`ConfigStore::persist`] like every other write. Writing
     /// the whole `Player` directly would inline a copy of every directory-loaded
-    /// profile into the main config -- the same corruption this store was fixed
-    /// to stop, on a path an operator hits every time they change playlist.
+    /// profile into the main config, on a path an operator hits every time
+    /// they change playlist.
     pub async fn set_active_playlist(&self, name: String) -> Result<(), ConfigError> {
         let mut guard = self.inner.write().await;
         // The profiles are untouched here, so this is only ever "nothing
@@ -1007,7 +998,7 @@ fn persist_gains_to_profile_file(
     let yaml_paths = super::player::list_profile_files(dir)?;
 
     // Held from reading the file to writing it back, as the web UI's profile
-    // saves hold it, or a save between the two would be lost (#578).
+    // saves hold it, or a save between the two would be lost.
     let _writing = crate::webui::api::profiles::PROFILE_WRITES
         .lock()
         .unwrap_or_else(|e| e.into_inner());
@@ -1081,11 +1072,10 @@ fn write_brought<E: std::fmt::Display>(
 }
 
 /// A project's file, `old` as it is at `path` (none when there is none),
-/// brought to its new value by mtrack-core's operations (`bring`), so what
-/// does not change stays as written, comments and all (decision 0402 of the
-/// mtrack hub). Written anew (`new_file`) when there is no file, or when the
-/// operations cannot bring this one, which is said: its comments, and keys
-/// mtrack does not know, are not kept then.
+/// brought to its new value by mtrack-core's operations (`bring`), so what does
+/// not change stays as written, comments and all. Written anew (`new_file`)
+/// when there is no file, or when the operations cannot bring this one, which
+/// is said: its comments, and keys mtrack does not know, are not kept then.
 pub(crate) fn brought_text<E: std::fmt::Display>(
     path: &std::path::Path,
     old: Option<&str>,
@@ -1139,9 +1129,8 @@ profiles:
             .unwrap()
     }
 
-    /// A write changes only what it changes: the rest of the file, its
-    /// comments with it, is as it was written, as mtrack-core's operations
-    /// bring it (decision 0402 of the mtrack hub). It was rewritten whole.
+    /// A write changes only what it changes: the rest of the file, its comments
+    /// with it, is as it was written, as mtrack-core's operations bring it.
     #[tokio::test]
     async fn a_write_keeps_the_rest_of_the_file_and_its_comments() {
         let yaml = "# Where the songs are.\nsongs: songs # beside this file\n\n# The set we open with.\nactive_playlist: playlist\n";
@@ -1191,12 +1180,12 @@ profiles:
 
     /// Controllers must land on the active profile, like every other subsystem.
     ///
-    /// They used to be written to the top-level `controllers` field, which
-    /// nothing reads once profiles exist — `init_hardware_async` and
-    /// `reload_controllers` both take them from the active profile, and
-    /// `normalize` discards the top-level list. An `UpdateControllers` call
-    /// therefore returned a fresh checksum, persisted a value, reloaded,
-    /// changed nothing, and lost the value on the next restart.
+    /// The top-level `controllers` field is one nothing reads once profiles
+    /// exist — `init_hardware_async` and `reload_controllers` both take them
+    /// from the active profile, and `normalize` discards the top-level list.
+    /// Written there, an `UpdateControllers` call would return a fresh
+    /// checksum, persist a value, reload, change nothing, and lose the value
+    /// on the next restart.
     #[tokio::test]
     async fn update_controllers_reaches_the_active_profile() {
         let yaml = "songs: songs\nprofiles:\n  - audio:\n      device: a\n      track_mappings:\n        click: [1]\n    controllers:\n      - kind: grpc\n        port: 1111\n";
@@ -1236,8 +1225,8 @@ profiles:
     }
 
     /// A gain that validates but cannot be written is rolled back: kept in
-    /// memory, the store served gains the file did not have, lost at the
-    /// next restart.
+    /// memory, the store would serve gains the file does not have, lost at
+    /// the next restart.
     #[tokio::test]
     async fn track_gains_that_cannot_be_written_are_rolled_back() {
         let yaml = "songs: songs\nprofiles:\n  - audio:\n      device: a\n      track_mappings:\n        click: [1]\n";
@@ -1259,9 +1248,8 @@ profiles:
         );
     }
 
-    /// A store mutation is checked as the next load checks it. A second
-    /// MIDI controller, through `update_controllers` or a profile, was
-    /// written and applied, and the config then failed to load. It is
+    /// A store mutation is checked as the next load checks it: a second
+    /// MIDI controller, through `update_controllers` or a profile, is
     /// refused, and neither the file nor the store changes.
     #[tokio::test]
     async fn a_mutation_the_next_load_would_refuse_is_not_written() {
@@ -1411,11 +1399,11 @@ profiles:
         (dir, main_path, profiles_dir)
     }
 
-    /// A web profile save wrote the file, then reloaded the store. A store
-    /// mutation (MCP update_midi, say) landing between the two persisted its
-    /// copy of the profile, from before the save, over the file. Held for
-    /// the write, the store keeps the mutation waiting until the reload, and
-    /// it is then refused as stale.
+    /// A web profile save writes the file, then reloads the store. A store
+    /// mutation (MCP update_midi, say) landing between the two would persist
+    /// its copy of the profile, from before the save, over the file. Held
+    /// for the write, the store keeps the mutation waiting until the reload,
+    /// and it is then refused as stale.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_store_write_during_a_profile_save_waits_for_its_reload() {
         let (_dir, main_path, profiles_dir) = profiles_dir_project(
@@ -1426,7 +1414,7 @@ profiles:
         let store = std::sync::Arc::new(ConfigStore::new(player, main_path.clone()));
         let snap = store.read().await.unwrap();
 
-        // The web save, as put_profile makes it.
+        // The web save, as `webui::api::profiles::save` makes it.
         let disk_write = store.lock_for_disk_write().await;
         crate::webui::config_io::staged_write(
             &file,
@@ -1461,7 +1449,7 @@ profiles:
         );
     }
 
-    /// #523: a whole-profile update that names only the controllers -- the
+    /// A whole-profile update that names only the controllers -- the
     /// shape of an MCP `update_profile` call adding a controller -- keeps the
     /// trigger in the profile file instead of writing `trigger: ~`.
     #[tokio::test]
@@ -1498,9 +1486,9 @@ profiles:
         assert!(reloaded.all_profiles()[0].trigger().is_some());
     }
 
-    /// A playlist choice that could not be written was served from memory
-    /// all the same: lost at the next start, with the checksum moved under
-    /// the operator's next save. It is rolled back, as a gain change is.
+    /// A playlist choice that could not be written is rolled back, as a gain
+    /// change is: served from memory, it would be lost at the next start,
+    /// with the checksum moved under the operator's next save.
     #[tokio::test]
     async fn set_active_playlist_that_cannot_be_written_is_rolled_back() {
         let dir = tempfile::tempdir().unwrap();
@@ -1525,8 +1513,8 @@ profiles:
     }
 
     /// A playlist switch is a typed write and cannot bring back a legacy
-    /// field, so it leaves the legacy warnings remembered: forgetting them made
-    /// every switch repeat every one. A raw-YAML save can bring one back, and
+    /// field, so it leaves the legacy warnings remembered: forgetting them
+    /// would make every switch repeat every one. A raw-YAML save can bring one back, and
     /// is read back with them forgotten, so the field it restores is warned
     /// about again.
     ///
@@ -1680,11 +1668,9 @@ profiles:
             .await
             .unwrap();
 
-        // Verify in-memory state.
         let read_snap = store.read().await.unwrap();
         assert_eq!(read_snap.checksum, new_snap.checksum);
 
-        // Verify persisted to disk.
         let on_disk = std::fs::read_to_string(&path).unwrap();
         assert!(on_disk.contains("updated-midi"));
     }
@@ -1729,7 +1715,6 @@ profiles:
             .await
             .unwrap();
 
-        // Should receive the notification.
         let result = rx.try_recv();
         assert!(result.is_ok());
     }
@@ -1763,7 +1748,6 @@ profiles:
         let store = ConfigStore::new(player, path);
         let snap = store.read().await.unwrap();
 
-        // Add a profile.
         let new_profile = Profile::new(Some("new-host".to_string()), None, None, None);
         let snap = store
             .add_profile(new_profile, &snap.checksum)
@@ -1771,7 +1755,6 @@ profiles:
             .unwrap();
         assert_eq!(snap.config.all_profiles().len(), 2);
 
-        // Remove the added profile.
         let snap = store.remove_profile(1, &snap.checksum).await.unwrap();
         assert_eq!(snap.config.all_profiles().len(), 1);
     }
@@ -1874,7 +1857,6 @@ profiles:
             "update_audio wiped the profile's track mappings: {profile_mappings:?}"
         );
 
-        // Clear audio.
         let snap = store.update_audio(None, &snap.checksum).await.unwrap();
         let (yaml, _) = store.read_yaml().await.unwrap();
         assert!(!yaml.contains("new-audio-device"));
@@ -1903,7 +1885,6 @@ profiles:
         let (yaml, _) = store.read_yaml().await.unwrap();
         assert!(yaml.contains("9090"));
 
-        // Clear DMX.
         let snap = store.update_dmx(None, &snap.checksum).await.unwrap();
         let (yaml, _) = store.read_yaml().await.unwrap();
         assert!(!yaml.contains("9090"));
@@ -2092,8 +2073,9 @@ profiles:
     }
 
     /// A config with nothing configured, given its audio, is given it in a
-    /// profile: written to the legacy top-level keys, it read back as the
-    /// legacy layout, and the next save folded what mtrack had written.
+    /// profile: written to the legacy top-level keys, it would read back as
+    /// the legacy layout, and the next save would fold what mtrack had
+    /// written.
     #[tokio::test]
     async fn the_first_device_set_on_an_empty_config_starts_a_profile() {
         let empty = "songs: songs\n";
@@ -2114,7 +2096,7 @@ profiles:
     }
 
     /// A fold whose save could not be written leaves the config as it was,
-    /// and no backup: each retry used to leave another.
+    /// and no backup, so a retry does not leave another.
     #[tokio::test]
     async fn a_fold_whose_save_fails_leaves_no_backup() {
         let legacy = "songs: songs\naudio:\n  device: mock-device\ntrack_mappings:\n  click: [1]\n";
@@ -2314,11 +2296,10 @@ profiles:
         let c1 = compute_checksum(yaml);
         let c2 = compute_checksum(yaml);
         assert_eq!(c1, c2);
-        // SHA-256 produces a 64-char hex string.
+        // A hex SHA-256: 64 characters.
         assert_eq!(c1.len(), 64);
         assert!(c1.chars().all(|c| c.is_ascii_hexdigit()));
 
-        // Different content produces different checksum.
         let c3 = compute_checksum("different content");
         assert_ne!(c1, c3);
     }

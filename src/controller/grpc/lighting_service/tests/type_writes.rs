@@ -13,8 +13,7 @@
 //
 
 //! What a fixture type save, rename and delete do to the files, by the one
-//! rule for type files, called as the service: the type halves of the tests
-//! the venue and type routes shared.
+//! rule for type files, called as the service.
 
 use std::path::{Path, PathBuf};
 

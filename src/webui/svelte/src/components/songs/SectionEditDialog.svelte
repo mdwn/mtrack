@@ -97,9 +97,9 @@
 
   /** Position ordering by resolved time, the way the edge drags do it.
    * Comparing (measure, beat) tuples instead would call m1 beat 5 earlier
-   * than m2 beat 1 when in 4/4 they are the same instant — the picker no
-   * longer offers that, but a hand-written config still can. Falls back to
-   * the tuples when there is nothing to resolve against. */
+   * than m2 beat 1 when in 4/4 they are the same instant — the picker does
+   * not offer that, but a hand-written config can. Falls back to the tuples
+   * when there is nothing to resolve against. */
   function isBefore(
     a: { measure: number; beat: number },
     b: { measure: number; beat: number },

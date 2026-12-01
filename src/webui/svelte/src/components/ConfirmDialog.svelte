@@ -74,7 +74,6 @@
       previousFocus = document.activeElement;
       if (dialogState.mode === "prompt") {
         inputValue = dialogState.options.defaultValue ?? "";
-        // Focus input after render
         requestAnimationFrame(() => inputEl?.focus());
       }
     }

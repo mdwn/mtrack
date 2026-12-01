@@ -19,7 +19,6 @@ test.describe("Profile Editor - MIDI Section", () => {
     await page.goto("/#/config");
     await page.locator(".profile-row", { hasText: "test-host" }).click();
     await expect(page.getByRole("button", { name: "Back" })).toBeVisible();
-    // Click the MIDI tab, then enable the section
     await page.locator(".tab", { hasText: "MIDI" }).click();
     await expect(page.locator(".tab.active")).toContainText("MIDI");
     await page.getByRole("button", { name: "Enable MIDI" }).click();
@@ -42,7 +41,6 @@ test.describe("Profile Editor - MIDI Section", () => {
   });
 
   test("MIDI tab has no MIDI to DMX editor", async ({ page }) => {
-    // The live MIDI to DMX pass-through was removed.
     await expect(page.locator("#midi-device")).toBeVisible();
     await expect(page.getByText("MIDI to DMX")).toHaveCount(0);
   });

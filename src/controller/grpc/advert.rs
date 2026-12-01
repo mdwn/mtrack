@@ -91,7 +91,7 @@ pub(super) fn is_advertised_address(ip: IpAddr) -> bool {
 /// Pi image's) or Bonjour already claims it. Claiming it again from here
 /// makes the system responder see a second owner, log "Host name conflict"
 /// and rename the machine (`mtrack` becomes `mtrack-2`), which breaks
-/// `http://mtrack.local:8080`. Seen on the Raspberry Pi rig on 2026-11-14.
+/// `http://mtrack.local:8080`.
 /// The phone never uses this label: it takes the instance name and the
 /// addresses.
 pub(super) fn host_label(hostname: &str) -> String {

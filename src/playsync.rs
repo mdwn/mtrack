@@ -50,7 +50,6 @@ impl Drop for ReadyGuard {
 }
 
 /// Bundles the playback synchronization state passed to `play_from` / `play`.
-/// Includes the cancel handle, clock, ready signal, start time, and loop control.
 pub struct PlaybackSync {
     pub cancel_handle: CancelHandle,
     pub ready_tx: ReadyGuard,
@@ -449,14 +448,14 @@ enum CancelState {
 /// to respect a cancel request.
 #[derive(Clone)]
 pub struct CancelHandle {
-    /// A boolean that should be set to true if the underlying operation should be cancelled.
+    /// Whether, and why, the operation has been cancelled.
     cancelled: Arc<Mutex<CancelState>>,
     /// Whether `cancelled` has left `Untouched`, mirrored for a lock-free
     /// [`CancelHandle::is_cancelled`]: the audio callback reads it for every
     /// source, and must not wait on the mutex a cancel holds as it wakes the
     /// waiters. Set under the mutex, before they are woken.
     cancelled_flag: Arc<AtomicBool>,
-    /// The condvar will handle notification of cancelling.
+    /// Woken on a cancel and on [`CancelHandle::notify`].
     condvar: Arc<Condvar>,
     /// Held while the audio schedules a loop jump, and while a loop break
     /// fades the playback out and says it is breaking: a jump is either
@@ -469,7 +468,6 @@ pub struct CancelHandle {
 }
 
 impl CancelHandle {
-    /// Creates a new cancel handle.
     pub fn new() -> CancelHandle {
         CancelHandle {
             cancelled: Arc::new(Mutex::new(CancelState::Untouched)),
@@ -533,8 +531,8 @@ impl CancelHandle {
         !result.timed_out()
     }
 
-    /// Notifies the cancel handle to see if this the song has been cancelled or if the
-    /// particular element has finished.
+    /// Wakes the waiters to look again at the cancel state and their
+    /// `finished` flag.
     ///
     /// Acquires the mutex before signaling so the notification cannot be lost
     /// between a waiter's predicate check and its condvar sleep.
@@ -818,7 +816,6 @@ mod test {
             thread::spawn(move || cancel_handle.wait(finished))
         };
 
-        // Set finished and notify
         finished.store(true, Ordering::Relaxed);
         cancel_handle.notify();
 

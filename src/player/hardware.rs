@@ -43,8 +43,8 @@ use super::{
 /// So the window is sized for the transient one. A sound server releasing a USB
 /// interface as mtrack starts, or a previous instance shutting down, resolves in
 /// seconds; abandoning the device inside that window would turn an ordinary boot
-/// race into a permanent misconfiguration report, and lose the self-healing the
-/// old perpetual retry gave for free.
+/// race into a permanent misconfiguration report, and lose the self-healing a
+/// retry gives.
 ///
 /// The cost is paid only by a rig that really is misconfigured: it waits this
 /// long before coming up degraded, once, at boot. A correctly configured rig
@@ -263,8 +263,8 @@ pub(super) enum InitFailure {
     /// device, so nothing is reported to the operator.
     Cancelled,
     /// The device will not come up without someone changing something. Carries
-    /// the reason, because a subsystem reported as failed with no explanation
-    /// leaves the operator exactly where the perpetual retry did.
+    /// the reason: a subsystem reported as failed with no explanation reads as
+    /// "not connected", like one that is not configured.
     Terminal(String),
 }
 
@@ -284,7 +284,7 @@ impl Retryable for audio::AudioError {
 }
 
 /// MIDI and DMX constructors report as strings and are all treated as
-/// retryable, which is the behaviour they had before this trait existed.
+/// retryable.
 ///
 /// Both are genuinely worth classifying — a MIDI port that is present and
 /// refuses to open is the same shape of problem as the audio case — but doing
@@ -299,7 +299,8 @@ impl Retryable for String {
 impl Player {
     /// Asynchronously discovers and initializes all hardware devices.
     ///
-    /// Retries each device perpetually until found or cancelled. Devices are
+    /// Retries each device until found, cancelled, or given up as terminal
+    /// (see [`TERMINAL_GRACE`]); one not found is retried for good. Devices are
     /// written to `HardwareState` as they become available, so playback can
     /// use whatever hardware is ready. Respects dependency ordering:
     ///   Phase 1: Audio + DMX (parallel)
@@ -702,19 +703,15 @@ impl Player {
     }
 
     /// Unwraps an init outcome, recording a terminal failure so status can
-    /// report it.
+    /// report it, unless this round has been cancelled.
     ///
     /// A subsystem that gave up must say why. Without the reason it reads as
-    /// "not connected", which is indistinguishable from "not configured" and
-    /// leaves the operator exactly where the perpetual retry did — except now
-    /// it is quiet about it too.
-    /// Records a subsystem's init outcome, ignoring it if this round has been
-    /// cancelled.
+    /// "not connected", which is indistinguishable from "not configured".
     ///
     /// Cancellation is only checked at the bottom of `retry_until_ready`'s
     /// loop, after the constructor has run, so a round cancelled while a device
-    /// open was in flight can still come back with a terminal failure. Writing
-    /// that unguarded put a dead round's reason into the state its successor
+    /// open was in flight can still come back with a terminal failure. Written
+    /// unguarded, a dead round's reason would land in the state its successor
     /// had just cleared — reporting a subsystem as failed, with an error
     /// describing a device the new config may not even mention, until some
     /// later reload cleared it.
@@ -741,11 +738,11 @@ impl Player {
     /// blocking task since hardware discovery does blocking I/O.
     ///
     /// Retrying forever is right for a device that has not appeared yet and
-    /// wrong for one that has appeared and refuses its configuration. Because
-    /// subsystems are joined by phase, the second case used to hold the whole
-    /// rig uninitialised: no MIDI, no samples, no triggers, and `init_done`
-    /// never firing — so a misconfigured device took away the web UI that is
-    /// how you would fix it.
+    /// wrong for one that has appeared and refuses its configuration, which is
+    /// given up after [`TERMINAL_GRACE`]. Subsystems are joined by phase, so
+    /// retried forever it would hold the whole rig uninitialised: no MIDI, no
+    /// samples, no triggers, and `init_done` never firing — taking away the web
+    /// UI that is how you would fix it.
     pub(super) async fn retry_until_ready<T, E, F>(
         name: &str,
         cancel: CancellationToken,
@@ -818,11 +815,8 @@ impl Player {
                 }
                 Err(e) => {
                     // Counts toward giving up, like any other failure that will
-                    // not resolve itself. A constructor that panics is likely to
-                    // panic again, and leaving this path outside the grace
-                    // window let a repeatedly-panicking device hold the whole
-                    // rig hostage — the exact hazard this function now exists to
-                    // prevent, reachable by the one route that skipped it.
+                    // not resolve itself: a constructor that panics is likely to
+                    // panic again, and would otherwise hold the whole rig back.
                     error!("Device init task panicked for {name}: {e}");
                     let since = *terminal_since.get_or_insert_with(std::time::Instant::now);
                     if since.elapsed() >= terminal_grace {
@@ -857,8 +851,8 @@ impl Player {
     /// reload is deferred rather than refused, and runs once the player is
     /// idle. The callers check for playback before saving a config, but a
     /// play can still land between that check and this reload: refusing it
-    /// then left the save acknowledged and the rig running the old config
-    /// until something else reloaded it (#578). A song still fading out, as
+    /// then would leave the save acknowledged and the rig running the old
+    /// config until something else reloaded it. A song still fading out, as
     /// a looping song ends or after a loop break, holds it too: the reset
     /// would cut the fade short. Returns which it did, for a config change's
     /// reply to say.
@@ -935,11 +929,11 @@ impl Player {
         // Reset hardware to empty.
         //
         // Song-change notifiers are deliberately carried over: they are
-        // registered by the controllers, and a reload no longer necessarily
-        // restarts those. Clearing them here while the controller that owns
-        // them keeps running left `emit_song_change` iterating an empty list
-        // for the rest of the process — a Morningstar pedalboard would simply
-        // stop receiving song changes, with nothing logged. They are cleared
+        // registered by the controllers, and a reload does not necessarily
+        // restart those. Clearing them here while the controller that owns
+        // them keeps running would leave `emit_song_change` iterating an empty
+        // list for the rest of the process — a Morningstar pedalboard would
+        // simply stop receiving song changes, with nothing logged. They are cleared
         // by `Controller::update` instead, at the point the controllers
         // that own them are actually torn down.
         //
@@ -1249,7 +1243,8 @@ impl Player {
         }
     }
 
-    /// Starts controllers from the given config. Called at startup and on reload.
+    /// Starts controllers from the given config, restarting only those whose
+    /// config changed. Called at startup and on reload.
     /// Requires `Arc<Player>` because controllers hold a reference to the player.
     pub fn start_controllers(self: &Arc<Self>, config: Vec<config::Controller>) {
         self.start_controllers_inner(config, false);
@@ -1341,8 +1336,8 @@ impl Player {
         }
     }
 
-    /// The Bluetooth controller's pairing, for the web API to open the
-    /// pairing window and list or forget paired phones. `None` unless a
+    /// The Bluetooth controller's pairing, for `ConfigService` (through
+    /// `webui::api::bluetooth`) to open the pairing window and list or forget paired phones. `None` unless a
     /// Bluetooth controller is configured and has been started; its
     /// operations say so when it is not running, as when the radio is
     /// blocked.
@@ -1391,8 +1386,8 @@ impl Player {
 
     /// Reports status as MIDI events, until `cancel` -- the init round's --
     /// is cancelled. The loop holds the round's MIDI device: one left running
-    /// past a hardware reload kept it open, and each reload added another
-    /// loop beside it, all of them emitting.
+    /// past a hardware reload would keep it open, and each reload would add
+    /// another loop beside it, all of them emitting.
     pub(super) fn report_status(
         &self,
         status_events: StatusEvents,
@@ -1480,7 +1475,6 @@ pub(super) fn init_sample_engine(
     let track_mappings = mappings.as_ref().cloned().unwrap_or_default();
     let mut engine = SampleEngine::new(mixer, source_tx, max_voices, buffer_size, track_mappings);
 
-    // Load global samples config if available
     if let Some(base_path) = base_path {
         match config.samples_config(base_path) {
             Ok(mut samples_config) => {
@@ -1506,9 +1500,9 @@ pub(super) fn init_sample_engine(
 ///
 /// A cancelled round stops at its next check, but a device it was opening by
 /// then -- the trigger engine's cpal input, say -- stays open until the round
-/// drops it on its way out. A round run alongside it opened the same device
-/// and was refused it as busy, and went on without it (#603). Rounds run one
-/// after another, each opening nothing until its predecessor has let go.
+/// drops it on its way out. A round run alongside it would open the same
+/// device, be refused it as busy, and go on without it. Rounds run one after
+/// another, each opening nothing until its predecessor has let go.
 pub(super) fn spawn_after(
     slot: &parking_lot::Mutex<Option<tokio::task::JoinHandle<()>>>,
     round: impl std::future::Future<Output = ()> + Send + 'static,
@@ -1524,9 +1518,6 @@ pub(super) fn spawn_after(
     }));
 }
 
-/// Initializes the trigger engine if configured and sample engine is available.
-/// Unlike audio/MIDI devices, triggers are non-essential — fail immediately
-/// rather than retrying indefinitely.
 /// Applies `install` to the hardware state, but only if `cancel` says this init
 /// round is still the current one. Returns whether it did.
 ///
@@ -1536,10 +1527,10 @@ pub(super) fn spawn_after(
 /// reset clears what it wrote, or it takes the lock afterwards and sees the
 /// cancellation. Checking before acquiring the lock leaves a window as long as
 /// whatever runs in between — for the trigger engine that is a cpal device
-/// open, which is not short. A round cancelled inside that window used to
+/// open, which is not short. A round cancelled inside that window would
 /// install its input stream into the state its successor had just cleared,
 /// leaving a trigger engine live and firing with no configuration anywhere
-/// describing it, and nothing short of a restart able to remove it (#380).
+/// describing it, and nothing short of a restart able to remove it.
 ///
 /// A free function rather than a method so the invariant can be tested without
 /// standing up a whole player.
@@ -1556,6 +1547,9 @@ fn install_if_current(
     true
 }
 
+/// Initializes the trigger engine if configured and sample engine is available.
+/// Unlike audio/MIDI devices, triggers are non-essential — fail immediately
+/// rather than retrying indefinitely.
 pub(super) fn init_trigger_engine(
     profile: &config::Profile,
     sample_engine: &Option<Arc<RwLock<SampleEngine>>>,
@@ -1620,7 +1614,7 @@ pub(super) fn init_trigger_engine(
 mod test {
 
     /// A round starts only once the round before it has finished, even when
-    /// the earlier one is still busy with a device it was opening (#603).
+    /// the earlier one is still busy with a device it was opening.
     #[tokio::test(flavor = "multi_thread")]
     async fn an_init_round_waits_for_the_one_before_it() {
         use std::sync::atomic::{AtomicBool, Ordering};
@@ -1720,9 +1714,8 @@ mod test {
     /// very client that asked for the change.
     ///
     /// The web UI escapes this because the web server is not a controller; a
-    /// gRPC client is not so lucky, which is why its config mutations did not
-    /// reload at all. Leaving unchanged controllers alone is what makes those
-    /// paths able to reload.
+    /// gRPC client does not. Leaving unchanged controllers alone is what makes
+    /// its config mutations able to reload.
     #[test]
     fn unchanged_controllers_are_left_running() {
         let a = config::Controller::Grpc(config::GrpcController::new(7654));
@@ -1742,13 +1735,6 @@ mod test {
         );
     }
 
-    /// #380: a cancelled init round must not install anything.
-    ///
-    /// It used to. `init_hardware_async` checked cancellation, then opened a
-    /// cpal input stream for the trigger engine, then wrote it in — and a
-    /// reload landing inside that window had already cleared the state the
-    /// write then landed in. The engine stayed live and firing, described by no
-    /// configuration and reachable by no UI, until mtrack was restarted.
     #[test]
     fn a_cancelled_round_installs_nothing() {
         let hardware = empty_hardware();
@@ -1813,7 +1799,6 @@ mod test {
         );
     }
 
-    /// The other half: the guard must not stop a live round from installing.
     #[test]
     fn a_live_round_installs_normally() {
         let hardware = empty_hardware();
@@ -1848,13 +1833,12 @@ mod test {
         assert_eq!(hardware.read().profile_name, None);
     }
 
-    /// The defect this exists to fix: a device that will never open used to
-    /// spin forever, and because subsystems are joined by phase, held the whole
-    /// rig uninitialised behind it.
+    /// A device that will never open is given up, with its reason, once the
+    /// grace window is spent, rather than holding the rig behind it.
     #[tokio::test]
     async fn a_terminal_failure_gives_up_with_its_reason() {
-        // Bounded, because without the fix this does not fail — it never
-        // returns at all, which is the defect. A hanging test reports nothing.
+        // Bounded: a retry that never gives up never returns, and a hanging
+        // test reports nothing.
         let outcome: Result<(), _> = tokio::time::timeout(
             Duration::from_secs(5),
             Player::retry_until_ready_with_grace(
@@ -1946,9 +1930,8 @@ mod test {
         );
     }
 
-    /// A constructor that panics every time is the same hostage situation as
-    /// one that fails every time, and used to be the one route that skipped the
-    /// give-up logic entirely.
+    /// A constructor that panics every time is given up after the grace
+    /// window, as one that fails every time is.
     #[tokio::test]
     async fn a_constructor_that_keeps_panicking_gives_up() {
         let outcome = tokio::time::timeout(

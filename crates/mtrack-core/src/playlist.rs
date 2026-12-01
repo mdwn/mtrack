@@ -139,7 +139,6 @@ impl Playlist {
         }))
     }
 
-    /// Returns the name of this playlist.
     pub fn name(&self) -> &str {
         &self.name
     }
@@ -258,7 +257,6 @@ impl Playlist {
         self.registry.get(name).ok()
     }
 
-    /// Returns the list of songs in the playlist.
     pub fn songs(&self) -> &Vec<String> {
         &self.songs
     }
@@ -491,7 +489,6 @@ impl Playlist {
         Ok((song, true))
     }
 
-    /// Returns the underlying song registry.
     pub fn registry(&self) -> &Arc<Songs> {
         &self.registry
     }
@@ -568,10 +565,10 @@ pub fn validate_transitions(
 /// it will be: a fade-out under the next entry's song (its own at the end
 /// of the list), a fade-in under its own. The player cuts such a fade short
 /// rather than drop the playlist on load, so it is refused here, where the
-/// one writing it can fix it (#577).
+/// one writing it can fix it.
 ///
 /// Each song must be in `registry` too: the player drops a playlist naming
-/// one that is not, and a save would make it vanish (#578). And an ambient
+/// one that is not, and a save would make it vanish. And an ambient
 /// show must be a path inside the project, which the player will read it
 /// from and no further.
 pub fn validate_for_write(
@@ -721,10 +718,8 @@ pub fn playlist_files(dir: &Path) -> std::io::Result<Vec<PlaylistFile>> {
 
 /// Creates an alphabetized playlist from all available songs.
 pub fn from_songs(songs: Arc<Songs>) -> Result<Arc<Playlist>, PlaylistError> {
-    // The easiest thing to do here is to gather the names of all of the songs and pass them
-    // to new. This is a little silly, since new is just going to double check that they
-    // all exist and then do an explicit mapping each time. However, the easiest way to
-    // make from_file work is to do it this way, so we'll just do this rigamarole for now.
+    // By name, through `Playlist::new`, the one constructor: it checks again
+    // that each song exists, which here it always does.
     let sorted = Vec::from_iter(
         songs
             .sorted_list()
@@ -1131,7 +1126,7 @@ mod test {
 
     #[test]
     fn off_the_list_before_the_first_entry_previous_can_move_onto_it() {
-        // #579: off the list at position 0, previous lands on entry 0, so
+        // Off the list at position 0, previous lands on entry 0, so
         // it is no end of the list for previous.
         let old = playlist_from("songs:\n- B\n- A\n- C\n").unwrap();
         let new = playlist_from("songs:\n- A\n- C\n").unwrap();
@@ -1146,7 +1141,7 @@ mod test {
 
     #[test]
     fn an_edit_keeps_the_place_by_song() {
-        // #576: the new list started at its first entry, whatever was on it.
+        // The new list keeps the place by song, not at its first entry.
         let old = playlist_from("songs:\n- A\n- B\n- C\n").unwrap();
         old.navigate_to("B");
         let new = playlist_from("songs:\n- B\n- A\n- C\n").unwrap();
@@ -1196,8 +1191,8 @@ mod test {
 
     #[test]
     fn a_write_refuses_a_fade_longer_than_the_song_under_it() {
-        // #577: seconds had a bound and measures none, so a million
-        // measures saved and made a 33-day ending.
+        // A fade in measures is bounded as one in seconds is: a million
+        // measures would save a 33-day ending.
         let (registry, _dir) = songs_on_disk();
         let long = config_from("songs:\n- song: A\n  fade_out: 1000000measures\n- B\n");
         let err = super::validate_for_write(&long, &registry)
@@ -1253,8 +1248,8 @@ mod test {
 
     #[test]
     fn a_song_off_the_list_no_longer_playing_gives_way() {
-        // #576: stopped or finished, the song taken away stayed current, so
-        // Play started it again.
+        // Stopped or finished, the song taken away gives way, so Play does
+        // not start it again.
         let old = playlist_from("songs:\n- A\n- B\n- C\n").unwrap();
         old.navigate_to("B");
         let new = playlist_from("songs:\n- A\n- C\n").unwrap();

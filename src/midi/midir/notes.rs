@@ -99,7 +99,7 @@ pub(super) fn run_playback(sender: &mut dyn MidiSender, mut ctx: PlaybackContext
     // where and when the audio and lights do, the pass a jump leaves playing
     // on under the next for its overlap, and play on once a loop is broken.
     // While the log is open they follow it, even past their last note: a
-    // section armed then, or one looping past it, plays them again (#606).
+    // section armed then, or one looping past it, plays them again.
     //
     // Kept to the playback clock (see NoteClock), the playback delay
     // included: that is waited on it too, from the clock's start, so the
@@ -196,8 +196,8 @@ impl NoteTime for RealTime<'_> {
 /// On a rig with audio the playback clock counts the interface's samples. It
 /// reads zero until the first audio buffer after the start and then moves a
 /// period at a time, its callbacks coming unevenly; timed on it directly, the
-/// notes took that first buffer for their zero, a buffer behind the beat
-/// clock, and went out only as it moved, up to a buffer late again.
+/// notes would take that first buffer for their zero, a buffer behind the beat
+/// clock, and go out only as it moved, up to a buffer late again.
 ///
 /// - **Calibration.** The beat clock runs on the wall clock from the
 ///   playback clock's start (plus the delay). Over the first half second the
@@ -393,8 +393,8 @@ impl<'a> NoteClock<'a> {
             }
             // The wall clock, as the beat clock's, until the offset is
             // measured: neither the slips the loop has seen nor a bound of a
-            // period on the reading, both of which on a jittery device held
-            // the first notes up to a couple of periods behind the beat
+            // period on the reading, both of which on a jittery device would
+            // hold the first notes up to a couple of periods behind the beat
             // clock's Start. Only a stall holds it: the counter not moving
             // for longer than any jitter keeps it (see `stall_margin`).
             None if self.reading > 0.0 => {
@@ -622,6 +622,11 @@ impl NoteStream {
     }
 }
 
+/// How long the first note due waits for the beat clock's Start before it
+/// goes anyway: a beat clock that never sends Start (or a thread that wakes
+/// later than this) does not hold the song's notes back.
+pub(super) const TRANSPORT_WAIT: Duration = Duration::from_millis(20);
+
 /// Plays the song's notes as one merged run over its streams: the first from
 /// where playback began, and another from each jump's target as it falls
 /// due. A jump ends the stream it leaves at its `from`, or, with an overlap
@@ -629,11 +634,6 @@ impl NoteStream {
 /// `from + overlap`, its notes in time with the new stream's. Events of two
 /// streams due at the same moment go older stream first. Returns on cancel
 /// or loop break, or when the notes have run out and no more jumps can come.
-/// How long the first note due waits for the beat clock's Start before it
-/// goes anyway: a beat clock that never sends Start (or a thread that wakes
-/// later than this) does not hold the song's notes back.
-pub(super) const TRANSPORT_WAIT: Duration = Duration::from_millis(20);
-
 pub(super) fn play_streams(
     params: &NoteStreams<'_>,
     jumps: &mut crate::playsync::JumpCursor,

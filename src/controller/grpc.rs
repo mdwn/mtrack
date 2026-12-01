@@ -68,7 +68,6 @@ use crate::{
 
 /// A controller that controls a player using gRPC.
 pub struct Driver {
-    /// The player.
     player: Arc<Player>,
     /// The socket address to host the gRPC server on.
     addr: SocketAddr,
@@ -252,9 +251,9 @@ pub(crate) fn lighting_service(
 }
 
 /// The standard `grpc.health.v1.Health` service, reporting the server as a
-/// whole and the player, editor and lighting services as serving. It is not behind the lock: a
-/// health check must answer on a locked player. The gRPC controller and the
-/// web UI's gRPC-Web route both serve it.
+/// whole and the player, editor and lighting services as serving. It is not
+/// behind the lock: a health check must answer on a locked player. The gRPC
+/// controller and the web UI's gRPC-Web route both serve it.
 pub(crate) async fn health_service() -> HealthServer<impl Health> {
     let (reporter, service) = tonic_health::server::health_reporter();
     reporter
@@ -326,9 +325,7 @@ where
     }
 }
 
-/// The actual player server.
 pub(crate) struct PlayerServer {
-    /// The player.
     player: Arc<Player>,
     /// Mutable configuration store for runtime config changes.
     config_store: Option<Arc<crate::config::ConfigStore>>,
@@ -358,10 +355,9 @@ impl PlayerServer {
     ///
     /// `Ok(None)` means the player declined to start, and it declines for more
     /// than one reason: a song already playing, an empty playlist, or breaking
-    /// out of a looping song to advance. Reporting "song already playing" for
-    /// all three sent one investigation a long way in the wrong direction —
-    /// a song that failed to load leaves an empty playlist, and the transport
-    /// error said nothing about that. The state is cheap to read, so read it.
+    /// out of a looping song to advance. "Song already playing" for all three
+    /// would hide that a song that failed to load leaves an empty playlist.
+    /// The state is cheap to read, so read it.
     #[allow(clippy::result_large_err)]
     async fn play_response(
         &self,
@@ -415,10 +411,9 @@ impl PlayerServer {
     /// Applies a saved config change to the running hardware, then builds
     /// the response: the new checksum, and whether the change is applied.
     ///
-    /// The web UI's mutation endpoints have always reloaded; these had not, so
-    /// a client could change the audio device, receive a fresh checksum, and
-    /// find the running hardware unchanged until the process restarted. The
-    /// reply says whether it was applied, deferred until the player is idle,
+    /// Without it a client could change the audio device, receive a fresh
+    /// checksum, and find the running hardware unchanged until the process
+    /// restarted. The reply says whether it was applied, deferred until the player is idle,
     /// or not applied because the reload failed, as every surface's does (see
     /// [`crate::player::ConfigApply`]).
     ///
@@ -434,7 +429,7 @@ impl PlayerServer {
         snapshot_to_update_response(snapshot, outcome)
     }
 
-    /// Returns a reference to the config store or a NOT_FOUND error.
+    /// The config store, or UNIMPLEMENTED when the player runs without one.
     #[allow(clippy::result_large_err)]
     fn require_config_store(&self) -> Result<&crate::config::ConfigStore, Status> {
         self.config_store
@@ -883,7 +878,6 @@ impl PlayerService for PlayerServer {
         &self,
         _: Request<GetCuesRequest>,
     ) -> Result<Response<GetCuesResponse>, Status> {
-        // Get cues from the player
         let cues = self.player.get_cues();
         let proto_cues: Result<Vec<Cue>, Box<Status>> = cues
             .into_iter()
@@ -998,7 +992,7 @@ impl PlayerService for PlayerServer {
         let req = request.into_inner();
         let body: serde_json::Value = serde_json::from_str(&req.profile_json)
             .map_err(|e| Status::invalid_argument(format!("invalid profile JSON: {}", e)))?;
-        // Sections the request leaves out keep their current values (#523).
+        // Sections the request leaves out keep their current values.
         let profile = store
             .profile_from_update(req.index as usize, body)
             .await
@@ -1416,10 +1410,9 @@ mod test {
     /// An empty playlist is not "a song is already playing".
     ///
     /// `Player::play` answers `Ok(None)` for three different situations and
-    /// says which for none of them. Reporting the most common one as fact sent
-    /// a hardware investigation a long way in the wrong direction: a song that
-    /// failed to load leaves the playlist empty, and the transport error
-    /// mentioned nothing of the sort.
+    /// says which for none of them; the reply reads the state, so a song that
+    /// failed to load, leaving the playlist empty, is not reported as one
+    /// already playing.
     #[tokio::test(flavor = "multi_thread")]
     async fn play_on_an_empty_playlist_says_so() -> Result<(), Box<dyn Error>> {
         let empty = tempfile::tempdir()?;
@@ -1468,7 +1461,6 @@ mod test {
             .expect("audio device should be present");
         let device = binding.to_mock()?;
 
-        // Direct the player.
         let mut client = serve_grpc(player.clone()).await?;
 
         // Verify initial playlist name in status
@@ -1580,7 +1572,7 @@ mod test {
         Ok(())
     }
 
-    /// Helper to set up a player + gRPC client pair on an ephemeral port.
+    /// A player + gRPC client pair on an ephemeral port.
     async fn setup_grpc() -> Result<
         (
             Arc<Player>,
@@ -1897,7 +1889,7 @@ mod test {
     async fn test_grpc_pause_resume_and_stop() -> Result<(), Box<dyn Error>> {
         use crate::proto::player::v1::{PauseRequest, PlayFromRequest};
 
-        // The assets' songs are half a second long: a slow runner finished
+        // The assets' songs are half a second long: a slow runner could finish
         // one before the pause reached it. Twenty seconds leaves no race.
         let dir = tempfile::tempdir()?;
         let song_dir = dir.path().join("songs").join("long");
@@ -2162,10 +2154,9 @@ mod test {
         Ok(())
     }
 
-    /// What the web UI's playlist activation did, now that it is this call:
-    /// an unknown playlist is not found, a song playing refuses the switch
-    /// (told apart from not found by its code, as the web UI's was by its
-    /// status), and the lock does not stand in its way.
+    /// An unknown playlist is not found, a song playing refuses the switch
+    /// (told apart from not found by its code), and the lock does not stand
+    /// in its way.
     #[tokio::test(flavor = "multi_thread")]
     async fn switching_playlists_answers_as_the_web_ui_did() -> Result<(), Box<dyn Error>> {
         let (player, mut client, device) = setup_grpc().await?;
@@ -2541,8 +2532,8 @@ mod test {
         assert!(migrated.contains("mtrack.yaml.bak"), "{migrated}");
     }
 
-    /// A config change deferred under a song answered as one applied: the
-    /// reply says whether the hardware reload ran, and why not when not.
+    /// A config change deferred under a song does not answer as one applied:
+    /// the reply says whether the hardware reload ran, and why not when not.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_config_update_says_whether_it_was_applied() -> Result<(), Box<dyn Error>> {
         use crate::proto::player::v1::{UpdateAudioRequest, player_service_server::PlayerService};
@@ -2563,7 +2554,7 @@ mod test {
         };
 
         // Held paused, which counts as playing: the test song is half a
-        // second long, and a slow runner reached the update after it had
+        // second long, and a slow runner can reach the update after it has
         // ended. A pause landing after the end finds nothing; start again.
         loop {
             player.play().await?;
@@ -2607,8 +2598,8 @@ mod test {
 
     /// A reload that fails after a save answers with the save, its new
     /// checksum included, and says it was not applied and why, as the web
-    /// UI's and MCP's replies do. It used to answer failed_precondition,
-    /// leaving the client with the old checksum of a config already saved.
+    /// UI's and MCP's replies do, so the client is not left with the old
+    /// checksum of a config already saved.
     #[test]
     fn a_config_update_whose_reload_fails_says_so_with_the_save() {
         let snapshot = config::store::ConfigSnapshot {
@@ -2629,8 +2620,8 @@ mod test {
     }
 
     /// A config change the next start would refuse, a second MIDI
-    /// controller, was saved and applied, and mtrack then failed to start.
-    /// It is refused as an invalid argument, and the file is left as it was.
+    /// controller, is refused as an invalid argument, and the file is left as
+    /// it was.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_config_update_that_would_not_load_is_an_invalid_argument()
     -> Result<(), Box<dyn Error>> {
@@ -2764,7 +2755,6 @@ mod test {
         // stop_section_loop should always succeed (even with no active loop).
         client.stop_section_loop(StopSectionLoopRequest {}).await?;
 
-        // Verify state was cleared.
         assert!(player.active_section().is_none());
 
         Ok(())

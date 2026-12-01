@@ -64,7 +64,6 @@ test("a fixture lights full white on Send, follows a swatch, and stops", async (
   page,
   project,
 }) => {
-  // Import the GDTF and land on its page.
   await page.goto("/#/lighting/fixtures");
   await page.locator('input[type="file"]').setInputFiles({
     name: "synth.gdtf",

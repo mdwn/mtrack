@@ -59,7 +59,6 @@ pub struct TargetFormat {
     pub sample_rate: u32,
     /// Sample format (integer or float)
     pub sample_format: SampleFormat,
-    /// Bits per sample
     pub bits_per_sample: u16,
 }
 

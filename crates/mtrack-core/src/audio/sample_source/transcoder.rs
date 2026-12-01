@@ -268,8 +268,8 @@ where
                     )
                 }
                 ResamplerType::Fft => Box::new(
-                    // Two sub-chunks and BlackmanHarris2, as rubato 3's `Fft::new`
-                    // fixed them; its `new` now picks the sub-chunks itself.
+                    // Two sub-chunks and BlackmanHarris2, set here: rubato's
+                    // `Fft::new` picks the sub-chunks itself.
                     Fft::<f32>::new_custom(
                         source_format.sample_rate as usize,
                         target_format.sample_rate as usize,

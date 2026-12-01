@@ -12,9 +12,9 @@
 // this program. If not, see <https://www.gnu.org/licenses/>.
 //
 // A profile's empty lighting directory means the player's default, for
-// whatever host the profile is for (#845). The panel used to ask for no
-// directory, which the server reads as this host's: a profile for another
-// host was offered this host's venues.
+// whatever host the profile is for. Asking the server for no directory gets
+// this host's: a profile for another host would be offered this host's
+// venues.
 
 import { test, expect } from "@playwright/test";
 import {

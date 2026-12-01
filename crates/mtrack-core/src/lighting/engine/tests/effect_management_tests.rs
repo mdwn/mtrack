@@ -168,9 +168,9 @@ fn test_effect_duration_expiry() {
 
 #[test]
 fn same_time_effects_stack_in_start_order_whatever_their_ids() {
-    // #669: the last tie-break was the id compared as a string, so
-    // `song_effect_10000` went under `song_effect_9999` although it started
-    // after it. The one started later goes on top, whatever the ids.
+    // The one started later goes on top, whatever the ids: compared as
+    // strings, `song_effect_10000` would go under `song_effect_9999`
+    // although it started after it.
     for (first, second) in [
         ("song_effect_9999", "song_effect_10000"),
         ("song_effect_10000", "song_effect_9999"),

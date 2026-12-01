@@ -139,7 +139,7 @@ test.beforeEach(async ({ page }) => {
 test("dashboard", async ({ page }) => {
   const wsId = freshWsId("dashboard");
   await page.goto(`/?wsId=${wsId}#/`);
-  // Wait for the mock server's initial state burst (last burst at 200ms) to settle.
+  // Let the events the Watch stream opens with settle.
   await page.waitForTimeout(300);
   await sendWatchUnchecked(page, wsId, {
     ...DEFAULT_PLAYBACK,
@@ -482,7 +482,7 @@ test("player-section-chips", async ({ page }) => {
   const wsId = freshWsId("chips");
   await page.goto(`/?wsId=${wsId}#/`);
   await page.waitForTimeout(300);
-  // Colors ride along on the WS frame, so the player's chips match the
+  // Colors ride along on the Watch event, so the player's chips match the
   // timeline rather than being uniformly grey.
   await sendWatchUnchecked(page, wsId, {
     ...DEFAULT_PLAYBACK,

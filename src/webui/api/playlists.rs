@@ -76,7 +76,7 @@ pub(crate) fn format_gap(gap: std::time::Duration) -> String {
 /// Held by each playlist save and delete from reading the file to reloading
 /// the player, here and over MCP, so two at once (two editor tabs, say) take
 /// turns: a save reads the file to keep what the editor does not send, and
-/// one reading it while another rewrote it found it short and refused (#578).
+/// one reading it while another rewrote it would find it short and refuse.
 pub(crate) static PLAYLIST_WRITES: super::write_lock::WriteLock =
     super::write_lock::WriteLock::new();
 
@@ -114,10 +114,10 @@ pub(crate) async fn playlist_file_to_write(
 }
 
 /// A playlist as the text of its `file`: the file it is, brought to it by
-/// mtrack-core's playlist operations, so only the entries and the ambient
-/// light that differ change and the rest, its comments and all, stays as
-/// written (decision 0402 of the hub); a new file when there is none that
-/// reads. The web UI's, MCP's and gRPC's saves.
+/// mtrack-core's playlist operations, so only the entries and the ambient light
+/// that differ change and the rest, its comments and all, stays as written; a
+/// new file when there is none that reads. The web UI's, MCP's and gRPC's
+/// saves.
 #[allow(clippy::result_large_err)]
 pub(crate) fn playlist_yaml(
     file: &crate::util::NamedFile,

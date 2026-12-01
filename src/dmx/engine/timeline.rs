@@ -28,8 +28,8 @@ use super::pass::{OutgoingPass, PassClock};
 /// Taken from a timeline under its lock, its groups resolved with no lock
 /// held, it is applied under the engine's lock, and a seek, a section
 /// loop's restart or a hand-over of the timeline to a pass can come in
-/// between: a cue taken before a restart then landed on top of the state
-/// the restart put in, and one taken before a pass swap on the fresh
+/// between: a cue taken before a restart would then land on top of the
+/// state the restart put in, and one taken before a pass swap on the fresh
 /// engine rather than its own. So it goes to whichever engine that arming
 /// drives by then -- the main one, a pass's, ambient's -- and nowhere if
 /// it is gone.
@@ -79,7 +79,6 @@ impl Fired {
         self.epoch
     }
 
-    /// Nothing to apply.
     fn is_empty(&self) -> bool {
         self.restart.is_none() && self.update.is_empty()
     }
@@ -146,8 +145,8 @@ pub(super) enum MidiDmxStart {
 }
 
 /// The lighting timeline `shows` make, ready to start; `None` for none.
-/// With audio of `audio_length`, the audio ends the song as it always has;
-/// without (zero), the last effect does rather than the last cue.
+/// With audio of `audio_length`, the audio ends the song; without (zero),
+/// the last effect does rather than the last cue.
 ///
 /// `palette` recolours slots the shows declare (a slot to its colour); any
 /// slot it does not name plays in its show's default.
@@ -268,7 +267,7 @@ impl Engine {
     /// start leave it be -- and ends when the fade does, sooner for a stop,
     /// pause or seek ([`Engine::hurry_break_fade`]). A crossfade between
     /// passes in progress carries on inside it, crossing into the engine it
-    /// crossed into before (#560); an earlier break's fade goes on over it,
+    /// crossed into before; an earlier break's fade goes on over it,
     /// at its own length.
     pub fn begin_break_fade(&self, fade: Duration) {
         let rebuilding = self.rebuilding();
@@ -310,7 +309,7 @@ impl Engine {
     /// A fresh engine for the same rig to swap in at a loop pass or break,
     /// showing what `current` shows until its first blended frame replaces
     /// it: with nothing to show, a snapshot taken between the swap and that
-    /// frame -- the web UI's, `get_fixture_state`'s -- read black (#555).
+    /// frame -- the web UI's, `get_fixture_state`'s -- would read black.
     fn fresh_engine_showing(
         current: &crate::lighting::EffectEngine,
     ) -> crate::lighting::EffectEngine {
@@ -330,7 +329,7 @@ impl Engine {
 
     /// Hurries every loop break's fade out, for a stop, pause or seek that
     /// cuts it: rather than ending it, which would hold the frame it had
-    /// reached (#572), it goes the rest of the way over `fade` from now --
+    /// reached, it goes the rest of the way over `fade` from now --
     /// sooner, never later, than it would have.
     pub fn hurry_break_fade(&self, fade: Duration) {
         self.break_fades.lock().hurry(fade);
@@ -467,7 +466,7 @@ impl Engine {
     }
 
     /// [`Self::start_lighting_timeline_at`], starting the MIDI DMX
-    /// playbacks at the same point as it clears the store (#583).
+    /// playbacks at the same point as it clears the store.
     pub(super) fn start_lighting_timeline_with(&self, start_time: Duration, midi: MidiDmxStart) {
         self.start_song_lighting(start_time, midi, &|| {});
     }
@@ -506,8 +505,8 @@ impl Engine {
 
     /// [`Self::restart_section_at`], `rewind` moving the song time back
     /// inside the rebuild's hold on the frame (see [`Self::rebuild_at`]):
-    /// a frame between the two rendered the end of the section's effects
-    /// at its start's time, a move snapping to where it began.
+    /// a frame between the two would render the end of the section's
+    /// effects at its start's time, a move snapping to where it began.
     pub(super) fn restart_section_rewinding(&self, start_time: Duration, rewind: &dyn Fn()) {
         self.restart_lighting_timeline(start_time, MidiDmxStart::Seek, rewind);
     }
@@ -537,8 +536,7 @@ impl Engine {
     /// A show file edited live: `timeline`, its shows parsed again, takes
     /// the current one's place, rebuilt where the lights are now, its
     /// effects on `tempo_map`. Only the show's effects stop: the MIDI DMX
-    /// store goes on as MIDI set it, which nothing would put back mid-song
-    /// (#583).
+    /// store goes on as MIDI set it, which nothing would put back mid-song.
     ///
     /// It waits for a rebuild under way to finish, then goes in where the
     /// lights are by then. Only from the watcher started for the song now
@@ -561,8 +559,8 @@ impl Engine {
             return false;
         }
         // Where the lights are, not the transport: rebuilding at the
-        // undelayed time put the show the delay ahead of the rig, skipping
-        // the cues in between (#593).
+        // undelayed time would put the show the delay ahead of the rig,
+        // skipping the cues in between.
         self.rebuild_at(
             &rebuilding,
             self.to_delayed_song_time(self.get_song_time()),
@@ -604,7 +602,7 @@ impl Engine {
     /// resolved and the history replayed first (scratch, then prepare), the
     /// engine's lock held only to take the scratch and to install: a frame
     /// between the two would find the channels unwritten and send them 0 --
-    /// a black flash at every seek and section loop (#581). The timeline
+    /// a black flash at every seek and section loop. The timeline
     /// fires nothing until the state is in; then its cues -- one at the
     /// start point too -- fire over it.
     ///
@@ -659,8 +657,7 @@ impl Engine {
             };
             // A show that is loaded but exhausted the moment it is armed
             // will not fire anything for the whole playback, and says
-            // nothing about it. That is the shape of #332, so it is worth a
-            // line in the log.
+            // nothing about it, so it is worth a line in the log.
             if let Some(tl) = current.as_ref()
                 && tl.cue_count() > 0
                 && tl.cues_remaining() == 0
@@ -754,7 +751,6 @@ impl Engine {
         }
     }
 
-    /// Stops the lighting timeline
     pub fn stop_lighting_timeline(&self) {
         // A pass being faded out stops with the playback; the song time that
         // drives the fade does too. A loop break's fade, on its own clock,
@@ -765,13 +761,11 @@ impl Engine {
             timeline.stop();
         }
 
-        // Note: We do NOT stop effects here - they should continue running
-        // until they naturally complete or until the next song starts.
-        // Effects are only cleared when a new song starts (in start_lighting_timeline_at)
-        // or when explicitly stopping playback.
+        // Effects are not stopped here: they run on until they complete,
+        // the next song's start replaces them, or the stage going dark
+        // (`Release::Dark`) fades them out.
     }
 
-    /// Updates the current song time.
     pub fn update_song_time(&self, song_time: Duration) {
         self.current_song_time.store(
             song_time.as_nanos() as u64,
@@ -810,7 +804,6 @@ impl Engine {
             .load(std::sync::atomic::Ordering::SeqCst)
     }
 
-    /// Gets the current song time
     pub fn get_song_time(&self) -> Duration {
         Duration::from_nanos(
             self.current_song_time
@@ -843,9 +836,7 @@ impl Engine {
     /// A one-call answer to "is the lighting actually going to fire".
     ///
     /// Returns `None` when no show is loaded. Otherwise reports whether the
-    /// timeline is armed and where its cue pointer sits — the state that
-    /// previously could only be inferred by watching for effects and waiting
-    /// to see whether any arrived.
+    /// timeline is armed and where its cue pointer sits.
     pub fn lighting_arming_state(&self) -> Option<(bool, usize, usize, Option<Duration>)> {
         let timeline = self.current_song_timeline.lock();
         timeline.as_ref().map(|tl| {

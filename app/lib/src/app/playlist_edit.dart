@@ -79,7 +79,6 @@ class EditRow {
   /// Unique within one edit.
   final int id;
 
-  /// The song's name.
   final String name;
 
   /// Its length, when known.
@@ -88,7 +87,6 @@ class EditRow {
   /// Its place in the list as loaded.
   final int? originalIndex;
 
-  /// The entry's settings.
   final player.EntrySettings settings;
 
   /// This row with [settings] in place of its own.
@@ -221,7 +219,6 @@ class PlaylistEdit extends ChangeNotifier {
       ? EditProblem.locked
       : _problem;
 
-  /// True while a save is out.
   bool get saving => _saving;
 
   /// The total of the songs' lengths that are known.
@@ -431,7 +428,6 @@ class PlaylistEdit extends ChangeNotifier {
   /// Every song on the player, once fetched.
   List<player.PlaylistEntry>? get library => _library;
 
-  /// True while the library is being fetched.
   bool get loadingLibrary => _loadingLibrary;
 
   /// True when the last fetch of the library failed.

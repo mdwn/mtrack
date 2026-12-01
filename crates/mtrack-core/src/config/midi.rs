@@ -84,17 +84,14 @@ impl Midi {
         }
     }
 
-    /// Returns the device from the configuration.
     pub fn device(&self) -> &str {
         &self.device
     }
 
-    /// Returns the playback delay from the configuration.
     pub fn playback_delay(&self) -> Result<Duration, Box<dyn Error>> {
         super::parse_playback_delay(&self.playback_delay, DEFAULT_MIDI_PLAYBACK_DELAY)
     }
 
-    /// Returns whether beat clock output is enabled.
     pub fn beat_clock(&self) -> bool {
         self.beat_clock.unwrap_or(false)
     }

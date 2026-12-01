@@ -134,7 +134,7 @@ impl NotificationEngine {
         *self.song_overrides.write() = loaded;
     }
 
-    /// Clears per-song overrides (called on song stop).
+    /// Clears per-song overrides (called as a song without any starts).
     pub fn clear_song_overrides(&self) {
         self.song_overrides.write().clear();
     }

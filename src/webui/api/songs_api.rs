@@ -15,9 +15,8 @@
 //! A song's files: its config read, created, saved and deleted, its
 //! waveform, tempo guess and file list, and a file imported into it. Plain
 //! functions over the player and the songs directory (no web types), which
-//! `ConfigService`'s song RPCs and the MCP server call; a refusal is a
-//! [`SongError`]. The track upload routes, which carry file bytes and so stay
-//! HTTP, are the only handlers here.
+//! `ConfigService`'s song and upload RPCs and the MCP server call; a refusal
+//! is a [`SongError`].
 
 use axum::{http::StatusCode, response::IntoResponse};
 use serde_json::json;
@@ -32,8 +31,8 @@ use crate::webui::wire::songs::{FileKind, SongFile, TempoGuess, TempoGuessSource
 use crate::{config, songs};
 
 /// Why a song call was refused or failed. [`SongError::status`] and
-/// [`SongError::body`] are the answer the web API gave each, which MCP gives
-/// still; `ConfigService` maps each to a status code.
+/// [`SongError::body`] are the answer MCP gives each; `ConfigService` maps
+/// each to a status code.
 #[derive(Debug)]
 pub(crate) enum SongError {
     /// The request is wrong: a name or a path that is not safe, a file of a
@@ -70,7 +69,7 @@ impl SongError {
         }
     }
 
-    /// The HTTP status the web API answered this with.
+    /// The HTTP status this is answered with.
     pub(crate) fn status(&self) -> StatusCode {
         match self {
             Self::Invalid(_) | Self::InvalidConfig(_) => StatusCode::BAD_REQUEST,
@@ -97,7 +96,7 @@ impl SongError {
         }
     }
 
-    /// The JSON body the web API answered this with.
+    /// The JSON body this is answered with.
     pub(crate) fn body(&self) -> serde_json::Value {
         match self {
             Self::InvalidConfig(errors) => json!({ "errors": errors }),
@@ -125,7 +124,7 @@ impl From<SafePathError> for SongError {
     }
 }
 
-/// An answer for a surface that is not gRPC: MCP's, and the upload routes'.
+/// An answer for a surface that is not gRPC: MCP's.
 impl From<SongError> for Answer {
     fn from(e: SongError) -> Self {
         Answer {
@@ -438,7 +437,7 @@ pub(crate) struct ImportedFile {
     /// The file's name in the song.
     pub(crate) file: String,
     /// The name the song has: a new one's may not be the one asked for,
-    /// when that is taken (#674).
+    /// when that is taken.
     pub(crate) song: String,
 }
 
@@ -500,7 +499,7 @@ pub(crate) async fn import_file_to_song(
 /// Held by each write of a song's `song.yaml` or one of its lighting files,
 /// here and over MCP, and by an MCP edit from reading the file to writing
 /// it back, so the edit is not made on a copy a save has replaced since:
-/// that save would be lost (#578).
+/// that save would be lost.
 pub(crate) static SONG_WRITES: super::write_lock::WriteLock = super::write_lock::WriteLock::new();
 
 /// Creates the new song `name` with the config `body` and reloads the songs
@@ -536,7 +535,7 @@ pub(crate) async fn create_song(
     // Validate the YAML before creating any directories so we don't leave
     // orphan directories on disk when validation fails.
     let declared = validate_song_body(&body)?.name().to_string();
-    // Not under a name another song holds (#674): the song is new, so
+    // Not under a name another song holds: the song is new, so
     // only the names taken matter.
     let taken = taken_names(player);
     let free = blocking_io("read the songs folder", {
@@ -587,9 +586,9 @@ pub(crate) async fn save_song_and_reload(
 /// of the web UI's save and MCP's `write_song`, `patch_song` and the song
 /// light show tools' `lighting:` edits: to the file the song was loaded
 /// from, in its folder, which must be there (not found otherwise); never
-/// another song's config ([`songs::check_song_config_for`], #680); the body
+/// another song's config ([`songs::check_song_config_for`]); the body
 /// validated; and not renamed onto a name another song holds
-/// ([`songs::check_song_name_free`], #689). The caller holds
+/// ([`songs::check_song_name_free`]). The caller holds
 /// [`SONG_WRITES`] and reloads the songs after. Answers the config
 /// written.
 pub(crate) async fn save_song(
@@ -606,7 +605,7 @@ pub(crate) async fn save_song(
     let writing = parsed.as_ref().ok().map(|config| config.name());
     let config_path = song_config_path(player, songs_path, name, writing)?;
     let declared = parsed?.name().to_string();
-    // Not renamed onto a name another song holds (#689).
+    // Not renamed onto a name another song holds.
     let taken = taken_names(player);
     let songs_root = songs_path.to_path_buf();
     let free = blocking_io("read the songs folder", {
@@ -735,15 +734,12 @@ fn validate_song_body(body: &str) -> Result<config::Song, SongError> {
     mtrack_core::edit::song::checked(body).map_err(SongError::InvalidConfig)
 }
 
-/// Resolves an existing song directory by checking the player's registry first
-/// (handles nested paths like `artist/album/song`), then falling back to a
-/// direct path join. Returns an error if the song isn't found.
 /// The YAML file a song is written to and deleted from: the one it was
 /// loaded from ([`songs::Song::config_path_or_default`], a failed load's
 /// likewise), or `song.yaml` in its folder for one the registry has not
 /// seen; within the verified song folder, which is within the songs root.
 /// Refused ([`SongError::Precondition`]) when that file is another song's
-/// config ([`songs::check_song_config_for`], #680): a folder named as the
+/// config ([`songs::check_song_config_for`]): a folder named as the
 /// song whose `song.yaml` declares another, unless `writing` (the name the
 /// config being written declares) is that song's own.
 fn song_config_path(
@@ -763,6 +759,9 @@ fn song_config_path(
     Ok(path)
 }
 
+/// Resolves an existing song directory: the registry's, then a failed
+/// load's (both handle nested paths like `artist/album/song`), then a direct
+/// path join. Returns an error if the song isn't found.
 pub(crate) fn resolve_song_dir(
     player: &Player,
     songs_path: &std::path::Path,
@@ -877,7 +876,7 @@ fn remove_song_from_playlists(
 /// ([`songs::song_config_to_write`]), named by the one rule for a new
 /// song's name ([`songs::new_song`], as the bulk import names them): its
 /// folder's, unless a song loaded, failed or configured under the songs
-/// root has it (#674). One already there (`song.yaml`, `song.yml`, or one
+/// root has it. One already there (`song.yaml`, `song.yml`, or one
 /// of another kind) is left untouched so that manual edits (track names,
 /// lighting config, etc.) are preserved. Answers the new song's name, which
 /// is the one it is loaded as; `None` when the folder had a config.

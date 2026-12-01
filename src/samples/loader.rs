@@ -73,7 +73,6 @@ pub struct SampleLoader {
 }
 
 impl SampleLoader {
-    /// Creates a new sample loader.
     pub fn new(target_sample_rate: u32) -> Self {
         Self {
             cache: HashMap::new(),
@@ -84,7 +83,6 @@ impl SampleLoader {
     /// Loads a sample from a file into memory.
     /// Returns a cached version if already loaded.
     pub fn load(&mut self, path: &Path) -> Result<LoadedSample, Box<dyn Error>> {
-        // Check cache first
         if let Some(sample) = self.cache.get(path) {
             debug!(path = ?path, "Using cached sample");
             return Ok(sample.clone());
@@ -125,7 +123,6 @@ impl SampleLoader {
             (samples, source_sample_rate)
         };
 
-        // Calculate duration
         let total_samples = final_samples.len();
         let samples_per_channel = total_samples as f64 / channel_count as f64;
         let duration_secs = samples_per_channel / final_sample_rate as f64;
@@ -146,7 +143,6 @@ impl SampleLoader {
             "Sample loaded"
         );
 
-        // Cache it
         self.cache.insert(path.to_path_buf(), loaded.clone());
 
         Ok(loaded)

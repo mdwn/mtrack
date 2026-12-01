@@ -17,7 +17,6 @@ use crate::lighting::parser::*;
 
 #[test]
 fn test_layer_command_parsing() {
-    // Test parsing layer commands in a show
     let content = r#"show "Layer Control Test" {
     @00:00.000
     front_wash: static color: "blue", duration: 5s, layer: foreground
@@ -78,7 +77,6 @@ fn test_layer_command_parsing() {
 
 #[test]
 fn test_clear_all_layers_command() {
-    // Test parsing clear() without layer parameter (clears all layers)
     let content = r#"show "Clear All Test" {
     @00:00.000
     front_wash: static color: "blue", duration: 5s, layer: foreground
@@ -210,7 +208,7 @@ fn test_dsl_edge_cases() {
     assert_eq!(shows["Multiple Effects"].cues.len(), 1);
     assert_eq!(shows["Multiple Effects"].cues[0].effects.len(), 2);
 
-    // Test show with missing parameters (duration is now required)
+    // Test show with missing parameters (duration is required)
     let missing_params = r#"show "Missing Params" {
     @00:00.000
     front_wash: static
@@ -411,7 +409,6 @@ dimmer:
 
 #[test]
 fn test_comprehensive_dsl_parsing() {
-    // Test a comprehensive DSL file that uses various parameter types
     let comprehensive_dsl = r#"show "Comprehensive Light Show" {
     @00:00.000
     front_wash: static color: "blue", duration: 5s, dimmer: 60%

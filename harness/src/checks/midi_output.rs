@@ -60,9 +60,9 @@ fn quiet_window() -> Duration {
 /// Waits for the port to go quiet before a check captures its own traffic, and
 /// reports what it found.
 ///
-/// Every check here cleared the buffer and then acted, which does not empty the
-/// driver queue — so a previous check's clock or notes arrive afterwards and are
-/// counted as this one's (#378).
+/// Clearing the buffer does not empty the driver queue, so without this a
+/// previous check's clock or notes arrive afterwards and are counted as this
+/// one's.
 ///
 /// A port that never settles fails the run, but as a *before-assertion* defect.
 /// The class matters twice over. `fail!` would mint an assertion-class defect
@@ -102,14 +102,6 @@ async fn settle_port(capture: &MidiCapture) -> Result<(), crate::outcome::CheckE
     );
 
     if !outcome.went_quiet {
-        // `before_assertion`, not `inconclusive!`: `Outcome::is_bad` counts only
-        // Failed and HarnessError, so an inconclusive result exits 0 and
-        // `run_repeated` reports "no check reported an mtrack defect". One of the
-        // two causes named below *is* a defect — a build transmitting before
-        // anything was asked to play — and it would have produced a green run
-        // with six checks silently testing nothing. This class fails the run
-        // while still telling `--self-test` the truth: it proves nothing as a
-        // negative control, because the check's own assertion never ran.
         return Err(crate::outcome::CheckError::before_assertion(format!(
             "the MIDI port never went quiet across {}s: {} kept arriving before this check \
              asked for anything, so nothing it captured would be attributable to it. Either \
@@ -165,8 +157,8 @@ const MAX_BOUNDARY_SILENCE: Duration =
 /// Must be comfortably longer than [`MAX_BOUNDARY_SILENCE`], and that is the
 /// entire point. Driving `stop → next → play` back to back leaves only the
 /// player's own startup latency to bridge -- about 40 ms on the test rig, which
-/// an engine with no persistence at all covers just as well as one with it. The
-/// first version of this check did exactly that and could not fail. A real gap
+/// an engine with no persistence at all covers just as well as one with it, so
+/// such a check could not fail. A real gap
 /// between songs is an operator talking to an audience, and it is measured in
 /// seconds; that is the gap `persist_tempo` exists for, so it is the gap this
 /// check has to reproduce.
@@ -252,8 +244,7 @@ fn covered_song(name: &str, dir: &str, tempo_bpm: f32, secs: f32) -> SongSpec {
 /// Measured on the harness's own arrival clock, never the driver's `micros`:
 /// the latter does not advance while the port is quiet, so every silence
 /// measures as roughly zero and a check built on it passes whatever mtrack
-/// does. That is exactly how the first version of this check reported a 48 ms
-/// boundary gap with persistence on and 49 ms with it off.
+/// does.
 ///
 /// Reported rather than merely compared so a failure says *how* badly the clock
 /// stalled -- a 300 ms gap and a 4 s gap are the same boolean and very different
@@ -692,7 +683,6 @@ pub async fn beat_clock_bridges_the_gap_between_songs() -> CheckOutcome {
     let capture = MidiCapture::open(&listen)?;
     settle_port(&capture).await?;
 
-    // Song one.
     client.grpc().play(PlayRequest {}).await?;
     client.wait_until_playing(Duration::from_secs(10)).await?;
     tokio::time::sleep(Duration::from_secs(3)).await;
@@ -825,8 +815,8 @@ pub async fn configured_midi_device_transmits() -> CheckOutcome {
     let mut client = Client::connect(&server).await?;
 
     // Compare against a name the profile never used. Pointing the profile at a
-    // bogus device instead made startup time out, so the control died before
-    // this assertion ever ran.
+    // bogus device instead would make startup time out, so the control would
+    // die before this assertion ever ran.
     let status = crate::sabotage::pick(
         client.subsystem_status("midi").await?,
         "not_connected".to_string(),

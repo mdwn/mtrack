@@ -335,8 +335,8 @@ fn test_tempo_aware_chase_beats_speed_never_zero() {
 
 #[test]
 fn test_chase_after_tempo_change_with_measure_offset() {
-    // Regression test: Replicates scenario where chases after a tempo change
-    // may be missed due to timing/precision issues.
+    // Chases after a tempo change, with a measure offset, are all generated:
+    // none is lost to timing precision.
     // Scenario:
     // - Tempo change at measure 68/1 (score measure)
     // - Measure offset of 8

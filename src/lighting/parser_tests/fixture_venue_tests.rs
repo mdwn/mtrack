@@ -17,9 +17,10 @@ use crate::lighting::parser::*;
 
 #[test]
 fn a_comment_marker_inside_a_quoted_channel_name_is_part_of_it() {
-    // #656: `channel_name` and `special_case` skipped comments inside
-    // their quotes, as a show's name did. (`#` is refused in a channel
-    // name by its own rule, so a `//` stands for both markers there.)
+    // `channel_name` and `special_case` read a comment marker inside their
+    // quotes as part of the name, as a show's name does. (`#` is refused in
+    // a channel name by its own rule, so a `//` stands for both markers
+    // there.)
     let content = "fixture_type \"Par\" {\n    channels: 2\n    channel_map: {\n        \
                    \"dimmer\": 1,\n        \"red // main\": 2\n    }\n    \
                    special_cases: [\"RGB #2\", \"Dimmer\"]\n}\n";

@@ -617,8 +617,8 @@ fn an_override_takes_a_cmy_colour() {
 }
 
 /// A song's slots as a play settles them: the entry over the song over the
-/// show, and the overrides naming no declared slot apart (#845: the web
-/// UI's strip reads this, not a copy of it).
+/// show, and the overrides naming no declared slot apart (the web UI's
+/// strip reads this, not a copy of it).
 #[test]
 fn a_played_palette_lays_the_entry_over_the_song_over_the_show() {
     let rgb = |r, g, b| Color::new(r, g, b);

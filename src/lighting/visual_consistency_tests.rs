@@ -12,8 +12,8 @@
 // this program. If not, see <https://www.gnu.org/licenses/>.
 //
 
-/// Test that demonstrates visual consistency across different fixture types
-/// This is the core benefit of the Fixture Profile System
+/// One effect gives the same light on fixtures of different kinds: RGB
+/// only, RGB with a dimmer, and a dimmer alone.
 #[cfg(test)]
 mod tests {
     use std::collections::HashMap;
@@ -73,12 +73,11 @@ mod tests {
         )
     }
 
-    /// Test that dimmer effects produce consistent visual results across fixture types
+    /// Dimmer effects produce consistent visual results across fixture types
     #[test]
     fn test_dimmer_visual_consistency() {
         let mut engine = EffectEngine::new();
 
-        // Register different fixture types
         engine.register_fixture(create_rgb_fixture("rgb_fixture", 1, 1));
         engine.register_fixture(create_rgb_dimmer_fixture("rgb_dimmer_fixture", 1, 10));
         engine.register_fixture(create_dimmer_fixture("dimmer_fixture", 1, 20));
@@ -107,16 +106,15 @@ mod tests {
         // Test at 50% progress (should be 50% brightness for all fixtures)
         let commands = engine.update(Duration::from_millis(500), None).unwrap();
 
-        // RGB-only fixture: should use _dimmer_multiplier (no direct DMX commands)
+        // RGB-only fixture: the level on its RGB channels
         // RGB+dimmer fixture: should use dedicated dimmer channel
         // Dimmer-only fixture: should use dedicated dimmer channel
 
-        // Find commands for each fixture
-        // RGB+dimmer fixture: universe 1, channel 6 (dimmer at address 6)
+        // RGB+dimmer fixture: universe 1, channel 10 (dimmer at address 10)
         let rgb_dimmer_cmd = commands
             .iter()
             .find(|cmd| cmd.channel == 10 && cmd.universe == 1);
-        // Dimmer-only fixture: universe 1, channel 11 (dimmer at address 11)
+        // Dimmer-only fixture: universe 1, channel 20 (dimmer at address 20)
         let dimmer_cmd = commands
             .iter()
             .find(|cmd| cmd.channel == 20 && cmd.universe == 1);
@@ -143,12 +141,11 @@ mod tests {
         );
     }
 
-    /// Test that pulse effects produce consistent visual results across fixture types
+    /// Pulse effects produce consistent visual results across fixture types
     #[test]
     fn test_pulse_visual_consistency() {
         let mut engine = EffectEngine::new();
 
-        // Register different fixture types
         engine.register_fixture(create_rgb_fixture("rgb_fixture", 1, 1));
         engine.register_fixture(create_rgb_dimmer_fixture("rgb_dimmer_fixture", 1, 10));
         engine.register_fixture(create_dimmer_fixture("dimmer_fixture", 1, 20));
@@ -179,14 +176,13 @@ mod tests {
 
         // RGB+dimmer fixture: should use dedicated dimmer channel
         // Dimmer-only fixture: should use dedicated dimmer channel
-        // RGB-only fixture: should use _pulse_multiplier (no direct DMX commands)
+        // RGB-only fixture: the level on its RGB channels
 
-        // Find commands for each fixture
-        // RGB+dimmer fixture: universe 1, channel 6 (dimmer at address 6)
+        // RGB+dimmer fixture: universe 1, channel 10 (dimmer at address 10)
         let rgb_dimmer_cmd = commands
             .iter()
             .find(|cmd| cmd.channel == 10 && cmd.universe == 1);
-        // Dimmer-only fixture: universe 1, channel 11 (dimmer at address 11)
+        // Dimmer-only fixture: universe 1, channel 20 (dimmer at address 20)
         let dimmer_cmd = commands
             .iter()
             .find(|cmd| cmd.channel == 20 && cmd.universe == 1);
@@ -210,12 +206,11 @@ mod tests {
         );
     }
 
-    /// Test that strobe effects produce consistent visual results across fixture types
+    /// Strobe effects produce consistent visual results across fixture types
     #[test]
     fn test_strobe_visual_consistency() {
         let mut engine = EffectEngine::new();
 
-        // Register different fixture types
         engine.register_fixture(create_rgb_fixture("rgb_fixture", 1, 1));
         engine.register_fixture(create_rgb_dimmer_fixture("rgb_dimmer_fixture", 1, 10));
         engine.register_fixture(create_dimmer_fixture("dimmer_fixture", 1, 20));
@@ -246,17 +241,16 @@ mod tests {
         // RGB+dimmer fixture: should use dimmer channel for software strobing
         // Dimmer-only fixture: should use dimmer channel for software strobing
 
-        // Find commands for each fixture
         // RGB-only fixture: universe 1, channels 1-3 (RGB at address 1)
         let rgb_commands: Vec<_> = commands
             .iter()
             .filter(|cmd| cmd.channel >= 1 && cmd.channel <= 3)
             .collect();
-        // RGB+dimmer fixture: universe 1, channel 6 (dimmer at address 6)
+        // RGB+dimmer fixture: universe 1, channel 10 (dimmer at address 10)
         let rgb_dimmer_cmd = commands
             .iter()
             .find(|cmd| cmd.channel == 10 && cmd.universe == 1);
-        // Dimmer-only fixture: universe 1, channel 11 (dimmer at address 11)
+        // Dimmer-only fixture: universe 1, channel 20 (dimmer at address 20)
         let dimmer_cmd = commands
             .iter()
             .find(|cmd| cmd.channel == 20 && cmd.universe == 1);
@@ -272,12 +266,11 @@ mod tests {
         assert!(dimmer_cmd.is_some());
     }
 
-    /// Test that chase effects produce consistent visual results across fixture types
+    /// Chase effects produce consistent visual results across fixture types
     #[test]
     fn test_chase_visual_consistency() {
         let mut engine = EffectEngine::new();
 
-        // Register different fixture types
         engine.register_fixture(create_rgb_fixture("rgb_fixture", 1, 1));
         engine.register_fixture(create_rgb_dimmer_fixture("rgb_dimmer_fixture", 1, 10));
         engine.register_fixture(create_dimmer_fixture("dimmer_fixture", 1, 20));
@@ -310,19 +303,18 @@ mod tests {
         // All fixtures should modulate rather than paint, based on their capabilities:
         // RGB+dimmer fixture: should use dimmer channel
         // Dimmer-only fixture: should use dimmer channel
-        // RGB-only fixture: should use _chase_multiplier (no direct DMX commands)
+        // RGB-only fixture: the level on its RGB channels
 
-        // Find commands for each fixture
         // RGB-only fixture: universe 1, channels 1-3 (RGB at address 1)
         let rgb_commands: Vec<_> = commands
             .iter()
             .filter(|cmd| cmd.channel >= 1 && cmd.channel <= 3)
             .collect();
-        // RGB+dimmer fixture: universe 1, channel 6 (dimmer at address 6)
+        // RGB+dimmer fixture: universe 1, channel 10 (dimmer at address 10)
         let rgb_dimmer_cmd = commands
             .iter()
             .find(|cmd| cmd.channel == 10 && cmd.universe == 1);
-        // Dimmer-only fixture: universe 1, channel 11 (dimmer at address 11)
+        // Dimmer-only fixture: universe 1, channel 20 (dimmer at address 20)
         let dimmer_cmd = commands
             .iter()
             .find(|cmd| cmd.channel == 20 && cmd.universe == 1);
@@ -343,19 +335,15 @@ mod tests {
         );
     }
 
-    /// Test that the same lighting show produces equivalent results across fixture types
-    /// This is the ultimate test of the Fixture Profile System
+    /// The same lighting show produces equivalent results across fixture types
     #[test]
     fn test_show_consistency_across_fixture_types() {
-        // This test demonstrates that a lighting show written once will produce
-        // visually equivalent results regardless of the underlying fixture hardware.
-        // This is the core benefit of the Fixture Profile System.
+        // A lighting show written once produces visually equivalent results
+        // regardless of the underlying fixture hardware.
 
-        // Create two engines with different fixture types
         let mut engine_rgb = EffectEngine::new();
         let mut engine_rgb_dimmer = EffectEngine::new();
 
-        // Register different fixture types
         engine_rgb.register_fixture(create_rgb_fixture("fixture", 1, 1));
         engine_rgb_dimmer.register_fixture(create_rgb_dimmer_fixture("fixture", 1, 1));
 
@@ -391,13 +379,12 @@ mod tests {
             "RGB-only fixture should show white at 50%: {commands_rgb:?}"
         );
 
-        // RGB+dimmer engine: should have dimmer command at 50% (127)
+        // RGB+dimmer engine: should have dimmer command at 50% (128)
         let dimmer_cmd = commands_rgb_dimmer.iter().find(|cmd| cmd.channel == 1);
         assert!(dimmer_cmd.is_some());
         assert_eq!(dimmer_cmd.unwrap().value, 128);
 
-        // Both engines produce the same visual result (50% brightness) but use different
-        // implementation strategies based on fixture capabilities. This is the power
-        // of the Fixture Profile System!
+        // Both engines produce the same visual result (50% brightness) through
+        // different implementation strategies, by fixture capabilities.
     }
 }

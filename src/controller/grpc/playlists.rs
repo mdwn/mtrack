@@ -28,8 +28,8 @@ use super::playlist_settings::{self, Reported};
 use crate::webui::api::lighting_writes::Answer;
 use crate::webui::api::playlists::{self, PLAYLIST_WRITES};
 
-/// A refusal of the web UI's playlist writers as a status, by the status
-/// the web API gives it and with its message.
+/// A refusal of the web UI's playlist writers as a status, by its
+/// [`Answer`]'s HTTP status and with its message.
 pub(super) async fn status_of(response: axum::response::Response) -> Status {
     status_of_answer(Answer::of_response(response).await)
 }
@@ -890,8 +890,6 @@ ambient:
         }
     }
 
-    // What the web UI's playlist routes did, which these calls now are.
-
     fn read(project: &PlaylistProject, name: &str) -> String {
         std::fs::read_to_string(project.file(name)).unwrap()
     }
@@ -975,11 +973,10 @@ ambient:
     }
 
     /// Refused saves leave the file as it was: a song the player does not
-    /// have (#578: saved, and then the playlist vanished, being one the
-    /// player would not load), settings that do not go one to a song
-    /// (#578: laid over the entries by position, the first lost its fade_in
-    /// and the rest kept theirs), and an ambient show outside the project
-    /// (#578: read from wherever it pointed on a switch).
+    /// have (the player would not load the playlist), settings that do not
+    /// go one to a song (they would be laid over the entries by position),
+    /// and an ambient show outside the project (it would be read from
+    /// wherever it pointed on a switch).
     #[tokio::test(flavor = "multi_thread")]
     async fn refused_saves_leave_an_existing_file_as_it_was() {
         let project = playlist_project().await.unwrap();
@@ -1039,8 +1036,8 @@ ambient:
         }
     }
 
-    /// Two editors saving at once take turns: #578, they shared the
-    /// write's sidecar, and all but one got an error.
+    /// Two editors saving at once take turns: sharing the write's sidecar,
+    /// all but one would get an error.
     #[tokio::test(flavor = "multi_thread")]
     async fn concurrent_saves_to_one_playlist_all_succeed() {
         let project = playlist_project().await.unwrap();
@@ -1176,7 +1173,7 @@ ambient:
         save(&project, good).await.unwrap();
     }
 
-    /// Names from before #578's rules for new names: they load and are
+    /// Names the rules for new names refuse: they load and are
     /// listed, and the editor must still save and delete them. A new
     /// playlist cannot be given one.
     #[tokio::test(flavor = "multi_thread")]

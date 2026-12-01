@@ -13,7 +13,7 @@
 //
 //! A file's sequence definitions, expanded on demand.
 //!
-//! A sequence may declare parameters (#540), so what it expands to depends on
+//! A sequence may declare parameters, so what it expands to depends on
 //! where it is used. Each definition keeps its source text; using it binds
 //! the parameters, substitutes each `$name` in that text, and parses the
 //! result like any other sequence. Every check the parser already makes then

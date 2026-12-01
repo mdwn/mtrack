@@ -248,9 +248,9 @@ mod tests {
         assert!(map.changes.is_empty());
     }
 
-    /// A start too large for a time panicked here, and with it the whole
-    /// library's load (one song at a time, no catch): a song file's slip
-    /// took every song down. It is that song's error now.
+    /// A start too large for a time is that song's error, not a panic that
+    /// would take the whole library's load down with it (one song at a time,
+    /// no catch).
     #[test]
     fn a_start_too_large_for_a_time_is_an_error() {
         let config = deserialize("bpm: 120\nstart: 100000000000000000000.0\n");

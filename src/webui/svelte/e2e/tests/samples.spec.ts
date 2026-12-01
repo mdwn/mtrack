@@ -57,7 +57,6 @@ test.describe("Samples Section", () => {
     await page.getByRole("button", { name: "Add Sample" }).click();
     await expect(page.locator(".sample-card")).toBeVisible();
 
-    // Click Remove on the sample card
     await page
       .locator(".sample-card")
       .getByRole("button", { name: "Remove", exact: true })
@@ -77,7 +76,6 @@ test.describe("Samples Section", () => {
     await expect(page.locator(".dialog-overlay")).not.toBeVisible();
     await expect(page.locator(".sample-card")).toBeVisible();
 
-    // Click Remove again, then confirm
     await page
       .locator(".sample-card")
       .getByRole("button", { name: "Remove", exact: true })

@@ -47,8 +47,8 @@ LIST_ONLY=false
 SELF_TEST=false
 SKIP_BUILD=false
 
-# Printed from a marked block rather than a line range: the range silently
-# dropped --no-build the moment a usage line was inserted above it.
+# Printed from a marked block rather than a line range: a range silently drops
+# a line the moment a usage line is inserted above it.
 usage() {
     sed -n '/^# USAGE-BEGIN$/,/^# USAGE-END$/p' "${BASH_SOURCE[0]}" \
         | grep -v 'USAGE-\(BEGIN\|END\)' | sed 's/^# \{0,1\}//'
@@ -56,7 +56,7 @@ usage() {
 }
 
 # `shift 2` fails and shifts nothing when only one argument remains, and there
-# is no `set -e`, so a bare `--only` used to spin forever. Options taking a
+# is no `set -e`, so a bare `--only` would spin forever. Options taking a
 # value check for one explicitly and shift twice.
 need_value() {
     if [[ $# -lt 2 ]]; then
@@ -98,16 +98,16 @@ done
 cd "$PROJECT_ROOT" || { echo "Cannot enter $PROJECT_ROOT" >&2; exit 1; }
 
 # The player serves the web UI from src/webui/svelte/dist, which cargo does not
-# build. On the test rig it was two months old at a bless on 2026-09-28: the
-# Stage 3D page answered "Not Found", and nothing in the report said so. Build
-# it where npm exists (make skips it when the sources are unchanged), and
+# build, and a stale one answers "Not Found" for pages it predates without the
+# report saying so. Build it where npm exists (make skips it when the sources
+# are unchanged), and
 # wherever the stamp make leaves does not match the sources, say so loudly at
 # both ends of the report. The checks do not drive the UI, so this warns
 # rather than fails: the UI simply is not what this run vetted.
 SVELTE_DIR="$PROJECT_ROOT/src/webui/svelte"
 # The Makefile's own FRONTEND_HASH, asked of make rather than copied here: a
-# copy fell behind when the hash took in the rules crate (#650), and from then
-# on every run warned, a fresh UI included.
+# copy falls behind whenever the hash takes in another input, and then every
+# run warns, a fresh UI included.
 ui_hash() {
     # shellcheck disable=SC2016 # $(FRONTEND_HASH) is make's to expand, not the shell's
     make -s --no-print-directory -C "$PROJECT_ROOT" \
@@ -133,8 +133,8 @@ fi
 if [[ "$SKIP_BUILD" != "true" ]]; then
     echo "=== Building mtrack and the harness ==="
     # The harness runs the real binary, so both must be current.
-    # `if ! A && B` parses as `(! A) && B`: when A succeeded the negation was
-    # false and && short-circuited, so the harness was never built at all.
+    # Not `if ! A && B`, which parses as `(! A) && B`: when A succeeds the
+    # negation is false and && short-circuits, so the harness is never built.
     if ! cargo build --bin mtrack -p mtrack || ! cargo build -p mtrack-harness; then
         echo "Build failed." >&2
         exit 1
@@ -143,11 +143,10 @@ if [[ "$SKIP_BUILD" != "true" ]]; then
 fi
 
 # The harness binary: what was just built, or under --no-build the newest of
-# debug and release — the same rule the harness applies to the player. It
-# used to prefer release whenever one existed, and on 2026-09-20 a two-day-old
-# release harness judged a fresh player by an expectation the design had since
-# replaced, and ran one check fewer than the code had; a plausible report
-# about the wrong judge. Its path and age are printed so that is visible.
+# debug and release — the same rule the harness applies to the player.
+# Preferring release whenever one exists would let a stale release harness
+# judge a fresh player by outdated expectations, a plausible report about the
+# wrong judge. Its path and age are printed so that is visible.
 HARNESS="$PROJECT_ROOT/target/debug/mtrack-harness"
 if [[ "$SKIP_BUILD" == "true" ]]; then
     newest=""
@@ -167,11 +166,6 @@ fi
 # Pin the player to what this script just built. Under --no-build there is
 # nothing to pin to, so the harness resolves it itself -- newest of debug and
 # release, and it prints which one it chose.
-#
-# This used to leave MTRACK_BIN unset under --no-build while the harness
-# preferred release unconditionally, so a stale release binary shadowed a debug
-# one built minutes earlier and every check silently reported on the wrong
-# code. That cost an afternoon of chasing a defect that did not exist.
 if [[ "$SKIP_BUILD" != "true" ]]; then
     export MTRACK_BIN="${MTRACK_BIN:-$PROJECT_ROOT/target/debug/mtrack}"
 fi

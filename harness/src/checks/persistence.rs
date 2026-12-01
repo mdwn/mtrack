@@ -204,8 +204,8 @@ pub async fn stale_checksum_is_rejected() -> CheckOutcome {
         .await?;
 
     // Under sabotage, use a *current* checksum, which the store should accept --
-    // proving the rejection above is really about staleness.
-    // Fetched only when it will be used: an extra RPC on every normal run to
+    // proving the rejection above is really about staleness. Fetched only when
+    // it will be used: an extra RPC on every normal run to
     // serve the sabotage path is waste.
     let second_checksum = if crate::sabotage::active() {
         client
@@ -253,10 +253,7 @@ pub async fn stale_checksum_is_rejected() -> CheckOutcome {
 /// so it exercises the other persistence path.
 ///
 /// Switches to a second generated playlist rather than `all_songs`, which the
-/// player deliberately treats as session-only (`player/navigation.rs`). An
-/// earlier version of this check used `all_songs` and so asserted the opposite
-/// of the documented behaviour -- it failed on every rig, and the "defect" it
-/// reported was not one.
+/// player deliberately treats as session-only (`player/navigation.rs`).
 pub async fn active_playlist_persists_across_restart() -> CheckOutcome {
     crate::runner::require_area("persistence")?;
     use mtrack::proto::player::v1::SwitchToPlaylistRequest;

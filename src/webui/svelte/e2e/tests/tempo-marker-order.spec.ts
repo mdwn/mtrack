@@ -13,9 +13,9 @@
 //
 
 // The backend requires `tempo.changes` in strictly ascending (measure, beat)
-// order — `TempoConfig::to_tempo_map` rejects anything else and the save comes
-// back as a 400 — so the timeline editor has to keep the array sorted no
-// matter which order the markers were authored in.
+// order — `TempoConfig::to_tempo_map` rejects anything else and the save is
+// refused — so the timeline editor has to keep the array sorted no matter
+// which order the markers were authored in.
 
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { parse } from "yaml";

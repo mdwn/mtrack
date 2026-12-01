@@ -135,7 +135,7 @@ impl TriggerDetector {
             velocity_curve,
             fixed_velocity,
             // Shared, so a fire on the input callback copies a pointer, not
-            // a string (#841).
+            // a string.
             sample_name: sample_name.unwrap_or_default().into(),
             release_group: release_group.map(Into::into),
             action,
@@ -739,7 +739,7 @@ mod tests {
 
     #[test]
     fn test_adaptive_noise_floor_disabled_by_default() {
-        // With sensitivity=None, behavior is identical to before.
+        // With sensitivity=None there is no adaptive floor.
         let mut det = make_trigger_detector(0.1, 0, 0);
 
         // Feed noise at 0.05 for a while.

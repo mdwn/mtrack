@@ -22,7 +22,6 @@ abstract class StageSurface {
   /// Loads [page] in place of whatever is showing.
   Future<void> load(Uri page);
 
-  /// Runs [javaScript] in the page.
   Future<void> runJavaScript(String javaScript);
 
   /// Paints [color] wherever the page has not painted yet.

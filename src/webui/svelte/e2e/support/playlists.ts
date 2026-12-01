@@ -61,8 +61,7 @@ function autoPlay(s: EntrySettings): AutoPlayConfig | null {
 
 /** What a playlist save says, as the page's playlist editor holds it (the
  *  songs, and each setting it sets), read from the `SavePlaylist` request:
- *  a setting the request does not set is left out, as it was left out of the
- *  body the REST save sent. */
+ *  a setting the request does not set is left out. */
 export function playlistBody(
   req: SavePlaylistRequest,
 ): Record<string, unknown> {

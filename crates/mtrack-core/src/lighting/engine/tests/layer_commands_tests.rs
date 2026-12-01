@@ -187,7 +187,7 @@ fn test_freeze_unfreeze_layer() {
 
 #[test]
 fn test_unfreeze_layer_maintains_animation_continuity() {
-    // Regression test: unfreezing a layer must resume the animation where it stopped,
+    // Unfreezing a layer resumes the animation where it stopped,
     // not jump forward by the wall-clock time that elapsed while frozen. This requires
     // pushing each effect's start_time forward by the frozen duration; dropping the
     // layer out of `frozen` without that adjustment produces a visible snap.
@@ -271,11 +271,11 @@ fn test_unfreeze_layer_maintains_animation_continuity() {
         .max()
         .unwrap_or(0);
 
-    // If the bug exists (no start time adjustment), the rainbow would have jumped
+    // Without the start time adjusted, the rainbow would have jumped
     // forward by ~1 second in its cycle, causing a large color difference.
     // At 1 cycle/second, that's a 360 degree hue shift (back to same color)
     // but even 500ms would be 180 degrees (opposite color = huge difference).
-    // With the fix, we should see only tiny differences from the 10ms elapsed.
+    // With it, we should see only tiny differences from the 10ms elapsed.
     assert!(
         max_diff < 30,
         "Unfreeze caused animation discontinuity! \
@@ -289,7 +289,7 @@ fn test_unfreeze_layer_maintains_animation_continuity() {
 
 #[test]
 fn unfreezing_a_cued_effect_resumes_it_while_song_time_ran_on() {
-    // A cued effect renders on score time (#551), but song time runs on
+    // A cued effect renders on score time, but song time runs on
     // while its layer is frozen: after the unfreeze it must resume where it
     // stopped, as an uncued one does, not jump to where the song now is.
     let mut engine = EffectEngine::new();
@@ -675,9 +675,9 @@ fn run_song(engine: &mut EffectEngine, from: &mut Duration, to: Duration) {
 
 #[test]
 fn a_frozen_cued_effect_holds_past_its_end_and_resumes_after_unfreeze() {
-    // #586: a cued effect expired on score time, which runs on through a
-    // freeze, so a frozen look went dark at its normal end and was gone at
-    // the unfreeze. It must hold, then run its remaining 2 s.
+    // Score time runs on through a freeze: a cued effect expiring on it
+    // would go dark at its normal end and be gone at the unfreeze. It must
+    // hold, then run its remaining 2 s.
     let mut engine = cued_green_static();
     let mut song = Duration::ZERO;
     run_song(&mut engine, &mut song, Duration::from_secs(2));
@@ -697,8 +697,8 @@ fn a_frozen_cued_effect_holds_past_its_end_and_resumes_after_unfreeze() {
 
 #[test]
 fn a_slowed_cued_effect_runs_its_slowed_length() {
-    // #586: at half speed a 4 s cued effect renders for 8 s, but it was cut
-    // off at its full-speed end, 4 s in.
+    // At half speed a 4 s cued effect renders for 8 s, not cut off at its
+    // full-speed end, 4 s in.
     let mut engine = cued_green_static();
     engine.set_layer_speed_master(EffectLayer::MIDGROUND, 0.5);
     let mut song = Duration::ZERO;

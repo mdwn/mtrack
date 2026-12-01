@@ -17,7 +17,6 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 use yaml_rust2::{Yaml, YamlEmitter};
 
-/// Extracts a displayable file name from a path, returning a fallback if the name is unreadable.
 /// Extracts the human-readable message from a panic payload, as delivered to
 /// `std::panic::set_hook` callbacks and rayon `panic_handler`s. Panic payloads
 /// are `&str` for `panic!("literal")` and `String` for `panic!("{x}")`;
@@ -30,6 +29,7 @@ pub fn panic_message(payload: &(dyn std::any::Any + Send)) -> &str {
         .unwrap_or("<non-string panic payload>")
 }
 
+/// A displayable file name from a path, or a fallback if the name is unreadable.
 pub fn filename_display(path: &Path) -> &str {
     path.file_name()
         .and_then(|f| f.to_str())
@@ -144,7 +144,6 @@ pub enum NamedFile {
 }
 
 impl NamedFile {
-    /// The file's path.
     pub fn path(&self) -> &Path {
         match self {
             NamedFile::Found(path) | NamedFile::New(path) => path,
@@ -442,7 +441,7 @@ pub fn write_file_tracked(
 ) -> Result<(), WriteFailure> {
     // Take turns from before staging: a writer staging while another
     // rewrites would overwrite its sidecar, and whichever removed it first
-    // left the other's removal to fail (#578).
+    // would leave the other's removal to fail.
     let writer_lock = writer_lock(path);
     let _turn = writer_lock.lock().unwrap_or_else(|e| e.into_inner());
     write_locked(path, contents, mode)
@@ -548,7 +547,7 @@ fn write_steps(path: &Path, contents: &[u8], mode: WriteMode) -> Result<(), Writ
     };
     // Until the truncation the destination is as it was, so a failure up to
     // then takes the sidecar with it: left, it would claim a write that never
-    // touched the destination may not have completed (#578).
+    // touched the destination may not have completed.
     let mut destination = match stage().map_err(untouched).and_then(|()| claim()) {
         Ok(destination) => destination,
         Err(e) => {
@@ -750,7 +749,7 @@ pub fn next_backup(path: &Path) -> PathBuf {
 /// Copies `path` to its first free backup name, made new, so no earlier
 /// backup is written over: the one rule for every file mtrack rewrites in
 /// a way the operator did not ask for line by line (`mtrack migrate`, a
-/// save folding a legacy config; #671). Answers the backup.
+/// save folding a legacy config). Answers the backup.
 pub fn back_up(path: &Path) -> Result<PathBuf, Box<dyn std::error::Error>> {
     let contents = read_file(path).map_err(|e| format!("{}: {e}", path.display()))?;
     make_first_free(path, BACKUP_SUFFIX, |backup| {
@@ -874,7 +873,7 @@ thread_local! {
 /// locked, and with another mtrack process on a shared lock on the file,
 /// which its rewrite holds exclusively. A loader that read a file midway
 /// through a save would take it for broken: a playlist so read is skipped,
-/// and an active one falls back to all songs (#578).
+/// and an active one falls back to all songs.
 pub fn read_file(path: &Path) -> std::io::Result<Vec<u8>> {
     use std::io::Read;
 
@@ -1280,20 +1279,17 @@ impl std::error::Error for CreateWithinError {
 /// A newtype rather than a bare `PathBuf` so the obligation is the compiler's
 /// to enforce: the caller must use *this* path, because the spelling passed in
 /// may no longer resolve — creating deliberately leaves no stray intermediate
-/// behind, so `songs/../real` names a directory that was never made. Stating
-/// that in a doc comment was not enough; it was missed twice, once leaving
-/// every web UI songs endpoint answering "Root directory not found".
+/// behind, so `songs/../real` names a directory that was never made, and a
+/// caller reading through it finds no directory there.
 #[must_use = "use this path rather than the one passed in, which may not resolve"]
 #[derive(Debug, Clone)]
 pub struct CreatedDir(PathBuf);
 
 impl CreatedDir {
-    /// The directory, borrowed.
     pub fn as_path(&self) -> &Path {
         &self.0
     }
 
-    /// The directory, owned.
     pub fn into_path_buf(self) -> PathBuf {
         self.0
     }
@@ -1465,9 +1461,9 @@ fn is_within(path: &Path, root: &Path) -> bool {
 ///
 /// [`create_dir_within`] hands back what it made, but a reader has nothing to
 /// create and still needs the resolved path: the spelling in a config is not
-/// always usable now that the stray intermediate is no longer made, since POSIX
-/// cannot resolve `sub/../real` unless `sub` exists. Falls back to the path as
-/// given when nothing along it exists, which reads the same as before.
+/// always usable, since no stray intermediate is made and POSIX cannot
+/// resolve `sub/../real` unless `sub` exists. Falls back to the path as given
+/// when nothing along it exists.
 pub fn resolved_dir(path: &Path) -> PathBuf {
     match resolve_as_far_as_possible(path) {
         Resolved::Path(resolved) => resolved,
@@ -1836,8 +1832,8 @@ mod ownership_test {
 
     #[test]
     fn write_file_takes_the_staged_copy_with_a_failed_staging() {
-        // #578: a staging that failed left its sidecar, which reads as a
-        // write to the destination that may not have completed.
+        // A sidecar left behind reads as a write to the destination that
+        // may not have completed.
         let dir = tempfile::tempdir().unwrap();
         let dest = dir.path().join("config.yaml");
         std::fs::write(&dest, "before").unwrap();
@@ -1851,7 +1847,7 @@ mod ownership_test {
         assert_eq!(std::fs::read_to_string(&dest).unwrap(), "before");
     }
 
-    /// #685: a new file whose write fails past its truncation is taken
+    /// A new file whose write fails past its truncation is taken
     /// away with its staged copy, by the one removal step; one whose
     /// removal fails too is reported touched, and its staged copy goes.
     #[test]
@@ -1962,7 +1958,7 @@ mod ownership_test {
 
     #[test]
     fn concurrent_writes_to_one_file_all_succeed() {
-        // #578: writers shared the sidecar, and all but one failed to
+        // Writers sharing one sidecar would leave all but one failing to
         // remove it.
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("list.yaml");
@@ -2404,8 +2400,8 @@ mod write_failure_hint_tests {
         assert!(hint.contains("permissions are not the cause"), "{hint}");
     }
 
-    /// A directory that failed to be created is the thing to name. Taking its
-    /// parent instead told operators to `chown -R` or unseal `/var/lib`, which
+    /// A directory that failed to be created is the thing to name. Its
+    /// parent would have operators `chown -R` or unseal `/var/lib`, which
     /// hands a system account far more than it needs and defeats the sandbox
     /// this advice exists to explain.
     #[test]
@@ -2451,8 +2447,8 @@ mod write_failure_hint_tests {
     }
 
     /// `chown` on a path that does not exist reports only that it does not
-    /// exist, but granting the parent instead is the reviewed bug all over
-    /// again: `chown -R mtrack:mtrack /var/lib` hands a system account every
+    /// exist, but granting the parent instead is worse:
+    /// `chown -R mtrack:mtrack /var/lib` hands a system account every
     /// sibling. The advice creates the directory owned by the service instead.
     #[test]
     fn a_missing_directory_is_created_for_the_service_not_granted_through_its_parent() {
@@ -2642,12 +2638,9 @@ mod project_dir_of_tests {
     use super::project_dir_of;
     use std::path::{Path, PathBuf};
 
-    /// The case that broke `mtrack start mtrack.yaml`.
-    ///
-    /// `Path::parent` answers `Some("")` for a bare filename, so a fallback
-    /// written against `None` never fired and left an empty path. That
-    /// canonicalizes to nothing, which made every directory look outside the
-    /// project and refused creation with an error naming no project at all.
+    /// `mtrack start mtrack.yaml`: `Path::parent` answers `Some("")` for a
+    /// bare filename, and an empty project path canonicalizes to nothing,
+    /// making every directory look outside the project.
     #[test]
     fn a_bare_config_filename_means_the_current_directory() {
         assert_eq!(project_dir_of(Path::new("mtrack.yaml")), PathBuf::from("."));
@@ -2712,8 +2705,8 @@ mod create_dir_within_tests {
         assert!(nested.is_dir());
     }
 
-    /// The case that motivated this: a typo in an absolute path used to become
-    /// an empty directory and a puzzling "no songs found".
+    /// A typo in an absolute path is refused rather than becoming an empty
+    /// directory and a puzzling "no songs found".
     #[test]
     fn a_directory_outside_the_project_is_refused_not_created() {
         let project = tempfile::tempdir().expect("tempdir");
@@ -2777,12 +2770,11 @@ mod create_dir_within_tests {
         assert!(occupied.is_file());
     }
 
-    /// The removable-media case this rule exists to protect, and the one that
-    /// was reported worst: `songs -> /media/usb/songs` with the stick
-    /// unmounted. `exists()` follows the link and says nothing is there, so
-    /// creation used to run on and fail inside `create_dir_all` with `File
-    /// exists` — for a path the operator can see is absent, with no mention of
-    /// the link.
+    /// The removable-media case this rule exists to protect:
+    /// `songs -> /media/usb/songs` with the stick unmounted. `exists()`
+    /// follows the link and says nothing is there, and creating through it
+    /// fails inside `create_dir_all` with `File exists`, for a path the
+    /// operator can see is absent, with no mention of the link.
     #[cfg(unix)]
     #[test]
     fn a_symlink_leading_nowhere_says_so_rather_than_file_exists() {
@@ -2935,7 +2927,7 @@ mod create_dir_within_tests {
     /// Canonicalizing only the longest *existing* ancestor is not enough: the
     /// remainder is pushed literally, so `project/missing/../link/songs` hops
     /// over `missing`, lands on a symlink that leaves the project, and reads as
-    /// inside it. The previous fix closed the lexical spelling and left this.
+    /// inside it.
     #[cfg(unix)]
     #[test]
     fn a_symlink_reached_after_a_missing_component_is_refused() {
@@ -2975,12 +2967,9 @@ mod create_dir_within_tests {
         assert!(real.join("songs").is_dir());
     }
 
-    /// `..` after a component that does not exist used to escape entirely.
-    ///
-    /// Resolution gave up at a path ending in `..` (whose `file_name()` is
-    /// `None`), returned the path unresolved, and `starts_with` then compared
-    /// it lexically -- where `/proj/new/../../escaped` is "inside" `/proj`.
-    /// The directory really was created out there.
+    /// `..` after a component that does not exist is still an escape: a
+    /// path ending in `..` (whose `file_name()` is `None`) compared
+    /// lexically has `/proj/new/../../escaped` "inside" `/proj`.
     #[test]
     fn a_traversal_through_a_missing_component_is_refused() {
         let outer = tempfile::tempdir().expect("tempdir");
@@ -2992,7 +2981,7 @@ mod create_dir_within_tests {
             is_outside(create_dir_within(&outside, &project)),
             "escaped the project"
         );
-        // Where the old code actually made it: the project's sibling.
+        // Where a lexical check would make it: the project's sibling.
         let escaped = outer.path().join("escaped-songs");
         assert!(!escaped.exists(), "created {} outside", escaped.display());
     }
@@ -3001,10 +2990,8 @@ mod create_dir_within_tests {
     /// comparing one against an absolute root answers "outside" for everything.
     ///
     /// `mtrack start mtrack.yaml` produces exactly that pair — a project of "."
-    /// and a songs path of "songs" — and refused to create it, which unit tests
-    /// of the pieces missed because only running the binary puts the two
-    /// together. Reads the current directory rather than changing it, which
-    /// would race the rest of the suite.
+    /// and a songs path of "songs". Reads the current directory rather than
+    /// changing it, which would race the rest of the suite.
     #[test]
     fn a_relative_path_is_measured_against_the_current_directory() {
         let super::Resolved::Path(resolved) =
@@ -3027,8 +3014,7 @@ mod create_dir_within_tests {
         );
     }
 
-    /// Without a project directory there is nothing to be inside of, and
-    /// creating anywhere would be the old behaviour by another name.
+    /// Without a project directory there is nothing to be inside of.
     #[test]
     fn a_project_directory_that_does_not_exist_refuses_everything() {
         let project = Path::new("/nonexistent-project-dir-for-tests");
@@ -3077,7 +3063,7 @@ mod project_root_tests {
 
     /// A symlinked config file names the project it is in, not the one it
     /// points into: the player loads from there, so every surface writes
-    /// there too (#844).
+    /// there too.
     #[test]
     fn a_symlinked_config_names_the_project_it_is_in() {
         let show = tempfile::tempdir().unwrap();

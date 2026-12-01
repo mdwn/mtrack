@@ -14,10 +14,9 @@
 // The player's gRPC stream `Watch` as a test describes it, framed for
 // gRPC-Web. A test pushes the JSON-shaped messages the web UI's stores hold
 // (the playback, the waveform, the log lines, a show reload, the status),
-// each with a `type`, as they were once pushed down the web UI's websocket; this
-// encodes them as the `WatchEvent` the player sends. Pure: the mock server
-// holds a page's stream open and writes what this returns into it; specs
-// push a message through ./watch.ts.
+// each with a `type`; this encodes them as the `WatchEvent` the player sends.
+// Pure: the mock server holds a page's stream open and writes what this
+// returns into it; specs push a message through ./watch.ts.
 //
 // The mirror of src/lib/grpc/watch.ts, which reads the events back into
 // these shapes (watch-stream.test.ts holds the two to each other).
