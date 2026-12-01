@@ -261,7 +261,6 @@ impl FixtureState {
 
                 self.channels.insert(channel_name, blended_state);
             } else {
-                // Add new channel
                 self.channels.insert(channel_name, other_state.resolved());
             }
         }

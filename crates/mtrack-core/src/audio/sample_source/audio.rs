@@ -73,7 +73,6 @@ impl SampleSource for AudioSampleSource {
             return Ok(None);
         }
 
-        // Check if we need to refill the buffer
         if self.buffer_position >= self.sample_buffer.len() {
             self.refill_buffer()?;
 
@@ -84,7 +83,6 @@ impl SampleSource for AudioSampleSource {
             }
         }
 
-        // Return the next sample from the buffer
         let sample = self.sample_buffer[self.buffer_position];
         self.buffer_position += 1;
         Ok(Some(sample))
@@ -209,7 +207,6 @@ impl AudioSampleSource {
             crate::audio::SampleFormat::Int
         };
 
-        // Calculate duration
         let duration = if let Some(n_frames) = num_frames {
             std::time::Duration::from_secs_f64(n_frames as f64 / sample_rate as f64)
         } else {
@@ -486,7 +483,6 @@ impl AudioSampleSource {
                 }
             }
 
-            // Add samples to the buffer
             if !samples.is_empty() {
                 let remaining = target_samples.saturating_sub(samples_read);
                 let to_take = remaining.min(samples.len());

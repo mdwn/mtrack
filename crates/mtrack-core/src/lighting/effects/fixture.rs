@@ -311,7 +311,6 @@ impl FixtureProfile {
                     ChannelState::new(normalize(color.b), layer, blend_mode),
                 );
 
-                // Add white channel if present in color
                 if let Some(w) = color.w {
                     result.insert(
                         names::WHITE,

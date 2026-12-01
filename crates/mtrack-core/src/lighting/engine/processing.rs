@@ -264,7 +264,6 @@ fn apply_static_effect(
     parameters: &crate::lighting::names::NameMap<f64>,
     elapsed: Duration,
 ) -> Result<Option<crate::lighting::names::NameTable<FixtureState>>, EffectError> {
-    // Calculate crossfade multiplier
     let crossfade_multiplier = effect.calculate_crossfade_multiplier(elapsed);
 
     // The level goes through the fixture profile rather than being matched against a
@@ -326,7 +325,6 @@ fn apply_color_cycle(
         return Ok(None);
     }
 
-    // Calculate crossfade multiplier
     let crossfade_multiplier = effect.calculate_crossfade_multiplier(elapsed);
 
     // Guard against zero/negative speed - treat as "stopped" at first color
@@ -431,7 +429,6 @@ fn apply_strobe(
     frequency: f64,
     elapsed: Duration,
 ) -> Result<Option<crate::lighting::names::NameTable<FixtureState>>, EffectError> {
-    // Calculate crossfade multiplier
     let crossfade_multiplier = effect.calculate_crossfade_multiplier(elapsed);
 
     let fixture_states =
@@ -769,7 +766,6 @@ fn apply_chase(
     transition: CycleTransition,
     elapsed: Duration,
 ) -> Result<Option<crate::lighting::names::NameTable<FixtureState>>, EffectError> {
-    // Calculate crossfade multiplier
     let crossfade_multiplier = effect.calculate_crossfade_multiplier(elapsed);
 
     // Guard against zero/negative speed - treat as "stopped" with first fixture active
@@ -805,11 +801,9 @@ fn apply_chase(
     // says on the stage plot; otherwise it is group-list order.
     let targets = spatial_order(fixture_registry, &effect.target_fixtures, direction);
 
-    // Calculate fixture order based on pattern and direction
     let mut fixture_order =
         calculate_fixture_order(fixture_count, pattern, direction, effect.cue_time);
 
-    // Calculate the pattern cycle length
     let pattern_length = fixture_order.len();
 
     // Use consistent timing for all patterns
@@ -866,7 +860,6 @@ fn apply_chase(
                     // out over that same first half.
                     let fade_ratio = 0.5;
 
-                    // Check if this fixture is the current active fixture
                     let is_current = if current_pattern_index < pattern_length {
                         fixture_order[current_pattern_index] == i
                     } else {
@@ -1086,7 +1079,6 @@ fn apply_rainbow(
     brightness: f64,
     elapsed: Duration,
 ) -> Result<Option<crate::lighting::names::NameTable<FixtureState>>, EffectError> {
-    // Calculate crossfade multiplier
     let crossfade_multiplier = effect.calculate_crossfade_multiplier(elapsed);
 
     // Calculate hue: cycles through 360 degrees based on speed
@@ -1124,7 +1116,6 @@ fn apply_pulse(
     frequency: f64,
     elapsed: Duration,
 ) -> Result<Option<crate::lighting::names::NameTable<FixtureState>>, EffectError> {
-    // Calculate crossfade multiplier
     let crossfade_multiplier = effect.calculate_crossfade_multiplier(elapsed);
 
     let pulse_phase = phase(elapsed, frequency);

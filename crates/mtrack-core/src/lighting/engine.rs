@@ -447,7 +447,6 @@ impl EffectEngine {
         }
     }
 
-    /// Register a fixture with the engine
     pub fn register_fixture(&mut self, fixture: FixtureInfo) {
         self.fixtures.register(fixture);
     }
@@ -1084,7 +1083,6 @@ impl EffectEngine {
             );
         }
 
-        // Set the start time to the current engine time
         effect.start_time = Some(self.current_time);
         effect.start_order = next_start_order();
         self.active_effects.insert(effect.id.clone(), effect);
@@ -1377,7 +1375,6 @@ impl EffectEngine {
 
         // Process each layer in order
         for (layer, effect_ids) in effects_by_layer {
-            // Get layer masters
             let layer_intensity = self.get_layer_intensity_master(layer);
 
             for effect_id in effect_ids {

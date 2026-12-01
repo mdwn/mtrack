@@ -752,7 +752,6 @@ pub(crate) fn apply_parameters_to_effect_type(
             transition,
             duration,
         } => {
-            // Add all color parameters
             for color_str in color_parameters {
                 colors.push(parse_color_value(color_str)?);
             }
