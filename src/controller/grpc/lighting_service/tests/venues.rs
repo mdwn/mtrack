@@ -34,10 +34,10 @@ pub(super) fn venue_dsl(name: &str) -> String {
     )
 }
 
-/// The structured venue a save asks for, from the JSON the web UI used to
-/// send: `fixtures` rows (`name`, `fixture_type`, `universe`,
-/// `start_channel`, and optionally `tags`, `position`, `rotation`, `mode`,
-/// `beam_angle`), `focus_points` and `source`.
+/// The structured venue a save asks for, from a JSON form of it: `fixtures`
+/// rows (`name`, `fixture_type`, `universe`, `start_channel`, and optionally
+/// `tags`, `position`, `rotation`, `mode`, `beam_angle`), `focus_points` and
+/// `source`.
 pub(super) fn form(json: &Value) -> proto::LightingVenueForm {
     let point = |v: &Value| proto::LightingVec3 {
         x: v[0].as_f64().unwrap(),

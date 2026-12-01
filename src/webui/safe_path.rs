@@ -14,10 +14,10 @@
 
 //! Verified filesystem paths that are guaranteed to be under a trusted root.
 //!
-//! `SafePath` can only be constructed through methods that canonicalize the path
-//! and verify it is contained within a specified root directory. This prevents
-//! path traversal attacks and centralizes the validation logic that was previously
-//! duplicated across every API handler.
+//! `SafePath` can only be constructed through methods that canonicalize the
+//! path and verify it is contained within a specified root directory. This
+//! prevents path traversal attacks, with the validation in one place for every
+//! caller.
 
 use std::path::{Path, PathBuf};
 

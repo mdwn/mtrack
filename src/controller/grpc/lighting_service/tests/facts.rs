@@ -836,7 +836,7 @@ async fn evaluate_answers_unknown_and_unloadable_songs() {
 #[tokio::test]
 async fn evaluate_refuses_times_it_cannot_hold_instead_of_panicking() {
     let rig = preview_rig();
-    // Past what a Duration holds: used to panic the handler.
+    // Past what a Duration holds.
     let status = evaluate(&rig.p, "Song", &[1e300]).await.unwrap_err();
     assert_eq!(status.code(), Code::InvalidArgument, "{status:?}");
     assert_eq!(status.message(), "time out of range");

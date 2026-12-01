@@ -103,7 +103,7 @@ fn curve(name: &Value) -> i32 {
     }
 }
 
-/// The request a page makes for `name`, from the JSON it used to post.
+/// The request a page makes for `name`, from a JSON form of it.
 fn request(
     name: &str,
     body: &Value,

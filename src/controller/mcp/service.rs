@@ -89,8 +89,8 @@ const LIGHTING_NOTIFY_INTERVAL_MS: u64 = 100;
 
 /// The coalescing window, in milliseconds.
 ///
-/// Overridable only so a test can widen it. The bug this guards against is a
-/// change landing *inside* this window and then holding steady, which at 100ms
+/// Overridable only so a test can widen it. The case to test is a change
+/// landing *inside* this window and then holding steady, which at 100ms
 /// is a race no test can hit reliably; widening it makes the same code path
 /// deterministic. Nothing in production changes it.
 static LIGHTING_NOTIFY_INTERVAL_OVERRIDE_MS: std::sync::atomic::AtomicU64 =
@@ -3802,8 +3802,8 @@ impl McpServer {
             .await
             .map_err(create_within_err)?;
         // The created path, not the configured spelling: VerifiedRoot
-        // canonicalizes, and a `..` spelling no longer resolves now that the
-        // stray intermediate is not made.
+        // canonicalizes, and a `..` spelling through an intermediate that is
+        // not made does not resolve.
         crate::webui::safe_path::VerifiedRoot::new(created.as_path()).map_err(safepath_err)
     }
 
@@ -4132,7 +4132,7 @@ pub(crate) fn find_song_lighting_path(
     if there(&lighting_dir) {
         return Some(lighting_dir);
     }
-    // (3) Root-level (Esaweg-style flat layout).
+    // (3) Root-level.
     let root_level = song.base_path().join(file);
     if there(&root_level) {
         return Some(root_level);
@@ -4948,8 +4948,8 @@ mod bpm_tests {
     #[test]
     fn segments_detect_half_time_bridge() {
         // A song with: 100 beats at 120, then 100 at 60 (half-time), then 100 at 120.
-        // This is the canonical "Sigurd's Song" shape we want to surface
-        // cleanly instead of hiding behind a single median BPM.
+        // A half-time bridge, surfaced rather than hidden behind a single
+        // median BPM.
         let mut beats = Vec::new();
         let t1 = extend_at(&mut beats, 0.0, 120.0, 100);
         let t2 = extend_at(&mut beats, t1, 60.0, 100);

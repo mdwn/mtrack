@@ -267,9 +267,10 @@ impl ConfigStore {
     ///
     /// A mutation persists the store's copy of those files, not what is on
     /// disk. One landing between a file written outside the store and the
-    /// reload that follows it wrote the copy from before the save back over
-    /// it, and the save, acknowledged, was lost. Held from before the write,
-    /// the mutation waits, then finds its checksum stale against the reload.
+    /// reload that follows it would write the copy from before the save back
+    /// over it, and the save, acknowledged, would be lost. Held from before the
+    /// write, the mutation waits, then finds its checksum stale against the
+    /// reload.
     pub async fn lock_for_disk_write(&self) -> DiskWrite<'_> {
         DiskWrite {
             store: self,
@@ -911,8 +912,8 @@ impl ConfigStore {
     ///
     /// Goes through [`ConfigStore::persist`] like every other write. Writing
     /// the whole `Player` directly would inline a copy of every directory-loaded
-    /// profile into the main config -- the same corruption this store was fixed
-    /// to stop, on a path an operator hits every time they change playlist.
+    /// profile into the main config, on a path an operator hits every time
+    /// they change playlist.
     pub async fn set_active_playlist(&self, name: String) -> Result<(), ConfigError> {
         let mut guard = self.inner.write().await;
         // The profiles are untouched here, so this is only ever "nothing
@@ -1187,12 +1188,12 @@ profiles:
 
     /// Controllers must land on the active profile, like every other subsystem.
     ///
-    /// They used to be written to the top-level `controllers` field, which
-    /// nothing reads once profiles exist — `init_hardware_async` and
-    /// `reload_controllers` both take them from the active profile, and
-    /// `normalize` discards the top-level list. An `UpdateControllers` call
-    /// therefore returned a fresh checksum, persisted a value, reloaded,
-    /// changed nothing, and lost the value on the next restart.
+    /// The top-level `controllers` field is one nothing reads once profiles
+    /// exist — `init_hardware_async` and `reload_controllers` both take them
+    /// from the active profile, and `normalize` discards the top-level list.
+    /// Written there, an `UpdateControllers` call would return a fresh
+    /// checksum, persist a value, reload, change nothing, and lose the value
+    /// on the next restart.
     #[tokio::test]
     async fn update_controllers_reaches_the_active_profile() {
         let yaml = "songs: songs\nprofiles:\n  - audio:\n      device: a\n      track_mappings:\n        click: [1]\n    controllers:\n      - kind: grpc\n        port: 1111\n";
@@ -2110,7 +2111,7 @@ profiles:
     }
 
     /// A fold whose save could not be written leaves the config as it was,
-    /// and no backup: each retry used to leave another.
+    /// and no backup, so a retry does not leave another.
     #[tokio::test]
     async fn a_fold_whose_save_fails_leaves_no_backup() {
         let legacy = "songs: songs\naudio:\n  device: mock-device\ntrack_mappings:\n  click: [1]\n";

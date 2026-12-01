@@ -54,11 +54,10 @@ fn error(status: StatusCode, message: String) -> Answer {
     }
 }
 
-/// A GDTF fixture's
-/// settings, for the form: `{name, movement, strobe_curve, strobe, version}`. A fixture that is
-/// its archive alone (no record) answers its derived name, no limits and the
-/// version [`UNRECORDED`]. A native type
-/// is a 404 here (it is edited as before).
+/// A GDTF fixture's settings, for the form: `{name, movement, strobe_curve,
+/// strobe, version}`. A fixture that is its archive alone (no record) answers
+/// its derived name, no limits and the version [`UNRECORDED`]. A native type
+/// is a 404 here (it is edited as text).
 pub(crate) async fn settings(
     config_path: &FsPath,
     name: &str,

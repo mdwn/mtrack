@@ -741,7 +741,7 @@ pub fn verify(
                 report.merge(track_report);
             }
         } else {
-            // Single profile (legacy or single profile): verify as before.
+            // Single profile (legacy or single profile).
             let track_report =
                 verify::check_all_track_mappings(&songs, &player_config.track_mappings());
             report.merge(track_report);

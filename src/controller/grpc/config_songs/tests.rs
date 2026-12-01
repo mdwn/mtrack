@@ -1424,7 +1424,7 @@ async fn create_in_directory_refuses_a_folder_that_has_a_config() {
 }
 
 /// Beside a `song.yaml` of another kind the folder is refused and the file
-/// left (`songs::song_config_to_write`); it was written over on main.
+/// left (`songs::song_config_to_write`), not written over.
 #[tokio::test]
 async fn create_in_directory_keeps_a_song_yaml_of_another_kind() {
     let p = project();

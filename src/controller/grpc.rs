@@ -2607,8 +2607,8 @@ mod test {
 
     /// A reload that fails after a save answers with the save, its new
     /// checksum included, and says it was not applied and why, as the web
-    /// UI's and MCP's replies do. It used to answer failed_precondition,
-    /// leaving the client with the old checksum of a config already saved.
+    /// UI's and MCP's replies do, so the client is not left with the old
+    /// checksum of a config already saved.
     #[test]
     fn a_config_update_whose_reload_fails_says_so_with_the_save() {
         let snapshot = config::store::ConfigSnapshot {

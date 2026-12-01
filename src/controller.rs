@@ -902,7 +902,7 @@ mod test {
         assert_eq!(player.grpc_port(), None);
         controller.shutdown();
 
-        // With none given, every interface, as before.
+        // With none given, every interface.
         let controller = super::Controller::new(
             vec![config::Controller::Grpc(config::GrpcController::new(0))],
             player.clone(),

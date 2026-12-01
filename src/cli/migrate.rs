@@ -774,8 +774,8 @@ midi:
 
     #[test]
     fn test_migrate_moves_a_top_level_status_events() {
-        // The loader's warning tells the operator to move it, and the
-        // migration used to leave it where it was.
+        // The loader's warning tells the operator to move it, so the
+        // migration does.
         let (dir, _config_path) = setup_migration(
             "songs: songs\naudio:\n  device: mock-device\ntrack_mappings:\n  click: [1]\n\
              status_events:\n  off_events: []\n  idling_events: []\n  playing_events: []\n",
