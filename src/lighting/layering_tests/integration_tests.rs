@@ -20,112 +20,10 @@ use std::collections::HashMap;
 use std::time::Duration;
 
 #[test]
-fn test_layering_demo() {
-    println!("\n=== Effect Layering Demo ===");
-
-    let mut engine = EffectEngine::new();
-    let fixture = create_test_fixture("rgb_par_1", 1, 1);
-    engine.register_fixture(fixture.clone());
-
-    // Create layered effects: Static blue + Dimmer + Strobe
-    let mut blue_params = HashMap::new();
-    blue_params.insert("red".to_string(), 0.0);
-    blue_params.insert("green".to_string(), 0.0);
-    blue_params.insert("blue".to_string(), 1.0);
-
-    let blue_effect = create_effect_with_layering(
-        "static_blue".to_string(),
-        EffectType::Static {
-            parameters: blue_params.into(),
-            duration: Duration::from_secs(5),
-        },
-        vec!["rgb_par_1".to_string()],
-        EffectLayer::BACKGROUND,
-        BlendMode::Replace,
-    );
-
-    let dimmer_effect = create_effect_with_layering(
-        "dimmer".to_string(),
-        EffectType::Dimmer {
-            start_level: 1.0,
-            end_level: 0.5,
-            duration: Duration::from_secs(2), // Shorter for demo
-            curve: DimmerCurve::Linear,
-        },
-        vec!["rgb_par_1".to_string()],
-        EffectLayer::MIDGROUND,
-        BlendMode::Multiply,
-    );
-
-    let strobe_effect = create_effect_with_layering(
-        "strobe".to_string(),
-        EffectType::Strobe {
-            frequency: TempoAwareFrequency::Fixed(2.0), // 2 Hz strobe
-            duration: Duration::from_secs(5),
-        },
-        vec!["rgb_par_1".to_string()],
-        EffectLayer::FOREGROUND,
-        BlendMode::Overlay,
-    );
-
-    // Start all effects
-    engine.start_effect(blue_effect).unwrap();
-    engine.start_effect(dimmer_effect).unwrap();
-    engine.start_effect(strobe_effect).unwrap();
-
-    println!("Effects started:");
-    println!("- Static blue (Background, Replace)");
-    println!("- Dimmer 100%->50% over 2s (Midground, Multiply)");
-    println!("- Strobe 2Hz (Foreground, Overlay)");
-    println!();
-
-    // Simulate for 3 seconds
-    let mut time = 0.0;
-    let dt = Duration::from_millis(200); // 5 FPS for demo
-
-    while time < 3.0 {
-        let commands = engine.update(dt, None).unwrap();
-
-        // Print state every 0.4 seconds
-        if (time * 5.0) as i32 % 2 == 0 {
-            println!("Time: {:.1}s", time);
-
-            for cmd in commands {
-                let channel_name = match cmd.channel {
-                    1 => "Red",
-                    2 => "Green",
-                    3 => "Blue",
-                    4 => "Dimmer",
-                    5 => "Strobe",
-                    _ => "Unknown",
-                };
-                println!(
-                    "  {}: {} ({:.1}%)",
-                    channel_name,
-                    cmd.value,
-                    cmd.value as f64 / 255.0 * 100.0
-                );
-            }
-            println!();
-        }
-
-        time += dt.as_secs_f64();
-    }
-
-    println!("Demo complete! This shows how effects layer together:");
-    println!("1. Blue color starts at full intensity");
-    println!("2. Dimmer slowly reduces brightness from 100% to 50%");
-    println!("3. Strobe effect overlays on top, creating a strobing effect");
-    println!("4. The final result is a strobing, dimmed blue light");
-}
-#[test]
 fn test_multiple_effects_simultaneous() {
     use super::super::effects::*;
     use super::super::engine::EffectEngine;
 
-    // Initialize tracing
-
-    // Create 4 fixtures (like in your real application)
     let mut engine = EffectEngine::new();
 
     for i in 1..=4 {
@@ -147,7 +45,6 @@ fn test_multiple_effects_simultaneous() {
         engine.register_fixture(fixture);
     }
 
-    // Test 1: Static blue on all fixtures
     let mut static_params = HashMap::new();
     static_params.insert("red".to_string(), 0.0);
     static_params.insert("green".to_string(), 0.0);
@@ -171,26 +68,24 @@ fn test_multiple_effects_simultaneous() {
 
     engine.start_effect(static_effect).unwrap();
 
-    // Check at 0s
-    let commands = engine.update(Duration::from_secs(0), None).unwrap();
-    println!("=== At 0s (Static blue on 4 fixtures) ===");
-    for cmd in commands {
-        let fixture_num = ((cmd.channel - 1) / 4) + 1;
-        let channel_in_fixture = ((cmd.channel - 1) % 4) + 1;
-        let channel_name = match channel_in_fixture {
-            1 => "Red",
-            2 => "Green",
-            3 => "Blue",
-            4 => "Strobe",
-            _ => "Unknown",
-        };
-        println!(
-            "  Fixture {} {} (Ch{}): {}",
-            fixture_num, channel_name, cmd.channel, cmd.value
-        );
-    }
+    // Each fixture's red, green and blue, from a frame's commands.
+    let rgb = |commands: &[DmxCommand]| -> Vec<(u8, u8, u8)> {
+        (0..4u16)
+            .map(|f| {
+                let at = |offset: u16| {
+                    commands
+                        .iter()
+                        .find(|c| c.channel == f * 4 + offset)
+                        .map_or(0, |c| c.value)
+                };
+                (at(1), at(2), at(3))
+            })
+            .collect()
+    };
 
-    // Test 2: Add dimmer with multiply blend mode
+    let commands = engine.update(Duration::ZERO, None).unwrap();
+    assert_eq!(rgb(commands), vec![(0, 0, 255); 4]);
+
     let dimmer_effect = create_effect_with_layering(
         "dimmer_multiply".to_string(),
         EffectType::Dimmer {
@@ -211,243 +106,16 @@ fn test_multiple_effects_simultaneous() {
 
     engine.start_effect(dimmer_effect).unwrap();
 
-    // Check at 2s (dimmer start)
+    // The dimmer, 1.0 to 0.5 over 5 s, scales each fixture's blue alike:
+    // 0.8 at 2 s and 0.6 at 4 s.
     let commands = engine.update(Duration::from_secs(2), None).unwrap();
-    println!("\n=== At 2s (Dimmer starts on 4 fixtures) ===");
-    for cmd in commands {
-        let fixture_num = ((cmd.channel - 1) / 4) + 1;
-        let channel_in_fixture = ((cmd.channel - 1) % 4) + 1;
-        let channel_name = match channel_in_fixture {
-            1 => "Red",
-            2 => "Green",
-            3 => "Blue",
-            4 => "Strobe",
-            _ => "Unknown",
-        };
-        println!(
-            "  Fixture {} {} (Ch{}): {}",
-            fixture_num, channel_name, cmd.channel, cmd.value
-        );
-    }
+    assert_eq!(rgb(commands), vec![(0, 0, 204); 4]);
+    let commands = engine.update(Duration::from_secs(2), None).unwrap();
+    assert_eq!(rgb(commands), vec![(0, 0, 153); 4]);
 
-    // Check at 4.5s (50% through dimmer)
-    engine.update(Duration::from_secs(2), None).unwrap();
-    let commands = engine
-        .update(Duration::from_secs(0), None)
-        .unwrap()
-        .to_vec();
-    println!("\n=== At 4.5s (50% through dimmer on 4 fixtures) ===");
-
-    // Advance to 25s to trigger debug logging
-    engine.update(Duration::from_secs(20), None).unwrap();
-    let commands_25s = engine.update(Duration::from_secs(0), None).unwrap();
-    println!("\n=== At 25s (Debug logging should appear) ===");
-    println!("Commands at 25s: {} commands", commands_25s.len());
-    for cmd in commands_25s {
-        println!("  Channel {}: {}", cmd.channel, cmd.value);
-    }
-    for cmd in &commands {
-        let fixture_num = ((cmd.channel - 1) / 4) + 1;
-        let channel_in_fixture = ((cmd.channel - 1) % 4) + 1;
-        let channel_name = match channel_in_fixture {
-            1 => "Red",
-            2 => "Green",
-            3 => "Blue",
-            4 => "Strobe",
-            _ => "Unknown",
-        };
-        println!(
-            "  Fixture {} {} (Ch{}): {}",
-            fixture_num, channel_name, cmd.channel, cmd.value
-        );
-    }
-
-    // Final analysis
-    let red_commands: Vec<_> = commands
-        .iter()
-        .filter(|cmd| ((cmd.channel - 1) % 4) + 1 == 1)
-        .collect();
-    let green_commands: Vec<_> = commands
-        .iter()
-        .filter(|cmd| ((cmd.channel - 1) % 4) + 1 == 2)
-        .collect();
-    let blue_commands: Vec<_> = commands
-        .iter()
-        .filter(|cmd| ((cmd.channel - 1) % 4) + 1 == 3)
-        .collect();
-
-    println!("\n=== FINAL ANALYSIS ===");
-    println!(
-        "Red channels: {:?}",
-        red_commands.iter().map(|cmd| cmd.value).collect::<Vec<_>>()
-    );
-    println!(
-        "Green channels: {:?}",
-        green_commands
-            .iter()
-            .map(|cmd| cmd.value)
-            .collect::<Vec<_>>()
-    );
-    println!(
-        "Blue channels: {:?}",
-        blue_commands
-            .iter()
-            .map(|cmd| cmd.value)
-            .collect::<Vec<_>>()
-    );
-
-    // Check if all RGB values are the same (the problem you're seeing)
-    let all_red_same = red_commands.windows(2).all(|w| w[0].value == w[1].value);
-    let all_green_same = green_commands.windows(2).all(|w| w[0].value == w[1].value);
-    let all_blue_same = blue_commands.windows(2).all(|w| w[0].value == w[1].value);
-
-    if all_red_same && all_green_same && all_blue_same {
-        println!("❌ ALL RGB VALUES ARE THE SAME ACROSS ALL FIXTURES!");
-        println!("❌ This matches what you're seeing in OLA!");
-    } else {
-        println!("✅ RGB values vary across fixtures - this is correct");
-    }
-}
-#[test]
-fn test_astera_pixelblock_real_behavior() {
-    use super::super::effects::*;
-    use super::super::engine::EffectEngine;
-
-    // Initialize tracing
-
-    // Create Astera PixelBlock fixture (exactly as you described)
-    let mut channels = HashMap::new();
-    channels.insert("red".to_string(), 1);
-    channels.insert("green".to_string(), 2);
-    channels.insert("blue".to_string(), 3);
-    channels.insert("strobe".to_string(), 4);
-    // NO dimmer channel!
-
-    let fixture = FixtureInfo::new(
-        "front_wash".to_string(),
-        1,
-        1,
-        "Astera-PixelBrick".to_string(),
-        channels.into(),
-        Some(20.0), // Test fixture with strobe
-    );
-
-    println!("Fixture capabilities: {:?}", fixture.capabilities());
-    println!(
-        "Has RGB_COLOR: {}",
-        fixture.has_capability(FixtureCapabilities::RGB_COLOR)
-    );
-    println!(
-        "Has DIMMING: {}",
-        fixture.has_capability(FixtureCapabilities::DIMMING)
-    );
-
-    let mut engine = EffectEngine::new();
-    engine.register_fixture(fixture);
-
-    // Test static blue (with dimmer parameter)
-    let mut static_params = HashMap::new();
-    static_params.insert("red".to_string(), 0.0);
-    static_params.insert("green".to_string(), 0.0);
-    static_params.insert("blue".to_string(), 1.0);
-    static_params.insert("dimmer".to_string(), 1.0); // This should be ignored!
-
-    let static_effect = create_effect_with_layering(
-        "static_blue".to_string(),
-        EffectType::Static {
-            parameters: static_params.into(),
-            duration: Duration::from_secs(5),
-        },
-        vec!["front_wash".to_string()],
-        EffectLayer::BACKGROUND,
-        BlendMode::Replace,
-    );
-
-    engine.start_effect(static_effect).unwrap();
-
-    // Check at 0s
-    let commands = engine.update(Duration::from_secs(0), None).unwrap();
-    println!("\n=== At 0s (Static blue) ===");
-    for cmd in commands {
-        let channel_name = match cmd.channel {
-            1 => "Red",
-            2 => "Green",
-            3 => "Blue",
-            4 => "Strobe",
-            _ => "Unknown",
-        };
-        println!("  {} (Ch{}): {}", channel_name, cmd.channel, cmd.value);
-    }
-
-    // Add dimmer with multiply blend mode
-    let dimmer_effect = create_effect_with_layering(
-        "dimmer_multiply".to_string(),
-        EffectType::Dimmer {
-            start_level: 1.0,
-            end_level: 0.5,
-            duration: Duration::from_secs(5),
-            curve: DimmerCurve::Linear,
-        },
-        vec!["front_wash".to_string()],
-        EffectLayer::MIDGROUND,
-        BlendMode::Multiply,
-    );
-
-    // Advance to 2s and start dimmer
-    engine.update(Duration::from_secs(2), None).unwrap();
-    engine.start_effect(dimmer_effect).unwrap();
-
-    // Check at 2s (dimmer start)
-    let commands = engine.update(Duration::from_secs(0), None).unwrap();
-    println!("\n=== At 2s (Dimmer starts) ===");
-    for cmd in commands {
-        let channel_name = match cmd.channel {
-            1 => "Red",
-            2 => "Green",
-            3 => "Blue",
-            4 => "Strobe",
-            _ => "Unknown",
-        };
-        println!("  {} (Ch{}): {}", channel_name, cmd.channel, cmd.value);
-    }
-
-    // Check at 4.5s (50% through dimmer)
-    engine.update(Duration::from_secs(2), None).unwrap();
-    let commands = engine.update(Duration::from_secs(0), None).unwrap();
-    println!("\n=== At 4.5s (50% through dimmer) ===");
-    for cmd in commands {
-        let channel_name = match cmd.channel {
-            1 => "Red",
-            2 => "Green",
-            3 => "Blue",
-            4 => "Strobe",
-            _ => "Unknown",
-        };
-        println!("  {} (Ch{}): {}", channel_name, cmd.channel, cmd.value);
-    }
-
-    // Final analysis
-    let red_cmd = commands.iter().find(|cmd| cmd.channel == 1);
-    let green_cmd = commands.iter().find(|cmd| cmd.channel == 2);
-    let blue_cmd = commands.iter().find(|cmd| cmd.channel == 3);
-
-    if let (Some(red), Some(green), Some(blue)) = (red_cmd, green_cmd, blue_cmd) {
-        println!("\n=== FINAL ANALYSIS ===");
-        println!(
-            "Red: {}, Green: {}, Blue: {}",
-            red.value, green.value, blue.value
-        );
-
-        if red.value == green.value && green.value == blue.value {
-            println!("❌ ALL RGB VALUES ARE THE SAME - THIS IS THE PROBLEM!");
-            println!("❌ The dimmer is setting all RGB channels to the same value");
-            println!("❌ This matches what you're seeing in OLA!");
-        } else if red.value == 0 && green.value == 0 && blue.value > 0 {
-            println!("✅ Only blue is set - this is correct behavior");
-        } else {
-            println!("❓ Unexpected behavior - need to investigate further");
-        }
-    }
+    // Both effects are over by 25 s.
+    engine.update(Duration::from_secs(21), None).unwrap();
+    assert!(engine.update(Duration::ZERO, None).unwrap().is_empty());
 }
 #[test]
 fn test_permanent_vs_temporary_effects() {
@@ -1401,244 +1069,6 @@ fn test_software_strobing_frequency_zero() {
     assert_eq!(red_cmd.value, 0); // Red should be 0 (static effect)
     assert_eq!(green_cmd.value, 0); // Green should be 0 (static effect)
     assert_eq!(blue_cmd.value, 255); // Blue should be 255 (static effect only)
-}
-#[test]
-fn test_full_layering_show_sequence_with_replace() {
-    // Test the full sequence from layering_show.light to see what interferes with fade-out
-    let mut engine = EffectEngine::new();
-
-    // Register test fixtures
-    let mut channels = HashMap::new();
-    channels.insert("dimmer".to_string(), 1);
-    channels.insert("red".to_string(), 2);
-    channels.insert("green".to_string(), 3);
-    channels.insert("blue".to_string(), 4);
-
-    let front_wash = FixtureInfo::new(
-        "front_wash".to_string(),
-        1,
-        1,
-        "Dimmer".to_string(),
-        channels.clone().into(),
-        Some(10.0),
-    );
-
-    let back_wash = FixtureInfo::new(
-        "back_wash".to_string(),
-        1,
-        5,
-        "Dimmer".to_string(),
-        channels.clone().into(),
-        Some(10.0),
-    );
-
-    engine.register_fixture(front_wash);
-    engine.register_fixture(back_wash);
-
-    println!("Testing full layering show sequence");
-
-    // Simulate the show sequence
-    // @00:00.000 - Static blue background
-    let static_blue = create_effect_with_layering(
-        "static_blue".to_string(),
-        EffectType::Static {
-            parameters: {
-                let mut params = HashMap::new();
-                params.insert("blue".to_string(), 1.0);
-                params.insert("red".to_string(), 0.0);
-                params.insert("green".to_string(), 0.0);
-                params.insert("dimmer".to_string(), 1.0);
-                params.into()
-            },
-            duration: Duration::from_secs(5),
-        },
-        vec!["front_wash".to_string()],
-        EffectLayer::BACKGROUND,
-        BlendMode::Replace,
-    );
-    engine.start_effect(static_blue).unwrap();
-
-    // @00:02.000 - Dimmer effect
-    let dimmer_effect = create_effect_with_layering(
-        "dimmer_effect".to_string(),
-        EffectType::Dimmer {
-            start_level: 1.0,
-            end_level: 0.5,
-            duration: Duration::from_secs(5), // 1s up + 3s hold + 1s down
-            curve: DimmerCurve::Linear,
-        },
-        vec!["front_wash".to_string()],
-        EffectLayer::MIDGROUND,
-        BlendMode::Multiply,
-    );
-    engine.start_effect(dimmer_effect).unwrap();
-
-    // @00:12.000 - Color cycle on back_wash
-    let color_cycle = create_effect_with_layering(
-        "color_cycle".to_string(),
-        EffectType::ColorCycle {
-            colors: vec![
-                Color {
-                    r: 255,
-                    g: 0,
-                    b: 0,
-                    w: None,
-                },
-                Color {
-                    r: 0,
-                    g: 255,
-                    b: 0,
-                    w: None,
-                },
-                Color {
-                    r: 0,
-                    g: 0,
-                    b: 255,
-                    w: None,
-                },
-            ],
-            speed: TempoAwareSpeed::Fixed(1.0),
-            direction: CycleDirection::Forward,
-            transition: CycleTransition::Snap,
-            duration: Duration::from_secs(10),
-        },
-        vec!["back_wash".to_string()],
-        EffectLayer::MIDGROUND,
-        BlendMode::Replace,
-    );
-    engine.start_effect(color_cycle).unwrap();
-
-    // @00:15.000 - Dimmer effect on back_wash
-    let back_dimmer = create_effect_with_layering(
-        "back_dimmer".to_string(),
-        EffectType::Dimmer {
-            start_level: 1.0,
-            end_level: 0.3,
-            duration: Duration::from_secs(3), // 0.5s up + 2s hold + 0.5s down
-            curve: DimmerCurve::Linear,
-        },
-        vec!["back_wash".to_string()],
-        EffectLayer::FOREGROUND,
-        BlendMode::Multiply,
-    );
-    engine.start_effect(back_dimmer).unwrap();
-
-    // @00:18.000 - Pulse effect on back_wash
-    let pulse_effect = create_effect_with_layering(
-        "pulse_effect".to_string(),
-        EffectType::Pulse {
-            base_level: 0.5,
-            pulse_amplitude: 0.5,
-            frequency: TempoAwareFrequency::Fixed(4.0),
-            duration: Duration::from_secs(7), // 1s up + 5s hold + 1s down
-        },
-        vec!["back_wash".to_string()],
-        EffectLayer::FOREGROUND,
-        BlendMode::Overlay,
-    );
-    engine.start_effect(pulse_effect).unwrap();
-
-    // Check state before fade-out
-    println!("\nAt 25s (before fade-out):");
-    let commands = engine.update(Duration::from_secs(25), None).unwrap();
-    for cmd in commands {
-        let fixture = if cmd.channel <= 4 {
-            "front_wash"
-        } else {
-            "back_wash"
-        };
-        let channel_name = match cmd.channel {
-            1 | 5 => "Dimmer",
-            2 | 6 => "Red",
-            3 | 7 => "Green",
-            4 | 8 => "Blue",
-            _ => "Unknown",
-        };
-        println!(
-            "  {} {}: {} ({:.1}%)",
-            fixture,
-            channel_name,
-            cmd.value,
-            cmd.value as f64 / 255.0 * 100.0
-        );
-    }
-
-    // @00:25.000 - Fade out effects (also set RGB to 0)
-    // Create static effects that set RGB to 0 and dimmer to fade-out value
-    let front_wash_fade = create_effect_with_layering(
-        "front_wash_fade".to_string(),
-        EffectType::Static {
-            parameters: {
-                let mut params = HashMap::new();
-                params.insert("red".to_string(), 0.0);
-                params.insert("green".to_string(), 0.0);
-                params.insert("blue".to_string(), 0.0);
-                params.insert("dimmer".to_string(), 0.5); // Start at 50%
-                params.into()
-            },
-            duration: Duration::from_secs(2), // 2 second fade out
-        },
-        vec!["front_wash".to_string()],
-        EffectLayer::FOREGROUND,
-        BlendMode::Replace,
-    );
-
-    let back_wash_fade = create_effect_with_layering(
-        "back_wash_fade".to_string(),
-        EffectType::Static {
-            parameters: {
-                let mut params = HashMap::new();
-                params.insert("red".to_string(), 0.0);
-                params.insert("green".to_string(), 0.0);
-                params.insert("blue".to_string(), 0.0);
-                params.insert("dimmer".to_string(), 0.3); // Start at 30%
-                params.into()
-            },
-            duration: Duration::from_secs(2), // 2 second fade out
-        },
-        vec!["back_wash".to_string()],
-        EffectLayer::FOREGROUND,
-        BlendMode::Replace,
-    );
-
-    engine.start_effect(front_wash_fade).unwrap();
-    engine.start_effect(back_wash_fade).unwrap();
-
-    // Test fade-out behavior
-    for (time_ms, description) in [
-        (0, "Fade start"),
-        (500, "25%"),
-        (1000, "50%"),
-        (1500, "75%"),
-        (2000, "End"),
-    ] {
-        let commands = engine.update(Duration::from_millis(time_ms), None).unwrap();
-        println!("\nAt {} ({}ms):", description, time_ms);
-
-        for cmd in commands {
-            let fixture = if cmd.channel <= 4 {
-                "front_wash"
-            } else {
-                "back_wash"
-            };
-            let channel_name = match cmd.channel {
-                1 | 5 => "Dimmer",
-                2 | 6 => "Red",
-                3 | 7 => "Green",
-                4 | 8 => "Blue",
-                _ => "Unknown",
-            };
-            println!(
-                "  {} {}: {} ({:.1}%)",
-                fixture,
-                channel_name,
-                cmd.value,
-                cmd.value as f64 / 255.0 * 100.0
-            );
-        }
-    }
-
-    println!("✅ Full layering show sequence test completed");
 }
 #[test]
 fn test_complex_multi_layer_multi_effect_scenarios() {
