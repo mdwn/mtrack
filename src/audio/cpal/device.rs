@@ -354,9 +354,8 @@ const CPAL_CHANNEL_CLAMP: u16 = 64;
 /// [`resolve_virtual_channel_counts`], borrowing from a hardware sibling, can
 /// make a plug node's count known.
 ///
-/// Tying the virtual case to the clamp instead would be right only by
-/// coincidence: `default` and `pulse` report 32, which is not the clamp, and
-/// would read as an honest count -- `mtrack devices` printing
+/// Don't tie the virtual case to the clamp instead: `default` and `pulse`
+/// report 32, which is under the clamp, and would read as an honest count -- `mtrack devices` printing
 /// `alsa:default (Channels=32)`, offering ALSA's software mixer as if it were
 /// a 32-channel interface.
 fn channels_are_known(virtual_node: bool, max_channels: u16) -> bool {

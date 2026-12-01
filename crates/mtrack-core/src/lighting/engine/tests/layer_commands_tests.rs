@@ -187,7 +187,7 @@ fn test_freeze_unfreeze_layer() {
 
 #[test]
 fn test_unfreeze_layer_maintains_animation_continuity() {
-    // Regression test: unfreezing a layer must resume the animation where it stopped,
+    // Unfreezing a layer resumes the animation where it stopped,
     // not jump forward by the wall-clock time that elapsed while frozen. This requires
     // pushing each effect's start_time forward by the frozen duration; dropping the
     // layer out of `frozen` without that adjustment produces a visible snap.

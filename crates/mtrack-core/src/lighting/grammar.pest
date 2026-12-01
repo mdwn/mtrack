@@ -143,7 +143,7 @@ group_list = { group_name ~ ("," ~ group_name)* }
 // Compound-atomic for the same reason as `identifier`: without it pest
 // inserts implicit WHITESPACE between the characters, so a directive on
 // the line before an effect -- `offset 1 measures` then `all_wash: ...`
-// -- ran into it as one long group name (#549). `$` rather than `@` keeps
+// -- would run into it as one long group name. `$` rather than `@` keeps
 // the `param_ref` pair inside.
 group_name = ${ param_ref | (ASCII_ALPHANUMERIC | "_" | "-")+ }
 
@@ -457,8 +457,7 @@ focus_point = { "focus" ~ string ~ vec3 }
 
 // The type may be quoted. `identifier` is atomic, so a type whose declared
 // name is not a bare word — `fixture_type "Moving Head"` — has no other way to
-// be referenced. It used to work only because a non-atomic `identifier`
-// silently swallowed the space.
+// be referenced.
 //
 // `mode` picks one of a GDTF-sourced type's modes for this fixture, and every
 // fixture of a GDTF type states one (a load error otherwise; a native type

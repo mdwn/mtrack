@@ -208,7 +208,7 @@ fn test_midi_dmx_store_values_overridden_by_effects() {
 
 #[test]
 fn test_midi_dmx_store_values_update_across_frames() {
-    // Regression test: MIDI DMX values must reflect new MIDI writes on subsequent frames.
+    // MIDI DMX values reflect new MIDI writes on subsequent frames.
     let mut engine = EffectEngine::new();
 
     let fixture = create_test_fixture("wash1", 1, 1);

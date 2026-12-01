@@ -255,6 +255,7 @@ impl GainEnvelope {
         self.position.load(Ordering::Relaxed) >= self.duration_samples
     }
 
+    /// The position, in samples.
     pub fn position(&self) -> u64 {
         self.position.load(Ordering::Relaxed)
     }

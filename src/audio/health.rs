@@ -310,10 +310,11 @@ impl OutputHealthSnapshot {
     ///
     /// Order matters. A live callback is healthy whatever happened earlier, so a
     /// device that recovered two songs ago stops reporting the error —
-    /// `last_error` and `recoveries` carry that history instead. But `rebuilding` must be checked *before* "never ran", because a
-    /// stream can die before its first buffer is served: unplug the interface
-    /// immediately after start and `since_last_callback` is still `None` while an
-    /// outage is plainly under way.
+    /// `last_error` and `recoveries` carry that history instead. But
+    /// `rebuilding` must be checked *before* "never ran", because a stream can
+    /// die before its first buffer is served: unplug the interface immediately
+    /// after start and `since_last_callback` is still `None` while an outage is
+    /// plainly under way.
     ///
     /// "Never ran" then ages out. It is the ordinary state for the moments
     /// between opening a device and its first callback, and a fault after that —

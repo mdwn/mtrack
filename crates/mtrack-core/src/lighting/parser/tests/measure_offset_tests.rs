@@ -846,9 +846,8 @@ show "Test" {
 
 #[test]
 fn test_esaweg_strobe_cue_generation() {
-    // Verify that the Esaweg show's @236/1 strobe cue is generated with
-    // the correct time and effect parameters. Uses the same tempo structure
-    // and offset as the real show, but only the cues near the strobe.
+    // A strobe cue at @236/1, after a tempo structure with an offset, is
+    // generated with the correct time and effect parameters.
     let content = r##"tempo {
     bpm: 110
     time_signature: 4/4

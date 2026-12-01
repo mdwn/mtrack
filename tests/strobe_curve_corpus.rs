@@ -367,10 +367,10 @@ fn byte_zero_is_a_rate_only_where_a_function_declares_it_one() {
     assert!(ratio.strobe_hz(1).is_some_and(|hz| hz < 0.2));
 }
 
-/// A formula over the byte alone, the same for every fixture (2 + 18 Hz
-/// across the byte above 10, steady below), beside the player's rate at a
-/// few bytes, per example type: how far a rate derived without the fixture
-/// drifts from the player's.
+/// A formula over the byte alone, the same for every fixture
+/// (`2 + byte / 255 * 18` Hz above byte 10, steady at or below), beside
+/// the player's rate at a few bytes, per example type: how far a rate
+/// derived without the fixture drifts from the player's.
 #[test]
 #[ignore = "prints the old visualizer formula against the player's rate; run with --ignored --nocapture"]
 fn the_old_visualizer_formula_against_the_player() {

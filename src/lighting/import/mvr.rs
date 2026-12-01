@@ -925,7 +925,7 @@ fn plan(
 
 /// A venue an import may not write, by the venue save's rule: its file is
 /// not its alone, or a new name's file is taken. Its own type, so a caller
-/// can tell it from a bad archive (the web API answers it with 409).
+/// can tell it from a bad archive (gRPC answers it with FAILED_PRECONDITION).
 #[derive(Debug)]
 pub struct VenueRefused {
     pub venue: String,

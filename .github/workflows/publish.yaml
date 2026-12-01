@@ -24,9 +24,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
-    # A tag whose version was never bumped in Cargo.toml used to fail only at
-    # `cargo publish` ("version already uploaded") — after the GitHub release
-    # already existed. Fail the whole pipeline up front instead. mtrack-core
+    # A tag whose version was never bumped in Cargo.toml would fail only at
+    # `cargo publish` ("version already uploaded"), after the GitHub release
+    # exists, so the whole pipeline fails up front instead. mtrack-core
     # is released with the player, at the same version.
     - name: Verify tag matches crate versions
       run: scripts/check-versions.sh "${GITHUB_REF_NAME}"

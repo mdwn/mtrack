@@ -801,7 +801,7 @@ mod tests {
 
     #[test]
     fn accurate_seek_is_sample_aligned_lossy() {
-        // Regression: block/frame-based codecs (MP3 frames + bit reservoir,
+        // Block/frame-based codecs (MP3 frames + bit reservoir,
         // Vorbis MDCT overlap-add) need seek pre-roll to warm the decoder and a
         // packet.ts() anchor (not SeekedTo.actual_ts) to land sample-accurately.
         // Vorbis in particular precedes its first output packet with an empty

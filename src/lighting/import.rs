@@ -41,7 +41,7 @@ pub use report::{GdtfImport, RefusedMode};
 
 /// An archive of the same file name but different content is already in
 /// the project's library. Its own error type so a caller can tell it from
-/// a bad archive (the web API answers it with 409).
+/// a bad archive (gRPC answers it with FAILED_PRECONDITION).
 #[derive(Debug)]
 pub struct LibraryClash(pub String);
 

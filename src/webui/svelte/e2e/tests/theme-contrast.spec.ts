@@ -312,8 +312,8 @@ for (const theme of THEMES) {
       expect(live.text).toBeGreaterThanOrEqual(TEXT_MIN);
 
       // The highlight has to beat the un-highlighted state, not just clear
-      // the floor: amber-400 on a white card scores 1.83 against a 5.15 grey
-      // sibling, which reads as the live cue being *de*-emphasised.
+      // the floor: amber-400 on a white card would score 1.83 against a 5.15
+      // grey sibling, which reads as the live cue being *de*-emphasised.
       const idle = await probe(
         page,
         ".playback-card__hint-label:not(.playback-card__hint-label--live)",

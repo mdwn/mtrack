@@ -219,10 +219,9 @@ fn test_color_cycle_backward_boundary() {
 
 #[test]
 fn test_color_cycle_backward_fade_boundary() {
-    // Regression test: Backward + Fade at cycle start (cycle_progress = 0) should show
-    // the LAST color, not interpolate toward the previous color.
-    // Previously, segment_progress was 1.0 at cycle start due to clamping, causing
-    // lerp to return next_color instead of current_color.
+    // Backward + Fade at cycle start (cycle_progress = 0) shows the LAST
+    // color, not one interpolated toward the previous color: segment_progress
+    // is 0 there.
     let mut engine = EffectEngine::new();
     let fixture = create_test_fixture("test_fixture", 1, 1);
     engine.register_fixture(fixture);

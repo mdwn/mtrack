@@ -10,20 +10,20 @@ AGENTS.md, principle 1: a comment says what the code cannot (a reason, a contrac
 
 Six areas were read in parallel, every comment beside its code: `mtrack-core` with the rules crate; lighting and DMX; the playback core (player, audio, MIDI, section loops, triggers, samples); the control surfaces (gRPC, MCP, OSC, BLE, the web server, hub, CLI, TUI, config, protos); the web UI with its e2e suite; and everything outside `src/` and `crates/` (the phone app, harness, tests, scripts, examples, fuzz, benches, packaging). Each comment was classed as needed, restating, overlong or history, and each one that says something the code does not do was checked against the code.
 
-The fixes were made by one agent per area, comments only, each with the area's audit and a list of what must not be cut. The six branches were merged and checked to change no line of code.
+The fixes were made by one agent per area, comments only, each with the area's audit and a list of what must not be cut. The six branches were merged and checked, by comparing every changed file with its comments stripped, to change no code but one: an `if` in `songs.rs` whose comment had held its two conditions apart is now one condition, as clippy asks. One `--help` line changed, in an example binary (`lighting_simulator --show-states` prints the active effects, not fixture states).
 
 ## What it found
 
-Of about 54,000 comment lines (11,000 of them licence headers), about 12,200 fell short of the rule:
+The areas' readings covered about 54,000 comment lines (11,000 of them licence headers); a count by comment-line pattern over every source type, `.proto`, `.pest`, shell and JavaScript included, finds about 65,000, 13,000 of them licence headers. Of those read, about 12,200 fell short of the rule:
 
-| Area | Restates | Overlong | History | Wrong (confirmed) |
-|---|---|---|---|---|
-| `mtrack-core`, rules crate | ~2,100 | ~500 | ~450 | 18 |
-| Lighting, DMX | ~1,580 | ~270 | ~680 | 27 |
-| Playback | ~620 | ~250 | ~820 | 57 |
-| Control surfaces | ~990 | ~390 | ~370 | 30 |
-| Web UI | ~710 | ~190 | ~240 | 31 |
-| Outside `src/` and `crates/` | ~960 | ~535 | ~525 | 25 |
+| Area                         | Restates | Overlong | History | Wrong (confirmed) |
+| ---------------------------- | -------- | -------- | ------- | ----------------- |
+| `mtrack-core`, rules crate   | ~2,100   | ~500     | ~450    | 18                |
+| Lighting, DMX                | ~1,580   | ~270     | ~680    | 27                |
+| Playback                     | ~620     | ~250     | ~820    | 57                |
+| Control surfaces             | ~990     | ~390     | ~370    | 30                |
+| Web UI                       | ~710     | ~190     | ~240    | 31                |
+| Outside `src/` and `crates/` | ~960     | ~535     | ~525    | 25                |
 
 About half was in test code. The counts are estimates from reading.
 
@@ -68,5 +68,6 @@ Behavioural, so fixed apart from the comments, in #861:
 ## Left
 
 - The restate sweep was by pattern beyond each area's hotspot files, so a restating comment of an unusual form may remain in a file no agent read line by line.
+- String literals that carry an issue number (a harness check's description, the systemd test's section titles), which are output rather than comments.
 - Tests that print a debugging session's output, or carry a regression in their name, remain where the comment pass could not change them (`test_blend_mode_loss_debug`, `test_timeline_blend_mode_loss`, `a_mixed_tree_loads_as_on_main`, `test_esaweg_timeline_strobe_sequence`, the old-formula strobe corpus test).
 - The e2e support and test files are not type-checked by svelte-check.

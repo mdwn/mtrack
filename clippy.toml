@@ -13,7 +13,7 @@
 #
 disallowed-methods = [
     # Counts from the start of the input on every call, so one per effect line
-    # made a long show's parse quadratic (#788: 5 s for a Pi's library). Use
+    # makes a long show's parse quadratic (seconds for a Pi's library). Use
     # `Pair::line_col`, which reads the parse's line index.
     { path = "pest::position::Position::line_col", reason = "walks the whole input on each call; use Pair::line_col" },
 ]

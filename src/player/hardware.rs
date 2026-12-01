@@ -1336,8 +1336,8 @@ impl Player {
         }
     }
 
-    /// The Bluetooth controller's pairing, for the web API to open the
-    /// pairing window and list or forget paired phones. `None` unless a
+    /// The Bluetooth controller's pairing, for `ConfigService` (through
+    /// `webui::api::bluetooth`) to open the pairing window and list or forget paired phones. `None` unless a
     /// Bluetooth controller is configured and has been started; its
     /// operations say so when it is not running, as when the radio is
     /// blocked.

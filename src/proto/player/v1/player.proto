@@ -215,7 +215,7 @@ message AudioHealth {
     // Status is one of "healthy", "recovering", "stalled" or "never_started".
     //
     // A string rather than an enum so there is one vocabulary across gRPC,
-    // MCP's status and the web UI, which switches on these exact names.
+    // MCP's host_info and the web UI, which switches on these exact names.
     string status = 1;
 
     // CallbackAlive is true when the output callback has run recently. False
