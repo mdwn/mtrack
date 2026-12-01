@@ -455,7 +455,7 @@ pub fn place_in_library(
 }
 
 /// An import's library copies, written one by one before what goes with
-/// them: each stands once written, as an import's library always has, and
+/// them: each stands once written, whatever fails after it, and
 /// [`Self::failed`] says which when something after fails.
 #[derive(Debug, Default)]
 pub struct LibraryCopies {
@@ -467,7 +467,7 @@ impl LibraryCopies {
     /// Writes the new library file `file_name`, made with `create_new` (its
     /// name was checked free): a write that fails leaves no partial copy
     /// for a later import to take for one ([`crate::util::write_file_tracked`]),
-    /// unless removing it failed too, which the error then says (#685).
+    /// unless removing it failed too, which the error then says.
     pub fn write(
         &mut self,
         project: &Path,
@@ -985,7 +985,7 @@ mod tests {
         assert_eq!(std::fs::read(library.join("synth.gdtf")).unwrap(), bytes);
     }
 
-    /// #685: a library copy that fails part way and cannot be removed
+    /// A library copy that fails part way and cannot be removed
     /// either is named in the error as left behind.
     #[test]
     fn a_library_copy_left_part_way_is_named_in_the_error() {

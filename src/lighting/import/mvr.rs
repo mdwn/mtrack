@@ -191,8 +191,8 @@ pub fn import_mvr_bytes(
     create_dir(planned.venue_write.write.path().parent().unwrap_or(project))?;
 
     // The new library copies (a new MVR, each new embedded GDTF) stand
-    // whatever follows, as an import's library always has. A revised MVR,
-    // the records and the venue are written together, all or nothing.
+    // whatever follows. A revised MVR, the records and the venue are written
+    // together, all or nothing.
     let mut copies = LibraryCopies::default();
     if let Archive::New = planned.archive {
         copies.write(project, archive_file_name, bytes)?;
