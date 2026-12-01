@@ -4044,9 +4044,11 @@ pub(crate) fn snapshot_response(
         "checksum": snapshot.checksum,
         "applied": outcome.applied(),
     });
-    let message = snapshot.reply_message(outcome.message());
-    if !message.is_empty() {
+    if let Some(message) = outcome.message() {
         response["message"] = json!(message);
+    }
+    if let Some(migrated) = snapshot.migration_note() {
+        response["migrated"] = json!(migrated);
     }
     if let Some(songs_error) = &outcome.songs_error {
         response["songs_error"] = json!(songs_error);

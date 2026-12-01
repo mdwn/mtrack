@@ -109,6 +109,7 @@ function reloadFields(reload: Partial<ConfigReload>) {
         ? BigInt(reload.awaits_reload)
         : undefined,
     awaitsProcess: reload.awaits_process,
+    migrated: reload.migrated,
   };
 }
 

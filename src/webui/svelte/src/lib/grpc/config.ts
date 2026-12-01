@@ -85,6 +85,7 @@ function reloadOf(r: {
   songsError?: string;
   awaitsReload?: bigint;
   awaitsProcess?: string;
+  migrated?: string;
 }): ConfigReload {
   const reload: ConfigReload = {
     applied: r.applied,
@@ -95,6 +96,7 @@ function reloadOf(r: {
   if (r.awaitsReload !== undefined)
     reload.awaits_reload = Number(r.awaitsReload);
   if (r.awaitsProcess !== undefined) reload.awaits_process = r.awaitsProcess;
+  if (r.migrated !== undefined) reload.migrated = r.migrated;
   return reload;
 }
 

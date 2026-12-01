@@ -17,9 +17,10 @@ import { t } from "svelte-i18n";
 import type { ConfigReload, RefusedReload } from "../gen/rules/mtrack_rules";
 
 /** A save's notice beside "Saved": the reload waiting for playback to stop,
- *  or why it failed. */
+ *  or why it failed; or, for a save that moved a legacy config into the
+ *  profile layout, that it did (`note`), said after either. */
 export interface ReloadNotice {
-  kind: "deferred" | "failed";
+  kind: "deferred" | "failed" | "note";
   text: string;
   /** A song reload that failed beside a deferred hardware reload: said
    *  with it, and kept once the hardware reload has started. */
@@ -31,8 +32,20 @@ export interface ReloadNotice {
 }
 
 /** The notice a save's reply calls for, or null when its change is in
- *  effect (or the reply says nothing of a reload). */
+ *  effect (or the reply says nothing of a reload) and it moved no legacy
+ *  config. */
 export function reloadNotice(
+  reply: Partial<ConfigReload> | null | undefined,
+): ReloadNotice | null {
+  const notice = hardwareNotice(reply);
+  const migrated = reply?.migrated;
+  if (!migrated) return notice;
+  if (!notice) return { kind: "note", text: migrated };
+  return { ...notice, text: `${notice.text} ${migrated}` };
+}
+
+/** What became of the hardware reload, when it is not in effect. */
+function hardwareNotice(
   reply: Partial<ConfigReload> | null | undefined,
 ): ReloadNotice | null {
   if (!reply || reply.applied !== false) return null;

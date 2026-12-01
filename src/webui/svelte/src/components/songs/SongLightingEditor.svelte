@@ -110,7 +110,6 @@
     songTempo = null,
     initialCursorMs = null,
     // Written for the parent that binds it; never read back here.
-    // eslint-disable-next-line no-useless-assignment
     declaredSlots = $bindable(),
   }: Props = $props();
 

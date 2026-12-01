@@ -275,6 +275,11 @@ pub fn migrate(path: &str, apply: bool) -> Result<(), Box<dyn Error>> {
     // Step C: Inline fixtures → venue file
     migrate_fixtures(&raw_player, &config_path, &config_dir, &mut plan)?;
 
+    // Step D runs before A so a top-level status_events moved into the
+    // inline profiles is in them when they are written out.
+    // Step D: Legacy fields → clear (implicit via normalize + step A)
+    migrate_legacy_fields(&mut player, &mut plan);
+
     // Step A: Profiles → profiles_dir
     migrate_profiles(&raw_player, &mut player, &config_dir, &mut plan)?;
 
@@ -286,9 +291,6 @@ pub fn migrate(path: &str, apply: bool) -> Result<(), Box<dyn Error>> {
         &config_path,
         &mut plan,
     )?;
-
-    // Step D: Legacy fields → clear (implicit via normalize + step A)
-    migrate_legacy_fields(&raw_player, &mut player, &mut plan);
 
     if !plan.has_changes() {
         println!("Nothing to migrate. Config is already using directory-based files.");
@@ -571,22 +573,15 @@ fn migrate_fixtures(
 }
 
 /// Step D: Clear legacy top-level fields (they've already been normalized into profiles).
-fn migrate_legacy_fields(
-    raw: &config::Player,
-    player: &mut config::Player,
-    plan: &mut MigrationPlan,
-) {
-    if !raw.has_legacy_fields() {
+fn migrate_legacy_fields(player: &mut config::Player, plan: &mut MigrationPlan) {
+    let cleared = player.clear_legacy_fields();
+    if cleared.is_empty() {
         return;
     }
-
     plan.add_action(
         "Legacy Fields",
-        "Clear legacy top-level fields (audio, midi, dmx, trigger, track_mappings, controllers, \
-         sample_triggers, status_events)"
-            .to_string(),
+        format!("Clear legacy top-level fields ({})", cleared.join(", ")),
     );
-    player.clear_legacy_fields();
 }
 
 /// The player's config at `path` brought to `player` by mtrack-core's
@@ -797,6 +792,40 @@ midi:
             .next()
             .unwrap();
         assert!(profile.contains("status_events"), "{profile}");
+    }
+
+    #[test]
+    fn test_migrate_moves_a_top_level_status_events_into_the_profiles_without() {
+        // Beside profiles it is the status events of a profile with none, so
+        // the migration moves it into those, not away.
+        let (dir, _config_path) = setup_migration(
+            "songs: songs\n\
+             status_events:\n  off_events: []\n  idling_events: []\n  playing_events: []\n\
+             profiles:\n  - hostname: stage\n    audio:\n      device: mock-device\n",
+            &[],
+        );
+        migrate(dir.path().to_str().unwrap(), true).unwrap();
+        let rewritten = std::fs::read_to_string(dir.path().join("mtrack.yaml")).unwrap();
+        assert!(!rewritten.contains("status_events"), "{rewritten}");
+        let profile = std::fs::read_to_string(dir.path().join("profiles/stage.yaml")).unwrap();
+        assert!(profile.contains("off_events"), "{profile}");
+    }
+
+    #[test]
+    fn test_migrate_leaves_a_top_level_status_events_beside_a_profiles_dir() {
+        // The profiles' own files are not rewritten, so it stays what a
+        // profile with none of its own sends.
+        let (dir, _config_path) = setup_migration(
+            "songs: songs\nprofiles_dir: profiles/\n\
+             status_events:\n  off_events: []\n  idling_events: []\n  playing_events: []\n",
+            &[(
+                "profiles/stage.yaml",
+                "hostname: stage\naudio:\n  device: mock-device\n",
+            )],
+        );
+        migrate(dir.path().to_str().unwrap(), true).unwrap();
+        let rewritten = std::fs::read_to_string(dir.path().join("mtrack.yaml")).unwrap();
+        assert!(rewritten.contains("off_events"), "{rewritten}");
     }
 
     #[test]

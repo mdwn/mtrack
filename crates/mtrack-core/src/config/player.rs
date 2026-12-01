@@ -255,6 +255,8 @@ impl MetronomeDefaults {
 /// list of them: what `normalize` warns of, what `mtrack migrate` and a
 /// folding save clear, and what counts as legacy.
 struct LegacyField {
+    /// Its key (or keys) in the file, as `mtrack migrate` names it.
+    name: &'static str,
     ignored: &'static str,
     is_set: fn(&Player) -> bool,
     clear: fn(&mut Player),
@@ -262,6 +264,7 @@ struct LegacyField {
 
 const LEGACY_FIELDS: &[LegacyField] = &[
     LegacyField {
+        name: "audio",
         ignored: "top-level 'audio'/'audio_device' ignored when 'profiles' is present",
         is_set: |p| p.audio.is_some() || p.audio_device.is_some(),
         clear: |p| {
@@ -270,6 +273,7 @@ const LEGACY_FIELDS: &[LegacyField] = &[
         },
     },
     LegacyField {
+        name: "midi",
         ignored: "top-level 'midi'/'midi_device' ignored when 'profiles' is present",
         is_set: |p| p.midi.is_some() || p.midi_device.is_some(),
         clear: |p| {
@@ -278,26 +282,31 @@ const LEGACY_FIELDS: &[LegacyField] = &[
         },
     },
     LegacyField {
+        name: "dmx",
         ignored: "top-level 'dmx' ignored when 'profiles' is present",
         is_set: |p| p.dmx.is_some(),
         clear: |p| p.dmx = None,
     },
     LegacyField {
+        name: "trigger",
         ignored: "top-level 'trigger' ignored when 'profiles' is present",
         is_set: |p| p.trigger.is_some(),
         clear: |p| p.trigger = None,
     },
     LegacyField {
+        name: "track_mappings",
         ignored: "top-level 'track_mappings' ignored when 'profiles' is present",
         is_set: |p| p.track_mappings.is_some(),
         clear: |p| p.track_mappings = None,
     },
     LegacyField {
+        name: "sample_triggers",
         ignored: "top-level 'sample_triggers' ignored when 'profiles' is present",
         is_set: |p| !p.sample_triggers.is_empty(),
         clear: |p| p.sample_triggers = Vec::new(),
     },
     LegacyField {
+        name: "controllers",
         ignored: "top-level 'controller'/'controllers' ignored when 'profiles' is present",
         is_set: |p| p.controller.is_some() || p.controllers.is_some(),
         clear: |p| {
@@ -306,9 +315,25 @@ const LEGACY_FIELDS: &[LegacyField] = &[
         },
     },
     LegacyField {
+        name: "status_events",
         ignored: LEGACY_STATUS_EVENTS,
         is_set: |p| p.status_events.is_some(),
-        clear: |p| p.status_events = None,
+        // Beside profiles it is not ignored: it is what a profile with none
+        // of its own sends. So it goes into each inline profile that has
+        // none. Beside a profiles_dir it stays, as their files are not
+        // rewritten.
+        clear: |p| {
+            if p.profiles_dir.is_some() {
+                return;
+            }
+            if let Some(events) = p.status_events.take() {
+                for profile in p.profiles.iter_mut().flatten() {
+                    if profile.status_events().is_none() {
+                        profile.set_status_events(Some(events.clone()));
+                    }
+                }
+            }
+        },
     },
 ];
 
@@ -956,11 +981,21 @@ impl Player {
         self.playlist = None;
     }
 
-    /// Clears all legacy top-level fields that have been normalized into profiles.
-    pub fn clear_legacy_fields(&mut self) {
+    /// Clears the legacy top-level fields, which normalizing has put into
+    /// the profiles (a top-level `status_events` beside inline profiles is
+    /// moved into each that has none), and answers the names of those it
+    /// cleared.
+    pub fn clear_legacy_fields(&mut self) -> Vec<&'static str> {
+        let mut cleared = Vec::new();
         for field in LEGACY_FIELDS {
-            (field.clear)(self);
+            if (field.is_set)(self) {
+                (field.clear)(self);
+                if !(field.is_set)(self) {
+                    cleared.push(field.name);
+                }
+            }
         }
+        cleared
     }
 
     /// Whether it was loaded in the legacy layout ([`Self::fold_legacy`]).

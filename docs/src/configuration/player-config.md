@@ -568,12 +568,15 @@ entries become `kind: midi` trigger inputs in that profile.
 
 When `profiles:` is present or `profiles_dir` holds any profile, each of those top-level keys
 is ignored with a warning in the log, except `status_events`, which is used only when the
-matched profile has none. `mtrack migrate` rewrites a legacy file into the profile layout.
+matched profile has none. `mtrack migrate` rewrites a legacy file into the profile layout; a
+top-level `status_events` beside `profiles:` goes into each profile that has none of its own,
+and beside a `profiles_dir` it stays where it is.
 
 The first change mtrack saves to a legacy file (a playlist switch, a track gain, any edit from
 the web UI, gRPC or MCP) moves it into the profile layout first: those top-level keys go into one
 profile, `status_events` with them, and the file as it was is kept beside it as `mtrack.yaml.bak`
-(`.bak-2` and so on if one is there). The save's reply and the log say so. Nothing else moves:
+(`.bak-2` and so on if one is there). The log says so, and so does the web UI's config editor
+after a save it made; a playlist switch or a fader move says so in the log only. Nothing else moves:
 `mtrack migrate` still does the rest (profile files, the playlists directory, lighting), on
 request.
 

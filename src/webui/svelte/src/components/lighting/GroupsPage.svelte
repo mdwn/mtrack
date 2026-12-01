@@ -296,7 +296,7 @@
         {:else if saveNotice}
           <span
             class="save-msg"
-            class:save-notice={saveNotice.kind === "deferred"}
+            class:save-notice={saveNotice.kind !== "failed"}
             class:save-error={saveNotice.kind === "failed"}
             role="status"
           >

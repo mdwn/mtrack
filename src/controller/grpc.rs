@@ -695,20 +695,19 @@ fn snapshot_to_update_response(
     snapshot: config::store::ConfigSnapshot,
     outcome: crate::player::ConfigChange,
 ) -> Result<Response<UpdateConfigResponse>, Status> {
-    // What became of the hardware, and that the save folded a legacy
-    // config, if it did.
-    let message = snapshot.reply_message(outcome.message());
+    let migrated = snapshot.migration_note();
     Ok(Response::new(UpdateConfigResponse {
         yaml: snapshot.yaml,
         checksum: snapshot.checksum,
         applied: outcome.applied(),
-        message,
+        message: outcome.message().unwrap_or_default(),
         reload: outcome.kind().to_string(),
         songs_error: outcome.songs_error.clone(),
         awaits_reload: outcome.awaits,
         awaits_process: outcome
             .awaits
             .map(|_| crate::player::process_id().to_string()),
+        migrated,
     }))
 }
 
@@ -2525,6 +2524,28 @@ mod test {
             reply(ConfigApply::Failed("x".into()).into()).reload,
             "failed"
         );
+    }
+
+    /// A save that moved a legacy config into the profile layout says so in
+    /// a field of its own: `message` stays why a change was not applied.
+    #[test]
+    fn a_config_update_that_folded_a_legacy_config_says_so_apart() {
+        let snapshot = config::store::ConfigSnapshot {
+            config: config::Player::default(),
+            yaml: "songs: songs\n".to_string(),
+            checksum: "abc".to_string(),
+            migrated: Some("mtrack.yaml.bak".into()),
+        };
+        let reply = super::snapshot_to_update_response(
+            snapshot,
+            crate::player::ConfigApply::Applied.into(),
+        )
+        .unwrap()
+        .into_inner();
+        assert!(reply.applied);
+        assert_eq!(reply.message, "");
+        let migrated = reply.migrated.expect("it says it folded");
+        assert!(migrated.contains("mtrack.yaml.bak"), "{migrated}");
     }
 
     /// A config change deferred under a song answered as one applied: the

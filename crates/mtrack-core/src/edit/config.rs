@@ -81,7 +81,6 @@ impl ConfigPart {
     /// Every part, in the order the type declares them.
     pub const ALL: &[ConfigPart] = <ConfigPart as strum::VariantArray>::VARIANTS;
 
-    /// Its key in the file.
     /// The part's key in the file: its name as serde writes it (a test
     /// holds the two, and the struct's fields, together).
     pub fn key(self) -> &'static str {

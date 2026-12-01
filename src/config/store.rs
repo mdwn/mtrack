@@ -62,23 +62,13 @@ pub struct ConfigSnapshot {
 }
 
 impl ConfigSnapshot {
-    /// What a save's reply says: `outcome` (what became of the hardware),
-    /// then that it folded a legacy config, if it did.
-    pub fn reply_message(&self, outcome: Option<String>) -> String {
-        [outcome, self.migration_note()]
-            .into_iter()
-            .flatten()
-            .collect::<Vec<_>>()
-            .join(" ")
-    }
-
     /// What a save's reply says when it folded a legacy config: that it
     /// did, and where the file as it was is.
     pub fn migration_note(&self) -> Option<String> {
         self.migrated.as_ref().map(|backup| {
             format!(
-                "mtrack.yaml was in the legacy layout and is now in the profile layout; \
-                 the file as it was is at {}",
+                "The config was in the legacy layout and is now in the profile layout; \
+                 the file as it was is kept at {}",
                 backup.display()
             )
         })
@@ -127,13 +117,10 @@ impl ConfigSection {
     }
 }
 
-/// A change to one hardware subsystem, applied wherever that subsystem is
-/// actually configured.
-///
-/// The two destinations serialize differently -- a profile holds an
-/// `AudioConfig` (device settings plus this machine's routing and gains), the
-/// legacy top level holds a bare `Audio` -- so the update is carried as a value
-/// and applied by the destination rather than by the caller.
+/// A change to one hardware subsystem, applied to the profile this host
+/// runs: a profile holds an `AudioConfig` (device settings plus this
+/// machine's routing and gains), so the update is carried as a value and
+/// applied by the profile rather than by the caller.
 enum SubsystemUpdate {
     Audio(Option<Audio>),
     Midi(Option<Midi>),
@@ -153,14 +140,14 @@ impl SubsystemUpdate {
         }
     }
 
-    /// Applies to the legacy top-level blocks, which are read only when the
-    /// config declares no profiles.
-    fn apply_to_legacy(self, config: &mut Player) {
+    /// Whether it configures anything: a removal from a config with
+    /// nothing configured changes nothing.
+    fn sets_anything(&self) -> bool {
         match self {
-            SubsystemUpdate::Audio(audio) => config.set_audio(audio),
-            SubsystemUpdate::Midi(midi) => config.set_midi(midi),
-            SubsystemUpdate::Dmx(dmx) => config.set_dmx(*dmx),
-            SubsystemUpdate::Controllers(controllers) => config.set_controllers(controllers),
+            SubsystemUpdate::Audio(audio) => audio.is_some(),
+            SubsystemUpdate::Midi(midi) => midi.is_some(),
+            SubsystemUpdate::Dmx(dmx) => dmx.is_some(),
+            SubsystemUpdate::Controllers(controllers) => !controllers.is_empty(),
         }
     }
 }
@@ -403,8 +390,10 @@ impl ConfigStore {
 
         if let Err(e) = self.persist(&guard, &profiles_before) {
             *guard = rollback;
+            Self::unfold(migrated);
             return Err(e);
         }
+        self.folded(&migrated);
 
         // Broadcast change (ignore error if no receivers).
         let _ = self.change_tx.send(());
@@ -421,7 +410,9 @@ impl ConfigStore {
     /// save that writes it, the file backed up first (design/audit.md,
     /// #843): written as it was, a save would add `profiles:` beside the
     /// legacy keys, which that makes dead. Every write to the main config
-    /// comes through here. Answers the backup when it folded.
+    /// comes through here. Answers the backup when it folded: what the save,
+    /// once written, says it did ([`Self::folded`]), and, when it could not
+    /// be written, takes away ([`Self::unfold`]).
     fn fold_if_legacy(&self, config: &mut Player) -> Result<Option<PathBuf>, ConfigError> {
         if !config.is_legacy_layout() {
             return Ok(None);
@@ -433,12 +424,29 @@ impl ConfigStore {
             ))
         })?;
         config.fold_legacy();
-        tracing::info!(
-            config = %self.path.display(),
-            backup = %backup.display(),
-            "Moved the legacy config into the profile layout"
-        );
         Ok(Some(backup))
+    }
+
+    /// Says a save that folded a legacy config ([`Self::fold_if_legacy`])
+    /// was written.
+    fn folded(&self, backup: &Option<PathBuf>) {
+        if let Some(backup) = backup {
+            tracing::info!(
+                config = %self.path.display(),
+                backup = %backup.display(),
+                "Moved the legacy config into the profile layout"
+            );
+        }
+    }
+
+    /// Takes away the backup of a fold whose save could not be written: the
+    /// config is as it was, and each retry would leave another.
+    fn unfold(backup: Option<PathBuf>) {
+        if let Some(backup) = backup
+            && let Err(e) = std::fs::remove_file(&backup)
+        {
+            warn!(backup = %backup.display(), error = %e, "Could not remove the unused backup");
+        }
     }
 
     /// Validates the whole config, as [`Player::deserialize`] does at load.
@@ -665,8 +673,14 @@ impl ConfigStore {
                     ))
                 })?;
                 update.apply_to_profile(profile);
-            } else {
-                update.apply_to_legacy(config);
+            } else if update.sets_anything() {
+                // Nothing configured yet: the update starts the one profile,
+                // for any host. Written to the legacy top-level keys, it
+                // would read back as the legacy layout, and the next save
+                // would fold it (design/audit.md, #843).
+                let mut profile = Profile::new(None, None, None, None);
+                update.apply_to_profile(&mut profile);
+                *config.profiles_mut() = Some(vec![profile]);
             }
             Ok(())
         })
@@ -840,10 +854,13 @@ impl ConfigStore {
             *guard = rollback;
             return Err(e);
         }
-        if let Err(e) = self.fold_if_legacy(&mut guard) {
-            *guard = rollback;
-            return Err(e);
-        }
+        let migrated = match self.fold_if_legacy(&mut guard) {
+            Ok(migrated) => migrated,
+            Err(e) => {
+                *guard = rollback;
+                return Err(e);
+            }
+        };
 
         // `directory_profiles` rather than `resolved_profiles_dir`: a
         // configured-but-empty directory falls back to inline profiles at load
@@ -859,8 +876,10 @@ impl ConfigStore {
         };
         if let Err(e) = written {
             *guard = rollback;
+            Self::unfold(migrated);
             return Err(e);
         }
+        self.folded(&migrated);
 
         let _ = self.change_tx.send(());
         Ok(())
@@ -881,17 +900,22 @@ impl ConfigStore {
         let profiles_before = serialized_profiles(&guard)?;
         let rollback = guard.clone();
         guard.set_active_playlist(name);
-        if let Err(e) = self.fold_if_legacy(&mut guard) {
-            *guard = rollback;
-            return Err(e);
-        }
+        let migrated = match self.fold_if_legacy(&mut guard) {
+            Ok(migrated) => migrated,
+            Err(e) => {
+                *guard = rollback;
+                return Err(e);
+            }
+        };
         // A choice that could not be written is not served from memory
         // either: it would be lost at the next start, and the checksum would
         // have moved under the operator's next save.
         if let Err(e) = self.persist(&guard, &profiles_before) {
             *guard = rollback;
+            Self::unfold(migrated);
             return Err(e);
         }
+        self.folded(&migrated);
         let _ = self.change_tx.send(());
         Ok(())
     }
@@ -1998,6 +2022,11 @@ profiles:
             "status_events kept: {written}"
         );
         assert!(written.contains("active_playlist: encore"), "{written}");
+        // The profile is written as the options it sets, not every one.
+        assert!(
+            !written.contains('~') && !written.contains("null"),
+            "{written}"
+        );
         // The file as it was is kept.
         let backup = dir.path().join("mtrack.yaml.bak");
         assert_eq!(std::fs::read_to_string(&backup).unwrap(), legacy);
@@ -2026,7 +2055,52 @@ profiles:
             .unwrap();
         let note = snap.migration_note().expect("the reply says it folded");
         assert!(note.contains("mtrack.yaml.bak"), "{note}");
-        assert!(snap.reply_message(None).contains("legacy layout"));
+    }
+
+    /// A config with nothing configured, given its audio, is given it in a
+    /// profile: written to the legacy top-level keys, it read back as the
+    /// legacy layout, and the next save folded what mtrack had written.
+    #[tokio::test]
+    async fn the_first_device_set_on_an_empty_config_starts_a_profile() {
+        let empty = "songs: songs\n";
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("mtrack.yaml");
+        std::fs::write(&path, empty).unwrap();
+        let store = ConfigStore::new(make_player(empty), path.clone());
+        let snap = store.read().await.unwrap();
+        store
+            .update_audio(Some(Audio::new("mock-device")), &snap.checksum)
+            .await
+            .unwrap();
+        let written = std::fs::read_to_string(&path).unwrap();
+        let reread = make_player(&written);
+        assert!(!reread.has_legacy_fields(), "{written}");
+        assert!(!reread.is_legacy_layout(), "{written}");
+        assert!(written.contains("profiles:"), "{written}");
+    }
+
+    /// A fold whose save could not be written leaves the config as it was,
+    /// and no backup: each retry used to leave another.
+    #[tokio::test]
+    async fn a_fold_whose_save_fails_leaves_no_backup() {
+        let legacy = "songs: songs\naudio:\n  device: mock-device\ntrack_mappings:\n  click: [1]\n";
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("mtrack.yaml");
+        std::fs::write(&path, legacy).unwrap();
+        let store = ConfigStore::new(make_player(legacy), path.clone());
+        // The write stages its file here first: a directory in its way
+        // fails it.
+        std::fs::create_dir(mtrack_core::util::staged_path(&path)).unwrap();
+
+        assert!(
+            store
+                .set_active_playlist("encore".to_string())
+                .await
+                .is_err()
+        );
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), legacy);
+        assert!(!dir.path().join("mtrack.yaml.bak").exists());
+        assert!(store.read().await.unwrap().config.is_legacy_layout());
     }
 
     #[tokio::test]

@@ -310,8 +310,6 @@ pub(super) fn fit(text: &str, found: &[Entry], entry: &str) -> String {
     }
 }
 
-/// The part `key` of the file made `block` (taken out, when empty): in its
-/// place, or, when the file has no such part, last.
 /// The list `key` written anew as `items`, an entry a `- `, in its place:
 /// what a list part falls back to when an entry cannot be put in, changed
 /// or taken out where it is written.
@@ -332,6 +330,8 @@ pub(super) fn rewritten_list<T: Serialize>(
     Ok(put_block(text, key, &block))
 }
 
+/// The part `key` of the file made `block` (taken out, when empty): in its
+/// place, or, when the file has no such part, last.
 pub(super) fn put_block(text: &str, key: &str, block: &str) -> String {
     let found = blocks(text);
     let mut block = block.to_string();
@@ -740,7 +740,7 @@ pub(super) fn set_whole<T: Serialize + serde::de::DeserializeOwned>(
     gap: Option<usize>,
 ) -> Result<PartSet, PartError> {
     let unended = !text.is_empty() && !text.ends_with('\n');
-    let mut edited = if unended {
+    let edited = if unended {
         format!("{text}\n")
     } else {
         text.to_string()
@@ -757,33 +757,45 @@ pub(super) fn set_whole<T: Serialize + serde::de::DeserializeOwned>(
     let meant: T =
         serde_json::from_value(meant).map_err(|e| PartError::NotASetting(e.to_string()))?;
     let want = serde_json::to_value(&meant).map_err(|e| PartError::Unwritable(e.to_string()))?;
-    let block = match (value, given) {
-        (None, _) => None,
-        (Some(_), Some(given)) => Some(given.clone()),
-        (Some(value), None) => Some(
-            yaml(&std::collections::BTreeMap::from([(key, value)]))
-                .map_err(PartError::Unwritable)?,
-        ),
+    let blocks = match (value, given) {
+        (None, _) => vec![None],
+        (Some(_), Some(given)) => vec![Some(given.clone())],
+        // Written anew, its unset options left out, as a part brought key by
+        // key leaves them out; with them, when that does not read back as
+        // meant (a null that says what its absence does not).
+        (Some(value), None) => {
+            let whole = yaml(&std::collections::BTreeMap::from([(key, value)]))
+                .map_err(PartError::Unwritable)?;
+            written_part(key, value)
+                .into_iter()
+                .chain([whole])
+                .map(Some)
+                .collect()
+        }
     };
-    let (old_text, next, next_gap) = set_part(&mut edited, key, block, before, gap);
-    let got = read_as::<T>(&edited)
-        .ok()
-        .and_then(|after| serde_json::to_value(after).ok());
-    if got.as_ref() != Some(&want) {
-        return Err(PartError::NotAsMeant);
+    for block in blocks {
+        let mut tried = edited.clone();
+        let (old_text, next, next_gap) = set_part(&mut tried, key, block, before, gap);
+        let got = read_as::<T>(&tried)
+            .ok()
+            .and_then(|after| serde_json::to_value(after).ok());
+        if got.as_ref() != Some(&want) {
+            continue;
+        }
+        if unended && tried.ends_with('\n') {
+            tried.pop();
+        }
+        return Ok(PartSet {
+            text: tried,
+            // As it was written, when it was: what is not there reads as its
+            // default, which taking it out gives back.
+            old: old_text.as_ref().and(old),
+            old_text,
+            next,
+            gap: next_gap,
+        });
     }
-    if unended && edited.ends_with('\n') {
-        edited.pop();
-    }
-    Ok(PartSet {
-        text: edited,
-        // As it was written, when it was: what is not there reads as its
-        // default, which taking it out gives back.
-        old: old_text.as_ref().and(old),
-        old_text,
-        next,
-        gap: next_gap,
-    })
+    Err(PartError::NotAsMeant)
 }
 
 /// A new file that says `value`, as mtrack writes one: what a service that

@@ -371,8 +371,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   playlist switch, a track gain, an edit from the web UI, gRPC or MCP) add a `profiles:` block,
   keep the top-level keys, which that makes ignored, and drop a top-level `status_events`. Now
   the first save folds those keys into one profile, `status_events` with them, and keeps the file
-  as it was as `mtrack.yaml.bak`; the save's reply and the log say so. Profile files, the playlists
-  directory and lighting are still `mtrack migrate`'s, on request.
+  as it was as `mtrack.yaml.bak`. The log says so, and so does the reply to a save from the web UI's
+  config editor, gRPC (a new `migrated` field of `UpdateConfigResponse`) or MCP (`migrated`); a
+  playlist switch or a fader move says so in the log only. Profile files, the playlists directory
+  and lighting are still `mtrack migrate`'s, on request. Setting the first device on a config with
+  none now starts a profile, rather than writing the legacy keys.
 
 - **Breaking: the web UI answers only to the player's own names.** A request whose `Host` is not
   an IP address, `localhost`, the machine's hostname or its mDNS name (`<hostname>.local`, or
@@ -710,10 +713,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A change to one inline profile keeps the rest of `profiles:` as written**: changing one field
   of a profile written in `mtrack.yaml` rewrote the whole `profiles:` block, losing its comments,
   writing `~` for every unset field and adding `kind: hardware_profile`. Only the profile's field
-  that changed is written now.
+  that changed is written now, where the profiles are written a key a line. A part mtrack writes
+  anew (a new profile, or a `profiles:` it cannot change in place) leaves out the options that are
+  not set.
 
 - **`mtrack migrate` moves a top-level `status_events` into the profile**: the loader's warning told
-  the operator to, and the migration left it where it was.
+  the operator to, and the migration left it where it was. Beside `profiles:`, it goes into each
+  profile that has none of its own, which is what it was standing in for; beside a `profiles_dir`
+  it stays, as the profile files are not rewritten.
 
 - **OSC answers at most 16 senders, and only ones that sent OSC it acts on**: every UDP datagram's sender,
   even one that was not OSC, was added to the clients sent the status every 500 ms, and never
