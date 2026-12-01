@@ -15,7 +15,7 @@
 //! A loopback TCP port nothing listens on, held for as long as a test needs
 //! it: bound, so no other test or server can take it, and never listening,
 //! so a connection to it is refused. A port picked by binding one and letting
-//! it go could be taken by something else before the test used it (#668); a
+//! it go could be taken by something else before the test used it; a
 //! server under test binds port 0 instead, and says which port it got.
 
 /// A loopback TCP port that refuses connections until this is dropped.

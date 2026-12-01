@@ -140,7 +140,6 @@ class NetworkSweep {
   /// How a hit is connected to as a player.
   final WifiLink wifi;
 
-  /// The addresses to try.
   final List<String> hosts;
 
   /// The ports to try on each.

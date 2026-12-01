@@ -191,6 +191,7 @@ impl ProfileSpec {
         // device actually reports so the generated project is openable rather
         // than failing for a reason that has nothing to do with what is being
         // tested.
+        //
         // Only a raw device reports the interface's real rates. A plug device
         // advertises whatever the plug layer can convert to -- it will happily
         // claim 44100 for hardware that is 48k-only -- so pinning from it would
@@ -450,14 +451,12 @@ impl ProjectBuilder {
         self
     }
 
-    /// Sets the songs to generate. The playlist defaults to all of them in
-    /// order unless overridden.
+    /// Sets the songs to generate. The playlist holds all of them in order.
     pub fn songs(mut self, songs: Vec<SongSpec>) -> ProjectBuilder {
         self.songs = songs;
         self
     }
 
-    /// Overrides the playlist contents.
     /// Name of the second generated playlist, usable as a persistence target.
     pub const ALTERNATE_PLAYLIST: &'static str = "alternate";
 

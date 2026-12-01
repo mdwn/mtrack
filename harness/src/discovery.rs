@@ -241,14 +241,14 @@ fn fingerprint(caps: &Capabilities) -> String {
     for d in &caps.all_midi {
         parts.insert(format!("m:{}:{}{}", d.name, d.has_input, d.has_output));
     }
-    // Selection matters as much as inventory: a run with a subsystem disabled
-    // must not reuse cabling measured while it was enabled.
     // Probe breadth changes what the map can contain, so a --probe-all result
     // and a single-pair result are not interchangeable.
     parts.insert(format!("probe_all:{}", probe_all_devices()));
     // Amplitude decides whether tones clear the noise floor. One run at 0.02
     // discovers nothing and caches that emptiness for every later run.
     parts.insert(format!("amplitude:{}", crate::songs::amplitude()));
+    // Selection matters as much as inventory: a run with a subsystem disabled
+    // must not reuse cabling measured while it was enabled.
     parts.insert(format!(
         "sel:{}:{}:{}",
         caps.audio_out
@@ -371,10 +371,10 @@ fn measure_audio(caps: &Capabilities) -> Vec<AudioLoopback> {
 /// while measuring the same cable.
 fn probe_candidates_out(caps: &Capabilities) -> Vec<AudioOutput> {
     // The selected device is always a candidate. Filtering the wider set to raw
-    // hardware alone meant that under --probe-all a rig whose only openable
-    // output is a plug device (a 24-bit console, which the harness explicitly
-    // accepts as legitimate) produced no candidates at all -- so --probe-all
-    // lost every loopback on exactly the rig it is most useful for.
+    // hardware alone would leave a rig whose only openable output is a plug
+    // device (a 24-bit console, which the harness explicitly accepts as
+    // legitimate) with no candidates at all, so --probe-all would lose every
+    // loopback on exactly the rig it is most useful for.
     let mut candidates: Vec<AudioOutput> = caps.audio_out.iter().cloned().collect();
     if !probe_all_devices() {
         return candidates;
@@ -393,11 +393,8 @@ fn probe_candidates_out(caps: &Capabilities) -> Vec<AudioOutput> {
 
 /// Input devices worth probing, on the same reasoning.
 fn probe_candidates_in(caps: &Capabilities) -> Vec<AudioInput> {
-    // The selected device is always a candidate. Filtering the wider set to raw
-    // hardware alone meant that under --probe-all a rig whose only openable
-    // output is a plug device (a 24-bit console, which the harness explicitly
-    // accepts as legitimate) produced no candidates at all -- so --probe-all
-    // lost every loopback on exactly the rig it is most useful for.
+    // The selected device is always a candidate, as for outputs: a rig whose
+    // only openable input is a plug device would otherwise have none.
     let mut candidates: Vec<AudioInput> = caps.audio_in.iter().cloned().collect();
     if !probe_all_devices() {
         return candidates;

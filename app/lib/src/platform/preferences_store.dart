@@ -17,7 +17,6 @@ import '../app/ports.dart';
 
 /// Remembers the player in the app's preferences.
 class PreferencesPlayerStore implements PlayerStore {
-  /// A store over [SharedPreferencesAsync].
   PreferencesPlayerStore([SharedPreferencesAsync? preferences])
     : _preferences = preferences ?? SharedPreferencesAsync();
 
@@ -97,7 +96,6 @@ class PreferencesPlayerStore implements PlayerStore {
 
 /// Keeps the app's view choices in its preferences.
 class PreferencesViewStore implements ViewStore {
-  /// A store over [SharedPreferencesAsync].
   PreferencesViewStore([SharedPreferencesAsync? preferences])
     : _preferences = preferences ?? SharedPreferencesAsync();
 

@@ -28,10 +28,9 @@ fn check_lib(lib: &str, package_hint: &str) {
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
-    // Check for required system libraries early so the user gets a clear message
-    // instead of cryptic linker errors.
-    // Only Linux links system libraries mtrack names (ALSA, and D-Bus for
-    // Bluetooth).
+    // Check for required system libraries early so the user gets a clear
+    // message instead of cryptic linker errors. Only Linux links system
+    // libraries mtrack names (ALSA, and D-Bus for Bluetooth).
     if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux")
         && Command::new("pkg-config").arg("--version").status().is_ok()
     {
@@ -60,7 +59,6 @@ fn main() -> Result<(), Box<dyn Error>> {
         .build_server(false)
         .compile_protos(&["src/proto/ble/v1/ble.proto"], &["src/proto"])?;
 
-    // Embed git hash.
     let git_hash = Command::new("git")
         .args(["rev-parse", "--short", "HEAD"])
         .output()
@@ -74,7 +72,6 @@ fn main() -> Result<(), Box<dyn Error>> {
     let build_time = jiff::Timestamp::now().strftime("%Y-%m-%dT%H:%M:%SZ");
     println!("cargo:rustc-env=MTRACK_BUILD_TIME={build_time}");
 
-    // Re-run when the proto definition changes.
     println!("cargo:rerun-if-changed=src/proto/player/v1/player.proto");
     println!("cargo:rerun-if-changed=src/proto/ble/v1/ble.proto");
 
@@ -82,8 +79,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     // it points), wherever git keeps them; a worktree's HEAD is its own, its
     // refs the main repository's. Only paths that exist: cargo reruns a build
     // script on every build for one that does not, and this one stamps the
-    // time, so the player was rebuilt every time outside a plain checkout (a
-    // worktree, a source tarball, a crates.io build).
+    // time, so the player would be rebuilt every time outside a plain checkout
+    // (a worktree, a source tarball, a crates.io build).
     let git = |args: &[&str]| {
         Command::new("git")
             .args(args)

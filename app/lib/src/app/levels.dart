@@ -60,20 +60,16 @@ class TrackLevel {
   /// being set.
   const TrackLevel(this.name, this.gainDb, this.muted, {this.busy = false});
 
-  /// The track's name.
   final String name;
 
-  /// Its gain.
   final double gainDb;
 
-  /// Whether it is muted.
   final bool muted;
 
   /// True while a mute request for it is out.
   final bool busy;
 }
 
-/// Rounds a gain to a tenth of a dB and keeps it within the player's range.
 /// The gain a person typed, in dB, or null when it is not a number in the
 /// player's range. A comma for the decimal point, a typographic minus and a
 /// trailing "dB" are all taken.
@@ -93,6 +89,7 @@ double? parseGain(String text) {
   return clampGain(value);
 }
 
+/// Rounds a gain to a tenth of a dB and keeps it within the player's range.
 double clampGain(double db) =>
     ((db.clamp(minGainDb, maxGainDb)) * 10).round() / 10;
 
@@ -164,7 +161,6 @@ class Levels extends ChangeNotifier {
   int _generation = 0;
   bool _disposed = false;
 
-  /// Where the list stands.
   LevelsPhase get phase => _phase;
 
   /// The tracks, in the order the player gave them.

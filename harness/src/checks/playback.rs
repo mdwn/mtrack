@@ -64,9 +64,9 @@ pub async fn plays_a_song_to_completion() -> CheckOutcome {
     }
 
     // Reversed under sabotage, so the monotonicity and advancement assertions
-    // below are the ones that fire. Sampling fewer times instead only
-    // manufactured a `len() >= 3` failure and never reached them -- a control
-    // weaker than the predicate-level ones, in the strong-evidence bucket.
+    // below are the ones that fire. Sampling fewer times instead would only
+    // manufacture a `len() >= 3` failure and never reach them.
+    //
     // This is predicate-level: it substitutes what the assertion reads, because
     // making the transport clock misbehave needs a broken player.
     if crate::sabotage::active() {
@@ -99,10 +99,9 @@ pub async fn plays_a_song_to_completion() -> CheckOutcome {
 pub async fn stop_halts_playback() -> CheckOutcome {
     crate::runner::require_area("playback")?;
 
-    // A song far longer than the stop deadline. With the standard 4-6 second
-    // songs this check was vacuous: the song ended on its own well inside the
-    // timeout, so it passed whether or not Stop did anything. Verified by
-    // deleting the stop call, which changed nothing.
+    // A song far longer than the stop deadline: one of the standard 4-6 second
+    // songs ends on its own inside the timeout, whether or not Stop did
+    // anything.
     let project = ProjectBuilder::new()
         .songs(vec![SongSpec::tones("Long Tone", "long-tone", 1, 120.0)])
         .build()?;
@@ -187,13 +186,11 @@ pub async fn tracks_route_to_their_mapped_channels() -> CheckOutcome {
         skip!("no output channel of {device} is patched back to an input");
     }
 
-    // One output can be detected on several inputs -- a mult, or a second
-    // arrival above the -40 dB floor. Mapping two tracks to one physical output
-    // would then manufacture a "bleeding across channels" failure that says
-    // nothing about mtrack. Keep the first link per output channel.
-    // Unique on both ends. One output on several inputs (a mult) and several
-    // outputs summed into one input both map two tracks onto one measurement
-    // and manufacture a "bleeding across channels" failure out of cabling.
+    // The first link per channel, unique on both ends. One output detected on
+    // several inputs (a mult, or a second arrival above the -40 dB floor) and
+    // several outputs summed into one input both map two tracks onto one
+    // measurement and manufacture a "bleeding across channels" failure out of
+    // cabling.
     let mut links: Vec<_> = links.into_iter().collect();
     let mut seen_outputs = std::collections::BTreeSet::new();
     let mut seen_inputs = std::collections::BTreeSet::new();
@@ -226,8 +223,6 @@ pub async fn tracks_route_to_their_mapped_channels() -> CheckOutcome {
             .join(", ")
     ));
 
-    // One tone track per verifiable output, mapped one-to-one so a tone's
-    // identity determines which channel it should have come out of.
     // Rotating a mapping needs at least two links; with one, the sabotaged
     // mapping equals the real one and the control is a no-op.
     if crate::sabotage::active() && outputs.len() < 2 {
@@ -236,6 +231,8 @@ pub async fn tracks_route_to_their_mapped_channels() -> CheckOutcome {
         );
     }
 
+    // One tone track per verifiable output, mapped one-to-one so a tone's
+    // identity determines which channel it should have come out of.
     let song = SongSpec::tones("Routing", "routing", outputs.len(), 12.0);
     let mut mappings = BTreeMap::new();
     for (index, (track, output)) in song.tracks.iter().zip(outputs.iter()).enumerate() {
@@ -280,28 +277,24 @@ pub async fn tracks_route_to_their_mapped_channels() -> CheckOutcome {
         .min()
         .unwrap_or(0);
     // The measurement reads steady(skip 500ms, take 1500ms), i.e. two seconds
-    // into a three-second capture, so a one-second floor let a short capture
-    // silently measure less than intended. Require nearly the whole request.
+    // into a three-second capture, so the floor is that window plus a little
+    // margin. A lower floor lets a short capture silently measure less than
+    // intended; a fraction of the requested duration answers the wrong
+    // question, rejecting captures that fully cover the window.
     //
     // This still cannot see ALSA dropping periods mid-capture: the buffer is
     // simply shorter than wall time, and the resulting phase discontinuities
     // smear the Goertzel result into "no such tone reached input N". Length is
     // a floor, not a guarantee of continuity.
+    //
     // Known, unexplained: when a discovery probe runs earlier in the same
     // process (`--rediscover`, or a cold cache), this capture logs tens of
     // thousands of ALSA POLLERRs and comes back short; with a cached map and no
-    // probe it is clean. Reproducible in both directions on the MAT rig.
-    // Sleeping after the probe releases its streams does not help, so it is not
-    // simply teardown lag -- more likely process-global state in cpal's ALSA
-    // host once an output stream has been built. The measurement itself still
-    // covers its window and passes, so this is noise rather than a wrong
-    // result, but it is not understood and should not be described as fixed.
-    //
-    // Sized to the window actually measured, not to the requested duration. A
-    // 90%-of-request floor rejected captures that fully covered the window and
-    // so lost real coverage; a fraction-of-request floor answers the wrong
-    // question. What matters is whether skip+take is present, with a little
-    // margin.
+    // probe it is clean. Sleeping after the probe releases its streams does not
+    // help, so it is not simply teardown lag -- more likely process-global
+    // state in cpal's ALSA host once an output stream has been built. The
+    // measurement itself still covers its window and passes, so this is noise
+    // rather than a wrong result, but it is not understood.
     let needed = MEASURE_SKIP + MEASURE_TAKE + Duration::from_millis(200);
     let expected_samples = (needed.as_secs_f32() * recorded.sample_rate() as f32) as usize;
     if shortest < expected_samples {

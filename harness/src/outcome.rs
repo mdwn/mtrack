@@ -29,15 +29,14 @@ use std::time::Duration;
 
 /// A defect report, and whether the check's own assertion produced it.
 ///
-/// The flag is private, so it cannot be set by writing a struct literal -- which
-/// is how `inconclusive!` set it wrongly for three rounds. That stops the
-/// accidental case, and only that: [`CheckError::assertion`] is public and the
-/// assertion macros are exported, so a helper that deliberately calls one can
-/// still mint proof. `Client::wait_for_status` does exactly that, on purpose,
-/// via its `assertion` parameter.
+/// The flag is private, so it cannot be set by writing a struct literal. That
+/// stops the accidental case, and only that: [`CheckError::assertion`] is
+/// public and the assertion macros are exported, so a helper that deliberately
+/// calls one can still mint proof. `Client::wait_for_status` does exactly that,
+/// on purpose, via its `assertion` parameter.
 ///
 /// So the rule is enforced against accidents, not against intent. A helper that
-/// claims proof must now say so in its own source, where a reader will see it.
+/// claims proof must say so in its own source, where a reader will see it.
 #[derive(Debug)]
 pub struct Defect {
     message: String,
@@ -131,9 +130,9 @@ impl From<tokio::task::JoinError> for CheckError {
 
 impl From<tonic::Status> for CheckError {
     fn from(e: tonic::Status) -> CheckError {
-        // A Status covers two different things. Unavailable/DeadlineExceeded
-        // means we could not reach the player; anything else is the player
-        // rejecting a request, which is a statement about its behaviour.
+        // A Status covers two different things. Unavailable, DeadlineExceeded
+        // and Unknown mean we could not reach the player; anything else is the
+        // player rejecting a request, which is a statement about its behaviour.
         match e.code() {
             tonic::Code::Unavailable | tonic::Code::DeadlineExceeded | tonic::Code::Unknown => {
                 CheckError::Harness(e.to_string())

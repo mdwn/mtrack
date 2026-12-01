@@ -174,7 +174,6 @@ void showFirstField(BuildContext context, Iterable<GlobalKey?> fields) {
 
 /// A section's small uppercase heading.
 class SheetEyebrow extends StatelessWidget {
-  /// A heading saying [text].
   const SheetEyebrow(this.text, {super.key});
 
   final String text;
@@ -219,7 +218,6 @@ class SheetLabel extends StatelessWidget {
 
 /// A text field for a length, a time or a name, which the player reads.
 class SheetField extends StatelessWidget {
-  /// A field editing [controller].
   const SheetField({
     required this.controller,
     required this.label,
@@ -251,7 +249,6 @@ class SheetField extends StatelessWidget {
   /// The keyboard to bring up; text by default.
   final TextInputType? keyboardType;
 
-  /// Whether the field takes input.
   final bool enabled;
 
   @override
@@ -295,7 +292,6 @@ class EntrySettingsSheet extends StatefulWidget {
     super.key,
   });
 
-  /// The song's name.
   final String song;
 
   /// Its settings when the sheet opened.
@@ -519,7 +515,6 @@ class PlaylistAmbientSheet extends StatefulWidget {
     super.key,
   });
 
-  /// The playlist's name.
   final String name;
 
   /// Its ambient light when the sheet opened.

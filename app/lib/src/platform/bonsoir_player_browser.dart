@@ -24,7 +24,6 @@ import '../app/ports.dart';
 /// It does nothing but translate the plugin's events into sets of
 /// [FoundPlayer], so it cannot be tested without a phone.
 class BonsoirPlayerBrowser implements PlayerBrowser {
-  /// A browser for the players' service.
   const BonsoirPlayerBrowser();
 
   /// The DNS-SD service type a player advertises on its gRPC port.

@@ -48,8 +48,8 @@ trap cleanup EXIT INT TERM
 
 failures=0
 # Both on stdout, deliberately. Splitting ok and fail across stdout and stderr
-# lets the log collector interleave them, and the run that found the bug above
-# printed its summary line in the middle of the check list. The exit code is
+# lets the log collector interleave them, and the summary line can land in the
+# middle of the check list. The exit code is
 # what reports the verdict; this output is for a human reading the log in order.
 ok()   { echo "    ok  $*"; }
 fail() { echo "  FAIL  $*"; failures=$((failures + 1)); }
@@ -169,8 +169,8 @@ fi
 have "project directory created" var/lib/mtrack
 # stat -c %U resolves the numeric owner through the HOST's passwd database
 # rather than the image's, so on a machine where that uid belongs to some other
-# account it reports a correct image as wrong -- on a GitHub runner it came back
-# as 'systemd-timesync'. Same mistake as -e on the enable symlinks: asking the
+# account it reports a correct image as wrong. Same mistake as -e on the enable
+# symlinks: asking the
 # host a question only the image can answer. Compare the raw uid against the one
 # the image's own /etc/passwd gives mtrack.
 want_uid="$($SUDO grep '^mtrack:' "$MNT/etc/passwd" 2>/dev/null | cut -d: -f3 || true)"

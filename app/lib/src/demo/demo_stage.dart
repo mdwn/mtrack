@@ -26,7 +26,6 @@ import '../../gen/player/v1/player.pb.dart' as player;
 
 /// What the stage shows.
 enum DemoLook {
-  /// Dark.
   dark,
 
   /// The ambient show: a steady warm wash.
