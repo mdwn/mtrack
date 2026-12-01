@@ -349,7 +349,6 @@ impl EffectEngine {
         self.tempo_map = tempo_map;
     }
 
-    /// Returns whether a tempo map is currently set
     #[cfg(any(test, feature = "test-util"))]
     pub fn has_tempo_map(&self) -> bool {
         self.tempo_map.is_some()
@@ -2146,7 +2145,6 @@ impl EffectEngine {
         }
     }
 
-    /// Get the number of active effects
     #[cfg(any(test, feature = "test-util"))]
     pub fn active_effects_count(&self) -> usize {
         self.active_effects.len()
@@ -2184,7 +2182,6 @@ impl EffectEngine {
         self.elapsed_at(effect, self.last_song_time)
     }
 
-    /// Get a formatted string listing all active effects
     pub fn format_active_effects(&self) -> String {
         use std::fmt::Write;
         let mut output = String::new();

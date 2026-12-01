@@ -325,7 +325,6 @@ impl MidiDmxStore {
         self.generation.load(Ordering::Acquire)
     }
 
-    /// Returns true if any slot has been written to.
     #[cfg(any(test, feature = "test-util"))]
     pub fn has_active_slots(&self) -> bool {
         self.slots.iter().any(|s| s.active.load(Ordering::Relaxed))

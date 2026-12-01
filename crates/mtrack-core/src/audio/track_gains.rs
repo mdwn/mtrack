@@ -195,7 +195,6 @@ impl TrackGains {
         Ok(muted)
     }
 
-    /// Gets the mute state of a track.
     pub fn get_muted(&self, track: &str) -> Option<bool> {
         self.slot(track)
             .map(|slot| self.muted[slot].load(Ordering::Relaxed))

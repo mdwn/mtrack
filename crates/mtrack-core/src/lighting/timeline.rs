@@ -387,7 +387,6 @@ impl LightingTimeline {
         }
     }
 
-    /// Get the tempo map for this timeline
     pub fn tempo_map(&self) -> Option<&crate::lighting::tempo::TempoMap> {
         self.tempo_map.as_ref()
     }

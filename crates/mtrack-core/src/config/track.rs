@@ -35,17 +35,14 @@ impl Track {
         }
     }
 
-    /// Gets the name of the track.
     pub fn name(&self) -> &str {
         &self.name
     }
 
-    /// Gets the file associated with the track.
     pub fn file(&self) -> &str {
         &self.file
     }
 
-    /// Gets the file channel of the track to use.
     pub fn file_channel(&self) -> Option<u16> {
         self.file_channel
     }

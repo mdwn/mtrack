@@ -106,7 +106,6 @@ impl NotificationConfig {
             .collect()
     }
 
-    /// Returns the per-section-name audio overrides.
     pub fn section_overrides(&self) -> &HashMap<String, String> {
         &self.sections
     }

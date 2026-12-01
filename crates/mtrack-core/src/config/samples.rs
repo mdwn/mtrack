@@ -68,7 +68,6 @@ fn default_fade_time_ms() -> u32 {
 }
 
 impl SampleDefinition {
-    /// Gets the output channels for this sample.
     pub fn output_channels(&self) -> &[u16] {
         &self.output_channels
     }
@@ -78,17 +77,14 @@ impl SampleDefinition {
         self.output_track.as_deref()
     }
 
-    /// Gets the release behavior.
     pub fn release_behavior(&self) -> ReleaseBehavior {
         self.release_behavior
     }
 
-    /// Gets the retrigger behavior.
     pub fn retrigger(&self) -> RetriggerBehavior {
         self.retrigger
     }
 
-    /// Gets the maximum voices for this sample.
     pub fn max_voices(&self) -> Option<u32> {
         self.max_voices
     }
@@ -103,7 +99,6 @@ impl SampleDefinition {
         self.file.as_deref()
     }
 
-    /// Gets the velocity handling.
     pub fn velocity(&self) -> &VelocityConfig {
         &self.velocity
     }
@@ -341,12 +336,10 @@ impl SampleTrigger {
         Self { trigger, sample }
     }
 
-    /// Gets the MIDI event that triggers the sample.
     pub fn trigger(&self) -> &midi::Event {
         &self.trigger
     }
 
-    /// Gets the name of the sample to trigger.
     pub fn sample(&self) -> &str {
         &self.sample
     }
@@ -388,12 +381,10 @@ impl SamplesConfig {
         }
     }
 
-    /// Gets the sample definitions.
     pub fn samples(&self) -> &HashMap<String, SampleDefinition> {
         &self.samples
     }
 
-    /// Gets the sample triggers.
     pub fn sample_triggers(&self) -> &[SampleTrigger] {
         &self.sample_triggers
     }

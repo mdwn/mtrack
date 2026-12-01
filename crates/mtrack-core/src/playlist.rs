@@ -139,7 +139,6 @@ impl Playlist {
         }))
     }
 
-    /// Returns the name of this playlist.
     pub fn name(&self) -> &str {
         &self.name
     }
@@ -258,7 +257,6 @@ impl Playlist {
         self.registry.get(name).ok()
     }
 
-    /// Returns the list of songs in the playlist.
     pub fn songs(&self) -> &Vec<String> {
         &self.songs
     }
@@ -491,7 +489,6 @@ impl Playlist {
         Ok((song, true))
     }
 
-    /// Returns the underlying song registry.
     pub fn registry(&self) -> &Arc<Songs> {
         &self.registry
     }

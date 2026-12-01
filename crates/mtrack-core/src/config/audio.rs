@@ -168,12 +168,10 @@ impl Audio {
         }
     }
 
-    /// Returns the device from the configuration.
     pub fn device(&self) -> &str {
         &self.device
     }
 
-    /// Returns the playback delay from the configuration.
     pub fn playback_delay(&self) -> Result<Duration, Box<dyn Error>> {
         super::parse_playback_delay(&self.playback_delay, DEFAULT_AUDIO_PLAYBACK_DELAY)
     }
@@ -217,14 +215,12 @@ impl Audio {
         self.resampler.unwrap_or_default()
     }
 
-    /// Sets the target sample rate.
     #[allow(dead_code)]
     pub fn with_sample_rate(mut self, sample_rate: u32) -> Self {
         self.sample_rate = Some(sample_rate);
         self
     }
 
-    /// Sets the buffer size for decoded audio samples.
     #[allow(dead_code)]
     pub fn with_buffer_size(mut self, buffer_size: usize) -> Self {
         self.buffer_size = Some(buffer_size);
@@ -238,21 +234,18 @@ impl Audio {
         self
     }
 
-    /// Sets the target bits per sample.
     #[allow(dead_code)]
     pub fn with_bits_per_sample(mut self, bits: u16) -> Self {
         self.bits_per_sample = Some(bits);
         self
     }
 
-    /// Sets the CPAL stream buffer size.
     #[allow(dead_code)]
     pub fn with_stream_buffer_size(mut self, sbs: StreamBufferSize) -> Self {
         self.stream_buffer_size = Some(sbs);
         self
     }
 
-    /// Sets the resampling algorithm.
     #[allow(dead_code)]
     pub fn with_resampler(mut self, resampler: ResamplerType) -> Self {
         self.resampler = Some(resampler);

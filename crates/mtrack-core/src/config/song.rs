@@ -331,17 +331,14 @@ impl Song {
         }
     }
 
-    /// Gets the name of the song.
     pub fn name(&self) -> &str {
         &self.name
     }
 
-    /// Sets the name of the song.
     pub fn set_name(&mut self, name: &str) {
         self.name = name.to_string();
     }
 
-    /// Gets the MIDI event associated with the song.
     pub fn midi_event(&self) -> Result<Option<LiveEvent<'static>>, Box<dyn Error>> {
         Ok(match &self.midi_event {
             Some(midi_event) => Some(midi_event.to_midi_event()?),
@@ -349,7 +346,6 @@ impl Song {
         })
     }
 
-    /// Gets the MIDI playback associated with the song.
     pub fn midi_playback(&self) -> Option<MidiPlayback> {
         if let Some(midi_playback) = &self.midi_playback {
             return Some(midi_playback.clone());
@@ -363,22 +359,18 @@ impl Song {
         None
     }
 
-    /// Gets the light shows associated with the song.
     pub fn light_shows(&self) -> Option<&[LightShow]> {
         self.light_shows.as_deref()
     }
 
-    /// Gets the DSL lighting shows associated with the song.
     pub fn lighting(&self) -> Option<&[LightingShow]> {
         self.lighting.as_deref()
     }
 
-    /// Gets the tracks associated with the song.
     pub fn tracks(&self) -> &[Track] {
         &self.tracks
     }
 
-    /// Returns whether this song should loop when it finishes playing.
     pub fn loop_playback(&self) -> bool {
         self.loop_playback
     }
@@ -416,17 +408,14 @@ impl Song {
         &self.sample_triggers
     }
 
-    /// Gets the named sections of this song.
     pub fn sections(&self) -> &[Section] {
         &self.sections
     }
 
-    /// Gets the song's tempo map configuration.
     pub fn tempo(&self) -> Option<&TempoConfig> {
         self.tempo.as_ref()
     }
 
-    /// Gets the song's metronome configuration.
     pub fn metronome(&self) -> Option<&MetronomeConfig> {
         self.metronome.as_ref()
     }
@@ -444,12 +433,10 @@ impl Song {
         crate::lighting::parser::parse_overrides(&self.palette)
     }
 
-    /// Gets the song's pilot hints configuration.
     pub fn pilot(&self) -> Option<&PilotConfig> {
         self.pilot.as_ref()
     }
 
-    /// Gets the per-song notification audio overrides.
     pub fn notification_audio(&self) -> Option<&SongNotificationConfig> {
         self.notification_audio.as_ref()
     }
@@ -477,12 +464,10 @@ pub struct MidiPlayback {
 }
 
 impl MidiPlayback {
-    /// Gets the file associated with the MIDI playback.
     pub fn file(&self) -> &str {
         &self.file
     }
 
-    /// Gets the MIDI channels to exclude.
     pub fn exclude_midi_channels(&self) -> Vec<u8> {
         self.exclude_midi_channels
             .clone()
@@ -518,12 +503,10 @@ impl LightShow {
         }
     }
 
-    /// Gets the universe name for the light show.
     pub fn universe_name(&self) -> &str {
         &self.universe_name
     }
 
-    /// Gets the DMX (MIDI) file associated with the light show.
     pub fn dmx_file(&self) -> &str {
         &self.dmx_file
     }
@@ -552,7 +535,6 @@ impl LightingShow {
         Self { file }
     }
 
-    /// Gets the DSL file path.
     pub fn file(&self) -> &str {
         &self.file
     }

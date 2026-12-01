@@ -255,7 +255,6 @@ impl GainEnvelope {
         self.position.load(Ordering::Relaxed) >= self.duration_samples
     }
 
-    /// Returns the current position in samples.
     pub fn position(&self) -> u64 {
         self.position.load(Ordering::Relaxed)
     }
@@ -265,7 +264,6 @@ impl GainEnvelope {
         self.end_gain
     }
 
-    /// Returns the start gain value.
     pub fn start_gain(&self) -> f32 {
         self.start_gain
     }
@@ -275,7 +273,6 @@ impl GainEnvelope {
         self.duration_samples
     }
 
-    /// Returns the crossfade curve.
     pub fn curve(&self) -> CrossfadeCurve {
         self.curve
     }

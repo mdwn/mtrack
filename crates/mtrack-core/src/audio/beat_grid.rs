@@ -49,7 +49,6 @@ pub struct GridPoint {
 }
 
 impl BeatGrid {
-    /// Returns the number of beats.
     pub fn beat_count(&self) -> usize {
         self.beats.len()
     }

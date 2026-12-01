@@ -272,7 +272,6 @@ impl FixtureType {
         });
     }
 
-    /// Gets the name.
     pub fn name(&self) -> &str {
         &self.name
     }
@@ -282,7 +281,6 @@ impl FixtureType {
         &self.channels
     }
 
-    /// Gets the structured channel definitions.
     pub fn channel_defs(&self) -> &NameMap<ChannelDef> {
         &self.channel_defs
     }
@@ -297,12 +295,10 @@ impl FixtureType {
         self.source = Some(source);
     }
 
-    /// Gets the movement limits.
     pub fn movement(&self) -> &MovementLimits {
         &self.movement
     }
 
-    /// Sets the movement limits.
     pub fn set_movement(&mut self, movement: MovementLimits) {
         self.movement = movement;
     }
@@ -372,17 +368,14 @@ impl FixtureType {
             .unwrap_or(0)
     }
 
-    /// Gets the maximum strobe frequency.
     pub fn max_strobe_frequency(&self) -> Option<f64> {
         self.max_strobe_frequency
     }
 
-    /// Gets the minimum strobe frequency.
     pub fn min_strobe_frequency(&self) -> Option<f64> {
         self.min_strobe_frequency
     }
 
-    /// Gets the strobe DMX offset.
     pub fn strobe_dmx_offset(&self) -> Option<u8> {
         self.strobe_dmx_offset
     }
@@ -658,27 +651,22 @@ impl Fixture {
         self.rotation
     }
 
-    /// Gets the name.
     pub fn name(&self) -> &str {
         &self.name
     }
 
-    /// Gets the fixture type.
     pub fn fixture_type(&self) -> &str {
         &self.fixture_type
     }
 
-    /// Gets the universe.
     pub fn universe(&self) -> u16 {
         self.universe
     }
 
-    /// Gets the start channel.
     pub fn start_channel(&self) -> u16 {
         self.start_channel
     }
 
-    /// Gets the tags on this fixture.
     pub fn tags(&self) -> &[String] {
         &self.tags
     }
@@ -707,17 +695,14 @@ impl Venue {
         self
     }
 
-    /// Gets the name.
     pub fn name(&self) -> &str {
         &self.name
     }
 
-    /// Gets the fixtures.
     pub fn fixtures(&self) -> &HashMap<String, Fixture> {
         &self.fixtures
     }
 
-    /// Gets the focus points.
     pub fn focus_points(&self) -> &BTreeMap<String, Vec3> {
         &self.focus_points
     }

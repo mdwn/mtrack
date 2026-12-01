@@ -38,7 +38,6 @@ pub struct StatusEvents {
 }
 
 impl StatusEvents {
-    /// Gets the off events.
     pub fn off_events(&self) -> Result<Vec<LiveEvent<'static>>, Box<dyn Error>> {
         self.off_events
             .iter()
@@ -46,7 +45,6 @@ impl StatusEvents {
             .collect()
     }
 
-    /// Gets the idling events.
     pub fn idling_events(&self) -> Result<Vec<LiveEvent<'static>>, Box<dyn Error>> {
         self.idling_events
             .iter()
@@ -54,7 +52,6 @@ impl StatusEvents {
             .collect()
     }
 
-    /// Gets the playing events.
     pub fn playing_events(&self) -> Result<Vec<LiveEvent<'static>>, Box<dyn Error>> {
         self.playing_events
             .iter()
@@ -62,7 +59,6 @@ impl StatusEvents {
             .collect()
     }
 
-    /// Gets the auto play events.
     pub fn auto_play_events(&self) -> Result<Vec<LiveEvent<'static>>, Box<dyn Error>> {
         self.auto_play_events
             .iter()

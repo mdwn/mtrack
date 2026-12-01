@@ -88,17 +88,14 @@ pub struct TriggerConfig {
 }
 
 impl TriggerConfig {
-    /// Returns the device name, if configured.
     pub fn device(&self) -> Option<&str> {
         self.device.as_deref()
     }
 
-    /// Returns the optional sample rate.
     pub fn sample_rate(&self) -> Option<u32> {
         self.sample_rate
     }
 
-    /// Returns the target sample format, if configured.
     pub fn sample_format(&self) -> Option<SampleFormat> {
         self.sample_format.as_deref().and_then(|s| {
             SampleFormat::from_str(s)
@@ -112,7 +109,6 @@ impl TriggerConfig {
         })
     }
 
-    /// Returns the target bits per sample, if configured.
     pub fn bits_per_sample(&self) -> Option<u16> {
         self.bits_per_sample
     }
@@ -122,7 +118,6 @@ impl TriggerConfig {
         self.buffer_size
     }
 
-    /// Returns the input configurations.
     pub fn inputs(&self) -> &[TriggerInput] {
         &self.inputs
     }
@@ -137,7 +132,6 @@ impl TriggerConfig {
         self.crosstalk_threshold
     }
 
-    /// Returns whether any audio inputs are configured.
     pub fn has_audio_inputs(&self) -> bool {
         self.inputs
             .iter()
@@ -351,12 +345,10 @@ impl AudioTriggerInput {
         self.channel
     }
 
-    /// Returns the sample name, if configured.
     pub fn sample(&self) -> Option<&str> {
         self.sample.as_deref()
     }
 
-    /// Returns the amplitude threshold.
     pub fn threshold(&self) -> f32 {
         self.threshold
     }
@@ -371,27 +363,22 @@ impl AudioTriggerInput {
         self.scan_time_ms
     }
 
-    /// Returns the input gain multiplier.
     pub fn gain(&self) -> f32 {
         self.gain
     }
 
-    /// Returns the velocity curve type.
     pub fn velocity_curve(&self) -> VelocityCurve {
         self.velocity_curve
     }
 
-    /// Returns the fixed velocity value.
     pub fn fixed_velocity(&self) -> u8 {
         self.fixed_velocity
     }
 
-    /// Returns the release group name, if configured.
     pub fn release_group(&self) -> Option<&str> {
         self.release_group.as_deref()
     }
 
-    /// Returns the action this input performs.
     pub fn action(&self) -> TriggerInputAction {
         self.action
     }
@@ -428,12 +415,10 @@ pub struct MidiTriggerInput {
 }
 
 impl MidiTriggerInput {
-    /// Returns the MIDI event.
     pub fn event(&self) -> &super::midi::Event {
         &self.event
     }
 
-    /// Returns the sample name.
     pub fn sample(&self) -> &str {
         &self.sample
     }
