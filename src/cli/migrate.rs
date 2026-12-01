@@ -582,7 +582,9 @@ fn migrate_legacy_fields(
 
     plan.add_action(
         "Legacy Fields",
-        "Clear legacy top-level fields (audio, midi, dmx, trigger, track_mappings, controllers, sample_triggers)".to_string(),
+        "Clear legacy top-level fields (audio, midi, dmx, trigger, track_mappings, controllers, \
+         sample_triggers, status_events)"
+            .to_string(),
     );
     player.clear_legacy_fields();
 }
@@ -774,6 +776,27 @@ midi:
         assert!(rewritten.contains("profiles_dir"));
         assert!(!rewritten.contains("mock-device"));
         assert!(!rewritten.contains("mock-midi"));
+    }
+
+    #[test]
+    fn test_migrate_moves_a_top_level_status_events() {
+        // The loader's warning tells the operator to move it, and the
+        // migration used to leave it where it was.
+        let (dir, _config_path) = setup_migration(
+            "songs: songs\naudio:\n  device: mock-device\ntrack_mappings:\n  click: [1]\n\
+             status_events:\n  off_events: []\n  idling_events: []\n  playing_events: []\n",
+            &[],
+        );
+        migrate(dir.path().to_str().unwrap(), true).unwrap();
+        let rewritten = std::fs::read_to_string(dir.path().join("mtrack.yaml")).unwrap();
+        assert!(!rewritten.contains("status_events"), "{rewritten}");
+        let profile = std::fs::read_dir(dir.path().join("profiles"))
+            .unwrap()
+            .filter_map(|e| e.ok())
+            .map(|e| std::fs::read_to_string(e.path()).unwrap())
+            .next()
+            .unwrap();
+        assert!(profile.contains("status_events"), "{profile}");
     }
 
     #[test]

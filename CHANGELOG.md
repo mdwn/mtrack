@@ -366,6 +366,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The first save to a legacy `mtrack.yaml` moves it into the profile layout**: a config with
+  top-level `audio`, `midi`, `track_mappings` and the rest and no `profiles:` had any save (a
+  playlist switch, a track gain, an edit from the web UI, gRPC or MCP) add a `profiles:` block,
+  keep the top-level keys, which that makes ignored, and drop a top-level `status_events`. Now
+  the first save folds those keys into one profile, `status_events` with them, and keeps the file
+  as it was as `mtrack.yaml.bak`; the save's reply and the log say so. Profile files, the playlists
+  directory and lighting are still `mtrack migrate`'s, on request.
+
 - **Breaking: the web UI answers only to the player's own names.** A request whose `Host` is not
   an IP address, `localhost`, the machine's hostname or its mDNS name (`<hostname>.local`, or
   `<hostname>-2.local` as avahi renames a second machine of one name) is refused with `403`, so a page on another site cannot reach the player through DNS rebinding and unlock
@@ -694,6 +702,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   did. See [gRPC](docs/src/interfaces/grpc.md).
 
 ### Fixed
+
+- **Saving a config change no longer crashes when a comment is indented under the part before
+  it**: taking out a file's last part, when the part above it ended in an indented comment line,
+  panicked, and otherwise took that comment out with it.
+
+- **A change to one inline profile keeps the rest of `profiles:` as written**: changing one field
+  of a profile written in `mtrack.yaml` rewrote the whole `profiles:` block, losing its comments,
+  writing `~` for every unset field and adding `kind: hardware_profile`. Only the profile's field
+  that changed is written now.
+
+- **`mtrack migrate` moves a top-level `status_events` into the profile**: the loader's warning told
+  the operator to, and the migration left it where it was.
 
 - **OSC answers at most 16 senders, and only ones that sent OSC it acts on**: every UDP datagram's sender,
   even one that was not OSC, was added to the clients sent the status every 500 ms, and never
