@@ -2211,13 +2211,11 @@ mod sample_source_tests {
         // Force AudioSampleSource to go through detect_channels_and_prime_buffer so
         // that it decodes some audio at the beginning of the stream and stores it
         // in leftover_samples before we seek.
-        // FIXME: Audit that the environment access only happens in single-threaded code.
-        unsafe { std::env::set_var("MTRACK_FORCE_DETECT_CHANNELS", "1") };
-
         // Seek to 3 seconds, which lies firmly in the negative region.
         let seek_time = Duration::from_secs(3);
-        let mut wav_source =
-            AudioSampleSource::from_file(&wav_path, Some(seek_time), 1024).unwrap();
+        let mut wav_source = crate::audio::sample_source::audio::with_channels_detected(|| {
+            AudioSampleSource::from_file(&wav_path, Some(seek_time), 1024).unwrap()
+        });
 
         let first_sample = wav_source
             .next_sample()
@@ -2232,10 +2230,6 @@ mod sample_source_tests {
             "expected first sample after seek to come from post‑seek (negative) region, got {}",
             first_sample
         );
-
-        // Clean up the env var so it doesn't affect other tests.
-        // FIXME: Audit that the environment access only happens in single-threaded code.
-        unsafe { std::env::remove_var("MTRACK_FORCE_DETECT_CHANNELS") };
     }
 
     #[test]

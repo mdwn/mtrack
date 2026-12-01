@@ -14,15 +14,13 @@
 
 use std::path::PathBuf;
 
-/// Get the path to the examples directory
+/// The examples directory, relative to the crate root the tests run in.
 pub fn examples_dir() -> PathBuf {
     PathBuf::from("examples")
 }
 
-/// Test that the main configuration file can be parsed
 #[test]
 fn test_parse_main_config() {
-    // Test with a simple configuration instead of external file
     let config_content = r#"
 audio:
   device: "test_device"
@@ -65,24 +63,15 @@ track_mappings:
 songs: "songs"
 "#;
 
-    // Create a temporary file for testing
-    use std::io::Write;
-    let mut temp_file =
-        std::fs::File::create("test_config.yaml").expect("Failed to create temp file");
-    temp_file
-        .write_all(config_content.as_bytes())
-        .expect("Failed to write config");
-    drop(temp_file);
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("mtrack.yaml");
+    std::fs::write(&path, config_content).unwrap();
+    let config = crate::config::Player::deserialize(&path).expect("Failed to parse main config");
 
-    let config = crate::config::Player::deserialize(std::path::Path::new("test_config.yaml"))
-        .expect("Failed to parse main config");
-
-    // Verify basic structure
     assert!(config.audio().is_some());
     assert!(config.midi().is_some());
     assert!(config.dmx().is_some());
 
-    // Verify lighting configuration is present
     let dmx_config = config.dmx().unwrap();
     assert!(dmx_config.lighting().is_some());
 
@@ -90,19 +79,13 @@ songs: "songs"
     assert_eq!(lighting_config.current_venue(), Some("main_stage"));
     assert!(lighting_config.directories().is_some());
 
-    // Verify groups are properly configured
     let groups = lighting_config.groups();
     assert!(groups.contains_key("front_wash"));
     assert!(groups.contains_key("back_wash"));
-
-    // Clean up
-    std::fs::remove_file("test_config.yaml").ok();
 }
 
-/// Test that songs with lighting can be parsed
 #[test]
 fn test_parse_songs_with_lighting() {
-    // Test with a simple song configuration
     let song_config = crate::config::Song::new(
         "Test Song",
         None,
@@ -118,34 +101,17 @@ fn test_parse_songs_with_lighting() {
         Vec::new(),
     );
 
-    // Verify song has lighting shows
     assert!(song_config.lighting().is_some());
     let lighting_shows = song_config.lighting().unwrap();
     assert_eq!(lighting_shows.len(), 2);
 
-    // Verify show files
     let show_files: Vec<&str> = lighting_shows.iter().map(|s| s.file()).collect();
     assert!(show_files.contains(&"lighting/main_show.light"));
     assert!(show_files.contains(&"lighting/outro.light"));
-
-    // Verify show files
-    let main_show = lighting_shows
-        .iter()
-        .find(|s| s.file() == "lighting/main_show.light")
-        .unwrap();
-    assert_eq!(main_show.file(), "lighting/main_show.light");
-
-    let outro_show = lighting_shows
-        .iter()
-        .find(|s| s.file() == "lighting/outro.light")
-        .unwrap();
-    assert_eq!(outro_show.file(), "lighting/outro.light");
 }
 
-/// Test that DSL lighting shows can be parsed
 #[test]
 fn test_parse_dsl_lighting_shows() {
-    // Test with a simple DSL first
     let simple_content = r#"show "Test Show" {
     @00:00.000
     front_wash: static color: "blue", duration: 5s, dimmer: 60%
@@ -159,7 +125,6 @@ fn test_parse_dsl_lighting_shows() {
     assert_eq!(show.name, "Test Show");
     assert_eq!(show.cues.len(), 1);
 
-    // Verify first cue
     let first_cue = &show.cues[0];
     assert_eq!(first_cue.time.as_secs(), 0);
     assert_eq!(first_cue.effects.len(), 1);
@@ -167,10 +132,8 @@ fn test_parse_dsl_lighting_shows() {
     let first_effect = &first_cue.effects[0];
     assert_eq!(first_effect.groups, vec!["front_wash"]);
 
-    // Verify effect type is static
     match &first_effect.effect_type {
         crate::lighting::effects::EffectType::Static { parameters, .. } => {
-            // Check if parameters contain the expected keys
             assert!(parameters.contains_key("dimmer"));
             assert!(
                 parameters.contains_key("red")
@@ -182,10 +145,8 @@ fn test_parse_dsl_lighting_shows() {
     }
 }
 
-/// Test that outro lighting show can be parsed
 #[test]
 fn test_parse_outro_lighting_show() {
-    // Test with a simple outro show
     let simple_outro = r#"show "Outro Show" {
     @00:00.000
     all_fixtures: static color: "blue", duration: 5s, dimmer: 20%
@@ -199,7 +160,6 @@ fn test_parse_outro_lighting_show() {
     assert_eq!(show.name, "Outro Show");
     assert_eq!(show.cues.len(), 1);
 
-    // Verify first cue
     let first_cue = &show.cues[0];
     assert_eq!(first_cue.time.as_secs(), 0);
     assert_eq!(first_cue.effects.len(), 1);
@@ -208,48 +168,34 @@ fn test_parse_outro_lighting_show() {
     assert_eq!(first_effect.groups, vec!["all_fixtures"]);
 }
 
-/// Test complete integration flow
+/// The example project's config, songs and shows read as a player reads them.
 #[test]
 fn test_complete_integration_flow() {
-    // Load configuration
     let config_path = examples_dir().join("mtrack.yaml");
     let config = crate::config::Player::deserialize(&config_path).expect("Failed to parse config");
 
-    // Load songs
     let songs_dir = examples_dir().join("songs");
     let songs = crate::songs::get_all_songs(&songs_dir).expect("Failed to load songs");
 
-    // Find DSL light show song (if it exists)
-    let songs_list = songs.list();
-    let song_names: Vec<String> = songs_list.iter().map(|s| s.name().to_string()).collect();
-
-    if song_names.iter().any(|i| i == "DSL Light Show Song") {
-        let dsl_song = songs
-            .get("DSL Light Show Song")
-            .expect("DSL light show song not found");
-
-        // Verify song has lighting shows
-        assert!(!dsl_song.dsl_lighting_shows().is_empty());
-        let lighting_shows = dsl_song.dsl_lighting_shows();
-
-        // Parse each lighting show
-        for lighting_show in lighting_shows {
-            let show_path = lighting_show.file_path();
-            let content = std::fs::read_to_string(show_path).expect("Failed to read show file");
-            let shows =
-                crate::lighting::parser::parse_light_shows(&content).expect("Failed to parse show");
-            assert!(!shows.is_empty());
-        }
+    let dsl_song = songs
+        .get("DSL Light Show Song")
+        .expect("DSL light show song not found");
+    let lighting_shows = dsl_song.dsl_lighting_shows();
+    assert!(!lighting_shows.is_empty());
+    for lighting_show in lighting_shows {
+        let content =
+            std::fs::read_to_string(lighting_show.file_path()).expect("Failed to read show file");
+        let shows =
+            crate::lighting::parser::parse_light_shows(&content).expect("Failed to parse show");
+        assert!(!shows.is_empty());
     }
 
-    // Verify DMX configuration has lighting
     let dmx_config = config.dmx().unwrap();
     assert!(dmx_config.lighting().is_some());
 
     let lighting_config = dmx_config.lighting().unwrap();
     assert_eq!(lighting_config.current_venue(), Some("main_stage"));
 
-    // Verify groups are configured
     let groups = lighting_config.groups();
     assert!(groups.contains_key("front_wash"));
     assert!(groups.contains_key("back_wash"));
@@ -257,32 +203,23 @@ fn test_complete_integration_flow() {
     assert!(groups.contains_key("strobes"));
     assert!(groups.contains_key("all_lights"));
 
-    // Verify directories are configured
     let directories = lighting_config.directories().unwrap();
     assert_eq!(directories.fixture_types(), Some("lighting/fixture_types"));
     assert_eq!(directories.venues(), Some("lighting/venues"));
 }
 
-/// Test that all example songs can be loaded
 #[test]
 fn test_all_example_songs_load() {
     let songs_dir = examples_dir().join("songs");
     let songs = crate::songs::get_all_songs(&songs_dir).expect("Failed to load songs");
 
-    // Get all songs as a list
-    let songs_list = songs.list();
-    assert!(!songs_list.is_empty());
-
-    // Debug: print actual song names
-    let song_names: Vec<String> = songs_list.iter().map(|s| s.name().to_string()).collect();
-    println!("Actual songs found: {:?}", song_names);
-
-    // Verify we have some expected songs (not all may be present)
+    let song_names: Vec<String> = songs.list().iter().map(|s| s.name().to_string()).collect();
     let expected_songs = vec![
         "A really fast one",
         "Another cool song",
         "Outro tape",
         "Sound check",
+        "DSL Light Show Song",
     ];
 
     for expected_song in expected_songs {
@@ -292,43 +229,30 @@ fn test_all_example_songs_load() {
             expected_song
         );
     }
-
-    // Verify DSL light show song has lighting (if it exists)
-    if song_names.iter().any(|i| i == "DSL Light Show Song") {
-        let dsl_song = songs.get("DSL Light Show Song").unwrap();
-        assert!(!dsl_song.dsl_lighting_shows().is_empty());
-    }
-
-    // Verify other songs load without errors
-    for song in songs_list {
-        if song.name() != "DSL Light Show Song" {
-            // Most songs don't have lighting, which is fine
-            // We just want to make sure they load without errors
-            assert!(!song.name().is_empty());
-        }
-    }
+    assert!(
+        !songs
+            .get("DSL Light Show Song")
+            .unwrap()
+            .dsl_lighting_shows()
+            .is_empty()
+    );
 }
 
-/// Test that playlist can be parsed
 #[test]
 fn test_parse_playlist() {
     let playlist_path = examples_dir().join("playlists").join("playlist.yaml");
     let playlist =
         crate::config::Playlist::deserialize(&playlist_path).expect("Failed to parse playlist");
 
-    // Verify playlist structure
     assert!(!playlist.songs().is_empty());
 
-    // Verify it contains some expected songs
     let songs = playlist.songs();
     assert!(songs.iter().any(|i| i == "A really cool song"));
     assert!(songs.iter().any(|i| i == "Sound check"));
 }
 
-/// Test that songs with lighting shows can be loaded and processed
 #[test]
 fn test_song_with_lighting_shows() {
-    // Create a test song configuration with lighting shows
     let song_config = crate::config::Song::new(
         "Shieldbrother",
         None,
@@ -343,16 +267,13 @@ fn test_song_with_lighting_shows() {
         Vec::new(),
     );
 
-    // Verify the song has lighting shows
     assert!(song_config.lighting().is_some());
     let lighting_shows = song_config.lighting().unwrap();
     assert_eq!(lighting_shows.len(), 1);
 
-    // Verify the show file
     let show = &lighting_shows[0];
     assert_eq!(show.file(), "show.light");
 
-    // Test that the DSL content can be parsed
     let dsl_content = r#"show "Shieldbrother" {
     @00:00.000
     front_wash: static color: "blue", duration: 5s, dimmer: 60%

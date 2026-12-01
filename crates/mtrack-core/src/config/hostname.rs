@@ -18,15 +18,14 @@
 /// 1. MTRACK_HOSTNAME environment variable (allows override for testing/deployment)
 /// 2. System hostname via gethostname()
 pub fn resolve_hostname() -> String {
-    if let Ok(h) = std::env::var("MTRACK_HOSTNAME")
-        && !h.is_empty()
-    {
-        return h;
-    }
+    hostname_or_override(std::env::var("MTRACK_HOSTNAME").ok())
+}
 
-    hostname::get()
-        .ok()
-        .and_then(|h| h.into_string().ok())
+/// `override_name` unless it is unset or empty, else the system hostname.
+fn hostname_or_override(override_name: Option<String>) -> String {
+    override_name
+        .filter(|h| !h.is_empty())
+        .or_else(machine_hostname)
         .unwrap_or_else(|| "unknown".to_string())
 }
 
@@ -39,43 +38,19 @@ pub fn machine_hostname() -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serial_test::serial;
 
     #[test]
-    #[serial]
-    fn test_hostname_env_override() {
-        // Save original value to restore later.
-        let original = std::env::var("MTRACK_HOSTNAME").ok();
-
-        // FIXME: Audit that the environment access only happens in single-threaded code.
-        unsafe { std::env::set_var("MTRACK_HOSTNAME", "test-host") };
-        assert_eq!(resolve_hostname(), "test-host");
-
-        // Restore original.
-        match original {
-            // FIXME: Audit that the environment access only happens in single-threaded code.
-            Some(val) => unsafe { std::env::set_var("MTRACK_HOSTNAME", val) },
-            // FIXME: Audit that the environment access only happens in single-threaded code.
-            None => unsafe { std::env::remove_var("MTRACK_HOSTNAME") },
-        }
+    fn an_override_names_the_host() {
+        assert_eq!(
+            hostname_or_override(Some("test-host".to_string())),
+            "test-host"
+        );
     }
 
     #[test]
-    #[serial]
-    fn test_hostname_empty_env_falls_back() {
-        let original = std::env::var("MTRACK_HOSTNAME").ok();
-
-        // FIXME: Audit that the environment access only happens in single-threaded code.
-        unsafe { std::env::set_var("MTRACK_HOSTNAME", "") };
-        let hostname = resolve_hostname();
-        // Should fall back to system hostname, which should not be empty.
-        assert!(!hostname.is_empty());
-
-        match original {
-            // FIXME: Audit that the environment access only happens in single-threaded code.
-            Some(val) => unsafe { std::env::set_var("MTRACK_HOSTNAME", val) },
-            // FIXME: Audit that the environment access only happens in single-threaded code.
-            None => unsafe { std::env::remove_var("MTRACK_HOSTNAME") },
-        }
+    fn an_empty_or_absent_override_falls_back_to_the_system_hostname() {
+        let system = machine_hostname().unwrap_or_else(|| "unknown".to_string());
+        assert_eq!(hostname_or_override(Some(String::new())), system);
+        assert_eq!(hostname_or_override(None), system);
     }
 }
