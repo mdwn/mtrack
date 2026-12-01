@@ -379,7 +379,6 @@
     }
   }
 
-
   let fileFixtures = $derived.by<Record<string, FixtureMetadata>>(() => {
     if (!fileView) return {};
     return Object.fromEntries(
