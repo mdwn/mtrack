@@ -7,7 +7,7 @@ where each is described in full.
 
 | Command | What it does |
 |---|---|
-| `mtrack start [path]` | Starts the player on a project directory (or an `mtrack.yaml`), with the web UI on port 8080 (`--web-port`, `--web-address`) and `--tui` for the terminal UI. See [Quick Start](../getting-started/quick-start.md). |
+| `mtrack start [path]` | Starts the player on a project directory (or an `mtrack.yaml`), with the web UI on port 8080 (`--web-port`, `--web-address`, `--web-allowed-host` for a name it is reached by besides its addresses and hostname) and `--tui` for the terminal UI. See [Quick Start](../getting-started/quick-start.md). |
 | `mtrack systemd [paths…]` | Prints a systemd unit for running on startup. See [Running on Startup](../deployment/systemd.md). |
 
 ## Controlling a running player

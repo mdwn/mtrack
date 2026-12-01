@@ -953,7 +953,8 @@ impl McpServer {
     // ---- Configuration ----
 
     #[tool(description = "Return the full mtrack configuration as YAML, plus a \
-        checksum to pass to subsequent update tools for optimistic concurrency.")]
+        checksum to pass to subsequent update tools for optimistic concurrency. \
+        An MCP bearer_token reads \"(hidden)\"; sending that back keeps it.")]
     async fn get_config(&self) -> Result<CallToolResult, McpError> {
         let store = self.config_store()?;
         let (yaml, checksum) = store.read_yaml().await.map_err(internal_err)?;

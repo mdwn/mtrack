@@ -688,17 +688,15 @@ fn config_error_to_status(e: config::ConfigError) -> Status {
     fault_status(e.kind(), e.to_string())
 }
 
-/// Converts a ConfigSnapshot to an UpdateConfigResponse by serializing to
-/// YAML, saying what became of the change on the running hardware.
+/// Converts a ConfigSnapshot to an UpdateConfigResponse (its YAML as served,
+/// secrets hidden), saying what became of the change on the running hardware.
 #[allow(clippy::result_large_err)]
 fn snapshot_to_update_response(
     snapshot: config::store::ConfigSnapshot,
     outcome: crate::player::ConfigChange,
 ) -> Result<Response<UpdateConfigResponse>, Status> {
-    let yaml = crate::util::to_yaml_string(&snapshot.config)
-        .map_err(|e| Status::internal(format!("serialization error: {}", e)))?;
     Ok(Response::new(UpdateConfigResponse {
-        yaml,
+        yaml: snapshot.yaml,
         checksum: snapshot.checksum,
         applied: outcome.applied(),
         message: outcome.message().unwrap_or_default(),

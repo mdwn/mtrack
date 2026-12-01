@@ -337,8 +337,26 @@ impl Profile {
     }
 
     /// Returns the controllers associated with this profile.
+    pub(super) fn controllers_mut(&mut self) -> std::slice::IterMut<'_, Controller> {
+        self.controllers.iter_mut()
+    }
+
     pub fn controllers(&self) -> &[Controller] {
         &self.controllers
+    }
+
+    /// Hides its MCP bearer tokens ([`super::controller::HIDDEN_TOKEN`]),
+    /// for serving it to a client.
+    pub fn hide_tokens(&mut self) {
+        super::controller::hide_tokens(self.controllers.iter_mut());
+    }
+
+    /// Puts back the tokens a client returned hidden, from `current`.
+    pub fn restore_tokens(&mut self, current: Option<&Profile>) -> Result<(), String> {
+        super::controller::restore_tokens(
+            self.controllers.iter_mut(),
+            current.into_iter().flat_map(|p| p.controllers.iter()),
+        )
     }
 
     /// Sets the controllers (used during legacy config normalization).

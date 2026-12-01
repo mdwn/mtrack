@@ -336,7 +336,8 @@ message GetConfigRequest {}
 
 // GetConfigResponse is the response containing the current configuration.
 message GetConfigResponse {
-    // The full configuration as a YAML string.
+    // The full configuration as a YAML string. An MCP controller's
+    // bearer_token reads "(hidden)": a write sending that back keeps it.
     string yaml = 1;
     // Checksum of the current configuration for optimistic concurrency.
     string checksum = 2;

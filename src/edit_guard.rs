@@ -35,14 +35,9 @@ const ALLOWED: &[(&str, &str, usize, &str)] = &[
     (
         "src/config/store.rs",
         "to_yaml_string(",
-        5,
-        "the loaded config as a snapshot and its checksum, and each profile as written, to see which changed",
-    ),
-    (
-        "src/controller/grpc.rs",
-        "to_yaml_string(",
-        1,
-        "the config as an update's response",
+        6,
+        "the loaded config as a snapshot and its checksum, the config as served to a client \
+         (its secrets hidden), and each profile as written, to see which changed",
     ),
 ];
 

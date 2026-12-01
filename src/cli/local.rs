@@ -464,12 +464,7 @@ pub async fn start(
                 config_path: player_path.to_path_buf(),
             });
 
-        crate::webui::server::start_or_unlock(
-            webui_state,
-            web_config.address.clone(),
-            web_config.port,
-        )
-        .await
+        crate::webui::server::start_or_unlock(webui_state, &web_config).await
     };
 
     if _webui_handle.is_none() {

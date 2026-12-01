@@ -1228,6 +1228,35 @@ mod tests {
         Ok(())
     }
 
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_profile_files_bearer_token_is_served_hidden_and_kept() -> Fallible {
+        use mtrack_core::config::controller::HIDDEN_TOKEN;
+        let served = served().await?;
+        served.write(
+            "stage.yaml",
+            "hostname: stage\n# the MCP token\ncontrollers:\n  - kind: mcp\n    bearer_token: s3cret\n",
+        );
+        let (profile, yaml, version) = served.get("stage").await?;
+        assert!(!yaml.contains("s3cret") && !profile.to_string().contains("s3cret"));
+        assert!(
+            yaml.contains("# the MCP token"),
+            "its comments read as written"
+        );
+        assert_eq!(profile["controllers"][0]["bearer_token"], HIDDEN_TOKEN);
+        // Saved back as served (another field changed): the token stays.
+        let mut edited = profile.clone();
+        edited["controllers"][0]["port"] = 43240.into();
+        served
+            .save_with("stage", edited, Some(&version), false)
+            .await?;
+        let on_disk = std::fs::read_to_string(served.file("stage.yaml"))?;
+        assert!(
+            on_disk.contains("s3cret") && on_disk.contains("43240"),
+            "{on_disk}"
+        );
+        Ok(())
+    }
+
     // ---- SaveProfileFile ----
 
     #[tokio::test(flavor = "multi_thread")]
