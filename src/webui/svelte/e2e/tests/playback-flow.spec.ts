@@ -114,12 +114,15 @@ test.describe("Playback State Transitions", () => {
       locked: false,
     });
 
-    // Progress bar should reflect ~50%
+    // Progress bar should reflect ~50%. The bar is there before the state
+    // sent lands (at 0), so its value is waited for, not read once.
     const progressBar = page.locator(".scrub");
-    await expect(progressBar).toBeVisible();
-    const ariaValue = await progressBar.getAttribute("aria-valuenow");
-    expect(Number(ariaValue)).toBeGreaterThan(40);
-    expect(Number(ariaValue)).toBeLessThan(60);
+    await expect
+      .poll(async () => Number(await progressBar.getAttribute("aria-valuenow")))
+      .toBeGreaterThan(40);
+    expect(
+      Number(await progressBar.getAttribute("aria-valuenow")),
+    ).toBeLessThan(60);
   });
 
   test("next song changes current song", async ({ page }) => {
