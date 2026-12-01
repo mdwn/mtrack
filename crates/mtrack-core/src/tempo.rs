@@ -74,8 +74,8 @@ pub const SONG_DENOMINATORS: [u32; 6] = [1, 2, 4, 8, 16, 32];
 /// The largest numerator a song's time signature may have.
 pub const SONG_MAX_NUMERATOR: u32 = 64;
 /// The largest denominator a light show's time signature may have. Past
-/// it a beat is too short to cue (#635: at `1/4294967295` a measure
-/// rounded to nothing and the show failed with an unrelated error).
+/// it a beat is too short to cue: at `1/4294967295` a measure rounds to
+/// nothing.
 pub const LIGHT_MAX_DENOMINATOR: u32 = 64;
 
 /// What a time signature may be: what a song's `tempo:` block takes, or
@@ -139,7 +139,6 @@ pub fn parse_signature_in(raw: &str, range: SignatureRange) -> Result<TimeSignat
 pub enum TransitionCurve {
     /// Linear interpolation: bpm(t) = old_bpm + (new_bpm - old_bpm) * t
     Linear,
-    // Future: EaseIn, EaseOut, EaseInOut, etc.
 }
 
 impl TransitionCurve {
@@ -208,7 +207,7 @@ impl TransitionCurve {
                     (discriminant >= 0.0).then(|| {
                         // The root that starts at dt = 0 and grows with
                         // `beats`. With b > 0, `-b + sqrt` cancels when `a`
-                        // is tiny (a near-flat ramp, #638), so take the same
+                        // is tiny (a near-flat ramp), so take the same
                         // root as 2c / (-b - sqrt), which doesn't.
                         let root = discriminant.sqrt();
                         if b > 0.0 {
@@ -384,7 +383,7 @@ fn segment_beats_in_secs(ramp: Option<&SegmentRamp>, bpm: f64, secs: f64) -> f64
 /// a few nanoseconds' worth of noise (about 3e-9 of a beat at 180 BPM). Adding
 /// a length to that and converting back lands a nanosecond off the position a
 /// cue computes from the exact beat, and an effect ending "on the next
-/// downbeat" leaves a nanosecond gap before it (#534). A millionth of a beat
+/// downbeat" leaves a nanosecond gap before it. A millionth of a beat
 /// is far below that noise's reach yet far finer than anything musical --
 /// 0.2 µs at 300 BPM -- so snapping removes the noise and nothing else.
 pub(crate) fn snap_beats(beats: f64) -> f64 {
@@ -927,8 +926,6 @@ impl TempoMap {
                 (change, ChangeAt::Beats(beats))
             };
 
-            // Create resolved change, preserving original measure/beat if it was one
-            // Use the original_measure_beat from the change if it exists, otherwise extract from position
             let original_measure_beat = change.original_measure_beat.or(match &change.position {
                 TempoChangePosition::MeasureBeat(m, b) => Some((*m, *b)),
                 TempoChangePosition::Time(_) => None,
@@ -1047,8 +1044,8 @@ impl TempoMap {
         position_label_for(measure, beat)
     }
 
-    /// Get BPM at a given time (accounting for tempo changes)
-    /// If offset_secs is provided, it's added to tempo change times to account for timeline shifts
+    /// The BPM at `time`, `offset_secs` shifting the tempo map the way it
+    /// shifts cue times.
     ///
     /// The tempo the beat walk has there: inside a gradual transition, the
     /// curve at that point, started from the tempo in force when the change
@@ -1067,13 +1064,13 @@ impl TempoMap {
     pub(crate) fn offset_duration(&self, measures: u32, anchor: Duration) -> f64 {
         let beats_per_measure = self.time_signature_at_time(anchor, 0.0).beats_per_measure();
         let seconds_per_beat = 60.0 / self.bpm_at_time(anchor, 0.0);
-        // In this order of operations, as the cue parser always had it: a
-        // stored offset must come out bit for bit the same.
+        // In this order of operations: a stored offset must come out bit for
+        // bit as the cue parser computes it.
         measures as f64 * beats_per_measure * seconds_per_beat
     }
 
-    /// Get time signature at a given time
-    /// If offset_secs is provided, it's added to tempo change times to account for timeline shifts
+    /// The time signature at `time`, `offset_secs` shifting the tempo map
+    /// the way it shifts cue times.
     ///
     /// As the beat grid has it: the signature of the bar the time falls in,
     /// so a change anchored mid-bar governs from the next bar.
@@ -1106,8 +1103,9 @@ impl TempoMap {
     }
 
     /// The gradual transition in progress at a score time, if one is: when
-    /// it ends and the tempo it reaches. Read by the web UI's rules crate
-    /// for the timeline's tempo lane; the player has no caller.
+    /// it ends and the tempo it reaches. Read by the timeline layout
+    /// ([`crate::lighting::parser::layout`]) and the web UI's rules crate,
+    /// which compiles this file as its own.
     #[allow(dead_code)]
     pub(crate) fn transition_at(&self, time: Duration) -> Option<(Duration, f64)> {
         let state = self.segments.state_at(time);
@@ -1126,8 +1124,8 @@ impl TempoMap {
 
     /// The measures from `from` to `to` (score times), as the position
     /// walk counts them, fractional within a bar: [`Self::beats_between`]
-    /// in bars of the metres between. Read by the web UI's rules crate; the
-    /// player has no caller.
+    /// in bars of the metres between. Read by [`crate::lighting::lengths`]
+    /// and the web UI's rules crate, which compiles this file as its own.
     #[allow(dead_code)]
     pub(crate) fn measures_between(&self, from: Duration, to: Duration) -> f64 {
         let segments = &self.segments;
@@ -1191,7 +1189,7 @@ impl TempoMap {
     /// the beat position at `at_time`, plus `beats`, converted back to time
     /// through the same walk cue positions use. So an effect lasting up to the
     /// next cue ends exactly where that cue starts -- not a nanosecond either
-    /// side, which a separately rounded start and length could miss by (#534) --
+    /// side, which a separately rounded start and length could miss by --
     /// and gradual transitions are integrated as cue positions integrate them.
     /// `offset_secs` shifts the tempo map the way it shifts cue times.
     pub fn beats_to_duration(&self, beats: f64, at_time: Duration, offset_secs: f64) -> Duration {
@@ -1205,7 +1203,7 @@ impl TempoMap {
     /// use. So a duration integrates through gradual transitions and time
     /// signature changes exactly as `@bar/beat` does, and an effect lasting
     /// "one bar" from a downbeat ends on the next downbeat even inside a
-    /// ritardando (#526). `offset_secs` shifts the tempo map the way it shifts
+    /// ritardando. `offset_secs` shifts the tempo map the way it shifts
     /// cue times: the conversion runs in score time, `at_time - offset_secs`.
     pub fn measures_to_duration(
         &self,
@@ -1326,9 +1324,8 @@ mod tests {
 
     #[test]
     fn offset_duration_multiplies_in_the_cue_parsers_order() {
-        // The product's order of operations is the one the stored offsets
-        // of every show so far were computed in; another order differs in
-        // the last ulp at some tempos.
+        // The product's order of operations is the one stored offsets are
+        // computed in; another order differs in the last ulp at some tempos.
         let tm = TempoMap::new(Duration::ZERO, 169.0, TimeSignature::new(4, 4), vec![]);
         let secs = tm.offset_duration(6, Duration::ZERO);
         assert_eq!(secs.to_bits(), (6.0 * 4.0 * (60.0 / 169.0_f64)).to_bits());
@@ -1337,7 +1334,7 @@ mod tests {
     mod metres_walk_tests {
         use super::*;
 
-        /// The bar walk one bar at a time, as `Metres::bar_at` had it.
+        /// The bar walk one bar at a time: what `Metres::bar_at` is held to.
         fn bar_at_one_by_one(metres: &Metres, beats: f64) -> (u32, f64, f64) {
             let mut remaining = beats;
             let mut measure: u32 = 1;
@@ -1351,7 +1348,8 @@ mod tests {
             }
         }
 
-        /// The beat count one bar at a time, as `Metres::beats_at` had it.
+        /// The beat count one bar at a time: what `Metres::beats_at` is held
+        /// to.
         fn beats_at_one_by_one(metres: &Metres, target_measure: u32, target_beat: f64) -> f64 {
             let mut target_beats = 0.0;
             let mut current_measure: u32 = 1;
@@ -1744,7 +1742,7 @@ mod tests {
     }
 
     /// A song's range is a numerator up to 64 over a power of two up to
-    /// 32, with the errors its config has always given; a light show's
+    /// 32, with the errors its config gives; a light show's
     /// takes the rest, bar a zero or a denominator over 64.
     #[test]
     fn a_songs_signature_range_is_narrower_than_a_light_shows() {
@@ -1902,7 +1900,7 @@ mod tests {
     }
 
     /// A near-flat ramp's `a` is tiny but over the linear cut-off; the
-    /// solve keeps its precision there rather than cancelling (#638).
+    /// solve keeps its precision there rather than cancelling.
     #[test]
     fn a_near_flat_ramp_solves_without_cancelling() {
         let (old, new, beats) = (60.000001, 60.0, 16.0);
@@ -2114,7 +2112,7 @@ mod tests {
         assert!((dur.as_secs_f64() - 4.0).abs() < 1e-9);
     }
 
-    /// The Jotunheim tempo block from #526: 12/8 at 169, a snap to 150 at
+    /// A tempo block of 12/8 at 169, a snap to 150 at
     /// bar 3, and a one-measure ramp to `ramp_to` at bar 5.
     fn ramp_map(ramp_to: f64) -> TempoMap {
         TempoMap::new(
@@ -2151,7 +2149,7 @@ mod tests {
         assert!(diff < 1e-6, "{what}: got {got:?}, want {want:?}");
     }
 
-    /// #526: one measure started on the downbeat of a ramp bar ends on the
+    /// One measure started on the downbeat of a ramp bar ends on the
     /// next downbeat -- for a ritardando and an accelerando, in measures and
     /// in the equivalent beats, with and without an offset.
     #[test]
@@ -2256,9 +2254,7 @@ mod tests {
     }
 
     /// `offset_secs` shifts the whole map: a position after a change, at a
-    /// bar or at a time, is that much later. (It used to shift only the
-    /// placement of time-positioned changes, by the offset's worth of beats
-    /// on the unshifted map, and leave the position itself unshifted.)
+    /// bar or at a time, is that much later.
     #[test]
     fn measure_to_time_with_offset_secs_shifts_the_position() {
         for position in [
@@ -2510,8 +2506,6 @@ mod tests {
         }
     }
 
-    /// A time-positioned change before bar 1 counts as at bar 1, and the
-    /// beat walks do not panic on it.
     #[test]
     fn a_timed_change_with_its_bar_is_placed_at_the_bar() {
         // Its measure and beat place it, not its time: bar 2 beat 3 is
@@ -2534,6 +2528,8 @@ mod tests {
         );
     }
 
+    /// A time-positioned change before bar 1 counts as at bar 1, and the
+    /// beat walks do not panic on it.
     #[test]
     fn a_time_change_before_bar_one_counts_as_at_bar_one() {
         let map = TempoMap::new(
@@ -2556,10 +2552,10 @@ mod tests {
     }
 
     /// `bpm_at_time` reads the tempo the beat walk has: a ramp that starts
-    /// inside another starts from the tempo the walk reached it at (it used
-    /// to be read a nanosecond before the change), and a ramp change before
-    /// bar 1 runs from bar 1, where the walk starts it (it used to run from
-    /// the change's own time, and be over by bar 1).
+    /// inside another starts from the tempo the walk reached it at, not the
+    /// tempo a nanosecond before the change; and a ramp change before bar 1
+    /// runs from bar 1, where the walk starts it, not from the change's own
+    /// time.
     #[test]
     fn bpm_at_time_reads_the_walk() {
         let map = TempoMap::new(
@@ -2605,9 +2601,8 @@ mod tests {
     }
 
     /// A ramp written at the same instant as a snap starts from the snapped
-    /// tempo, the one the beat walk has at the change (it used to be read a
-    /// nanosecond before the change, and ramp from the tempo before the
-    /// snap).
+    /// tempo, the one the beat walk has at the change, not the tempo before
+    /// the snap.
     #[test]
     fn a_ramp_beside_a_snap_starts_from_the_snapped_tempo() {
         let map = TempoMap::new(
@@ -2637,8 +2632,8 @@ mod tests {
     /// A time's beat position is read by the one walk lengths and cue
     /// positions use: a bar-positioned change at its written beats, a
     /// time-positioned one placed through them, exactly where `TempoMap::new`
-    /// put it. (Reading it off the changes' resolved times instead placed a
-    /// bar-positioned change a few nanoseconds' worth of beats off.) A time
+    /// put it. (Read off the changes' resolved times instead, a
+    /// bar-positioned change lands a few nanoseconds' worth of beats off.) A time
     /// before bar 1 is still bar 1 to the grid, and still a negative beat
     /// position to a length.
     #[test]
@@ -2735,7 +2730,7 @@ mod tests {
 
     /// A time-positioned change later than a bar-positioned one is taken in
     /// time order, after it, rather than ahead of every bar-positioned
-    /// change (which counted bar 3 back from 30s and panicked).
+    /// change (which would count bar 3 back from 30s and panic).
     #[test]
     fn changes_resolve_in_time_order_whatever_their_positions() {
         let map = TempoMap::new(
@@ -3184,8 +3179,9 @@ mod tests {
         }
     }
 
-    /// Snaps and steady tempos time exactly as they always have: only a
-    /// ramp's own length changed.
+    /// Snaps and steady tempos time exactly as plain arithmetic over their
+    /// bars gives, and a ramp to the tempo it starts at times as a steady
+    /// tempo.
     #[test]
     fn snaps_and_steady_tempos_time_as_before() {
         let map = TempoMap::new(
