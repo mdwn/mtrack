@@ -74,7 +74,6 @@ pub fn start_watching(
     let (tx, rx) = std::sync::mpsc::channel();
     let mut debouncer = new_debouncer(Duration::from_millis(300), tx)?;
 
-    // Watch each file path
     for path in &watched {
         if let Some(parent) = path.parent() {
             debouncer
@@ -83,7 +82,6 @@ pub fn start_watching(
         }
     }
 
-    // Spawn a thread to handle file change events
     std::thread::spawn(move || {
         // Track the last-known stamp per watched file so we can distinguish
         // "the file actually changed" from "something fired a spurious event"
@@ -214,9 +212,9 @@ pub(super) fn reload_timeline(
         let content = crate::util::read_to_string(path)
             .map_err(|e| format!("Failed to read {}: {}", path.display(), e))?;
 
-        // Parse with the same tempo this timeline will run under. Using the
-        // tempo-less entry point here meant a show inheriting the song's tempo
-        // failed every live edit, and the timeline silently never swapped.
+        // Parse with the same tempo this timeline will run under: the
+        // tempo-less entry point would fail every live edit of a show
+        // inheriting the song's tempo, and the timeline silently never swap.
         let shows = crate::lighting::parser::parse_light_file(
             &engine.layers(),
             &content,
@@ -225,7 +223,6 @@ pub(super) fn reload_timeline(
         )
         .map_err(|e| format!("Parse error in {}: {}", path.display(), e))?;
 
-        // Validate if lighting config is available
         if let Some(lc) = engine.lighting_config.as_ref() {
             validate_light_shows(&shows, Some(lc))
                 .map_err(|e| format!("Validation error in {}: {}", path.display(), e))?;
@@ -332,8 +329,8 @@ mod test {
 
     #[test]
     fn a_reload_leaves_what_midi_dmx_holds() {
-        // A live edit's reload cleared the MIDI DMX store along with the
-        // show's effects, and nothing put it back mid-song (#583).
+        // A live edit's reload leaves the MIDI DMX store: cleared with the
+        // show's effects, nothing would put it back mid-song.
         let tmp_dir = tempfile::tempdir().unwrap();
         let dsl_path = tmp_dir.path().join("show.light");
         std::fs::write(
@@ -828,7 +825,7 @@ show "test" {
     #[test]
     fn a_watcher_let_go_reloads_nothing() {
         // Dropping a watcher does not drain what it has taken in: an edit
-        // still in its debounce as the song changed reloaded the last
+        // still in its debounce as the song changes would reload the last
         // song's show into the next one.
         let tmp_dir = tempfile::tempdir().unwrap();
         let last = tmp_dir.path().join("last.light");

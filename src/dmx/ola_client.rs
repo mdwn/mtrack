@@ -14,9 +14,8 @@
 
 use std::error::Error;
 
-/// Trait for OLA client functionality
+/// What sends the universes to olad: the real client, or a mock in tests.
 pub trait OlaClient: Send + Sync {
-    /// Send DMX data to a universe
     fn send_dmx(&mut self, universe: u32, buffer: &ola::DmxBuffer) -> Result<(), Box<dyn Error>>;
 
     /// Attempt to re-establish the connection after a failure
@@ -83,22 +82,18 @@ impl MockOlaClient {
         }
     }
 
-    /// Get the number of messages sent
     pub fn message_count(&self) -> usize {
         self.sent_messages.lock().len()
     }
 
-    /// Get the last sent message
     pub fn get_last_message(&self) -> Option<DmxMessage> {
         self.sent_messages.lock().last().cloned()
     }
 
-    /// Clear all sent messages
     pub fn clear_messages(&self) {
         self.sent_messages.lock().clear();
     }
 
-    /// Get messages for a specific universe
     pub fn get_messages_for_universe(&self, universe: u32) -> Vec<DmxMessage> {
         self.sent_messages
             .lock()
@@ -155,7 +150,6 @@ impl OlaClient for NullOlaClient {
     }
 }
 
-/// Factory for creating OLA clients
 pub struct OlaClientFactory;
 
 impl OlaClientFactory {
@@ -168,13 +162,11 @@ impl OlaClientFactory {
         Ok(Box::new(RealOlaClient::new(client, config)))
     }
 
-    /// Create a mock OLA client for testing
     #[cfg(test)]
     pub fn create_mock_client() -> Box<dyn OlaClient> {
         Box::new(MockOlaClient::new())
     }
 
-    /// Create a mock OLA client (available in test builds)
     #[cfg(test)]
     pub fn create_mock_client_unconditional() -> Box<dyn OlaClient> {
         Box::new(MockOlaClient::new())
@@ -189,28 +181,22 @@ mod tests {
     fn test_mock_ola_client_dmx_verification() {
         let mut mock_client = MockOlaClient::new();
 
-        // Create a test DMX buffer
         let buffer = ola::DmxBuffer::new();
 
-        // Send DMX data
         let result = mock_client.send_dmx(1, &buffer);
         assert!(result.is_ok());
 
-        // Verify message was captured
         assert_eq!(mock_client.message_count(), 1);
 
-        // Verify universe
         let last_message = mock_client.get_last_message().unwrap();
         assert_eq!(last_message.universe, 1);
 
-        // Test universe filtering
         let universe_1_messages = mock_client.get_messages_for_universe(1);
         assert_eq!(universe_1_messages.len(), 1);
 
         let universe_2_messages = mock_client.get_messages_for_universe(2);
         assert_eq!(universe_2_messages.len(), 0);
 
-        // Test buffer retrieval
         let retrieved_buffer = mock_client.get_buffer_for_universe(1).unwrap();
         assert_eq!(retrieved_buffer.len(), 512); // DMX buffer should be 512 channels
     }
@@ -219,29 +205,23 @@ mod tests {
     fn test_mock_ola_client_multiple_messages() {
         let mut mock_client = MockOlaClient::new();
 
-        // Send first message
         let buffer1 = ola::DmxBuffer::new();
         mock_client.send_dmx(1, &buffer1).unwrap();
 
-        // Send second message
         let buffer2 = ola::DmxBuffer::new();
         mock_client.send_dmx(1, &buffer2).unwrap();
 
-        // Send message to different universe
         let buffer3 = ola::DmxBuffer::new();
         mock_client.send_dmx(2, &buffer3).unwrap();
 
-        // Verify total messages
         assert_eq!(mock_client.message_count(), 3);
 
-        // Verify universe-specific messages
         let universe_1_messages = mock_client.get_messages_for_universe(1);
         assert_eq!(universe_1_messages.len(), 2);
 
         let universe_2_messages = mock_client.get_messages_for_universe(2);
         assert_eq!(universe_2_messages.len(), 1);
 
-        // Verify last message (should be universe 2)
         let last_message = mock_client.get_last_message().unwrap();
         assert_eq!(last_message.universe, 2);
     }
@@ -250,13 +230,11 @@ mod tests {
     fn test_mock_ola_client_clear_messages() {
         let mut mock_client = MockOlaClient::new();
 
-        // Send a message
         let buffer = ola::DmxBuffer::new();
         mock_client.send_dmx(1, &buffer).unwrap();
 
         assert_eq!(mock_client.message_count(), 1);
 
-        // Clear messages
         mock_client.clear_messages();
         assert_eq!(mock_client.message_count(), 0);
     }
@@ -270,7 +248,6 @@ mod tests {
         assert!(mock_client.send_dmx(1, &buffer).is_err());
         assert!(mock_client.reconnect().is_err());
 
-        // No messages should have been captured
         assert_eq!(mock_client.message_count(), 0);
     }
 
