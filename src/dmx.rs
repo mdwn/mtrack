@@ -51,9 +51,6 @@ impl From<Box<dyn Error + Send + Sync>> for DmxError {
     }
 }
 
-/// Creates a DMX engine, connecting to the OLA daemon for output.
-/// Falls back to a no-op OLA client if the OLA daemon is unavailable, so the
-/// lighting/effects engine can still run without physical hardware (web UI, etc.).
 /// Calls `connect` up to `attempts` times, `pause` apart, until it succeeds;
 /// the pause is taken in short steps, ending early once `stop` says so.
 /// Gives back what it got: the value, or the last error.
@@ -85,6 +82,9 @@ fn retry_connect<T, E>(
     (None, last_err)
 }
 
+/// Creates a DMX engine, connecting to the OLA daemon for output.
+/// Falls back to a no-op OLA client if the OLA daemon is unavailable, so the
+/// lighting/effects engine can still run without physical hardware (web UI, etc.).
 pub fn create_engine(
     config: Option<&config::Dmx>,
     base_path: Option<&Path>,
@@ -93,8 +93,8 @@ pub fn create_engine(
 }
 
 /// As [`create_engine`], giving up its wait for olad as soon as `stop` says
-/// so: a hardware init round that has been cancelled. Its retries took up to
-/// 45s in one blocking call, and a reload waits for the round it replaced to
+/// so: a hardware init round that has been cancelled. The retries otherwise
+/// block for up to 45s, and a reload waits for the round it replaced to
 /// finish before opening devices of its own.
 pub fn create_engine_until(
     config: Option<&config::Dmx>,
@@ -115,10 +115,8 @@ fn create_engine_inner(
         None => return Ok(None),
     };
 
-    // Use the lighting config from the DMX config if available
     let lighting_config = config.lighting();
 
-    // Build a real OLA client and construct the engine
     // In test mode, use a mock client to avoid hanging on OLA connection
     #[cfg(test)]
     let ola_client = {
@@ -140,7 +138,6 @@ fn create_engine_inner(
             server_port: config.ola_port(),
             auto_start: false,
         };
-        // Retry connecting to OLA a few times with backoff
         let (found, last_err) = retry_connect(10, Duration::from_secs(5), stop, || {
             OlaClientFactory::create_real_client(ola_client_config.clone())
         });
@@ -171,7 +168,7 @@ fn create_engine_inner(
         "DMX engine initialized"
     );
 
-    // Reload re-enters create_engine, so this covers startup and reload alike.
+    // Startup and reload both come through here.
     #[cfg(not(test))]
     if ola_connected {
         patch_check::warn_unpatched_universes(
@@ -189,7 +186,6 @@ fn create_engine_inner(
     // when the first song plays dark. A failure is recorded, not fatal.
     let _ = engine.register_venue_fixtures_safe();
 
-    // Start the persistent effects loop
     Engine::start_persistent_effects_loop(engine.clone());
 
     Ok(Some(engine))
@@ -216,7 +212,6 @@ mod test {
         assert_eq!(calls, 1);
     }
 
-    /// It retries until it connects.
     #[test]
     fn retry_connect_retries_until_it_connects() {
         let mut calls = 0;

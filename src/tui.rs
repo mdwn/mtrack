@@ -42,7 +42,6 @@ pub async fn run(
     player: Arc<Player>,
     state_rx: watch::Receiver<Arc<StateSnapshot>>,
 ) -> Result<(), Box<dyn Error>> {
-    // Set up terminal
     enable_raw_mode()?;
     let mut stdout = io::stdout();
     execute!(stdout, EnterAlternateScreen)?;
@@ -84,7 +83,6 @@ pub async fn run(
 
     let result = run_loop(&mut terminal, &mut app, &mut event_rx, tick_rate).await;
 
-    // Restore terminal
     disable_raw_mode()?;
     execute!(terminal.backend_mut(), LeaveAlternateScreen)?;
     terminal.show_cursor()?;
@@ -92,7 +90,6 @@ pub async fn run(
     result
 }
 
-/// The main event loop.
 async fn run_loop(
     terminal: &mut Terminal<CrosstermBackend<io::Stdout>>,
     app: &mut App,
@@ -102,7 +99,6 @@ async fn run_loop(
     let mut tick_interval = tokio::time::interval(tick_rate);
 
     loop {
-        // Draw
         terminal.draw(|frame| ui::draw(frame, app))?;
 
         tokio::select! {

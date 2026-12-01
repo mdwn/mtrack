@@ -695,8 +695,9 @@ impl Player {
         // Wait for all subsystems to signal readiness.
         for _ in 0..expected_ready {
             if ready_rx.recv().is_err() {
-                // A subsystem dropped its sender without signaling (likely panicked).
-                // Start the clock anyway so other subsystems don't spin forever.
+                // Every sender is gone, so no more signals can come. A
+                // `ReadyGuard` sends as it drops, so a subsystem that returned
+                // early or panicked has already signalled.
                 break;
             }
         }

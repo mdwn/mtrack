@@ -19,7 +19,7 @@ use crate::playsync::CancelHandle;
 
 /// The wall clock: [`Instant::now`], except on a test's thread that has set
 /// its own ([`TestClock`]), or been handed one ([`WallClock`]), and moves it
-/// on by hand, so what is timed on it -- a loop break's fade frames (#654),
+/// on by hand, so what is timed on it -- a loop break's fade frames,
 /// how long an audio stream lasted -- takes the times the test chose.
 pub(crate) fn wall_now() -> Instant {
     #[cfg(test)]
@@ -123,8 +123,8 @@ impl Drop for TestClock {
 /// with audio. When no audio device is present, the clock falls back to
 /// `Instant::now()` (system monotonic clock).
 ///
-/// The clock must be `start()`ed (typically right after the playback barrier
-/// releases) before `elapsed()` returns meaningful values.
+/// The clock must be `start()`ed (by `play_files`, once every subsystem has
+/// reported ready) before `elapsed()` returns meaningful values.
 #[derive(Clone)]
 pub struct PlaybackClock {
     inner: Arc<ClockShared>,
@@ -189,8 +189,8 @@ impl PlaybackClock {
     }
 
     /// Marks the clock's start point, resetting the epoch for a new song.
-    /// Called by `play_files` once all subsystems have signaled readiness.
-    /// Subsystems wait for `elapsed() > Duration::ZERO` as the "go" signal.
+    /// Called by `play_files` once all subsystems have signaled readiness;
+    /// subsystems wait for it in [`PlaybackClock::wait_for_start_or_cancel`].
     pub fn start(&self) {
         let now = Instant::now();
         *self.inner.started_at.lock() = Some(now);
@@ -278,8 +278,8 @@ impl PlaybackClock {
         true
     }
 
-    /// Blocks until the clock has been started (`elapsed() > ZERO`) or the
-    /// cancel handle is cancelled. Uses a condvar instead of spinning.
+    /// Blocks until [`PlaybackClock::start`] has been called or the cancel
+    /// handle is cancelled.
     pub fn wait_for_start_or_cancel(&self, cancel: &CancelHandle) {
         let mut started = self.inner.start_mutex.lock().unwrap();
         while !*started {
@@ -404,7 +404,6 @@ mod tests {
         let clock2 = clock1.clone();
         clock1.start();
         counter.store(24000, Ordering::Relaxed);
-        // Both clones should see the same elapsed time
         assert!(
             (clock2.elapsed().as_secs_f64() - 0.5).abs() < 0.001,
             "clock2 elapsed: {:?}",
