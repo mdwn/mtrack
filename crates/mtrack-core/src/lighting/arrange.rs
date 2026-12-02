@@ -57,9 +57,15 @@ impl Axis {
     }
 }
 
-/// `v` rounded as the page rounds a number, half up, never negative zero.
+/// `v` rounded as the page rounds a number (JavaScript's `Math.round`:
+/// the nearest whole, a half up), to `places` per unit, never negative
+/// zero. Not `floor(x + 0.5)`, which rounds 0.49999999999999994 up: the
+/// sum is 1 in floating point.
 pub(crate) fn round_to(v: f64, places: f64) -> f64 {
-    let r = (v * places + 0.5).floor() / places;
+    let x = v * places;
+    let floor = x.floor();
+    let whole = if x - floor >= 0.5 { floor + 1.0 } else { floor };
+    let r = whole / places;
     if r == 0.0 { 0.0 } else { r }
 }
 
@@ -329,5 +335,8 @@ mod tests {
         assert_eq!(round_to(0.0005, 1000.0), 0.001);
         assert_eq!(round_to(-2.5, 1.0), -2.0);
         assert!(round_to(-0.0001, 1000.0).is_sign_positive());
+        // Math.round(0.49999999999999994) is 0.
+        assert_eq!(round_to(0.49999999999999994, 1.0), 0.0);
+        assert_eq!(round_to(2.5, 1.0), 3.0);
     }
 }
