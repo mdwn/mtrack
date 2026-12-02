@@ -27,7 +27,7 @@ pub mod messages;
 pub mod mvr;
 pub mod playlists;
 pub mod preview;
-pub mod readiness;
+pub use mtrack_core::lighting::readiness::report as readiness;
 pub mod songs;
 pub mod status;
 pub mod venue;

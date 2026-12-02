@@ -67,7 +67,7 @@ use serde_json::{Value, json};
 use tokio::task::AbortHandle;
 
 use crate::config::store::ConfigSection;
-use crate::lighting::readiness::{VenueFacts, group_names};
+use crate::lighting::readiness::group_names;
 use crate::player::Player;
 use crate::player::lock_policy::Surface;
 use crate::util::FaultKind;
@@ -1419,9 +1419,12 @@ impl McpServer {
         // song, and a borrow of it must not be held across an await. The
         // context itself is built by the same code the web UI's readiness hub
         // uses, so the two cannot disagree.
-        let facts = VenueFacts::from_engine(self.player.dmx_engine(), group_names(shows))
-            .await
-            .map_err(|e| McpError::internal_error(e.to_string(), None))?;
+        let facts = crate::lighting::readiness::facts_from_engine(
+            self.player.dmx_engine(),
+            group_names(shows),
+        )
+        .await
+        .map_err(|e| McpError::internal_error(e.to_string(), None))?;
 
         let song = match song {
             Some(name) => Some(self.song(name)?),

@@ -165,7 +165,7 @@ pub mod wire_playlists;
 #[path = "../../../src/webui/wire/preview.rs"]
 pub mod wire_preview;
 /// The lighting readiness facts.
-#[path = "../../../src/webui/wire/readiness.rs"]
+#[path = "../../mtrack-core/src/lighting/readiness/report.rs"]
 pub mod wire_readiness;
 /// The songs API's payloads.
 #[path = "../../../src/webui/wire/songs.rs"]
