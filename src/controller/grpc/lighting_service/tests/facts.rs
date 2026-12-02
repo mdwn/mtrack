@@ -29,6 +29,8 @@ pub(super) const TYPE_PAR: &str =
 /// A project on disk plus a player running a DMX engine over it.
 pub(super) struct Rig {
     pub p: Project,
+    /// The profile's DMX section the engine was made from.
+    pub dmx: crate::config::Dmx,
     _project: tempfile::TempDir,
     /// The port olad's web server is looked for on, where nothing listens.
     _olad: crate::testutil::net::ClosedPort,
@@ -130,6 +132,7 @@ pub(super) fn rig_with_library(
     let (state, state_dir) = test_state_with_dmx(songs, std::sync::Arc::new(engine));
     Rig {
         p: serve(state, state_dir),
+        dmx,
         _project: project,
         _olad: olad,
     }
@@ -476,6 +479,92 @@ async fn the_readiness_answer_carries_every_fact() {
         readiness(&rig.p).await,
         serde_json::to_value(&facts).unwrap()
     );
+}
+
+/// The player's Overview and mtrack-core's readiness of the same project's
+/// files (what the Nonchord hub shows) are one report: the same facts, the
+/// same five checks, once olad's answer, which only the machine can give,
+/// is set aside.
+#[tokio::test]
+async fn the_overview_is_mtrack_core_s_readiness_of_the_files() {
+    let par = ("par.light", TYPE_PAR);
+    let washes = "show \"S\" {\n    @00:00.000\n    washes: static color: \"red\", duration: 2s\n    \
+                  movers: static color: \"blue\", duration: 2s\n}\n";
+    let cases: Vec<(&str, Rig)> = vec![
+        (
+            "a venue with a universe with no output and an empty group",
+            rig(
+                &[par],
+                Some(
+                    "venue \"v\" {\n  fixture \"A\" Par @ 1:1 tags [\"wash\"]\n  \
+                     fixture \"B\" Par @ 4:1\n}\n",
+                ),
+                &[("Song", washes)],
+                &[1],
+            ),
+        ),
+        (
+            "fixtures patched over each other",
+            rig(
+                &[par],
+                Some("venue \"v\" {\n  fixture \"A\" Par @ 1:1\n  fixture \"C\" Par @ 1:2\n}\n"),
+                &[("Song", washes)],
+                &[1],
+            ),
+        ),
+        (
+            "a type that does not resolve",
+            rig(
+                &[par],
+                Some("venue \"v\" {\n  fixture \"A\" Missing @ 1:1\n}\n"),
+                &[("Song", washes)],
+                &[1],
+            ),
+        ),
+        (
+            "a show that does not parse",
+            rig(
+                &[par],
+                Some("venue \"v\" {\n  fixture \"A\" Par @ 1:1\n}\n"),
+                &[("Song", washes), ("Broken", "show \"S\" {")],
+                &[1],
+            ),
+        ),
+        (
+            "no current venue",
+            rig(&[par], None, &[("Song", washes)], &[1]),
+        ),
+    ];
+    // Each case says something the others do not.
+    let mut seen = Vec::new();
+    for (what, rig) in &cases {
+        let mut overview = crate::webui::api::lighting_api::readiness(rig.p.state.player.clone())
+            .await
+            .unwrap();
+        overview.output.olad = None;
+        overview.checks = overview.verdicts();
+        let root = rig._project.path();
+        let songs = rig.p.state.player.songs();
+        let files = mtrack_core::lighting::readiness::of_project(root, Some(&rig.dmx), &songs);
+        assert_eq!(overview, files, "{what}");
+        assert!(!seen.contains(&files), "{what} says nothing new");
+        seen.push(files);
+    }
+    // And with no DMX at all, as a profile without a `dmx:` section.
+    let (state, dir) = test_state_with_registry(song_registry(
+        tempfile::tempdir().unwrap().path(),
+        &[("Song", washes)],
+    ));
+    let p = serve(state, dir);
+    let overview = crate::webui::api::lighting_api::readiness(p.state.player.clone())
+        .await
+        .unwrap();
+    let files = mtrack_core::lighting::readiness::of_project(
+        std::path::Path::new("."),
+        None,
+        &p.state.player.songs(),
+    );
+    assert_eq!(overview, files);
 }
 
 // ---- GetLightingFit ----

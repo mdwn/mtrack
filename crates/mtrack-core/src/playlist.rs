@@ -699,6 +699,110 @@ pub fn legacy_wanted(loaded_by_that_name: bool) -> bool {
     !loaded_by_that_name
 }
 
+/// Where the player's songs and playlists are read from, resolved from the
+/// config by one resolver, [`SongSources::resolve`], whichever surface asks,
+/// so the surfaces cannot disagree on which songs and playlists a config
+/// names.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SongSources {
+    /// The songs directory, resolved.
+    pub songs: PathBuf,
+    /// The playlists directory: the configured `playlists_dir`, else
+    /// `playlists/` beside the config.
+    pub playlists_dir: Option<PathBuf>,
+    /// The legacy single playlist file, if one is configured (the command
+    /// line's over the config's), made absolute against the config's
+    /// directory.
+    pub legacy_playlist: Option<PathBuf>,
+}
+
+impl SongSources {
+    /// Checks the songs and playlists `config` names can be used, before a
+    /// config naming them is saved or taken up, and makes the songs
+    /// directory where startup would (inside the project): a config whose
+    /// songs cannot be read is refused, rather than saved with the player
+    /// left on songs from somewhere else. Returns the sources, resolved,
+    /// and the songs directory if this made it, for a save that does not
+    /// happen after all to take away again.
+    pub fn prepare(
+        config: &crate::config::Player,
+        config_path: &Path,
+        cli_playlist: Option<&Path>,
+    ) -> Result<(SongSources, Option<PathBuf>), String> {
+        let mut sources = SongSources::resolve(config, config_path, cli_playlist);
+        let made = (!sources.songs.exists()).then(|| sources.songs.clone());
+        let project = crate::util::project_dir_of(config_path);
+        let created = crate::util::create_dir_within(&sources.songs, &project)
+            .map_err(|e| format!("songs: {e}"))?;
+        std::fs::read_dir(created.as_path())
+            .map_err(|e| format!("songs: {}: {e}", created.as_path().display()))?;
+        sources.songs = crate::util::resolved_dir(created.as_path());
+        if let Some(dir) = &sources.playlists_dir
+            && dir.exists()
+        {
+            std::fs::read_dir(dir).map_err(|e| format!("playlists_dir: {}: {e}", dir.display()))?;
+        }
+        if let Some(file) = &sources.legacy_playlist
+            && file.exists()
+            && !file.is_file()
+        {
+            return Err(format!("playlist: {} is not a file", file.display()));
+        }
+        let made = made.map(|_| sources.songs.clone());
+        Ok((sources, made))
+    }
+
+    /// Resolves the sources from `config`, read from `config_path`: the
+    /// songs directory it names, resolved as far as the filesystem allows,
+    /// and the playlist named on the command line, if one is, over the
+    /// config's.
+    pub fn resolve(
+        config: &crate::config::Player,
+        config_path: &Path,
+        cli_playlist: Option<&Path>,
+    ) -> SongSources {
+        let project_dir = crate::util::project_dir_of(config_path);
+        let playlists_dir = config.playlists_dir_or_default(config_path);
+        let legacy_playlist = match cli_playlist {
+            Some(path) => Some(project_dir.join(path)),
+            None => config.legacy_playlist(config_path),
+        };
+        SongSources {
+            songs: crate::util::resolved_dir(&config.songs(config_path)),
+            playlists_dir: Some(playlists_dir),
+            legacy_playlist,
+        }
+    }
+}
+
+impl SongSources {
+    /// Every file a song's removal takes it out of: each playlist's file in
+    /// the playlists directory, as the loader reads them
+    /// ([`playlist_files`]), and the legacy single playlist, when it is a
+    /// file. A playlists directory that cannot be listed is said, and its
+    /// playlists are left as they are.
+    pub fn playlist_files(&self) -> Vec<PathBuf> {
+        let mut files = Vec::new();
+        if let Some(dir) = &self.playlists_dir
+            && dir.is_dir()
+        {
+            match playlist_files(dir) {
+                Ok(found) => files.extend(found.into_iter().map(|file| file.path)),
+                Err(e) => tracing::warn!(
+                    "{}: the playlists could not be listed, so a song removed stays on them: {e}",
+                    dir.display()
+                ),
+            }
+        }
+        if let Some(legacy) = &self.legacy_playlist
+            && legacy.is_file()
+        {
+            files.push(legacy.clone());
+        }
+        files
+    }
+}
+
 /// The playlist files in `dir`, one for each name (`util::yaml_files_by_name`:
 /// the file [`playlist_file`] takes), sorted by file name. The reserved name
 /// has none, so an `all_songs.yaml` is not one.
