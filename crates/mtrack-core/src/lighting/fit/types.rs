@@ -209,3 +209,16 @@ pub struct FitOutput {
     pub reachable: Option<bool>,
     pub ola_http_port: Option<u16>,
 }
+
+/// A fixture's tags, `have`, with a group's `add` given to it (Fit shows'
+/// Apply and Tag N fixtures): each tag it lacks appended, in `add`'s order;
+/// those it has stay where they are.
+pub fn with_tags(have: &[String], add: &[String]) -> Vec<String> {
+    let mut tags = have.to_vec();
+    for tag in add {
+        if !tags.contains(tag) {
+            tags.push(tag.clone());
+        }
+    }
+    tags
+}

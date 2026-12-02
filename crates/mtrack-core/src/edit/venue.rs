@@ -337,6 +337,64 @@ pub fn apply(text: &mut String, op: &VenueOp) -> Result<Applied, OpError> {
     Ok(Applied { inverse })
 }
 
+/// What [`tag_fixtures`] did: the venue file's new text, and the operations
+/// that take it back, to apply in order to that text.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Tagged {
+    pub text: String,
+    pub inverse: Vec<VenueOp>,
+}
+
+/// The venue `venue`'s `fixtures` each given `tags` (Fit shows' Apply and
+/// Tag N fixtures), by the rule [`crate::lighting::fit::with_tags`]: a
+/// [`VenueOp::SetFixture`] for each fixture that gains a tag, so each
+/// changes only its own line, and the inverses that take them all back,
+/// byte for byte, as one change. A fixture the venue does not have is
+/// refused, and the text is left as it was.
+pub fn tag_fixtures(
+    text: &str,
+    venue: &str,
+    fixtures: &[String],
+    tags: &[String],
+) -> Result<Tagged, OpError> {
+    let read = venue_in(text, venue)?;
+    let mut out = text.to_string();
+    let mut inverse = Vec::new();
+    for name in fixtures {
+        let fixture = read.fixtures().get(name).ok_or_else(|| {
+            OpError::Mismatched(format!("venue \"{venue}\" has no fixture \"{name}\""))
+        })?;
+        let now = crate::lighting::fit::with_tags(fixture.tags(), tags);
+        if now == fixture.tags() {
+            continue;
+        }
+        let tagged = Fixture::new(
+            fixture.name().to_string(),
+            fixture.fixture_type().to_string(),
+            fixture.universe(),
+            fixture.start_channel(),
+            now,
+        )
+        .with_mode(fixture.mode().map(str::to_string))
+        .with_position(fixture.position())
+        .with_rotation(fixture.rotation())
+        .with_beam_angle(fixture.beam_angle());
+        let applied = apply(
+            &mut out,
+            &VenueOp::SetFixture {
+                venue: venue.to_string(),
+                fixture: name.clone(),
+                value: Some(tagged),
+                text: None,
+                line: None,
+            },
+        )?;
+        inverse.push(applied.inverse);
+    }
+    inverse.reverse();
+    Ok(Tagged { text: out, inverse })
+}
+
 /// What a caller wants written beside what [`bring_with`] adds: the MVR
 /// importer's `# layer` notes on new fixtures and its `# TODO` lines.
 #[derive(Default)]

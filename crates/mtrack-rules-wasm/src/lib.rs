@@ -1356,6 +1356,13 @@ pub fn rest_beam(rotation: TripleJs) -> Option<Ts<Triple>> {
     give(&Triple(lighting::effects::rest_beam(rotation)))
 }
 
+/// A fixture's tags with a group's given to it, by Fit shows' rule
+/// (`lighting::fit::with_tags`): each it lacks appended, in order.
+#[wasm_bindgen]
+pub fn fit_with_tags(have: Vec<String>, add: Vec<String>) -> Vec<String> {
+    lighting::fit::with_tags(&have, &add)
+}
+
 // ── Arrange and aim ─────────────────────────────────────────────────────────
 
 /// A selection of fixtures, as arranging sees them.
