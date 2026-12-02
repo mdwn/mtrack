@@ -19,6 +19,7 @@
  */
 
 import type { FitGroup } from "../../gen/rules/mtrack_rules";
+import { rules } from "../rules";
 
 /** Groups in the order the page lists them: those finding no fixtures first,
  *  each half by name. */
@@ -41,9 +42,11 @@ interface VenueFileFixture {
   [key: string]: unknown;
 }
 
-/** The venue's fixtures with `tags` added to each of `names`. Everything else
+/** The venue's fixtures with `tags` given to each of `names`, by the
+ *  player's rule (`lighting::fit::with_tags`, through the rules module): each
+ *  tag a fixture lacks appended, those it has where they are. Everything else
  *  about every fixture (position, rotation, patch) is carried through as it
- *  is, and tags a fixture already has stay where they are. */
+ *  is. */
 export function withTags<F extends VenueFileFixture>(
   fixtures: F[],
   names: string[],
@@ -51,8 +54,8 @@ export function withTags<F extends VenueFileFixture>(
 ): F[] {
   return fixtures.map((f) => {
     if (!names.includes(f.name)) return f;
-    const missing = tags.filter((t) => !f.tags.includes(t));
-    return missing.length === 0 ? f : { ...f, tags: [...f.tags, ...missing] };
+    const now = rules.fit_with_tags(f.tags, tags);
+    return now.length === f.tags.length ? f : { ...f, tags: now };
   });
 }
 

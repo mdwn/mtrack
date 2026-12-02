@@ -370,17 +370,24 @@ pub fn gather(songs: &Songs, dmx: Option<Dmx<'_>>) -> Readiness {
 /// loads it, and `songs` the project's songs as they were read
 /// ([`crate::songs::get_all_songs`]).
 pub fn of_project(project: &Path, dmx: Option<&crate::config::Dmx>, songs: &Songs) -> Readiness {
+    with_project_dmx(project, dmx, |dmx| gather(songs, dmx))
+}
+
+/// `then` given the [`Dmx`] a project's profile has from its files: its
+/// configured universes, and its lighting loaded from `project` as the
+/// player's engine loads it (none when its section has no lighting, or it
+/// does not load, as on the player); `None` without a DMX section.
+pub fn with_project_dmx<T>(
+    project: &Path,
+    dmx: Option<&crate::config::Dmx>,
+    then: impl FnOnce(Option<Dmx<'_>>) -> T,
+) -> T {
     let Some(dmx) = dmx else {
-        return gather(songs, None);
+        return then(None);
     };
-    let universes: Vec<u16> = {
-        let mut universes: Vec<u16> = dmx.universes().iter().map(|u| u.universe()).collect();
-        universes.sort_unstable();
-        universes.dedup();
-        universes
-    };
-    // A lighting section that does not load is no system, as on the player:
-    // no venue then, and the Venue check says so.
+    let mut universes: Vec<u16> = dmx.universes().iter().map(|u| u.universe()).collect();
+    universes.sort_unstable();
+    universes.dedup();
     let system = dmx.lighting().and_then(|lighting| {
         let mut system = LightingSystem::new();
         system
@@ -388,13 +395,10 @@ pub fn of_project(project: &Path, dmx: Option<&crate::config::Dmx>, songs: &Song
             .ok()
             .map(|()| parking_lot::Mutex::new(system))
     });
-    gather(
-        songs,
-        Some(Dmx {
-            universes: &universes,
-            system: system.as_ref(),
-        }),
-    )
+    then(Some(Dmx {
+        universes: &universes,
+        system: system.as_ref(),
+    }))
 }
 
 #[cfg(test)]

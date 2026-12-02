@@ -1810,10 +1810,9 @@ impl McpServer {
         Parameters(args): Parameters<SuggestGroupTagsArgs>,
     ) -> Result<CallToolResult, McpError> {
         let player = self.player.clone();
-        let report =
-            tokio::task::spawn_blocking(move || crate::lighting::fit::FitReport::gather(&player))
-                .await
-                .map_err(|e| McpError::internal_error(format!("fit task failed: {e}"), None))?;
+        let report = tokio::task::spawn_blocking(move || crate::lighting::fit::of_player(&player))
+            .await
+            .map_err(|e| McpError::internal_error(format!("fit task failed: {e}"), None))?;
         if report.venue.is_none() {
             return Err(McpError::invalid_params(
                 "no current venue is loaded, so there are no fixtures to tag",

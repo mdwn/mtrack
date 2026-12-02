@@ -678,3 +678,33 @@ fn inline_fixtures_become_a_venue_and_one_that_does_not_read_is_refused() {
         "{refused}"
     );
 }
+
+#[test]
+fn fixtures_are_tagged_line_by_line_and_taken_back_as_one() {
+    let names = vec!["A".to_string(), "B".to_string()];
+    let tags = vec!["front".to_string(), "wash".to_string()];
+    let tagged = tag_fixtures(FILE, "house", &names, &tags).unwrap();
+    let venue = venue(&tagged.text);
+    // A had wash: front is appended after it, wash not repeated.
+    assert_eq!(venue.fixtures()["A"].tags(), ["wash", "front"]);
+    assert_eq!(venue.fixtures()["B"].tags(), ["x", "front", "wash"]);
+    assert!(tagged.text.contains("# TODO fixture \"Lost\""));
+    assert!(
+        tagged.text.contains("  # layer \"Front\"\n"),
+        "{}",
+        tagged.text
+    );
+    let mut back = tagged.text.clone();
+    for op in &tagged.inverse {
+        apply(&mut back, op).unwrap();
+    }
+    assert_eq!(back, FILE);
+    // A fixture that already has them all is left as written.
+    let again = tag_fixtures(&tagged.text, "house", &names, &tags).unwrap();
+    assert_eq!(again.text, tagged.text);
+    assert!(again.inverse.is_empty());
+    assert!(matches!(
+        tag_fixtures(FILE, "house", &["Nobody".to_string()], &tags),
+        Err(OpError::Mismatched(_))
+    ));
+}

@@ -567,6 +567,90 @@ async fn the_overview_is_mtrack_core_s_readiness_of_the_files() {
     assert_eq!(overview, files);
 }
 
+/// The player's Fit shows page and mtrack-core's fit of the same project's
+/// files are one report, once what only olad can say (its port, whether it
+/// answered, the universes it has no output for) is set aside.
+#[tokio::test]
+async fn the_fit_page_is_mtrack_core_s_fit_of_the_files() {
+    let shows = "show \"S\" {\n    @00:00.000\n    washes: static color: \"red\", duration: 2s\n    \
+                 washes: move focus: \"drummer\", duration: 1s\n    \
+                 movers: static color: \"blue\", duration: 2s\n}\n";
+    let types = [("par.light", TYPE_PAR), ("mover.light", TYPE_MOVER)];
+    let cases: Vec<(&str, Rig)> = vec![
+        (
+            "an untagged venue whose group can be fitted, and a wanted focus point",
+            rig(
+                &types,
+                Some(
+                    "venue \"v\" {\n  fixture \"A\" Par @ 1:1\n  fixture \"B\" Par @ 1:3\n  \
+                     fixture \"M\" Mover @ 4:10 tags [\"other\"]\n  \
+                     focus \"center\" (0, 3, 0)\n}\n",
+                ),
+                &[("Song", shows)],
+                &[1],
+            ),
+        ),
+        (
+            "a tagged venue whose group resolves",
+            rig(
+                &types,
+                Some(
+                    "venue \"v\" {\n  fixture \"A\" Par @ 1:1 tags [\"wash\"]\n  \
+                     fixture \"M\" Mover @ 1:10\n}\n",
+                ),
+                &[("Song", shows)],
+                &[1],
+            ),
+        ),
+        (
+            "a venue that does not register",
+            rig(
+                &types,
+                Some("venue \"v\" {\n  fixture \"A\" Missing @ 1:1\n}\n"),
+                &[("Song", shows)],
+                &[1],
+            ),
+        ),
+        (
+            "no current venue",
+            rig(&types, None, &[("Song", shows)], &[1]),
+        ),
+    ];
+    let mut seen = Vec::new();
+    for (what, rig) in &cases {
+        let mut page = crate::webui::api::lighting_api::fit(rig.p.state.player.clone())
+            .await
+            .unwrap();
+        assert!(page.output.ola_http_port.is_some(), "{what}");
+        page.output.ola_http_port = None;
+        page.output.reachable = None;
+        page.output.unpatched = Vec::new();
+        let files = mtrack_core::lighting::fit::of_project(
+            rig._project.path(),
+            Some(&rig.dmx),
+            &rig.p.state.player.songs(),
+        );
+        assert_eq!(page, files, "{what}");
+        assert!(!seen.contains(&files), "{what} says nothing new");
+        seen.push(files);
+    }
+    // And with no DMX at all.
+    let (state, dir) = test_state_with_registry(song_registry(
+        tempfile::tempdir().unwrap().path(),
+        &[("Song", shows)],
+    ));
+    let p = serve(state, dir);
+    let page = crate::webui::api::lighting_api::fit(p.state.player.clone())
+        .await
+        .unwrap();
+    let files = mtrack_core::lighting::fit::of_project(
+        std::path::Path::new("."),
+        None,
+        &p.state.player.songs(),
+    );
+    assert_eq!(page, files);
+}
+
 // ---- GetLightingFit ----
 
 async fn fit(p: &Project) -> Value {

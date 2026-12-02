@@ -12,56 +12,50 @@
 // this program. If not, see <https://www.gnu.org/licenses/>.
 //
 
-import type { Vec3 } from "../../gen/rules/mtrack_rules";
+import type {
+  Aimed,
+  Aiming,
+  Bearings,
+  MoverMountings,
+  Vec3,
+} from "../../gen/rules/mtrack_rules";
+import { rules } from "../rules";
 
 /**
  * Aiming a fixed fixture: the rotation that makes it face a direction or
- * point at a place. Pure math, degrees, rounded to a tenth. The convention is
- * the docs' "Mounting and pose convention": rotation is degrees about X, Y, Z
- * applied in that order; unrotated, a fixture points straight down (-Z).
- * Stage space is meters, +x stage-left, +y upstage, +z up.
+ * point at a place. The math is mtrack-core's (`lighting::aim`), called
+ * through the rules module, so the plan aims exactly as the Nonchord hub
+ * does. Degrees, rounded to a tenth; rotation is degrees about X, Y, Z
+ * applied in that order, and unrotated a fixture points straight down (-Z).
+ * Stage space is meters, +x stage-left, +y upstage, +z up. A mover is aimed
+ * by the show, not its mounting: `face` and `aimAt` leave movers alone.
  */
+
+export type { Aimed, Aiming, Bearings };
 
 /** Bearings that face across the deck: the beam's horizontal heading, where
  *  0 is upstage (+y), -90 is stage-left (+x), 90 is stage-right (-x) and 180
  *  is downstage (-y). */
-export const BEARINGS = {
-  stageLeft: -90,
-  stageRight: 90,
-  upstage: 0,
-  downstage: 180,
-} as const;
-
-/** Rounds to a tenth of a degree, never returning negative zero. */
-export function round1(v: number): number {
-  const r = Math.round(v * 10) / 10;
-  return r === 0 ? 0 : r;
+export function bearings(): Bearings {
+  return rules.aim_bearings();
 }
 
-/**
- * The rotation that faces `bearingDeg` across the deck, tipped `tiltUpDeg`
- * up from the floor (0 is level, 90 straight up, negative aims down):
- * `(90 + tilt, 0, bearing)`. Unrotated points down, so 90 about X is level.
- */
+/** The two mountings a mover is given: hung, or standing. */
+export function moverMountings(): MoverMountings {
+  return rules.aim_mover_mountings();
+}
+
+/** The rotation that faces `bearingDeg` across the deck, tipped `tiltUpDeg`
+ *  up from the floor (0 is level, 90 straight up, negative aims down). */
 export function faceRotation(bearingDeg: number, tiltUpDeg: number): Vec3 {
-  return [round1(90 + tiltUpDeg), 0, round1(bearingDeg)];
+  return rules.aim_face_rotation(bearingDeg, tiltUpDeg) ?? [90, 0, 0];
 }
 
-/**
- * The rotation that points a fixed fixture's rest beam from `position` at
- * `target`: `a = acos(-d.z)` about X, `b = atan2(-d.x, d.y)` about Z, with
- * `d` the unit vector from the fixture to the target. Null when the fixture
- * is at the target and there is no direction to take.
- */
+/** The rotation that points a fixed fixture's rest beam from `position` at
+ *  `target`. Null when the fixture is at the target and there is no
+ *  direction to take. */
 export function aimRotation(position: Vec3, target: Vec3): Vec3 | null {
-  const dx = target[0] - position[0];
-  const dy = target[1] - position[1];
-  const dz = target[2] - position[2];
-  const len = Math.hypot(dx, dy, dz);
-  if (len < 1e-9) return null;
-  const a = (Math.acos(Math.max(-1, Math.min(1, -dz / len))) * 180) / Math.PI;
-  const b = (Math.atan2(-dx, dy) * 180) / Math.PI;
-  return [round1(a), 0, round1(b)];
+  return rules.aim_rotation(position, target) ?? null;
 }
 
 /** Where a beam from `position` along `aim` meets the deck, if it points down. */
@@ -69,13 +63,32 @@ export function deckFootprint(
   position: Vec3,
   aim: Vec3,
 ): [number, number] | null {
-  if (aim[2] >= -1e-4) return null;
-  const t = position[2] / -aim[2];
-  return [position[0] + aim[0] * t, position[1] + aim[1] * t];
+  return rules.aim_deck_footprint(position, aim) ?? null;
 }
 
-/** The two mountings the docs name for a mover (aiming one is the show's job). */
-export const MOVER_MOUNTINGS = {
-  hung: [0, 0, 180] as Vec3,
-  standing: [180, 0, 0] as Vec3,
-};
+/** The selection's fixed fixtures faced `bearingDeg`, tipped `tiltUpDeg`. */
+export function face(
+  fixtures: Aimed[],
+  bearingDeg: number,
+  tiltUpDeg: number,
+): Aiming {
+  return (
+    rules.aim_face(fixtures, bearingDeg, tiltUpDeg) ?? {
+      rotations: [],
+      at_point: [],
+      unplaced: [],
+    }
+  );
+}
+
+/** The selection's fixed fixtures each pointed at `target`; those the venue
+ *  does not place, or that stand at the target, named. */
+export function aimAt(fixtures: Aimed[], target: Vec3): Aiming {
+  return (
+    rules.aim_at(fixtures, target) ?? {
+      rotations: [],
+      at_point: [],
+      unplaced: [],
+    }
+  );
+}
