@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Fit shows, Arrange and Aim in mtrack-core**: `lighting::fit::of_project` gives the Fit shows
+  report (the groups the shows use, each one's suggested fixtures and why, the focus points they
+  want, the universes with no output) from a project's files, with no hardware, and the web UI's
+  Fit shows page and MCP's `suggest_group_tags` are built on it, the player adding only what olad
+  says. `lighting::arrange` (align on a line, space evenly, mirror across the centre, nudge) and
+  `lighting::aim` (face a direction tipped up from the floor, aim at a focus point, movers left to
+  the show) are the venue inspector's, which now calls them through the rules module, and
+  `fit::with_tags` with `edit::venue::tag_fixtures` is how Apply and Tag N fixtures give a group's
+  tags. The Nonchord hub's stage plot arranges, aims and fits as the player does.
+
 - **A project's lighting readiness from its files, in mtrack-core**: `lighting::readiness::of_project`
   answers the Overview's five checks (fixture types, the venue, groups, shows, output) and their
   findings from a project's files and songs, with no hardware, and `gather` from a loaded lighting
