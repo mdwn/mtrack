@@ -197,10 +197,12 @@ impl VenueFacts {
 
 /// The DMX a project's running profile has: the universes it has an
 /// output for, and its lighting system, loaded (none when the profile
-/// configures no lighting, or its venues and types did not load).
+/// configures no lighting, or its venues and types did not load). The
+/// system is the player's engine's, whose lock the effects loop shares:
+/// [`gather`] holds it only while it reads the venue.
 pub struct Dmx<'a> {
     pub universes: &'a [u16],
-    pub system: Option<&'a mut LightingSystem>,
+    pub system: Option<&'a parking_lot::Mutex<LightingSystem>>,
 }
 
 /// The readiness of the lighting of `songs` on `dmx` (`None`: the profile
@@ -232,6 +234,10 @@ pub fn gather(songs: &Songs, dmx: Option<Dmx<'_>>) -> Readiness {
     let mut library = Vec::new();
     let mut used_universes: BTreeSet<u16> = BTreeSet::new();
     if let Some(system) = dmx.and_then(|d| d.system) {
+        // Under the lock for as short a time as it takes to read what the
+        // checks below need; the shows are linted once it is let go.
+        let mut system = system.lock();
+        let system = &mut *system;
         facts = VenueFacts::collect(system, &names, Some(&configured));
         // The library's own findings: two archives that would share a name,
         // an archive that cannot be read. Neither stops a load.
@@ -375,15 +381,18 @@ pub fn of_project(project: &Path, dmx: Option<&crate::config::Dmx>, songs: &Song
     };
     // A lighting section that does not load is no system, as on the player:
     // no venue then, and the Venue check says so.
-    let mut system = dmx.lighting().and_then(|lighting| {
+    let system = dmx.lighting().and_then(|lighting| {
         let mut system = LightingSystem::new();
-        system.load(lighting, project).ok().map(|()| system)
+        system
+            .load(lighting, project)
+            .ok()
+            .map(|()| parking_lot::Mutex::new(system))
     });
     gather(
         songs,
         Some(Dmx {
             universes: &universes,
-            system: system.as_mut(),
+            system: system.as_ref(),
         }),
     )
 }

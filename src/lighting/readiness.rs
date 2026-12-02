@@ -48,8 +48,8 @@ pub async fn facts_from_engine(
 }
 
 /// The readiness of the player's running profile: [`gather`] over the
-/// engine's lighting system (taken under its lock for as long as that
-/// takes), then olad asked about the universes the venue streams to, when
+/// engine's lighting system (under its lock only while the venue is read),
+/// then olad asked about the universes the venue streams to, when
 /// there are any, else about everything configured. A universe with no
 /// output configured is never streamed to, so asking olad about it would
 /// only repeat the `unconfigured` finding; nothing to ask means no answer,
@@ -62,19 +62,16 @@ pub fn of_player(player: &crate::player::Player) -> Readiness {
         .map(|d| d.configured_universes())
         .unwrap_or_default();
     let songs = player.songs();
-    let mut report = {
-        let system = dmx
-            .as_ref()
-            .and_then(|d| d.broadcast_handles().lighting_system);
-        let mut guard = system.as_ref().map(|system| system.lock());
-        gather(
-            &songs,
-            dmx.as_ref().map(|_| Dmx {
-                universes: &configured,
-                system: guard.as_deref_mut(),
-            }),
-        )
-    };
+    let system = dmx
+        .as_ref()
+        .and_then(|d| d.broadcast_handles().lighting_system);
+    let mut report = gather(
+        &songs,
+        dmx.as_ref().map(|_| Dmx {
+            universes: &configured,
+            system: system.as_deref(),
+        }),
+    );
     let to_probe: Vec<u16> = if report.output.universes.is_empty() {
         configured.clone()
     } else {
