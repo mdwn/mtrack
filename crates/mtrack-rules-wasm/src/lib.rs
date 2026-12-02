@@ -11,17 +11,19 @@
 // You should have received a copy of the GNU General Public License along with
 // this program. If not, see <https://www.gnu.org/licenses/>.
 //
-//! mtrack's beat grid, tempo map, metronome, DMX patch and light show
-//! rules for the web UI, as a WebAssembly module.
+//! mtrack's beat grid, tempo map, metronome, DMX patch, light show and
+//! stage plot (arrange, aim) rules for the web UI, as a WebAssembly module.
 //!
 //! The module is the player's own `crates/mtrack-core/src/tempo.rs`, `crates/mtrack-core/src/config/tempo.rs`,
 //! `crates/mtrack-core/src/config/metronome.rs`,
 //! `crates/mtrack-core/src/audio/beat_grid.rs`,
-//! `crates/mtrack-core/src/lighting/patch.rs` and the light show parser (`crates/mtrack-core/src/lighting/parser/*`
+//! `crates/mtrack-core/src/lighting/patch.rs`, `crates/mtrack-core/src/lighting/arrange.rs`,
+//! `crates/mtrack-core/src/lighting/aim.rs` and the light show parser (`crates/mtrack-core/src/lighting/parser/*`
 //! with the effect types it builds), compiled as they are, so the UI places
 //! measures, beats, signatures, accents and cues exactly where the player
-//! does, refuses the patch overlaps the player refuses, and reads a `.light`
-//! file by the one grammar. No rule lives here: each export carries values
+//! does, refuses the patch overlaps the player refuses, arranges and aims
+//! fixtures on the plan as mtrack-core does, and reads a `.light` file by
+//! the one grammar. No rule lives here: each export carries values
 //! across the boundary to one of the player's functions. What little logic
 //! it holds is the boundary's own -- reading the page's values leniently,
 //! refusing magnitudes no song has (see [`bounds`]), milliseconds to and
