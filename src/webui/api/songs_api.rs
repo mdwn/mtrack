@@ -286,18 +286,37 @@ pub(crate) async fn delete_song(player: &Player, name: &str) -> Result<(), SongE
         ));
     }
 
-    let sources = player.song_sources().unwrap_or_default();
-    let playlists_dir = sources.playlists_dir.map(canonical_or_kept);
-    let legacy_playlist = sources.legacy_playlist.map(canonical_or_kept);
+    let mut sources = player.song_sources().unwrap_or_default();
+    sources.playlists_dir = sources.playlists_dir.map(canonical_or_kept);
+    sources.legacy_playlist = sources.legacy_playlist.map(canonical_or_kept);
     let song_name = name.to_string();
     blocking_io("delete song", move || {
-        std::fs::remove_file(&config_path)?;
-        // Remove the song from any playlist files on disk so they stay valid.
-        remove_song_from_playlists(
+        // What removing it means is mtrack-core's: the song's config goes,
+        // and it comes out of every playlist that names it, legacy one
+        // included. A playlist that cannot be read is left as it is.
+        let playlists: Vec<(std::path::PathBuf, String)> = sources
+            .playlist_files()
+            .into_iter()
+            .filter_map(|path| {
+                let text = crate::util::read_to_string(&path).ok()?;
+                Some((path, text))
+            })
+            .collect();
+        let song_text = crate::util::read_to_string(&config_path)?;
+        let removal = mtrack_core::edit::song::remove(
             &song_name,
-            playlists_dir.as_deref(),
-            legacy_playlist.as_deref(),
+            (config_path.clone(), song_text),
+            &playlists,
         );
+        std::fs::remove_file(&removal.song_file)?;
+        for edit in &removal.playlists {
+            if let Err(e) = crate::util::write_file(&edit.path, edit.text.as_bytes()) {
+                tracing::warn!(
+                    "{}: \"{song_name}\" could not be taken out of it: {e}",
+                    edit.path.display()
+                );
+            }
+        }
         Ok::<_, std::io::Error>(())
     })
     .await?;
@@ -819,59 +838,6 @@ pub(super) fn resolve_or_create_song_dir(
     Ok(SafePath::create_dir(&root.as_safe_path(), name, &root)?)
 }
 
-/// Removes a song name from all playlist YAML files on disk.
-/// Silently skips files that can't be read or written.
-fn remove_song_from_playlists(
-    song_name: &str,
-    playlists_dir: Option<&std::path::Path>,
-    legacy_playlist_path: Option<&std::path::Path>,
-) {
-    let mut files_to_check: Vec<std::path::PathBuf> = Vec::new();
-
-    // Each playlist's file, as the loader reads it (`playlist::playlist_files`).
-    if let Some(dir) = playlists_dir
-        && dir.is_dir()
-    {
-        match crate::playlist::playlist_files(dir) {
-            Ok(files) => files_to_check.extend(files.into_iter().map(|file| file.path)),
-            Err(e) => tracing::warn!(
-                "{}: the playlists could not be listed, so \"{song_name}\" stays on them: {e}",
-                dir.display()
-            ),
-        }
-    }
-
-    if let Some(legacy) = legacy_playlist_path
-        && legacy.is_file()
-    {
-        files_to_check.push(legacy.to_path_buf());
-    }
-
-    for path in &files_to_check {
-        let Ok(playlist_config) = config::Playlist::deserialize(path) else {
-            continue;
-        };
-        let songs = playlist_config.songs();
-        if !songs.iter().any(|s| s == song_name) {
-            continue;
-        }
-        // Rebuild without the deleted song
-        let filtered: Vec<String> = songs.iter().filter(|s| *s != song_name).cloned().collect();
-        let updated = playlist_config.with_songs(&filtered);
-        // The song's entries taken out by mtrack-core's playlist
-        // operations: the rest of the file, comments and all, as written.
-        let old = crate::util::read_to_string(path).ok();
-        if let Ok(yaml) = crate::config::store::brought_text(
-            path,
-            old.as_deref(),
-            |old| mtrack_core::edit::playlist::bring(old, &updated),
-            || mtrack_core::edit::playlist::new_file(&updated),
-        ) {
-            let _ = crate::util::write_file(path, yaml.as_bytes());
-        }
-    }
-}
-
 /// Generates a song config for a song directory if it has none yet
 /// ([`songs::song_config_to_write`]), named by the one rule for a new
 /// song's name ([`songs::new_song`], as the bulk import names them): its
@@ -939,11 +905,13 @@ mod test {
     /// A deleted song comes off each playlist's file as the loader reads
     /// it: a `.yml` alone is edited, and with both `.yaml` and `.yml` only
     /// the `.yaml`. `loud.YAML` is no playlist and `all_songs.yaml` no file
-    /// of one, so both are left alone.
+    /// of one, so both are left alone; the legacy playlist is edited too.
     #[test]
-    fn remove_song_from_playlists_edits_each_names_file() {
+    fn the_playlists_a_removal_edits_are_each_names_file() {
         let dir = tempfile::tempdir().unwrap();
-        let dir = dir.path();
+        let root = dir.path();
+        let playlists = root.join("playlists");
+        std::fs::create_dir(&playlists).unwrap();
         let both = "songs:\n- Gone\n- Kept\n";
         for file in [
             "old.yml",
@@ -952,16 +920,40 @@ mod test {
             "loud.YAML",
             "all_songs.yaml",
         ] {
-            std::fs::write(dir.join(file), both).unwrap();
+            std::fs::write(playlists.join(file), both).unwrap();
         }
-        super::remove_song_from_playlists("Gone", Some(dir), None);
-        let read = |file: &str| std::fs::read_to_string(dir.join(file)).unwrap();
-        for file in ["old.yml", "set.yaml"] {
-            assert!(!read(file).contains("Gone"), "{file}: {}", read(file));
-            assert!(read(file).contains("Kept"), "{file}: {}", read(file));
+        std::fs::write(root.join("legacy.yaml"), both).unwrap();
+        let sources = crate::player::SongSources {
+            songs: root.join("songs"),
+            playlists_dir: Some(playlists.clone()),
+            legacy_playlist: Some(root.join("legacy.yaml")),
+        };
+        let files: Vec<(std::path::PathBuf, String)> = sources
+            .playlist_files()
+            .into_iter()
+            .map(|path| {
+                let text = std::fs::read_to_string(&path).unwrap();
+                (path, text)
+            })
+            .collect();
+        let removal = mtrack_core::edit::song::remove(
+            "Gone",
+            (root.join("song.yaml"), String::new()),
+            &files,
+        );
+        let mut edited: Vec<std::path::PathBuf> =
+            removal.playlists.iter().map(|e| e.path.clone()).collect();
+        edited.sort();
+        assert_eq!(
+            edited,
+            [
+                root.join("legacy.yaml"),
+                playlists.join("old.yml"),
+                playlists.join("set.yaml")
+            ]
+        );
+        for edit in &removal.playlists {
+            assert_eq!(edit.text, "songs:\n- Kept\n", "{}", edit.path.display());
         }
-        assert_eq!(read("set.yml"), both);
-        assert_eq!(read("loud.YAML"), both);
-        assert_eq!(read("all_songs.yaml"), both);
     }
 }

@@ -9,6 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A project's lighting readiness from its files, in mtrack-core**: `lighting::readiness::of_project`
+  answers the Overview's five checks (fixture types, the venue, groups, shows, output) and their
+  findings from a project's files and songs, with no hardware, and `gather` from a loaded lighting
+  system. The web UI's Overview and MCP's `validate_lighting` are built on them, the player adding
+  only what olad says of its outputs, so the Nonchord hub's Setup page reports what the player
+  does.
+
+- **Removing a song as an operation**: `edit::song::remove` says what removing a song does to a
+  project's files (its config goes, it comes out of every playlist that names it, the legacy
+  playlist included, its other files are kept) and gives back what takes it back, each playlist
+  edited by its operations so its comments stay. `playlist::SongSources`, which says where a
+  config's songs and playlists are, and its `playlist_files`, move into mtrack-core with it. The
+  web UI's and gRPC's song deletion use it.
+
 - **A project's lighting edited through mtrack-core's operations**: `edit::venue` sets, adds or
   takes out a venue's fixture line, focus point or `imported from` line, renames the venue,
   retypes a fixture type in it, or puts its whole file; `edit::fixture_type` renames a type, sets
