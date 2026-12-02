@@ -15,6 +15,8 @@
 //! effects it describes, the fixtures they are written for, the timeline of
 //! a song's shows and their lint. Sending the result to a rig is the player's.
 
+pub mod aim;
+pub mod arrange;
 pub(crate) mod capped_zip;
 pub mod channels;
 pub mod distill;

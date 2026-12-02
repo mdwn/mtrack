@@ -377,6 +377,8 @@ type SequenceRefJs = <SequenceRef as Tsify>::JsType;
 type TransitionConfigJs = <TransitionConfig as Tsify>::JsType;
 type ChannelValuesJs = <ChannelValues as Tsify>::JsType;
 type TripleJs = <Triple as Tsify>::JsType;
+type PlacedListJs = <PlacedList as Tsify>::JsType;
+type AimedListJs = <AimedList as Tsify>::JsType;
 type VenueRowsJs = <VenueRows as Tsify>::JsType;
 type ChannelRowsJs = <ChannelRows as Tsify>::JsType;
 type ClaveKindJs = <metronome_config::ClaveKind as Tsify>::JsType;
@@ -1352,6 +1354,118 @@ pub struct Triple(pub [f64; 3]);
 pub fn rest_beam(rotation: TripleJs) -> Option<Ts<Triple>> {
     let Triple(rotation) = read(JsValue::from(rotation))?;
     give(&Triple(lighting::effects::rest_beam(rotation)))
+}
+
+// ── Arrange and aim ─────────────────────────────────────────────────────────
+
+/// A selection of fixtures, as arranging sees them.
+#[derive(Serialize, Deserialize, Tsify, Clone, Debug)]
+#[serde(transparent)]
+pub struct PlacedList(pub Vec<lighting::arrange::Placed>);
+
+/// A selection of fixtures, as aiming sees them.
+#[derive(Serialize, Deserialize, Tsify, Clone, Debug)]
+#[serde(transparent)]
+pub struct AimedList(pub Vec<lighting::aim::Aimed>);
+
+/// A point on the deck: `[x, y]`.
+#[derive(Serialize, Deserialize, Tsify, Clone, Copy, Debug, PartialEq)]
+#[serde(transparent)]
+pub struct Pair(pub [f64; 2]);
+
+/// `lighting::arrange::dominant_axis`.
+#[wasm_bindgen]
+pub fn arrange_axis(items: PlacedListJs) -> Option<Ts<lighting::arrange::Axis>> {
+    let PlacedList(items) = read(JsValue::from(items))?;
+    give(&lighting::arrange::dominant_axis(&items))
+}
+
+/// `lighting::arrange::align_on_line`.
+#[wasm_bindgen]
+pub fn arrange_align(items: PlacedListJs) -> Option<Ts<PlacedList>> {
+    let PlacedList(items) = read(JsValue::from(items))?;
+    give(&PlacedList(lighting::arrange::align_on_line(&items)))
+}
+
+/// `lighting::arrange::space_evenly`.
+#[wasm_bindgen]
+pub fn arrange_space(items: PlacedListJs) -> Option<Ts<PlacedList>> {
+    let PlacedList(items) = read(JsValue::from(items))?;
+    give(&PlacedList(lighting::arrange::space_evenly(&items)))
+}
+
+/// `lighting::arrange::mirror_across_centre`.
+#[wasm_bindgen]
+pub fn arrange_mirror(items: PlacedListJs) -> Option<Ts<PlacedList>> {
+    let PlacedList(items) = read(JsValue::from(items))?;
+    give(&PlacedList(lighting::arrange::mirror_across_centre(&items)))
+}
+
+/// `lighting::arrange::mirror_rotation`.
+#[wasm_bindgen]
+pub fn arrange_mirror_rotation(rotation: TripleJs) -> Option<Ts<Triple>> {
+    let Triple(rotation) = read(JsValue::from(rotation))?;
+    give(&Triple(lighting::arrange::mirror_rotation(rotation)))
+}
+
+/// `lighting::arrange::nudge`.
+#[wasm_bindgen]
+pub fn arrange_nudge(items: PlacedListJs, dx: f64, dy: f64) -> Option<Ts<PlacedList>> {
+    let PlacedList(items) = read(JsValue::from(items))?;
+    give(&PlacedList(lighting::arrange::nudge(&items, dx, dy)))
+}
+
+/// The named headings' bearings (`lighting::aim::BEARINGS`).
+#[wasm_bindgen]
+pub fn aim_bearings() -> Result<Ts<lighting::aim::Bearings>, JsError> {
+    give_or_throw(&lighting::aim::BEARINGS)
+}
+
+/// A mover's two mountings (`lighting::aim::MOVER_MOUNTINGS`).
+#[wasm_bindgen]
+pub fn aim_mover_mountings() -> Result<Ts<lighting::aim::MoverMountings>, JsError> {
+    give_or_throw(&lighting::aim::MOVER_MOUNTINGS)
+}
+
+/// `lighting::aim::face_rotation`.
+#[wasm_bindgen]
+pub fn aim_face_rotation(bearing: f64, tilt_up: f64) -> Option<Ts<Triple>> {
+    give(&Triple(lighting::aim::face_rotation(bearing, tilt_up)))
+}
+
+/// `lighting::aim::aim_rotation`; `None` too for a fixture at the target.
+#[wasm_bindgen]
+pub fn aim_rotation(position: TripleJs, target: TripleJs) -> Option<Ts<Triple>> {
+    let Triple(position) = read(JsValue::from(position))?;
+    let Triple(target) = read(JsValue::from(target))?;
+    give(&Triple(lighting::aim::aim_rotation(position, target)?))
+}
+
+/// `lighting::aim::deck_footprint`.
+#[wasm_bindgen]
+pub fn aim_deck_footprint(position: TripleJs, aim: TripleJs) -> Option<Ts<Pair>> {
+    let Triple(position) = read(JsValue::from(position))?;
+    let Triple(aim) = read(JsValue::from(aim))?;
+    give(&Pair(lighting::aim::deck_footprint(position, aim)?))
+}
+
+/// `lighting::aim::face`.
+#[wasm_bindgen]
+pub fn aim_face(
+    fixtures: AimedListJs,
+    bearing: f64,
+    tilt_up: f64,
+) -> Option<Ts<lighting::aim::Aiming>> {
+    let AimedList(fixtures) = read(JsValue::from(fixtures))?;
+    give(&lighting::aim::face(&fixtures, bearing, tilt_up))
+}
+
+/// `lighting::aim::aim_at`.
+#[wasm_bindgen]
+pub fn aim_at(fixtures: AimedListJs, target: TripleJs) -> Option<Ts<lighting::aim::Aiming>> {
+    let AimedList(fixtures) = read(JsValue::from(fixtures))?;
+    let Triple(target) = read(JsValue::from(target))?;
+    give(&lighting::aim::aim_at(&fixtures, target))
 }
 
 /// The gRPC metadata a declined play names its reason under

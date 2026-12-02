@@ -168,6 +168,12 @@ impl FitFixture {
         self.tally.have(want) > 0
     }
 
+    /// Whether it pans or tilts: a mover, which the show aims, not its
+    /// mounting (`lighting::aim`). The plan's `pan_tilt` capability.
+    pub fn is_mover(&self) -> bool {
+        self.can(Want::Move)
+    }
+
     /// What the fixture can do of what a show asks ([`Want::ALL`], by
     /// lint's rule, `Want::met_by`), in the order a page lists them.
     pub fn wants(&self) -> Vec<Want> {
@@ -185,6 +191,7 @@ impl FitFixture {
         let mut out = Vec::new();
         for (want, name) in [
             (Want::Color, Capability::Color),
+            // `is_mover`.
             (Want::Move, Capability::PanTilt),
             (Want::Strobe, Capability::Strobe),
             (Want::Cells, Capability::Cells),

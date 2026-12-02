@@ -53,11 +53,13 @@
   import { rules } from "../../lib/rules";
   import { metadataStore, poseStore } from "../../lib/ws/stores";
   import {
-    BEARINGS,
-    MOVER_MOUNTINGS,
-    aimRotation,
+    aimAt,
+    bearings,
     deckFootprint,
-    faceRotation,
+    face as faceAll,
+    moverMountings,
+    type Aimed,
+    type Bearings,
   } from "../../lib/stage/aim";
   import {
     alignOnLine,
@@ -241,20 +243,38 @@
 
   // --- Aim: face a direction
 
-  type Direction = keyof typeof BEARINGS | "bearing";
+  type Direction = keyof Bearings | "bearing";
   let direction = $state<Direction>("upstage");
   let bearing = $state(0);
   let tilt = $state(20);
 
   let faceBearing = $derived(
-    direction === "bearing" ? bearing : BEARINGS[direction],
+    direction === "bearing" ? bearing : bearings()[direction],
   );
 
-  function face() {
-    const rotation = faceRotation(faceBearing ?? 0, tilt ?? 0);
-    void apply(() => ({
-      changes: Object.fromEntries(fixed.map((n) => [n, { rotation }])),
+  /** The selection as aiming sees it: where each hangs in `venue`, and
+   *  whether it is a mover, which aiming leaves to the show. */
+  function aimedIn(venue: Venue): Aimed[] {
+    return picked.map((name) => ({
+      name,
+      position: (venue.fixtures[name]?.position as Vec3 | undefined) ?? null,
+      mover: isMover(name),
     }));
+  }
+
+  function face() {
+    void apply((venue) => {
+      const { rotations } = faceAll(
+        aimedIn(venue),
+        faceBearing ?? 0,
+        tilt ?? 0,
+      );
+      return {
+        changes: Object.fromEntries(
+          rotations.map(([name, rotation]) => [name, { rotation }]),
+        ),
+      };
+    });
   }
 
   // --- Aim: at a focus point
@@ -267,20 +287,13 @@
   function aimAtPoint() {
     void apply((venue) => {
       const target = venue.focus_points?.[focusChoice];
-      const changes: Record<string, Change> = {};
-      const atPoint: string[] = [];
-      const unplaced: string[] = [];
-      if (!target) return { changes };
-      for (const name of fixed) {
-        const position = venue.fixtures[name]?.position;
-        if (!position) {
-          unplaced.push(name);
-          continue;
-        }
-        const rotation = aimRotation(position, target);
-        if (rotation) changes[name] = { rotation };
-        else atPoint.push(name);
-      }
+      if (!target) return { changes: {} };
+      const aimed = aimAt(aimedIn(venue), target as Vec3);
+      const changes: Record<string, Change> = Object.fromEntries(
+        aimed.rotations.map(([name, rotation]) => [name, { rotation }]),
+      );
+      const atPoint = aimed.at_point;
+      const unplaced = aimed.unplaced;
       const notes: string[] = [];
       if (atPoint.length)
         notes.push(
@@ -942,7 +955,7 @@
               class="input"
               bind:value={direction}
               onchange={() => {
-                if (direction !== "bearing") bearing = BEARINGS[direction];
+                if (direction !== "bearing") bearing = bearings()[direction];
               }}
             >
               <option value="stageLeft">
@@ -1049,7 +1062,7 @@
                   changes: Object.fromEntries(
                     movers.map((n) => [
                       n,
-                      { rotation: [...MOVER_MOUNTINGS.hung] as Vec3 },
+                      { rotation: [...moverMountings().hung] as Vec3 },
                     ]),
                   ),
                 }))}
@@ -1065,7 +1078,7 @@
                   changes: Object.fromEntries(
                     movers.map((n) => [
                       n,
-                      { rotation: [...MOVER_MOUNTINGS.standing] as Vec3 },
+                      { rotation: [...moverMountings().standing] as Vec3 },
                     ]),
                   ),
                 }))}

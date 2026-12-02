@@ -19,6 +19,10 @@
 
 pub use crate::{patch, tempo};
 
+#[path = "../../mtrack-core/src/lighting/aim.rs"]
+pub mod aim;
+#[path = "../../mtrack-core/src/lighting/arrange.rs"]
+pub mod arrange;
 #[path = "../../mtrack-core/src/lighting/channels.rs"]
 pub mod channels;
 #[path = "../../mtrack-core/src/lighting/universe.rs"]

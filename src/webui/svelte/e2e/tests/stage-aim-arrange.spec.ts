@@ -18,8 +18,9 @@
 
 import { test, expect } from "@playwright/test";
 import {
-  BEARINGS,
+  aimAt,
   aimRotation,
+  bearings,
   deckFootprint,
   faceRotation,
 } from "../../src/lib/stage/aim";
@@ -64,6 +65,21 @@ test.describe("aim math", () => {
     ]);
   });
 
+  test("aiming at a point leaves movers to the show and names what it cannot aim", () => {
+    const aimed = aimAt(
+      [
+        { name: "brick", position: [0.09, -0.1, 0], mover: false },
+        { name: "mover", position: [0, 0, 5], mover: true },
+        { name: "unplaced", position: null, mover: false },
+        { name: "there", position: [0.7, 1.9, 1.5], mover: false },
+      ],
+      [0.7, 1.9, 1.5],
+    );
+    expect(aimed.rotations).toEqual([["brick", [125.7, 0, -17.0]]]);
+    expect(aimed.unplaced).toEqual(["unplaced"]);
+    expect(aimed.at_point).toEqual(["there"]);
+  });
+
   test("a fixture at the target has no aim", () => {
     expect(aimRotation([1, 2, 3], [1, 2, 3])).toBeNull();
   });
@@ -74,17 +90,17 @@ test.describe("aim math", () => {
   });
 
   test("the perimeter rig faces in, tipped 20 degrees up", () => {
-    expect(faceRotation(BEARINGS.stageLeft, 20)).toEqual([110, 0, -90]);
-    expect(faceRotation(BEARINGS.upstage, 20)).toEqual([110, 0, 0]);
-    expect(faceRotation(BEARINGS.stageRight, 20)).toEqual([110, 0, 90]);
-    expect(faceRotation(BEARINGS.downstage, -30)).toEqual([60, 0, 180]);
+    expect(faceRotation(bearings().stageLeft, 20)).toEqual([110, 0, -90]);
+    expect(faceRotation(bearings().upstage, 20)).toEqual([110, 0, 0]);
+    expect(faceRotation(bearings().stageRight, 20)).toEqual([110, 0, 90]);
+    expect(faceRotation(bearings().downstage, -30)).toEqual([60, 0, 180]);
   });
 
   test("a face rotation's beam heads where the bearing says", () => {
-    const [x, y] = restAim(faceRotation(BEARINGS.stageLeft, 0));
+    const [x, y] = restAim(faceRotation(bearings().stageLeft, 0));
     expect(x).toBeCloseTo(1, 9); // +x is stage-left
     expect(y).toBeCloseTo(0, 9);
-    const up = restAim(faceRotation(BEARINGS.upstage, 20));
+    const up = restAim(faceRotation(bearings().upstage, 20));
     expect(up[1]).toBeCloseTo(Math.cos((20 * Math.PI) / 180), 9);
     expect(up[2]).toBeCloseTo(Math.sin((20 * Math.PI) / 180), 9);
   });
