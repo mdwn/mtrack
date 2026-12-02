@@ -1550,7 +1550,7 @@ pub(crate) async fn readiness(
 pub(crate) async fn fit(
     player: std::sync::Arc<crate::player::Player>,
 ) -> Result<crate::lighting::fit::FitReport, Answer> {
-    tokio::task::spawn_blocking(move || crate::lighting::fit::FitReport::gather(&player))
+    tokio::task::spawn_blocking(move || crate::lighting::fit::of_player(&player))
         .await
         .map_err(|e| {
             Answer::new(

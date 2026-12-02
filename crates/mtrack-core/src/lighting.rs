@@ -25,6 +25,7 @@ pub mod engine;
 pub mod export;
 pub mod files;
 pub mod findings;
+pub mod fit;
 pub mod fixture_data;
 pub mod gdtf;
 pub mod geometry;

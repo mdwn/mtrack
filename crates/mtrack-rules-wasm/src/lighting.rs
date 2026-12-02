@@ -27,7 +27,7 @@ pub use universe::{UNIVERSE_SIZE, channel_slot};
 pub mod effects;
 #[path = "../../mtrack-core/src/lighting/findings.rs"]
 pub mod findings;
-#[path = "../../../src/lighting/fit/types.rs"]
+#[path = "../../mtrack-core/src/lighting/fit/types.rs"]
 mod fit_types;
 #[path = "../../mtrack-core/src/lighting/fixture_data.rs"]
 pub mod fixture_data;
