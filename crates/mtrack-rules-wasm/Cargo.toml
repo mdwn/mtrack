@@ -34,6 +34,8 @@ serde-wasm-bindgen = "0.6"
 pest.workspace = true
 pest_derive.workspace = true
 indexmap = { workspace = true, features = ["serde"] }
+# What the included writer diffs a file it writes over with.
+similar.workspace = true
 # Pinned exactly: the `wasm-bindgen` CLI the build runs (setup.sh, CI) must
 # be this version, and wasm-pack would otherwise download one.
 wasm-bindgen = "=0.2.130"

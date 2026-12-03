@@ -579,6 +579,10 @@ sequences from show cues to reuse patterns.
 Switch to the **Raw DSL** tab to edit the lighting DSL text directly. A **Validate** button
 checks the syntax without saving. Switching back to the Timeline tab re-parses the DSL.
 
+A save changes only what was edited: the lines an edit changed are written at the file's own
+indent, and the rest of the file (its comments, blank lines and spacing) is kept as it was. Text
+typed in the Raw DSL tab is saved as typed.
+
 ### Palette
 
 Above the timeline, a collapsed **Palette** card edits each of the song's `.light` files'

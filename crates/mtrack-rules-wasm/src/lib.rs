@@ -855,6 +855,22 @@ pub fn document_write(document: DocumentJs) -> Option<String> {
         .then(|| lighting::parser::writer::write(&document))
 }
 
+/// The document, an edit of the file `source` (empty for a new file),
+/// written over it (`writer::write_over`): what a save writes, so the file
+/// keeps its own layout wherever the edit did not reach. `path` is the
+/// file's, as [`document`] takes it. `None` as for [`document_write`].
+#[wasm_bindgen]
+pub fn document_write_over(
+    source: &str,
+    path: Option<String>,
+    document: DocumentJs,
+) -> Option<String> {
+    let document: Document = read(JsValue::from(document))?;
+    document.numbers_finite().then(|| {
+        lighting::parser::writer::write_over(source, path.as_deref().map(Path::new), &document)
+    })
+}
+
 /// A `tempo { }` block alone, written as [`document_write`] writes it
 /// (`writer::write_tempo`): the `{ dsl }` tempo source of a show whose
 /// block is being edited. `None` for a value that is not a tempo block.

@@ -350,6 +350,38 @@ test("an effect's parameters all removed leave their comments after it", () => {
   expect(rules.document(cleared).error).toBeUndefined();
 });
 
+test("a save written over its file changes only the edited line", () => {
+  const source =
+    'show "S" {\n  @1/1\n  front: static color:"red",  duration: 5s\n\n\n  # back\n  back: static color: "blue", duration: 5s\n}\n';
+  const read = rules.document(source).document!;
+  // Unedited, the file is saved as it was.
+  expect(rules.document_write_over(source, undefined, read)).toBe(source);
+  const cue = read.shows[0].cues[0];
+  const recoloured: LightFile = {
+    ...read,
+    shows: [
+      {
+        ...read.shows[0],
+        cues: [
+          {
+            ...cue,
+            effects: [
+              withParam(cue.effects[0], "color", '"green"'),
+              ...cue.effects.slice(1),
+            ],
+          },
+        ],
+      },
+    ],
+  };
+  expect(rules.document_write_over(source, undefined, recoloured)).toBe(
+    source.replace(
+      '  front: static color:"red",  duration: 5s\n',
+      '  front: static color: "green", duration: 5s\n',
+    ),
+  );
+});
+
 test("the writer's results are plain objects, as the UI spreads them", () => {
   // A Map has no `name`: `{ ...effect }` and `params.filter(p => p.name)`
   // would lose every parameter of a result handed over as one.

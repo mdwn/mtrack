@@ -781,6 +781,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **An edit to a light show changes only what it edits**: saving a `.light` file from the web
+  UI's lighting editor, or an edit through `mtrack-core`'s light show operations (as the Nonchord
+  hub makes one), wrote the whole file in the writer's own layout, so one colour changed in a file
+  indented by two spaces rewrote every indented line, and a file saved untouched was reformatted
+  too. A save now writes over the file as it was: the lines an edit changed are written, at the
+  file's own indent and line ends, and every other byte is kept, blank lines and a line's own
+  spacing included; a file saved untouched is saved as it was. Text typed in the Raw DSL tab is
+  saved as typed. `writer::write_over` is the writer this is done by, and
+  `edit::light_show::checked` takes the file's text the edit was made to, to write over.
+
 - **A pull that cannot reach the hub says what the rig is left on**: with the hub down or the
   network gone, `mtrack hub pull` said only "talking to the hub failed: error sending request for
   url (...)". It now says the hub at that address can't be reached and why (Connection refused),

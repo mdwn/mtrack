@@ -40,6 +40,8 @@ sha2.workspace = true
 strum = { workspace = true, features = ["derive"] }
 # Decodes audio files: a song's length and channels are read from them.
 symphonia = { version = "0.6", features = ["all"] }
+# Lines an edit changed, so a `.light` file written over keeps the rest as it was.
+similar.workspace = true
 # The distill cache's writes, made whole before they are seen.
 tempfile.workspace = true
 thiserror.workspace = true
