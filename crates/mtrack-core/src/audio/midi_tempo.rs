@@ -116,7 +116,8 @@ fn bpm_of(micros_per_beat: u32) -> f64 {
 }
 
 /// Where a song's guessed tempo came from.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum GuessSource {
     /// Its MIDI file's tempo and time signature events, aligned to its click.
     Midi,
@@ -133,19 +134,33 @@ pub enum GuessError {
     TooFewBeats,
 }
 
-/// A tempo map guessed for `song`, and from what: its MIDI file's tempo
-/// events first, authoritative, aligned to its click track's beat grid;
-/// else the beat grid's own tempo map. Only a guess: setting the song's
+/// A tempo map guessed for `song`, and from what: [`guess`] from its MIDI
+/// file and its click track's beat grid. Only a guess: setting the song's
 /// `tempo:` to it is an edit of its own (`edit::song`'s `set_tempo`).
 pub fn guess_for_song(
     song: &crate::songs::Song,
 ) -> Result<(GuessSource, GuessedTempo), GuessError> {
-    if let Some(midi_playback) = song.midi_playback()
-        && let Some(guessed) = extract_tempo_from_midi(midi_playback.file_path(), song.beat_grid())
+    guess(
+        song.midi_playback().map(|midi| midi.file_path()),
+        song.beat_grid(),
+    )
+}
+
+/// A tempo map guessed from a song's MIDI file `midi` and the beat grid
+/// `grid` of its click track, and from what: the MIDI file's tempo events
+/// first, authoritative, aligned to the grid; else the grid's own tempo map.
+/// What [`guess_for_song`] guesses for a loaded song, and
+/// `edit::song::propose` for one not made yet.
+pub fn guess(
+    midi: Option<&Path>,
+    grid: Option<&BeatGrid>,
+) -> Result<(GuessSource, GuessedTempo), GuessError> {
+    if let Some(midi) = midi
+        && let Some(guessed) = extract_tempo_from_midi(midi, grid)
     {
         return Ok((GuessSource::Midi, guessed));
     }
-    let grid = song.beat_grid().ok_or(GuessError::Nothing)?;
+    let grid = grid.ok_or(GuessError::Nothing)?;
     grid.to_tempo_map()
         .map(|map| (GuessSource::BeatGrid, GuessedTempo::from_tempo_map(&map)))
         .ok_or(GuessError::TooFewBeats)

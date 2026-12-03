@@ -80,10 +80,11 @@ Two rules matter:
 - **Names must match exactly.** A mapping applies to the song tracks whose names equal the
   mapping key. See [Importing Songs](importing-songs.md#naming-your-tracks) for how track names
   are chosen.
-- **Unmapped tracks are silent.** A song track with no entry in the profile's track mappings
-  is not sent to any output, and a mapping whose name matches no track in the song does
-  nothing. If a song plays silently, compare the song's track names against the mapping names
-  first.
+- **Unmapped tracks are silent.** A song track with no entry in the profile's track mappings,
+  or with an entry that lists no channels (`keys: []`), is not sent to any output, and a
+  mapping whose name matches no track in the song does nothing. `mtrack verify` lists the
+  tracks a profile leaves silent. If a song plays silently, compare the song's track names
+  against the mapping names first.
 
 mtrack reloads the hardware when you save a profile. While a song is playing or paused, the save
 is kept and the reload waits until the player is idle; the reply says so (`applied: false`), and

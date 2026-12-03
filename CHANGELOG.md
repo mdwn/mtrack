@@ -9,6 +9,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A song made from a set of audio files, and where a song's tracks come out on a machine, in
+  mtrack-core**: `edit::song::propose` reads a set of files and says what song they make: a
+  track per channel of each audio file, named from the file (the start the files' names share
+  left off, so `Paper Moon - Bass.wav` gives `bass` and the song `Paper Moon`), or by the one
+  name the project's profiles route that its words hold (`PM_Bass DI.wav` gives `bass` when a
+  profile routes `bass`); the click found by its name (`click`, `clk`, `metronome`) and named
+  `click`, one track even from a stereo file, and a guide by its name; the MIDI and light show
+  files; the tempo read from the MIDI file or the click, through the one guess the web UI's
+  makes (`audio::midi_tempo::guess`), and written as the song's `tempo:` only when no click
+  gives it its beats; and each file it leaves out, with why. It guesses no sections and no
+  lighting. `edit::song::create` writes the `song.yaml` of the proposal as confirmed or changed,
+  refusing a taken name, a file outside the song's folder, two tracks of one name, or a song
+  mtrack would not load; `song.remove` takes it back. `audio::routing::of_song` says, for a song
+  and a hardware profile, the output channels each track is sent to and which are silent, and
+  `routed_names` the names a project's profiles route. They are what the Nonchord hub is to make
+  a song from a folder of stems by, and say which tracks are silent on which rig.
+
 - **A venue renamed across its project, a guessed tempo as a show's tempo block, and a config's
   part read as written, in mtrack-core**: `edit::venue::rename` renames a venue in a project kept
   as text: its opening line, its file moved to the new name's when it is at the old name's own
@@ -790,6 +807,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   spacing included; a file saved untouched is saved as it was. Text typed in the Raw DSL tab is
   saved as typed. `writer::write_over` is the writer this is done by, and
   `edit::light_show::checked` takes the file's text the edit was made to, to write over.
+
+- **`mtrack verify` flags a track mapped to no channels**: a profile's `keys: []` sends `keys`
+  nowhere, as no entry does, but `verify` passed it and the warning a song logs as it starts
+  left it out. `verify` now names it ("is mapped to no channels in track_mappings") and the
+  warning lists it among the silent tracks, by the rule `audio::routing::is_routed` that
+  mtrack-core's routing answers by.
 
 - **A pull that cannot reach the hub says what the rig is left on**: with the hub down or the
   network gone, `mtrack hub pull` said only "talking to the hub failed: error sending request for

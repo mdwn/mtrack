@@ -15,8 +15,9 @@
 //! the tempo map set or taken out; a palette override set or taken out; and
 //! any other part of its file (its name, MIDI, loop, metronome, pilot,
 //! samples, notification sounds, light shows) set or taken out whole. And
-//! the song removed from its project ([`remove`]): its file goes, and it
-//! comes out of every playlist that names it.
+//! a song made from a set of files ([`propose`], then [`create`]), and
+//! removed from its project ([`remove`]): its file goes, and it comes out of
+//! every playlist that names it.
 //!
 //! Each works on the text of a song's `song.yaml` and changes only the part
 //! of it the operation is about: the rest of the file, its comments, its
@@ -42,11 +43,16 @@ use crate::config::{Section, Song, TempoConfig, Track};
 
 use super::Operation;
 
+mod creation;
 mod removal;
 use super::yaml::{
     Kind, PartError, Step, blocks, default_of, entries, insert_entry, item_text, list_steps,
     part_brought, put_block, read_as, remove_entry, replace_entry, set_part, top_key, whole_file,
     yaml,
+};
+pub use creation::{
+    CreateError, Creation, NamedFrom, Proposal, ProposedTrack, TempoGuess, TrackRole, UnusedFile,
+    create, propose,
 };
 pub use removal::{PlaylistRemoval, Removal, remove};
 
@@ -86,6 +92,10 @@ pub const OPERATIONS: &[Operation] = &[
     },
     Operation {
         name: "song.set_part",
+        area: "song",
+    },
+    Operation {
+        name: "song.create",
         area: "song",
     },
     Operation {

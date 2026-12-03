@@ -26,6 +26,7 @@ pub mod midi_tempo;
 pub mod monoclip;
 pub mod peaks;
 pub mod pilot;
+pub mod routing;
 pub mod sample_source;
 pub mod track_gains;
 
