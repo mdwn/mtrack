@@ -450,3 +450,81 @@ fn proto_save(name: &str, json: &Value) -> crate::proto::player::v1::SaveVenueRe
     request.dir = None;
     request
 }
+
+/// A project whose config names "Club" as the current venue in an inline
+/// profile, and whose profiles folder has one file naming it and one naming
+/// another venue.
+fn project_naming_club() -> (Project, PathBuf) {
+    let (p, d) = project(V, &[("club.venue", &venue("Club"))]);
+    let root = p.state.config_path.parent().unwrap().to_path_buf();
+    std::fs::write(
+        &p.state.config_path,
+        "songs: songs\nprofiles_dir: profiles\nprofiles:\n  - dmx:\n      universes: []\n      \
+         lighting:\n        current_venue: Club  # tonight\n",
+    )
+    .unwrap();
+    std::fs::create_dir_all(root.join("profiles")).unwrap();
+    std::fs::write(
+        root.join("profiles/foh.yaml"),
+        "# Front of house.\ndmx:\n  universes: []\n  lighting:\n    current_venue: Club\n",
+    )
+    .unwrap();
+    std::fs::write(
+        root.join("profiles/other.yaml"),
+        "dmx:\n  universes: []\n  lighting:\n    current_venue: Other\n",
+    )
+    .unwrap();
+    (p, d)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_rename_takes_every_profile_naming_the_venue_along() {
+    let (p, d) = project_naming_club();
+    let root = p.state.config_path.parent().unwrap().to_path_buf();
+    let other = std::fs::read_to_string(root.join("profiles/other.yaml")).unwrap();
+    put(&p, "Hall", Some("Club"), None).await.unwrap();
+
+    assert!(d.join("hall.venue").is_file() && !d.join("club.venue").exists());
+    assert_eq!(
+        std::fs::read_to_string(&p.state.config_path).unwrap(),
+        "songs: songs\nprofiles_dir: profiles\nprofiles:\n  - dmx:\n      universes: []\n      \
+         lighting:\n        current_venue: Hall  # tonight\n",
+    );
+    assert_eq!(
+        std::fs::read_to_string(root.join("profiles/foh.yaml")).unwrap(),
+        "# Front of house.\ndmx:\n  universes: []\n  lighting:\n    current_venue: Hall\n",
+    );
+    assert_eq!(
+        std::fs::read_to_string(root.join("profiles/other.yaml")).unwrap(),
+        other
+    );
+    // The store read the files back: a change of its own writes the new name.
+    let config = p.state.player.config_store().unwrap().read_config().await;
+    let named: Vec<Option<&str>> = config
+        .all_profiles()
+        .iter()
+        .map(|profile| {
+            profile
+                .dmx()
+                .and_then(|d| d.lighting())
+                .and_then(|l| l.current_venue())
+        })
+        .collect();
+    assert_eq!(named, [Some("Hall"), Some("Other")]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_refused_rename_leaves_the_profiles_as_they_were() {
+    let (p, d) = project_naming_club();
+    std::fs::write(d.join("other.venue"), venue("Other")).unwrap();
+    let root = p.state.config_path.parent().unwrap().to_path_buf();
+    let before = (snapshot(&root.join("profiles")), snapshot(&d));
+    let config = std::fs::read_to_string(&p.state.config_path).unwrap();
+    let status = put(&p, "Other", Some("Club"), None).await.unwrap_err();
+    assert_eq!(status.code(), Code::FailedPrecondition, "{status:?}");
+    assert_eq!(before, (snapshot(&root.join("profiles")), snapshot(&d)));
+    assert_eq!(
+        std::fs::read_to_string(&p.state.config_path).unwrap(),
+        config
+    );
+}

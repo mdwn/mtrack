@@ -205,7 +205,8 @@ and no song playing. Starting a song or locking the player stops a running test.
 
 Lists the venues and edits their fixtures: name, type, universe, start channel and tags. Saving
 a venue keeps everything the form does not show — fixture positions and rotations, focus points,
-and where an MVR import came from.
+and where an MVR import came from. Renaming a venue renames it in every hardware profile that has
+it as its current venue too, so the rig keeps its venue.
 
 A fixture from a GDTF has a **Mode** select on its row listing every mode with its footprint
 (modes mtrack cannot drive are shown but cannot be chosen), so one venue can mix, say, RGBS and

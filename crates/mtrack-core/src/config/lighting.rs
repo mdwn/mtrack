@@ -234,6 +234,12 @@ impl Lighting {
         self.current_venue.as_deref()
     }
 
+    /// Names `venue` as the current venue: a venue's rename, carried to the
+    /// profiles that name it.
+    pub fn set_current_venue(&mut self, venue: Option<String>) {
+        self.current_venue = venue;
+    }
+
     pub fn groups(&self) -> &HashMap<String, LogicalGroup> {
         static EMPTY: std::sync::LazyLock<HashMap<String, LogicalGroup>> =
             std::sync::LazyLock::new(HashMap::new);

@@ -111,7 +111,10 @@ fn every_operation_is_listed_by_its_name() {
             text: String::new(),
         },
     ];
-    let names: Vec<&str> = ops.iter().map(VenueOp::name).collect();
+    let mut names: Vec<&str> = ops.iter().map(VenueOp::name).collect();
+    // The rename across a project is a function of its own ([`rename`]),
+    // not an operation on one file.
+    names.push("venue.rename_in_project");
     let listed: Vec<&str> = OPERATIONS.iter().map(|o| o.name).collect();
     assert_eq!(names, listed);
 }

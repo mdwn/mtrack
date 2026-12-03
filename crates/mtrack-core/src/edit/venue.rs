@@ -14,7 +14,8 @@
 //! A venue's operations (a `.venue` file, or a venue in a `.light`): a
 //! fixture's line, a focus point or the venue's `imported from` line set,
 //! added or taken out; the venue renamed; a fixture type retyped in it; and
-//! the whole file put, as its text puts it.
+//! the whole file put, as its text puts it. And the venue renamed across
+//! its project ([`rename`]): its file, and every profile that names it.
 //!
 //! Each works on the file's text and changes only the entry it is about. An
 //! entry is the span of lines from its keyword to the line before the next
@@ -44,6 +45,9 @@ use crate::lighting::types::{Dsl, Fixture, Vec3, Venue, VenueSource, fmt_vec3};
 
 use super::Operation;
 
+mod renaming;
+pub use renaming::{FileEdit, Project, RenameError, Renaming, profiles_renamed, rename};
+
 /// A venue's operations, by name.
 pub const OPERATIONS: &[Operation] = &[
     Operation {
@@ -68,6 +72,10 @@ pub const OPERATIONS: &[Operation] = &[
     },
     Operation {
         name: "venue.set_file",
+        area: "venue",
+    },
+    Operation {
+        name: "venue.rename_in_project",
         area: "venue",
     },
 ];
@@ -280,7 +288,7 @@ pub fn apply(text: &mut String, op: &VenueOp) -> Result<Applied, OpError> {
             )
         }
         VenueOp::Rename { from, to } => {
-            let done = rename(text, from, to)?;
+            let done = renamed(text, from, to)?;
             (
                 done,
                 VenueOp::Rename {
@@ -973,7 +981,7 @@ fn set_type(
 
 /// `text` with the venue `from` named `to`: the name in its opening line;
 /// everything else kept. Refused when `to` is another venue's in the file.
-fn rename(text: &str, from: &str, to: &str) -> Result<String, OpError> {
+fn renamed(text: &str, from: &str, to: &str) -> Result<String, OpError> {
     let mut venues = read(text)?;
     let venue = venues
         .remove(from)

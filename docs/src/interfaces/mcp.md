@@ -90,7 +90,8 @@ About 65 tools are available. They fall into a few groups:
 - **Lighting authoring** — read, write, validate, patch, and delete `.light` DSL files for songs,
   and venues and fixture types by name, by the web UI's rules: a new one is written to its own
   `<stem>.venue` or `<stem>.fixture`, an existing one only where its file is its alone (a shared,
-  broken or doubly declared one is read-only, refused with the file and why), and `from` renames.
+  broken or doubly declared one is read-only, refused with the file and why), and `from` renames
+  (a venue's rename also changes each profile whose `current_venue` names it).
   The listings give every file in the host's profile's directories, at any depth, with each
   name's owner, and `read_venue` / `read_fixture_type` read any of those files by path. List
   the lighting cues and active effects, and fetch a DSL reference primer. Manufacturer and

@@ -167,8 +167,8 @@ pub(super) fn read_only_answer(kind: Kind, dir: &Path, owner: &Owner) -> Answer 
     }
 }
 
+use crate::lighting::writes::{Changes, Refused, WriteError};
 pub(super) use crate::lighting::writes::{Plan, Save};
-use crate::lighting::writes::{Refused, WriteError};
 
 /// The status every web answer to a refusal of the one rule takes: 404 for
 /// a rename of a name no file declares, 500 for a file or directory that
@@ -358,6 +358,9 @@ pub(crate) struct Saved {
     pub text: String,
     /// What a fixture type's rename retyped in the venues.
     pub rename: Option<Rename>,
+    /// The config files a venue's rename brought to its new name:
+    /// `mtrack.yaml` and profile files.
+    pub profiles: Vec<PathBuf>,
 }
 
 impl Saved {
@@ -370,6 +373,7 @@ impl Saved {
                 .map(|b| String::from_utf8_lossy(b).into_owned()),
             text,
             rename,
+            profiles: Vec::new(),
         }
     }
 }
@@ -404,6 +408,10 @@ pub(crate) struct VenueSave {
     /// editor's JSON venue); otherwise read from the text.
     pub needs_new_format: Option<bool>,
     pub body: Body,
+    /// The player's config, `mtrack.yaml`: a rename brings it, and each file
+    /// of its profiles folder, to name the new name wherever a profile names
+    /// the old one as its current venue. None for a save with no config.
+    pub config: Option<PathBuf>,
 }
 
 /// Saves one venue by the one rule for venue files: a new name claimed at
@@ -422,6 +430,7 @@ pub(crate) fn save_venue(save: VenueSave) -> Result<Saved, Answer> {
         expected,
         needs_new_format,
         body,
+        config,
     } = save;
     validate_names(&name, from.as_deref())?;
     let mut needs = needs_new_format;
@@ -464,8 +473,73 @@ pub(crate) fn save_venue(save: VenueSave) -> Result<Saved, Answer> {
             ..save
         })?;
     }
-    write(&plan, &text)?;
-    Ok(Saved::of(&plan, text, None))
+    let renamed_from = from.as_deref().filter(|_| save.renaming());
+    let (Some(from), Some(config)) = (renamed_from, config) else {
+        write(&plan, &text)?;
+        return Ok(Saved::of(&plan, text, None));
+    };
+    // Every profile naming the old name names the new one, written with the
+    // venue's file and put back with it if any write fails: a profile left
+    // naming the old name would load with no venue.
+    let _profiles = super::profiles::PROFILE_WRITES
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    let profiles = profiles_naming(&config, from, &name)?;
+    Changes::all_or_nothing(|changes| {
+        changes.plan(&plan, &text)?;
+        for edit in &profiles {
+            let shown = lighting::project_files::display_in(&project, &edit.path);
+            changes.rewrite(&edit.path, edit.text.as_bytes(), edit.was.as_bytes(), shown)?;
+        }
+        changes.retire(&plan)
+    })
+    .map_err(|e| Answer::new(write_status(&e), e.to_string()))?;
+    let mut saved = Saved::of(&plan, text, None);
+    saved.profiles = profiles.into_iter().map(|edit| edit.path).collect();
+    Ok(saved)
+}
+
+/// The config at `config` and each file of its profiles folder, brought to
+/// name the venue `to` wherever a profile names `from` as its current
+/// venue, by mtrack-core's rename ([`mtrack_core::edit::venue::profiles_renamed`]).
+fn profiles_naming(
+    config: &Path,
+    from: &str,
+    to: &str,
+) -> Result<Vec<mtrack_core::edit::venue::FileEdit>, Answer> {
+    let unreadable = |path: &Path, e: &dyn std::fmt::Display| {
+        Answer::new(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("{} could not be read: {e}", path.display()),
+        )
+    };
+    // codeql[rust/path-injection] the config path is set at startup, not user input.
+    let config_text = match std::fs::read_to_string(config) {
+        Ok(text) => Some(text),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+        Err(e) => return Err(unreadable(config, &e)),
+    };
+    let dir = crate::config::Player::deserialize_raw(config)
+        .ok()
+        .and_then(|player| player.resolved_profiles_dir(config))
+        .filter(|dir| dir.is_dir());
+    let mut profiles = Vec::new();
+    if let Some(dir) = dir {
+        let listed =
+            mtrack_core::config::list_profile_files(&dir).map_err(|e| unreadable(&dir, &e))?;
+        for path in listed {
+            // codeql[rust/path-injection] listed from the config's own profiles folder.
+            let text = std::fs::read_to_string(&path).map_err(|e| unreadable(&path, &e))?;
+            profiles.push((path, text));
+        }
+    }
+    mtrack_core::edit::venue::profiles_renamed(
+        from,
+        to,
+        config_text.as_deref().map(|text| (config, text)),
+        &profiles,
+    )
+    .map_err(|e| Answer::bad(e.to_string()))
 }
 
 /// A save of one fixture type.

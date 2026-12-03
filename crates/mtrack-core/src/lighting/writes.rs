@@ -190,9 +190,10 @@ impl Save<'_> {
         if self.renaming() {
             files::name_free(self.kind, self.dir, self.name, self.library)
                 .map_err(Refused::Claim)?;
-            let moves = owner.at_canonical_place(self.kind, self.dir, self.subject())
-                && files::stem(self.name) != files::stem(self.subject());
-            if moves {
+            if owner
+                .renamed_file(self.kind, self.dir, self.subject(), self.name)
+                .is_some()
+            {
                 let claim = files::claim_new(self.kind, self.dir, self.name, self.library)
                     .map_err(Refused::Claim)?;
                 return Ok(Plan {

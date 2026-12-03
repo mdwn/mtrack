@@ -544,6 +544,14 @@ fn list_written(
     Some(scratch[block.span].to_string())
 }
 
+/// The part `part` of `text`, a song's file, as the file writes it,
+/// comments on its lines and all: its lines from its key on, as
+/// [`SongOp::SetPart`] takes them and an inverse carries them. `None` when
+/// the file does not write it.
+pub fn part_text(text: &str, part: SongPart) -> Option<String> {
+    super::yaml::part_text(text, part.key())
+}
+
 /// `text`, a song's file, brought to say `to`: each key that differs [`set`]
 /// to `to`'s, or taken out when `to`'s is what a song without it reads as,
 /// so the rest of the file, its comments and all, stays as written. What a

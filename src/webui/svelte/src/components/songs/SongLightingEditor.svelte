@@ -975,7 +975,7 @@
         songName={song.name}
         hasBeatGrid={!!song.beat_grid}
         hasMidi={song.has_midi}
-        songTempo={songTempo ? configToSection(songTempo) : null}
+        songTempo={songTempo ? (configToSection(songTempo) ?? null) : null}
         {initialCursorMs}
         {isPlaying}
         {playheadMs}

@@ -376,7 +376,6 @@ type EffectParamsJs = <EffectParams as Tsify>::JsType;
 type EffectEditJs = <EffectEdit as Tsify>::JsType;
 type PaletteEditJs = <PaletteEdit as Tsify>::JsType;
 type SequenceRefJs = <SequenceRef as Tsify>::JsType;
-type TransitionConfigJs = <TransitionConfig as Tsify>::JsType;
 type ChannelValuesJs = <ChannelValues as Tsify>::JsType;
 type TripleJs = <Triple as Tsify>::JsType;
 type PlacedListJs = <PlacedList as Tsify>::JsType;
@@ -1078,16 +1077,13 @@ pub fn duration_snap(
     snapped_length(&source, at_ms, duration_ms, step)
 }
 
-/// A song tempo change's transition as a light show's `transition:`
-/// value (`writer::transition_text`): `4` beats, `2m` measures.
+/// A song's `tempo:` as a light show's `tempo { }` block
+/// (`TempoConfig::to_section`), which times a show as the song's tempo
+/// does: what the editor offers when a show takes the song's tempo, or a
+/// guess, as its own. `None` for a value that is not a `tempo:` block.
 #[wasm_bindgen]
-pub fn transition_text(transition: TransitionConfigJs) -> Option<String> {
-    use tempo::{TempoTransition, TransitionCurve};
-    let transition = match read::<TransitionConfig>(JsValue::from(transition))? {
-        TransitionConfig::Beats(n) => TempoTransition::Beats(n, TransitionCurve::Linear),
-        TransitionConfig::Measures(n) => TempoTransition::Measures(n, TransitionCurve::Linear),
-    };
-    Some(lighting::parser::writer::transition_text(&transition))
+pub fn tempo_section(config: TempoConfigJs) -> Option<Ts<TempoSection>> {
+    give(&read::<TempoConfig>(JsValue::from(config))?.to_section())
 }
 
 /// A light show's `transition:` value as a song tempo change's

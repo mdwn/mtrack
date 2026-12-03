@@ -1873,11 +1873,9 @@ pub(crate) async fn put_venue(
         expected,
         needs_new_format,
         body,
+        config: Some(config_path.to_path_buf()),
     };
-    let saved = super::helpers::blocking_answer("write venue", move || {
-        Ok::<_, String>(lighting_writes::save_venue(save))
-    })
-    .await??;
+    let saved = save_venue(player, save).await?;
     let version = content_version(saved.text.as_bytes());
 
     let reloaded = reload_if_current_venue(player, name).await;
@@ -1890,6 +1888,43 @@ pub(crate) async fn put_venue(
         version,
         venue_error,
     })
+}
+
+/// Saves a venue ([`lighting_writes::save_venue`]), and carries a rename
+/// past its files: the config store is held still from before the profiles
+/// that named the old name are written to after it has read them back, so
+/// no change of its own writes its older copy over them; and the running
+/// engine, when it was playing against the old name, plays against the new.
+/// The one way the web UI, gRPC and MCP save a venue.
+pub(crate) async fn save_venue(
+    player: &std::sync::Arc<crate::player::Player>,
+    save: lighting_writes::VenueSave,
+) -> Result<lighting_writes::Saved, Answer> {
+    let rename = save
+        .from
+        .clone()
+        .filter(|from| !lighting::files::same_name(from, &save.name))
+        .map(|from| (from, save.name.clone()));
+    let store = player.config_store();
+    let disk = match (&rename, &store) {
+        (Some(_), Some(store)) => Some(store.lock_for_disk_write().await),
+        _ => None,
+    };
+    let saved = super::helpers::blocking_answer("write venue", move || {
+        Ok::<_, String>(lighting_writes::save_venue(save))
+    })
+    .await??;
+    if let Some(disk) = disk
+        && !saved.profiles.is_empty()
+        && let Err(e) = disk.reload().await
+    {
+        tracing::warn!(error = %e, "venue renamed, but the config could not be read back");
+    }
+    if let Some((from, to)) = rename {
+        let player = player.clone();
+        let _ = tokio::task::spawn_blocking(move || player.venue_renamed(&from, &to)).await;
+    }
+    Ok(saved)
 }
 
 /// After a venue save: when the saved venue is the current one and no

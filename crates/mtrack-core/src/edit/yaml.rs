@@ -372,6 +372,25 @@ pub(super) fn item_text(value: &impl Serialize) -> Result<String, String> {
     Ok(out)
 }
 
+/// The part `key` of `text` as written: from its key's line to the end of
+/// its last line, the comments above it not with it. What an inverse's
+/// `text` carries and [`set_part`] takes; a file whose last line has no line
+/// break reads as though it had one, as [`set_whole`] edits it. `None` when
+/// the file does not write it.
+pub(super) fn part_text(text: &str, key: &str) -> Option<String> {
+    let ended;
+    let text = if !text.is_empty() && !text.ends_with('\n') {
+        ended = format!("{text}\n");
+        &ended
+    } else {
+        text
+    };
+    blocks(text)
+        .into_iter()
+        .find(|block| block.key == key)
+        .map(|block| text[block.span].to_string())
+}
+
 /// The part `key` of `text` made `block`, written whole, or taken out
 /// (`None`): what a part a file has at most one of (a song's `tempo:`, a
 /// playlist's `ambient:`) is set by. Taken out, it goes with the comments
@@ -442,23 +461,24 @@ pub(super) fn set_part(
 /// keys that differ between `was` and `want` (its value as the file reads,
 /// and as it is meant; JSON) changed, one by one, each the same way: so the
 /// keys it keeps, the comments among them and the keys its type does not
-/// know, which neither value has, stay as written. Its key and all. `None`
-/// when the part is not written so, or either value is not a map: it is
-/// then written anew.
+/// know, which neither value has, stay as written. Its key and all. A list
+/// of maps is brought entry by entry ([`list_brought`]), and a plain value
+/// keeps the comment on its line ([`commented`]). `None` when the part is
+/// not written so, or the two values are not alike: it is then written
+/// anew.
 pub(super) fn part_brought(
     text: &str,
     key: &str,
     was: &serde_json::Value,
     want: &serde_json::Value,
 ) -> Option<String> {
+    use serde_json::Value::{Array, Object};
     match (was, want) {
-        (serde_json::Value::Array(was), serde_json::Value::Array(want)) => {
-            list_brought(text, key, was, want)
-        }
-        _ => {
-            let (was, want) = (was.as_object()?, want.as_object()?);
-            within(text, key, |inner| brought(inner, was, want))
-        }
+        (Array(was), Array(want)) => list_brought(text, key, was, want),
+        (Object(was), Object(want)) => within(text, key, |inner| brought(inner, was, want)),
+        // A value on its key's line keeps the comment beside it.
+        (Array(_) | Object(_), _) | (_, Array(_) | Object(_)) => None,
+        (_, want) => written_part(key, want).map(|written| commented(text, key, written)),
     }
 }
 
@@ -639,6 +659,47 @@ pub(super) fn brought(
         set_part(&mut text, key, block, None, None);
     }
     Some(text)
+}
+
+/// `written`, the part `key` of `text` written anew, with the comment that
+/// ends the part's line, when both are one line: a value changed in place
+/// keeps what was said beside it (`current_venue: Hall  # tonight`).
+fn commented(text: &str, key: &str, written: String) -> String {
+    let one_line = |s: &str| s.trim_end_matches('\n').lines().count() == 1;
+    let Some(block) = blocks(text).into_iter().find(|b| b.key == key) else {
+        return written;
+    };
+    let was = &text[block.span];
+    if !one_line(was) || !one_line(&written) {
+        return written;
+    }
+    match trailing_comment(was.trim_end_matches(['\n', '\r'])) {
+        Some(comment) => format!("{}{comment}\n", written.trim_end_matches('\n')),
+        None => written,
+    }
+}
+
+/// The comment that ends a line of YAML, with the spaces before it: from
+/// the first `#` after a space outside quotes.
+fn trailing_comment(line: &str) -> Option<&str> {
+    let (mut single, mut double, mut after_space) = (false, false, false);
+    let mut chars = line.char_indices().peekable();
+    while let Some((i, c)) = chars.next() {
+        match c {
+            '\'' if !double => single = !single,
+            '"' if !single => double = !double,
+            '\\' if double => {
+                chars.next();
+            }
+            '#' if !single && !double && after_space => {
+                let start = line[..i].trim_end_matches([' ', '\t']).len();
+                return Some(&line[start..]);
+            }
+            _ => {}
+        }
+        after_space = c == ' ' || c == '\t';
+    }
+    None
 }
 
 /// `key: value` written as mtrack writes YAML, the keys of its maps that are
@@ -940,6 +1001,20 @@ pub(super) fn list_steps<T: PartialEq>(from: &[T], to: &[T]) -> Vec<Step> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_value_changed_in_place_keeps_the_comment_beside_it() {
+        let text = "a: 1  # one\nb: 'x # y'\nc: \"p\\\" # q\"  # quoted\nd: 2\n";
+        let was = serde_json::json!({"a": 1, "b": "x # y", "c": "p\" # q", "d": 2});
+        let want = serde_json::json!({"a": 3, "b": "z", "c": "r", "d": 4});
+        let (was, want) = (was.as_object().unwrap(), want.as_object().unwrap());
+        assert_eq!(
+            brought(text, was, want).unwrap(),
+            "a: 3  # one\nb: z\nc: r  # quoted\nd: 4\n"
+        );
+        assert_eq!(trailing_comment("url: http://x#y"), None);
+        assert_eq!(trailing_comment("k: v\t# c"), Some("\t# c"));
+    }
 
     #[test]
     fn taking_out_the_last_part_leaves_the_comment_indented_in_the_one_above() {
