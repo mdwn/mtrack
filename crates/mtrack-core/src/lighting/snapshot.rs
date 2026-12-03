@@ -61,7 +61,7 @@ pub struct FixtureSnapshot {
 
 /// Which strobe rates a snapshot's [`FixtureSnapshot::strobe_hz`] says:
 /// the one rule for where a software strobe's rate is carried. The MCP
-/// `get_fixture_state` tool and the evaluate CLI snapshot the engine the
+/// `get_fixture_state` and `evaluate_show` tools snapshot the engine the
 /// `Instant` way (the same `evaluate::snapshot`); their JSON serialises
 /// the bytes only, so the rate changes nothing they say. Mid-crossfade on
 /// the `Instant` path a software strobe's rate snaps from the outgoing
