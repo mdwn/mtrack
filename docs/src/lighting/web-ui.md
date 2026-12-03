@@ -138,7 +138,8 @@ fixture, try another curve. See
 fixture at the rate the player reads back from the byte it sent through this curve, so the plot
 and the 3D view show what the rig is asked for, not a guess from the byte. A fixture with no
 strobe channel, whose colour or brightness the player flashes, flashes on the live views as its
-values do; the timeline's preview, one instant, flashes it at the effect's rate.
+values do; the timeline's preview, one instant, flashes the colour beneath the strobe at the
+effect's rate.
 
 Deleting a fixture from a GDTF removes its GDTF too, unless another fixture uses the same file.
 If a venue uses it, the confirmation says how many fixtures in which venues, and that those venues

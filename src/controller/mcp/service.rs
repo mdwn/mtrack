@@ -1560,6 +1560,7 @@ impl McpServer {
                 fallback_tempo.as_ref(),
                 &times,
                 lighting_system.as_deref(),
+                crate::lighting::evaluate::SoftwareStrobes::AsSent,
             )
         })
         .await

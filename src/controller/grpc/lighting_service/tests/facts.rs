@@ -980,6 +980,31 @@ async fn evaluate_matches_evaluate_show_and_lists_untouched_fixtures() {
     assert_eq!(body["untouched"], json!(["P"]));
 }
 
+/// A fixture with no strobe channel, strobing in software, is previewed lit
+/// with its rate beside it, in the dark half of a cycle as in the light one:
+/// a view flashes it at the rate.
+#[tokio::test]
+async fn evaluate_shows_a_software_strobe_lit_with_its_rate() {
+    let rig = rig(
+        &[("par.light", TYPE_PAR)],
+        Some("venue \"v\" {\n  fixture \"P\" Par @ 1:1 tags [\"wash\"]\n}\n"),
+        &[(
+            "Song",
+            "show \"S\" {\n    @00:00.000\n    \
+             washes: static color: \"red\", layer: background, duration: 5s\n    \
+             washes: strobe frequency: 2, layer: foreground, duration: 5s\n}\n",
+        )],
+        &[1],
+    );
+    // In the light half of the 500 ms cycle, then the dark half.
+    let body = evaluate(&rig.p, "Song", &[1.1, 1.3]).await.unwrap();
+    for evaluation in body["evaluations"].as_array().unwrap() {
+        assert_eq!(evaluation["fixtures"]["P"]["dimmer"], json!(255), "{body}");
+        assert_eq!(evaluation["fixtures"]["P"]["red"], json!(255), "{body}");
+        assert_eq!(evaluation["strobe_rates"]["P"], json!(2.0), "{body}");
+    }
+}
+
 #[tokio::test]
 async fn evaluate_answers_unknown_and_unloadable_songs() {
     let rig = rig(

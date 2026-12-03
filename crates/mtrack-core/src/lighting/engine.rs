@@ -279,6 +279,9 @@ pub struct EffectEngine {
     /// Whether a start from history sends the frames playing through it
     /// would have to the wire ([`Self::trace_wire`]).
     tracing_wire: bool,
+    /// Whether a software strobe holds its fixtures lit
+    /// ([`Self::light_software_strobes`]).
+    software_strobes_lit: bool,
 }
 
 impl Default for EffectEngine {
@@ -328,6 +331,7 @@ impl EffectEngine {
             pose_reads: None,
             wire: Wire::default(),
             tracing_wire: false,
+            software_strobes_lit: false,
         }
     }
 
@@ -477,6 +481,16 @@ impl EffectEngine {
         self.midi_dmx_store = Some(store);
     }
 
+    /// Has a software strobe (one on a fixture with no strobe channel) hold
+    /// its fixtures at the level beneath it rather than flash them, its
+    /// rate still on their state ([`FixtureState::strobe_hz`]): the bytes
+    /// show such a strobe as a strobe channel's do, for a picture that
+    /// flashes each strobe at its rate itself. Never on an engine that
+    /// drives a rig, whose bytes must flash.
+    pub fn light_software_strobes(&mut self) {
+        self.software_strobes_lit = true;
+    }
+
     /// Binds the venue's focus points, the stage points a `move` may aim at.
     pub fn set_focus_points(&mut self, focus_points: HashMap<String, [f64; 3]>) {
         self.focus_points = focus_points;
@@ -497,6 +511,7 @@ impl EffectEngine {
             // The effects loop's stall diagnostics watch this one counter.
             update_subphase: self.update_subphase.clone(),
             wire: self.wire.clone(),
+            software_strobes_lit: self.software_strobes_lit,
             ..EffectEngine::new()
         }
     }
@@ -1406,6 +1421,7 @@ impl EffectEngine {
                     elapsed,
                     absolute_time,
                     self.tempo_map.as_ref(),
+                    self.software_strobes_lit,
                 )? {
                     // Apply the layer intensity master to effect states if not 1.0
                     if (layer_intensity - 1.0).abs() > f64::EPSILON {

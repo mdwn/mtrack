@@ -130,12 +130,52 @@ pub fn evaluate_show<F>(
 where
     F: FnMut(EffectInstance) -> EffectInstance,
 {
+    evaluate_show_with(
+        SoftwareStrobes::AsSent,
+        shows,
+        fixtures,
+        focus_points,
+        fallback_tempo_map,
+        times,
+        resolve_groups,
+    )
+}
+
+/// What an evaluation's bytes show of a software strobe: one on a fixture
+/// with no strobe channel, which the engine flashes by its level. Its rate
+/// is on the snapshot either way ([`FixtureSnapshot::strobe_hz`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SoftwareStrobes {
+    /// On or off by the instant's phase, as the rig is sent it: what a
+    /// reading of the rig's bytes wants, or a comparison with a live engine.
+    AsSent,
+    /// The level beneath the strobe, as a strobe channel's bytes show it
+    /// ([`EffectEngine::light_software_strobes`]): what a picture that
+    /// flashes each strobe at its rate draws, which a sampled phase would
+    /// leave dark through every flash.
+    Lit,
+}
+
+/// [`evaluate_show`], showing software strobes as `strobes` says.
+fn evaluate_show_with<F>(
+    strobes: SoftwareStrobes,
+    shows: Vec<LightShow>,
+    fixtures: &[FixtureInfo],
+    focus_points: &HashMap<String, [f64; 3]>,
+    fallback_tempo_map: Option<&TempoMap>,
+    times: &[Duration],
+    resolve_groups: F,
+) -> Vec<Evaluation>
+where
+    F: FnMut(EffectInstance) -> EffectInstance,
+{
     // Times already in order, none twice, are read straight into the
     // answer: nothing is kept twice, as a long show sampled at every frame
     // would otherwise be.
     if times.windows(2).all(|pair| pair[0] < pair[1]) {
         let mut evaluations = Vec::with_capacity(times.len());
-        evaluate_show_each(
+        evaluate_show_each_with(
+            strobes,
             shows,
             fixtures,
             focus_points,
@@ -147,7 +187,8 @@ where
         return evaluations;
     }
     let mut sampled: HashMap<Duration, Evaluation> = HashMap::new();
-    evaluate_show_each(
+    evaluate_show_each_with(
+        strobes,
         shows,
         fixtures,
         focus_points,
@@ -176,6 +217,32 @@ pub fn evaluate_show_each<F>(
     focus_points: &HashMap<String, [f64; 3]>,
     fallback_tempo_map: Option<&TempoMap>,
     times: &[Duration],
+    resolve_groups: F,
+    read: impl FnMut(&EffectEngine, Duration),
+) where
+    F: FnMut(EffectInstance) -> EffectInstance,
+{
+    evaluate_show_each_with(
+        SoftwareStrobes::AsSent,
+        shows,
+        fixtures,
+        focus_points,
+        fallback_tempo_map,
+        times,
+        resolve_groups,
+        read,
+    );
+}
+
+/// [`evaluate_show_each`], showing software strobes as `strobes` says.
+#[allow(clippy::too_many_arguments)]
+fn evaluate_show_each_with<F>(
+    strobes: SoftwareStrobes,
+    shows: Vec<LightShow>,
+    fixtures: &[FixtureInfo],
+    focus_points: &HashMap<String, [f64; 3]>,
+    fallback_tempo_map: Option<&TempoMap>,
+    times: &[Duration],
     mut resolve_groups: F,
     mut read: impl FnMut(&EffectEngine, Duration),
 ) where
@@ -191,6 +258,9 @@ pub fn evaluate_show_each<F>(
     engine.set_focus_points(focus_points.clone());
     for fixture in fixtures {
         engine.register_fixture(fixture.clone());
+    }
+    if strobes == SoftwareStrobes::Lit {
+        engine.light_software_strobes();
     }
     // The rig as playing the show through from its start leaves it: what
     // each frame up to each time sent, a gobo an effect over before then
@@ -452,8 +522,8 @@ fn resolve_targets(
 /// Every group the shows mention is resolved once up front, so the system's
 /// lock is held for a short bounded step rather than across evaluation. Both
 /// MCP's `evaluate_show` and the web UI's preview call this, so the two
-/// resolve groups identically. Blocking: the lock is shared with the effects
-/// loop thread.
+/// resolve groups identically. Software strobes show as `strobes` says.
+/// Blocking: the lock is shared with the effects loop thread.
 ///
 /// Turns down more than [`MAX_EVALUATE_TIMES`] instants, or one past
 /// [`MAX_EVALUATE_TIME`], before doing any work.
@@ -462,6 +532,7 @@ pub fn evaluate_with_system(
     fallback_tempo_map: Option<&TempoMap>,
     times: &[Duration],
     system: Option<&parking_lot::Mutex<crate::lighting::system::LightingSystem>>,
+    strobes: SoftwareStrobes,
 ) -> Result<SystemEvaluation, EvaluateError> {
     check_times(times)?;
     let VenueRig {
@@ -483,7 +554,8 @@ pub fn evaluate_with_system(
     venue_fixtures.sort();
 
     let mut effect_groups: HashMap<String, Vec<String>> = HashMap::new();
-    let evaluations = evaluate_show(
+    let evaluations = evaluate_show_with(
+        strobes,
         shows,
         &fixtures,
         &focus_points,
@@ -574,8 +646,10 @@ impl std::error::Error for PreviewError {}
 /// strobe rates and poses ([`stage_frame`]) with the effects running and the
 /// groups each cue named, effects' layers named by `layers`, and the venue
 /// fixtures no cue targets once, as `untouched`. One replay for all the
-/// times ([`evaluate_with_system`]). What the web UI's Preview, the gRPC
-/// `LightingPreview` and the Nonchord hub's 3D view are sent. Blocking: the
+/// times ([`evaluate_with_system`]). A software strobe's fixtures show lit
+/// beside its rate ([`SoftwareStrobes::Lit`]), as a strobe channel's do:
+/// each view flashes a strobe at its rate. What the web UI's Preview, the
+/// gRPC `LightingPreview` and the Nonchord hub's 3D view are sent. Blocking: the
 /// system's lock is shared with the effects loop, and evaluation is CPU.
 pub fn preview(
     song: &crate::songs::Song,
@@ -588,8 +662,9 @@ pub fn preview(
         return Err(PreviewError::NoLighting(song.name().to_string()));
     }
     let tempo = song.lighting_tempo_map();
-    let evaluated = evaluate_with_system(shows, tempo.as_ref(), times, system)
-        .map_err(PreviewError::Evaluate)?;
+    let evaluated =
+        evaluate_with_system(shows, tempo.as_ref(), times, system, SoftwareStrobes::Lit)
+            .map_err(PreviewError::Evaluate)?;
     let untouched = evaluated
         .venue_fixtures
         .iter()
@@ -775,8 +850,8 @@ mod tests {
     }
 
     /// A single-instant evaluation says a software strobe's rate: the bytes
-    /// of one instant show only its phase (on or off), and the preview
-    /// flashes at the rate. The live stream does not (see `StrobeRates`).
+    /// of one instant do not flash, and the preview flashes at the rate.
+    /// The live stream does not (see `StrobeRates`).
     #[test]
     fn an_evaluation_reports_a_software_strobes_rate() {
         let source = r#"
@@ -794,6 +869,42 @@ show "T" {
         };
         assert_eq!(rate(&results[0]), Some(7.0));
         assert_eq!(rate(&results[1]), None, "over");
+    }
+
+    /// A software strobe in its dark half: as sent, the fixture is dark; lit,
+    /// it shows the colour beneath, and either way says its rate.
+    #[test]
+    fn a_software_strobe_shows_lit_only_when_asked() {
+        let source = r#"
+show "T" {
+    @00:00.000
+    wash: static color: "red", layer: background, duration: 5s
+    wash: strobe frequency: 2, layer: foreground, duration: 5s
+}
+"#;
+        let fixtures = [rgb_fixture("wash", 1)];
+        let at = |strobes| {
+            evaluate_show_with(
+                strobes,
+                shows(source),
+                &fixtures,
+                &HashMap::new(),
+                None,
+                // A quarter of the way into the dark half of the 500 ms cycle.
+                &[Duration::from_millis(1_300)],
+                |e| e,
+            )
+            .remove(0)
+        };
+        let sent = at(SoftwareStrobes::AsSent);
+        let lit = at(SoftwareStrobes::Lit);
+        assert_eq!(channel(&sent, "wash", "red"), 0, "as sent: dark");
+        assert_eq!(channel(&lit, "wash", "red"), 255, "lit: the red beneath");
+        assert_eq!(channel(&lit, "wash", "green"), 0);
+        for evaluation in [&sent, &lit] {
+            let wash = evaluation.fixtures.iter().find(|f| f.name == "wash");
+            assert_eq!(wash.and_then(|f| f.strobe_hz), Some(2.0));
+        }
     }
 
     fn channel(evaluation: &Evaluation, fixture: &str, channel: &str) -> u8 {
