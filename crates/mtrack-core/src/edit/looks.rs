@@ -916,9 +916,9 @@ fn refused((_, error): (usize, super::light_show::OpError)) -> LookError {
 }
 
 /// A first pass at lighting the song's `sections` in the show at place
-/// `show` of `document` (a file with no show gets one), on `rig`: a look
+/// `show` of `document` (show 0 of a file with none is added), on `rig`: a look
 /// for each unlit section, from what its name says it is, how lively the
-/// song is there by `tempo`, and how loud it is against the rest
+/// song is there by `tempo` (steady without one), and how loud it is against the rest
 /// (`energy`, one a section, from [`section_energy`], when known). Safe by
 /// default: never a strobe, never dark before the end (a fade out only for
 /// a last section named as an ending), in the song's colours. A section
