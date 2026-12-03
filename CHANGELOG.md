@@ -9,6 +9,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **What changed between two states of a project, in musical terms, in mtrack-core**:
+  `project::changes::describe_changes` compares two `project::changes::Snapshot`s (each a project
+  read as the player loads it, `Snapshot::read`, from its config and the manifest of its files) and
+  says what changed as data a page can word: a playlist's songs before and after, each song added,
+  taken out or moved against the others, with positions; a song added, taken out, renamed or moved
+  to another folder; its length, starting tempo and time signature, count-in (in seconds and in
+  beats) and each tempo change by its bar; its tracks added, taken out, renamed and their audio
+  replaced (with both lengths); its sections added, taken out, renamed, resized and moved, in bars,
+  a repeated name numbered (`Chorus` 2), and a section that only followed an earlier one's resize
+  left unsaid; its palette overrides and other settings by key; its light shows' palette, and their
+  cues added, taken out, moved or changed, each placed at its bar, beat and section, with its
+  effects' groups and colours (as written, the palette slot they name, and the colour they play
+  as); and a cue that stayed where it is written while the music moved under it, such as one set in
+  seconds that lands in another section after a tempo change. A hardware profile's routing is said
+  track by track and its other settings by key, a venue's fixtures by name, the config's settings
+  by key, and a file nothing else accounts for by its path. What cannot be said in musical terms
+  is said for what it is: a song that does not load says why, and a light show that does not read
+  as a document says that it changed. `songs::Track::duration` gives how long a track's file plays.
+  The Nonchord hub says what a version changed by these.
+
 - **A song made from a set of audio files, and where a song's tracks come out on a machine, in
   mtrack-core**: `edit::song::propose` reads a set of files and says what song they make: a
   track per channel of each audio file, named from the file (the start the files' names share

@@ -1923,6 +1923,11 @@ impl Track {
         self.file_channel
     }
 
+    /// How long its audio file plays.
+    pub fn duration(&self) -> Duration {
+        self.duration
+    }
+
     pub fn get_config(&self) -> config::Track {
         config::Track::new(
             self.name().to_string(),
