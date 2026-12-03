@@ -142,15 +142,55 @@ impl OutputFifo {
         self.samples.pop_front()
     }
 
-    /// Append frames from per-channel buffers (interleaved)
-    fn push_frames(&mut self, per_channel: &[Vec<f32>], num_frames: usize) {
-        for frame_idx in 0..num_frames {
+    /// Samples waiting.
+    fn len(&self) -> usize {
+        self.samples.len()
+    }
+
+    /// Append frames from per-channel buffers (interleaved), from frame
+    /// `from` on.
+    fn push_frames(&mut self, per_channel: &[Vec<f32>], from: usize, num_frames: usize) {
+        for frame_idx in from..from + num_frames {
             for ch in per_channel {
                 if let Some(&sample) = ch.get(frame_idx) {
                     self.samples.push_back(sample);
                 }
             }
         }
+    }
+}
+
+/// What a transcoder has put out so far, and what of the resampler's
+/// output it still drops.
+struct Emitted {
+    /// Frames of the resampler's output still to drop: its delay
+    /// (`Resampler::output_delay`), the silence it puts before the first
+    /// input frame. Kept, it plays the whole file late by that much against
+    /// its MIDI, click and light show.
+    delay_left: usize,
+    /// Frames put out, the delay dropped.
+    frames: u64,
+}
+
+impl Emitted {
+    /// `scratch`'s first `frames` frames of the resampler's output into
+    /// `fifo`: the delay dropped from the front, and, once the input is all
+    /// read (`limit`, the frames it makes at the new rate), nothing past it.
+    fn put_out(
+        &mut self,
+        fifo: &mut OutputFifo,
+        scratch: &[Vec<f32>],
+        frames: usize,
+        limit: Option<u64>,
+    ) {
+        let skip = self.delay_left.min(frames);
+        self.delay_left -= skip;
+        let mut take = frames - skip;
+        if let Some(limit) = limit {
+            take = take.min(limit.saturating_sub(self.frames) as usize);
+        }
+        fifo.push_frames(scratch, skip, take);
+        self.frames += take as u64;
     }
 }
 
@@ -176,6 +216,13 @@ pub struct AudioTranscoder<S: SampleSource> {
     output_fifo: OutputFifo,
     /// Temporary buffer for resampler output (reused to avoid allocation)
     output_scratch: Vec<Vec<f32>>,
+    /// What has been put out, the resampler's delay dropped.
+    emitted: Emitted,
+    /// Frames read from the source.
+    frames_in: u64,
+    /// Every frame the input makes at the new rate is out: nothing more
+    /// follows.
+    flushed: bool,
 }
 
 impl<S> SampleSource for AudioTranscoder<S>
@@ -301,6 +348,7 @@ where
         } else {
             (None, Vec::new())
         };
+        let delay_left = resampler.as_ref().map_or(0, |r| r.lock().output_delay());
 
         Ok(AudioTranscoder {
             source,
@@ -312,6 +360,12 @@ where
             input_buffer: SlidingInputBuffer::new(channels as usize),
             output_fifo: OutputFifo::new(),
             output_scratch,
+            emitted: Emitted {
+                delay_left,
+                frames: 0,
+            },
+            frames_in: 0,
+            flushed: false,
         })
     }
 
@@ -355,6 +409,7 @@ where
 
                     if got_frame {
                         self.input_buffer.push_frame(&frame);
+                        self.frames_in += 1;
                     }
 
                     // Stop filling when we have enough for processing or source finished
@@ -390,9 +445,10 @@ where
                 // Drain consumed input (this is the key difference from old code!)
                 self.input_buffer.drain_frames(nbr_in);
 
-                // Append output to FIFO
-                if nbr_out > 0 {
-                    self.output_fifo.push_frames(&self.output_scratch, nbr_out);
+                // Append output to FIFO, the delay dropped.
+                self.emitted
+                    .put_out(&mut self.output_fifo, &self.output_scratch, nbr_out, None);
+                if self.output_fifo.len() > 0 {
                     return Ok(()); // We have output, caller can consume it
                 }
 
@@ -402,13 +458,17 @@ where
                 }
                 // No output yet, continue processing
             } else if self.input_buffer.source_finished {
-                // 3. Source finished - process any remaining input
-
-                // If no remaining input, we're done
-                if self.input_buffer.len() == 0 {
+                // 3. Source finished: the remaining input, then silence,
+                // until the output is as long as the input at the new rate
+                // with the delay dropped (as rubato's own
+                // `process_all_into_buffer` ends), and not a frame longer.
+                if self.flushed {
                     return Ok(());
                 }
-
+                // In whole numbers: the ratio as a float makes 88200 frames
+                // at 44.1 kHz 96000.00000000001 at 48 kHz.
+                let expected = (self.frames_in * u64::from(self.target_rate))
+                    .div_ceil(u64::from(self.source_rate));
                 let remaining = self.input_buffer.len();
                 let input_adapter = ChannelBufRef::new(&self.input_buffer.channels, remaining);
 
@@ -434,12 +494,20 @@ where
                 // Clear remaining input
                 self.input_buffer.drain_frames(self.input_buffer.len());
 
-                if nbr_out > 0 {
-                    self.output_fifo.push_frames(&self.output_scratch, nbr_out);
+                self.emitted.put_out(
+                    &mut self.output_fifo,
+                    &self.output_scratch,
+                    nbr_out,
+                    Some(expected),
+                );
+                // A resampler that gives nothing more for silence has
+                // nothing more to give.
+                if self.emitted.frames >= expected || nbr_out == 0 {
+                    self.flushed = true;
                 }
-
-                // Done processing - return regardless of whether we got output
-                return Ok(());
+                if self.output_fifo.len() > 0 || self.flushed {
+                    return Ok(());
+                }
             } else {
                 // Need more input but source isn't finished yet - shouldn't happen in normal flow
                 return Ok(());
@@ -589,5 +657,51 @@ mod tests {
         let dur = tc.duration().expect("duration should be Some");
         // 44100 samples / 1 channel / 44100 Hz = 1 second
         assert!((dur.as_secs_f64() - 1.0).abs() < 0.01);
+    }
+
+    /// A click at exactly one second of a 44.1 kHz file, resampled to
+    /// 48 kHz, plays at one second: the resampler's delay is not added to
+    /// it. And the file is as long at the new rate as it was, no more and no
+    /// less.
+    #[test]
+    fn a_resampled_click_plays_on_time_and_the_file_keeps_its_length() {
+        for resampler in [ResamplerType::Sinc, ResamplerType::Fft] {
+            for channels in [1u16, 2] {
+                let frames = 44100 * 2;
+                let mut input = vec![0.0f32; frames * channels as usize];
+                for c in 0..channels as usize {
+                    input[44100 * channels as usize + c] = 1.0;
+                }
+                let source = MemorySampleSource::new(input, channels, 44100);
+                let src_fmt =
+                    TargetFormat::new(44100, crate::audio::SampleFormat::Float, 32).unwrap();
+                let tgt_fmt =
+                    TargetFormat::new(48000, crate::audio::SampleFormat::Float, 32).unwrap();
+                let mut tc =
+                    AudioTranscoder::new(source, &src_fmt, &tgt_fmt, channels, resampler).unwrap();
+                let mut out = Vec::new();
+                while let Ok(Some(s)) = tc.next_sample() {
+                    out.push(s);
+                }
+                let what = format!("{resampler:?}, {channels} channel(s)");
+                assert_eq!(out.len() % channels as usize, 0, "{what}");
+                let out_frames = out.len() / channels as usize;
+                // ceil(88200 * 48000 / 44100)
+                assert_eq!(out_frames, 96000, "{what}: length");
+                for c in 0..channels as usize {
+                    let (peak, _) = out
+                        .iter()
+                        .skip(c)
+                        .step_by(channels as usize)
+                        .enumerate()
+                        .max_by(|a, b| a.1.abs().total_cmp(&b.1.abs()))
+                        .unwrap();
+                    assert!(
+                        peak.abs_diff(48000) <= 2,
+                        "{what}: the click is at frame {peak}, not 48000"
+                    );
+                }
+            }
+        }
     }
 }

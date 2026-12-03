@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A song's show evaluated offline, in mtrack-core**: `lighting::evaluate::of_project` answers
+  what a song's fixtures would be doing at each of a list of times (their channel bytes and cells,
+  their strobe rates, where each mover points, the effects running) from a project's files, with
+  no hardware and in one replay for all the times, as the web UI's Preview it now builds; and
+  `lighting::look` says what to draw a fixture and each of its cells as (colour, brightness,
+  strobe half, lit), which the web UI's plot, timeline preview and 3D scene now draw by. The
+  Nonchord hub's 3D view plays a show as the player's Preview does.
+
 - **Fit shows, Arrange and Aim in mtrack-core**: `lighting::fit::of_project` gives the Fit shows
   report (the groups the shows use, each one's suggested fixtures and why, the focus points they
   want, the universes with no output) from a project's files, with no hardware, and the web UI's
@@ -759,6 +767,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   did. See [gRPC](docs/src/interfaces/grpc.md).
 
 ### Fixed
+
+- **A file at another sample rate than the audio interface's plays on time**: the resampler's own
+  delay was played before it, so the file was late against its MIDI, its click and its light show,
+  by about 3 ms with the default resampler and 7 ms with `resampler: fft` at 44.1 to 48 kHz, and
+  ran that much longer at its end. It now starts and ends where the file does. A show nudged
+  earlier or later to match the late audio will now be that much off: take the nudge back out.
 
 - **A venue saved as text is refused at a universe or address of 0**, as the venue editor's form
   already refused it: no universe has address 0, so such a fixture's first channel was never
