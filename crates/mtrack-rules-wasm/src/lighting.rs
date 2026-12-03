@@ -43,6 +43,8 @@ pub mod geometry;
 pub mod import_report;
 #[path = "../../mtrack-core/src/lighting/lengths.rs"]
 pub mod lengths;
+#[path = "../../mtrack-core/src/lighting/look.rs"]
+pub mod look;
 #[path = "../../mtrack-core/src/lighting/mvr_types.rs"]
 pub mod mvr_types;
 #[path = "../../mtrack-core/src/lighting/names.rs"]

@@ -51,7 +51,7 @@
   import { rules } from "../lib/rules";
   import VenueInspector from "./lighting/VenueInspector.svelte";
   import { nudge } from "../lib/stage/arrange";
-  import { beamCss, beamLook } from "../lib/stage/rig";
+  import { beamCss, beamLook, cellLook } from "../lib/stage/rig";
   import {
     beamEnd,
     cellBar,
@@ -712,9 +712,7 @@
         if (!own) return color;
         // A cell without a dimmer of its own takes the fixture's, and
         // every cell flashes with the fixture.
-        return beamCss(
-          beamLook({ dimmer: state?.dimmer, ...own }, strobeHz, now),
-        );
+        return beamCss(cellLook(state, own, strobeHz, now));
       };
       const bar = cells.length > 1 ? cellBar(cells, meta.rotation) : null;
       const cellBody = (ctx: CanvasRenderingContext2D, color: string) => {

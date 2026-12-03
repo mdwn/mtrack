@@ -36,6 +36,7 @@ pub mod import;
 pub mod lengths;
 pub mod library;
 pub mod lint;
+pub mod look;
 pub mod mvr;
 pub mod mvr_types;
 pub mod names;

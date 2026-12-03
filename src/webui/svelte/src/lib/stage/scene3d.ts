@@ -46,6 +46,7 @@ import {
   beamLength,
   SKY_BEAM_LENGTH,
   beamLook,
+  cellLook as cellLookOf,
   deckExtent,
   genericRig,
   poseRotations,
@@ -1019,14 +1020,7 @@ export class StageScene {
       const cellLooks = new Map<string, ReturnType<typeof beamLook>>();
       if (perCell) {
         for (const [cell, own] of Object.entries(perCell)) {
-          const cellLook = beamLook(
-            {
-              dimmer: channels?.dimmer,
-              ...own,
-            },
-            strobeHz,
-            now,
-          );
+          const cellLook = cellLookOf(channels, own, strobeHz, now);
           cellLooks.set(cell, cellLook);
           if (!actor.cellLens.has(cell) && !actor.unmatchedCells.has(cell)) {
             // The engine's cell names come from the same GDTF geometry
