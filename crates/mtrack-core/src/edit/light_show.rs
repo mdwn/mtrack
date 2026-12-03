@@ -19,8 +19,8 @@
 //! file put, as its text puts it.
 //! Each works on a `.light` file's
 //! [`Document`], which keeps the file as it was written, so that what
-//! [`writer::write`] gives back differs from the file only where the
-//! operation changed it; and each answers its inverse, which, applied to the
+//! [`writer::write_over`] gives back differs from the file only in the lines
+//! the operation changed; and each answers its inverse, which, applied to the
 //! result, gives back the document it was applied to, comments and all.
 //!
 //! An operation names a show by its place among the file's shows, a
@@ -1147,17 +1147,20 @@ pub fn new_sequence(name: &str) -> Sequence {
     Sequence::named(name)
 }
 
-/// `document` written as its file, when the player would load that file:
-/// parsed by the parser the player loads shows with, against `layers` and
-/// the song's tempo map `tempo`, its `include`s resolved beside `path`.
-/// What the parser says when it would not.
+/// `document`, an edit of the file `source` (empty for a new file),
+/// written over it as its file ([`writer::write_over`]: only what the edit
+/// changed is changed), when the player would load that file: parsed by
+/// the parser the player loads shows with, against `layers` and the song's
+/// tempo map `tempo`, its `include`s resolved beside `path`. What the
+/// parser says when it would not.
 pub fn checked(
+    source: &str,
     document: &Document,
     layers: &LayerSet,
     path: Option<&Path>,
     tempo: Option<&crate::tempo::TempoMap>,
 ) -> Result<String, String> {
-    let text = writer::write(document);
+    let text = writer::write_over(source, path, document);
     crate::lighting::parser::parse_light_file(layers, &text, path, tempo)
         .map(|_| text)
         .map_err(|e| e.to_string())
@@ -1280,6 +1283,150 @@ mod tests {
         apply(&mut after, &applied.inverse).unwrap();
         assert_eq!(writer::write(&after), written, "{at:?} {op:?}");
         assert_eq!(&after, before, "{at:?} {op:?}");
+        // Written over a file laid out otherwise than the writer lays it
+        // out, the operation and its inverse give back that file byte for
+        // byte: neither touched a line it did not change. (A file the
+        // operation left with no indented line says nothing of its indent
+        // to what comes back.) Each kind of operation once a file, the two
+        // layouts taken in turn, which keeps the test's time near what it was.
+        use std::{cell::RefCell, collections::HashSet, path::PathBuf};
+        thread_local! {
+            static LAID_OUT: RefCell<HashSet<(PathBuf, &'static str)>> = Default::default();
+        }
+        let Some(turn) = LAID_OUT.with_borrow_mut(|done| {
+            done.insert((at.to_path_buf(), op.name()))
+                .then_some(done.len())
+        }) else {
+            return;
+        };
+        let file = laid_out(&written)[turn % 2].clone();
+        let mut doc = read(&file);
+        let applied = apply(&mut doc, &op).unwrap();
+        let over = writer::write_over(&file, None, &doc);
+        assert_eq!(
+            writer::write(&read(&over)),
+            writer::write(&doc),
+            "{at:?} {op:?}"
+        );
+        apply(&mut doc, &applied.inverse).unwrap();
+        let back = writer::write_over(&over, None, &doc);
+        if over
+            .lines()
+            .any(|l| l.starts_with([' ', '\t']) && !l.trim().is_empty())
+        {
+            assert_eq!(back, file, "{at:?} {op:?}\n{over}");
+        } else {
+            assert_eq!(
+                writer::write(&read(&back)),
+                writer::write(&doc),
+                "{at:?} {op:?}"
+            );
+        }
+    }
+
+    /// `text` indented by two spaces a step, and by tabs with CRLF line
+    /// ends, where the writer indents by four and ends lines with LF.
+    fn laid_out(text: &str) -> [String; 2] {
+        let indent = |step: &str, end: &str| {
+            text.split('\n')
+                .map(|line| {
+                    let body = line.trim_start_matches(' ');
+                    let lead = line.len() - body.len();
+                    format!("{}{}{body}", step.repeat(lead / 4), " ".repeat(lead % 4))
+                })
+                .collect::<Vec<_>>()
+                .join(end)
+        };
+        [indent("  ", "\n"), indent("\t", "\r\n")]
+    }
+
+    #[test]
+    fn an_edit_written_over_its_file_changes_only_the_lines_it_edits() {
+        let source = concat!(
+            "# The band's show\n",
+            "show \"Song\" {\n",
+            "  @00:00.000\n",
+            "  front_wash: static color:\"#cc99e6\",  dimmer: 30%, duration: 5s\n",
+            "\n",
+            "\n",
+            "  # Back wash\n",
+            "  @00:30.000\n",
+            "  back_wash: static color: \"#66b3ff\",\n",
+            "      dimmer: 20%, duration: 5s\n",
+            "}\n",
+        );
+        let recolour = |cue: usize, colour: &str| {
+            let mut doc = read(source);
+            apply(
+                &mut doc,
+                &LightShowOp::EditEffect {
+                    on: Timeline::Show(0),
+                    cue,
+                    effect: 0,
+                    edit: EffectEdit::Set {
+                        name: "color".into(),
+                        value: Some(colour.into()),
+                    },
+                },
+            )
+            .unwrap();
+            checked(source, &doc, LayerSet::standard(), None, None).unwrap()
+        };
+        // The one line the colour is on, written as the writer writes it at
+        // the file's indent; every other byte as it was.
+        assert_eq!(
+            recolour(0, "\"#ff0000\""),
+            source.replace(
+                "  front_wash: static color:\"#cc99e6\",  dimmer: 30%, duration: 5s\n",
+                "  front_wash: static color: \"#ff0000\", dimmer: 30%, duration: 5s\n",
+            )
+        );
+        // An effect written over two lines, which the writer writes as one,
+        // is that one line in their place.
+        assert_eq!(
+            recolour(1, "\"#00ff00\""),
+            source.replace(
+                "  back_wash: static color: \"#66b3ff\",\n      dimmer: 20%, duration: 5s\n",
+                "  back_wash: static color: \"#00ff00\", dimmer: 20%, duration: 5s\n",
+            )
+        );
+
+        // A cue put in is indented as the file is.
+        let mut doc = read(source);
+        let mut cue = new_cue(at_ms(60_000.0));
+        cue.effects.push(doc.shows[0].cues[0].effects[0].clone());
+        apply(
+            &mut doc,
+            &LightShowOp::InsertCue {
+                on: Timeline::Show(0),
+                at: 2,
+                cue,
+            },
+        )
+        .unwrap();
+        let put = checked(source, &doc, LayerSet::standard(), None, None).unwrap();
+        assert_eq!(
+            put,
+            source.replace(
+                "      dimmer: 20%, duration: 5s\n}",
+                "      dimmer: 20%, duration: 5s\n\n  @01:00.000\n  front_wash: static color: \"#cc99e6\", dimmer: 30%, duration: 5s\n}",
+            ),
+            "{put}"
+        );
+    }
+
+    #[test]
+    fn a_file_written_over_unedited_is_the_file() {
+        let source = "show \"S\" {\r\n\t@1/1\r\n\tfront: static color:  \"red\"\r\n}";
+        let doc = read(source);
+        assert_eq!(writer::write_over(source, None, &doc), source);
+        // A file that does not read is written as the writer writes it.
+        assert_eq!(
+            writer::write_over("show {", None, &doc),
+            writer::write(&doc)
+        );
+        // A new file is the writer's.
+        assert_eq!(writer::write_over("", None, &doc), writer::write(&doc));
     }
 
     #[test]
@@ -1573,7 +1720,7 @@ mod tests {
         let doc = read(text);
         assert_eq!(writer::write(&doc), text);
         let layers = LayerSet::standard();
-        assert!(checked(&doc, layers, None, None).is_ok());
+        assert!(checked("", &doc, layers, None, None).is_ok());
         // Taken out: a show timed by bars no longer plays; put back, where
         // it was, comment and all.
         let mut edited = doc.clone();
@@ -1586,7 +1733,7 @@ mod tests {
         )
         .unwrap();
         assert!(!writer::write(&edited).contains("tempo {"));
-        assert!(checked(&edited, layers, None, None).is_err());
+        assert!(checked("", &edited, layers, None, None).is_err());
         apply(&mut edited, &applied.inverse).unwrap();
         assert_eq!(writer::write(&edited), text);
         // Another tempo, with a change: it plays, and the change is written.
@@ -1599,7 +1746,7 @@ mod tests {
             },
         )
         .unwrap();
-        let written = checked(&retimed, layers, None, None).unwrap();
+        let written = checked("", &retimed, layers, None, None).unwrap();
         assert!(
             written.contains("@9/1 { bpm: 140, transition: 4 }"),
             "{written}"
@@ -1617,7 +1764,7 @@ mod tests {
             },
         )
         .unwrap();
-        assert!(checked(&bad, layers, None, None).is_err());
+        assert!(checked("", &bad, layers, None, None).is_err());
     }
 
     /// A layer command, as a file writes one.
@@ -1690,7 +1837,7 @@ mod tests {
                 at: 0
             }
         );
-        let text = checked(&started, LayerSet::standard(), None, None).unwrap();
+        let text = checked("", &started, LayerSet::standard(), None, None).unwrap();
         assert!(
             text.contains("@00:05.000\n    sequence \"Hit\", loop: 2"),
             "{text}"
@@ -2049,7 +2196,7 @@ show "S" {
         );
         assert!(a < encore && encore < x && x < b, "{written}");
         assert_eq!(read(&written).shows[1].name, "Encore");
-        let c = checked(&edited, LayerSet::standard(), None, None);
+        let c = checked("", &edited, LayerSet::standard(), None, None);
         assert!(c.is_ok(), "{c:?}");
     }
 
@@ -2096,7 +2243,7 @@ show "S" {
     fn checked_says_what_the_player_would_say() {
         let layers = LayerSet::standard();
         let doc = read(SHOW);
-        assert!(checked(&doc, layers, None, None).is_ok());
+        assert!(checked("", &doc, layers, None, None).is_ok());
         let mut bad = doc.clone();
         apply(
             &mut bad,
@@ -2111,7 +2258,7 @@ show "S" {
             },
         )
         .unwrap();
-        assert!(checked(&bad, layers, None, None).is_err());
+        assert!(checked("", &bad, layers, None, None).is_err());
     }
 
     #[test]
@@ -2274,7 +2421,7 @@ show "S" {
     fn a_sequence_renamed_takes_what_refers_to_it_with_it_and_back() {
         let doc = read(SEQUENCES);
         let layers = LayerSet::standard();
-        assert!(checked(&doc, layers, None, None).is_ok());
+        assert!(checked("", &doc, layers, None, None).is_ok());
         let mut edited = doc.clone();
         let applied = apply(
             &mut edited,
@@ -2284,7 +2431,7 @@ show "S" {
             },
         )
         .unwrap();
-        let written = checked(&edited, layers, None, None).unwrap();
+        let written = checked("", &edited, layers, None, None).unwrap();
         assert!(!written.contains("\"Hit\""), "{written}");
         // Its definition, the show's reference and the other sequence's.
         assert_eq!(written.matches("\"Stab\"").count(), 3, "{written}");
@@ -2360,7 +2507,7 @@ show "S" {
             },
         )
         .unwrap();
-        let written = checked(&doc, LayerSet::standard(), None, None).unwrap();
+        let written = checked("", &doc, LayerSet::standard(), None, None).unwrap();
         let hit = &written[..written.find("sequence \"Twice\"").unwrap()];
         assert!(hit.contains("@00:00.500"), "{written}");
         // One the file does not define is refused.
@@ -2408,7 +2555,7 @@ show "S" {
         let mut doc = read(SEQUENCES);
         let applied = apply(&mut doc, &LightShowOp::UndefineSequence { sequence: 1 }).unwrap();
         assert_eq!(applied.moved, Moved::SequenceUndefined { at: 1 });
-        let why = checked(&doc, LayerSet::standard(), None, None).unwrap_err();
+        let why = checked("", &doc, LayerSet::standard(), None, None).unwrap_err();
         assert!(why.contains("Twice"), "{why}");
         apply(&mut doc, &applied.inverse).unwrap();
         assert_eq!(writer::write(&doc), SEQUENCES);
@@ -2456,7 +2603,7 @@ show "S" {
         )
         .unwrap();
         assert_eq!(applied.moved, Moved::Nothing);
-        let written = checked(&doc, LayerSet::standard(), None, None).unwrap();
+        let written = checked("", &doc, LayerSet::standard(), None, None).unwrap();
         assert!(written.contains("offset 5 measures # second"), "{written}");
         assert!(written.contains("# first"), "{written}");
         assert_eq!(written.matches("offset").count(), 1, "{written}");
@@ -2485,7 +2632,7 @@ show "S" {
             },
         )
         .unwrap();
-        let written = checked(&doc, LayerSet::standard(), None, None).unwrap();
+        let written = checked("", &doc, LayerSet::standard(), None, None).unwrap();
         let at10 = &written[written.find("@10/1").unwrap()..];
         assert!(
             at10.contains("offset 1 measures") && at10.contains("reset_measures"),
@@ -2515,7 +2662,7 @@ show "S" {
             },
         )
         .unwrap();
-        assert!(checked(&doc, LayerSet::standard(), None, None).is_ok());
+        assert!(checked("", &doc, LayerSet::standard(), None, None).is_ok());
         assert_eq!(doc.sequences[0].cues[0].reset_measures, Some(true));
         apply(&mut doc, &applied.inverse).unwrap();
         assert_eq!(writer::write(&doc), MEASURES);

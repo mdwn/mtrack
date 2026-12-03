@@ -623,8 +623,15 @@
     void loadIncludes();
   }
 
+  /** The file as a save writes it: its edits written over the text it
+   *  was read from, so only what was edited changes and an untouched file
+   *  is as it was. `undefined` when the editor's document is unwritable. */
+  function savedText(lf: LoadedLightFile): string | undefined {
+    return rules.document_write_over(lf.raw, lf.path, lf.parsed);
+  }
+
   async function writeLightFile(lf: LoadedLightFile) {
-    const content = rules.document_write(lf.parsed);
+    const content = savedText(lf);
     if (content === undefined) throw new Error(`${lf.path}: ${unwritable}`);
     await saveLightingFile(lf.path, content);
     lf.raw = content;
@@ -667,8 +674,7 @@
   function switchToRaw() {
     if (lightFiles.length > 0 && !lightFiles[rawFileIndex]?.parseError) {
       rawContent =
-        rules.document_write(lightFiles[rawFileIndex].parsed) ??
-        lightFiles[rawFileIndex].raw;
+        savedText(lightFiles[rawFileIndex]) ?? lightFiles[rawFileIndex].raw;
     }
     tab = "raw";
   }
@@ -713,7 +719,11 @@
       }
     }
     rawFileIndex = index;
-    rawContent = lightFiles[index]?.raw ?? "";
+    const lf = lightFiles[index];
+    // With the edits made to it since, as switching to the raw tab shows it.
+    if (!lf) rawContent = "";
+    else if (lf.parseError) rawContent = lf.raw;
+    else rawContent = savedText(lf) ?? lf.raw;
   }
 
   async function handleValidate() {

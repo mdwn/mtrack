@@ -32,6 +32,8 @@
 //! (named once here and in the document, by `TempoField::keyword`,
 //! `TRANSITION` and `TRANSITION_SNAP`).
 
+use std::path::Path;
+
 use super::super::tempo::{
     DEFAULT_BPM, DEFAULT_TIME_SIGNATURE, SignatureRange, TempoTransition, parse_signature_in,
 };
@@ -868,6 +870,182 @@ pub fn number(n: f64) -> String {
 /// length is snapped and named by (the web UI's `duration_snap` too).
 pub fn round(n: f64) -> f64 {
     (n + 0.5).floor()
+}
+
+/// `document`, an edit of the file `source` reads as, written over
+/// `source`: the file as it was wherever [`write`] writes the two the same,
+/// and [`write`]'s lines only where the edit changed them, indented as the
+/// file indents. What [`write`] alone gives is the grammar's own layout,
+/// which would take a file's indent, blank lines and spacing with every
+/// edit. `path` is the file's, which its `include`s resolve against.
+///
+/// When `source` does not read, or the text written over it would not
+/// read back as `document`, it is [`write`]'s text.
+pub fn write_over(source: &str, path: Option<&Path>, document: &Document) -> String {
+    let written = write(document);
+    let Some(was) = super::document::document(source, path).document else {
+        return written;
+    };
+    let before = write(&was);
+    if before == written {
+        return source.to_string();
+    }
+    let kept = splice(source, &before, &written);
+    let reads = super::document::document(&kept, path)
+        .document
+        .is_some_and(|d| write(&d) == written);
+    if reads { kept } else { written }
+}
+
+/// `source` with the lines `after` changed from `before` changed in it.
+/// `before` is [`write`]'s text of `source`, so the two are the same text
+/// line by line but for whitespace (a line of one may be several of the
+/// other, or none): lines whose words agree are paired, and a run that
+/// does not pair is taken whole, so an edit inside it replaces all of it.
+fn splice(source: &str, before: &str, after: &str) -> String {
+    use similar::{Algorithm, DiffTag, capture_diff_slices};
+    use std::collections::HashMap;
+    use std::ops::Range;
+
+    let file: Vec<&str> = source.split('\n').collect();
+    let before: Vec<&str> = before.split('\n').collect();
+    let after: Vec<&str> = after.split('\n').collect();
+    let squash = |lines: &[&str]| -> Vec<String> {
+        lines
+            .iter()
+            .map(|l| l.split_whitespace().collect())
+            .collect()
+    };
+
+    // The file's lines against `before`'s: a pair of lines, or a run of
+    // each that does not pair, in order.
+    let mut runs: Vec<(Range<usize>, Range<usize>)> = Vec::new();
+    let mut open: Option<(Range<usize>, Range<usize>)> = None;
+    for op in capture_diff_slices(Algorithm::Myers, &squash(&file), &squash(&before)) {
+        let (tag, f, b) = op.as_tag_tuple();
+        if tag == DiffTag::Equal {
+            runs.extend(open.take());
+            runs.extend(f.zip(b).map(|(f, b)| (f..f + 1, b..b + 1)));
+        } else {
+            open = Some(match open.take() {
+                Some((of, ob)) => (of.start..f.end, ob.start..b.end),
+                None => (f, b),
+            });
+        }
+    }
+    runs.extend(open);
+
+    // What the edit changed: `before`'s lines, and `after`'s in their place.
+    let mut changes: Vec<(Range<usize>, Range<usize>)> = Vec::new();
+    for op in capture_diff_slices(Algorithm::Myers, &before, &after) {
+        let (tag, b, a) = op.as_tag_tuple();
+        if tag == DiffTag::Equal {
+            continue;
+        }
+        match changes.last_mut() {
+            Some((lb, la)) if lb.end == b.start && la.end == a.start => {
+                lb.end = b.end;
+                la.end = a.end;
+            }
+            _ => changes.push((b, a)),
+        }
+    }
+
+    // Where `before`'s line `at` is in `after`: past the lines put in
+    // just before it (`with_put`), or not.
+    let shifted = |at: usize, with_put: bool| -> usize {
+        let grown: isize = changes
+            .iter()
+            .filter(|(b, _)| b.end < at || (b.end == at && (with_put || !b.is_empty())))
+            .map(|(b, a)| a.len() as isize - b.len() as isize)
+            .sum();
+        (at as isize + grown) as usize
+    };
+    let touched = |b: &Range<usize>| {
+        changes.iter().any(|(c, _)| {
+            if c.is_empty() {
+                b.start < c.start && c.start < b.end
+            } else {
+                c.start < b.end && b.start < c.end
+            }
+        })
+    };
+
+    // The file's indent for each of `before`'s, by the lines that pair.
+    let mut seen: HashMap<&str, HashMap<&str, usize>> = HashMap::new();
+    for (f, b) in &runs {
+        if f.len() == 1 && b.len() == 1 && !before[b.start].trim().is_empty() {
+            let indent = |l: &str| l.len() - l.trim_start().len();
+            let (fl, bl) = (file[f.start], before[b.start]);
+            *seen
+                .entry(&bl[..indent(bl)])
+                .or_default()
+                .entry(&fl[..indent(fl)])
+                .or_default() += 1;
+        }
+    }
+    let indents: HashMap<&str, &str> = seen
+        .into_iter()
+        .filter_map(|(b, fs)| {
+            let f = fs
+                .into_iter()
+                .max_by_key(|&(f, n)| (n, std::cmp::Reverse(f)))?;
+            Some((b, f.0))
+        })
+        .collect();
+    const STEP: &str = "    ";
+    let crlf = file.first().is_some_and(|l| l.ends_with('\r'));
+    // `after`'s line `n`, as the file would have it.
+    let as_file = |n: usize| -> String {
+        let line = after[n];
+        let body = line.trim_start();
+        let lead = &line[..line.len() - body.len()];
+        let lead = match indents.get(lead) {
+            Some(f) => f.to_string(),
+            None => match (indents.get(STEP), lead.len() % STEP.len()) {
+                (Some(step), 0) if lead.bytes().all(|c| c == b' ') => {
+                    step.repeat(lead.len() / STEP.len())
+                }
+                _ => lead.to_string(),
+            },
+        };
+        // The last is what follows the last newline, never a line.
+        let end = if crlf && n + 1 < after.len() {
+            "\r"
+        } else {
+            ""
+        };
+        if body.is_empty() {
+            end.to_string()
+        } else {
+            format!("{lead}{body}{end}")
+        }
+    };
+
+    let mut out: Vec<String> = Vec::new();
+    let mut at = 0;
+    let mut i = 0;
+    while i < runs.len() {
+        if !touched(&runs[i].1) {
+            let (f, b) = &runs[i];
+            let to = shifted(b.start, true);
+            out.extend((at..to).map(as_file));
+            out.extend(file[f.clone()].iter().map(|l| l.to_string()));
+            at = to + b.len();
+            i += 1;
+            continue;
+        }
+        let mut end = i;
+        while end < runs.len() && touched(&runs[end].1) {
+            end += 1;
+        }
+        let to = shifted(runs[end - 1].1.end, false);
+        out.extend((at..to).map(as_file));
+        at = to;
+        i = end;
+    }
+    out.extend((at..after.len()).map(as_file));
+    out.join("\n")
 }
 
 #[cfg(test)]
