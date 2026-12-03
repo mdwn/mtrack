@@ -1126,3 +1126,32 @@ async fn the_preview_is_mtrack_core_s_preview_of_the_files() {
         ))
     );
 }
+
+/// A song with no lighting is said to have none before any time asked of it
+/// is: one too large to be a time answers so, not "time out of range".
+#[tokio::test]
+async fn a_song_with_no_lighting_says_so_before_its_times_are_read() {
+    let project = tempfile::tempdir().unwrap();
+    let dir = project.path().join("songs/Plain");
+    std::fs::create_dir_all(&dir).unwrap();
+    crate::testutil::write_wav(dir.join("kick.wav"), vec![vec![0i32; 4410]], 44100).unwrap();
+    std::fs::write(
+        dir.join("song.yaml"),
+        "kind: song\nname: Plain\ntracks:\n  - name: kick\n    file: kick.wav\n",
+    )
+    .unwrap();
+    let songs = crate::songs::get_all_songs(&project.path().join("songs")).unwrap();
+    let (state, dir) = test_state_with_registry(songs);
+    let p = serve(state, dir);
+    for times in [vec![1.0], vec![1e300]] {
+        let refused =
+            crate::webui::api::lighting_api::evaluate_song(&p.state.player, "Plain", &times)
+                .await
+                .unwrap_err();
+        assert!(
+            refused.message().contains("has no lighting loaded"),
+            "{times:?}: {}",
+            refused.message()
+        );
+    }
+}

@@ -1588,22 +1588,16 @@ pub(crate) async fn evaluate_song(
     // A song whose lighting fails to parse never loads: the registry
     // keeps its failure, and the message says why.
     let song_loaded = songs.get(song)?;
-    // Duration::from_secs_f64 panics on what it cannot hold; the evaluator
-    // bounds the count and the latest instant itself. Collected rather than
-    // sized up front: a capacity taken from the request is what CodeQL flags.
-    let times: Vec<std::time::Duration> = match times
+    // Duration::from_secs_f64 panics on what it cannot hold: a time it
+    // cannot hold is handed over as one past the latest an evaluation takes,
+    // so the evaluation refuses it ("time out of range") after it has said
+    // whether the song has lighting at all. Collected rather than sized up
+    // front: a capacity taken from the request is what CodeQL flags.
+    let past = crate::lighting::evaluate::MAX_EVALUATE_TIME + std::time::Duration::from_secs(1);
+    let times: Vec<std::time::Duration> = times
         .iter()
-        .map(|t| crate::util::duration_from_secs(*t))
-        .collect::<Option<Vec<_>>>()
-    {
-        Some(times) => times,
-        None => {
-            return Err(error(
-                StatusCode::BAD_REQUEST,
-                crate::lighting::evaluate::EvaluateError::TimeOutOfRange.to_string(),
-            ));
-        }
-    };
+        .map(|t| crate::util::duration_from_secs(*t).unwrap_or(past))
+        .collect();
     let lighting_system = player
         .dmx_engine()
         .and_then(|dmx| dmx.broadcast_handles().lighting_system);

@@ -769,10 +769,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **A file at another sample rate than the audio interface's plays on time**: the resampler's own
-  delay was played before it, so the file was late against its MIDI, its click and its light show,
-  by about 3 ms with the default resampler and 7 ms with `resampler: fft` at 44.1 to 48 kHz, and
-  ran that much longer at its end. It now starts and ends where the file does. A show nudged
-  earlier or later to match the late audio will now be that much off: take the nudge back out.
+  delay was played before it, so the file was late against its MIDI, its click, its light show and
+  the song's tracks at the interface's rate, by about 3 ms with the default resampler and 7 ms with
+  `audio.resampler: fft` at 44.1 to 48 kHz, and it ran on past its end by up to a block of silence
+  (20 and 13 ms). It now starts and ends where the file does. A show nudged later to match the late
+  audio will now be that much off: take the nudge back out.
 
 - **A venue saved as text is refused at a universe or address of 0**, as the venue editor's form
   already refused it: no universe has address 0, so such a fixture's first channel was never
