@@ -9,6 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A first pass at a song's lights, from its sections, in mtrack-core**: `edit::looks::first_pass`
+  gives every unlit section of a song a look, from what its name says it is (an intro glows, a
+  pre-chorus lifts, a chorus is full, a bridge sweeps, a last outro fades out), how lively the song
+  is there by its tempo, and, for a section its name says nothing of, how loud it is against the
+  rest (`section_energy`, from the tracks' waveform peaks). It never adds a strobe and never goes
+  dark before the end, leaves a section with a look or made by hand as it is, adds a show to a
+  file with none, and answers the operations as one change, which the Nonchord hub applies as one
+  undo ("Suggest lights"). `songs::Song::section_times` places a section by its place rather than
+  its name.
+
+- **A section of a song that nothing lights is reported**: the lint's `unlit-section` names a
+  section (`Chorus 2`) in which no effect of the song's shows runs at all, in the web UI's Lighting
+  overview and MCP's `validate_lighting`.
+
 - **A section lit by a look, in mtrack-core**: `edit::looks` names eight ways of lighting a
   section of a song (Glow, Steady, Pulse, Lift, Sweep, Full, Strobe, Fade out), each a recipe of
   ordinary effects over the parts of a rig (`LookRig`: its front, back, moving lights and strobes,

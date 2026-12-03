@@ -23,7 +23,8 @@
 //! look each section has from the cues themselves, so a show written by
 //! hand that happens to be a look reads as one, and a look edited by hand
 //! reads as hand-made. A section whose cues are no look is hand-made, and
-//! no look rewrites it: [`apply_look`] refuses it.
+//! no look rewrites it: [`apply_look`] refuses it. [`first_pass`] lights
+//! every unlit section of a song at once, from what each is.
 
 use std::collections::{BTreeSet, HashMap};
 
@@ -32,8 +33,8 @@ use serde::{Deserialize, Serialize};
 use crate::config::Section;
 use crate::config::lighting::{GroupConstraint, LogicalGroup};
 use crate::lighting::parser::document::{
-    Cue, CueEffect, Document, DurationUnit, EffectKind, EffectParams, Param, Remarks, Timestamp,
-    TimestampKind,
+    Cue, CueEffect, Document, DurationUnit, EffectKind, EffectParams, LightShow, Param, Remarks,
+    Timestamp, TimestampKind,
 };
 use crate::lighting::parser::palette_edit::{PaletteEdit, written_color};
 use crate::lighting::parser::utils::parse_color_string;
@@ -41,7 +42,7 @@ use crate::lighting::parser::writer::length_text;
 use crate::project::changes::{section_at, section_ref};
 use crate::tempo::TempoMap;
 
-use super::light_show::{LightShowOp, Timeline};
+use super::light_show::{LightShowOp, Timeline, apply_all};
 
 /// A way of lighting a section.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -392,6 +393,8 @@ pub enum LookError {
     BeforeOffset(String),
     #[error("{0:?} is not a colour mtrack reads")]
     BadColour(String),
+    #[error("an operation was refused: {0}")]
+    Refused(String),
 }
 
 /// A position in bars and beats: a measure, and a beat within it.
@@ -790,6 +793,240 @@ fn recipe(lit: &Lit, rig: &LookRig, length: &str) -> Result<Vec<CueEffect>, Look
         ],
     };
     Ok(lines.into_iter().filter(|l| !l.groups.is_empty()).collect())
+}
+
+/// How lively a section is by its tempo, which the first pass lights it by.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Feel {
+    Calm,
+    Steady,
+    Driving,
+}
+
+impl Feel {
+    /// The feel of a tempo: calm under 90 beats a minute, driving over 130.
+    pub fn of(bpm: f64) -> Feel {
+        if bpm < 90.0 {
+            Feel::Calm
+        } else if bpm > 130.0 {
+            Feel::Driving
+        } else {
+            Feel::Steady
+        }
+    }
+}
+
+/// What a section's name says it is, by the words songs name sections with.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Role {
+    Intro,
+    Verse,
+    Build,
+    Chorus,
+    Bridge,
+    Solo,
+    Breakdown,
+    Outro,
+}
+
+/// Each role and the words of a section's name that say it, in the order
+/// they are tried: a "pre-chorus" builds before it is a chorus.
+const ROLES: &[(Role, &[&str])] = &[
+    (
+        Role::Build,
+        &[
+            "pre",
+            "prechorus",
+            "build",
+            "buildup",
+            "climb",
+            "lift",
+            "rise",
+        ],
+    ),
+    (Role::Breakdown, &["breakdown", "break"]),
+    (Role::Intro, &["intro", "opening"]),
+    (Role::Verse, &["verse"]),
+    (Role::Chorus, &["chorus", "refrain", "hook", "drop"]),
+    (Role::Bridge, &["bridge", "middle"]),
+    (Role::Solo, &["solo", "instrumental", "interlude"]),
+    (Role::Outro, &["outro", "ending", "end", "coda", "tag"]),
+];
+
+fn role(name: &str) -> Option<Role> {
+    let name = name.to_lowercase();
+    let words: Vec<&str> = name
+        .split(|c: char| !c.is_ascii_alphabetic())
+        .filter(|w| !w.is_empty())
+        .collect();
+    ROLES
+        .iter()
+        .find(|(_, said)| words.iter().any(|w| said.contains(w)))
+        .map(|(role, _)| *role)
+}
+
+/// The look the first pass gives a section that is the `role` its name
+/// says (none: a name it does not know), at `feel`, of `energy` (0 to 1,
+/// against the song's loudest section, when known), and whether it is the
+/// song's last. Never a strobe; a fade to dark only at the end.
+fn suggested(role: Option<Role>, feel: Feel, energy: Option<f64>, last: bool) -> (Look, Colour) {
+    let look = match role {
+        Some(Role::Intro | Role::Breakdown) => Look::Glow,
+        Some(Role::Verse) => match feel {
+            Feel::Calm => Look::Glow,
+            Feel::Steady => Look::Steady,
+            Feel::Driving => Look::Pulse,
+        },
+        Some(Role::Build) => Look::Lift,
+        Some(Role::Chorus) => match feel {
+            Feel::Calm => Look::Steady,
+            Feel::Steady | Feel::Driving => Look::Full,
+        },
+        Some(Role::Bridge | Role::Solo) => Look::Sweep,
+        Some(Role::Outro) if last => Look::FadeOut,
+        Some(Role::Outro) => Look::Glow,
+        None => match energy {
+            Some(e) if e >= 0.75 => Look::Full,
+            Some(e) if e < 0.4 => Look::Glow,
+            _ => Look::Steady,
+        },
+    };
+    let colour = match role {
+        Some(Role::Bridge | Role::Solo) => Colour::Second,
+        _ => Colour::Main,
+    };
+    (look, colour)
+}
+
+/// A first pass at a song's lights: the operations, as one change, and
+/// the look each section was given (none: one left as it was).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct FirstPass {
+    pub ops: Vec<LightShowOp>,
+    pub looks: Vec<Option<Lit>>,
+}
+
+/// The name a show the first pass adds to a file with none is given.
+const FIRST_SHOW: &str = "Main";
+
+/// An operation a look made refused by the document it was made for.
+fn refused((_, error): (usize, super::light_show::OpError)) -> LookError {
+    LookError::Refused(error.to_string())
+}
+
+/// A first pass at lighting the song's `sections` in the show at place
+/// `show` of `document` (show 0 of a file with none is added), on `rig`: a look
+/// for each unlit section, from what its name says it is, how lively the
+/// song is there by `tempo` (steady without one), and how loud it is against the rest
+/// (`energy`, one a section, from [`section_energy`], when known). Safe by
+/// default: never a strobe, never dark before the end (a fade out only for
+/// a last section named as an ending), in the song's colours. A section
+/// with a look or made by hand is left as it is; one with no length is
+/// skipped; with nothing to light, there are no operations. The
+/// operations are one change: applied with
+/// [`super::light_show::apply_all`], undone with what it answers.
+pub fn first_pass(
+    document: &Document,
+    show: usize,
+    sections: &[Section],
+    rig: &LookRig,
+    tempo: Option<&TempoMap>,
+    energy: Option<&[f64]>,
+) -> Result<FirstPass, LookError> {
+    let mut doc = document.clone();
+    let mut ops = Vec::new();
+    if doc.shows.is_empty() && show == 0 {
+        let op = LightShowOp::InsertShow {
+            at: 0,
+            show: LightShow::named(FIRST_SHOW),
+            item: None,
+        };
+        apply_all(&mut doc, std::slice::from_ref(&op)).map_err(refused)?;
+        ops.push(op);
+    }
+    let lights = recognise(&doc, show, sections, tempo)?;
+    let mut looks = vec![None; sections.len()];
+    for (i, section) in sections.iter().enumerate() {
+        if lights[i].lighting != Lighting::Unlit {
+            continue;
+        }
+        let (start, _) = bounds(section);
+        let bpm = tempo
+            .and_then(|map| {
+                map.measure_to_time_with_offset(start.0, start.1, 0, 0.0)
+                    .map(|t| map.bpm_at_time(t, 0.0))
+            })
+            .unwrap_or(crate::tempo::DEFAULT_BPM);
+        let (look, colour) = suggested(
+            role(&section.name),
+            Feel::of(bpm),
+            energy.and_then(|e| e.get(i).copied()),
+            i + 1 == sections.len(),
+        );
+        let lit = Lit {
+            look,
+            colour,
+            strobe: None,
+        };
+        let these = match apply_look(&doc, show, sections, i, &lit, rig, tempo) {
+            Err(LookError::EmptySection(_)) => continue,
+            other => other?,
+        };
+        apply_all(&mut doc, &these).map_err(refused)?;
+        ops.extend(these);
+        looks[i] = Some(lit);
+    }
+    if looks.iter().all(Option::is_none) {
+        // Nothing lit: not even the show it would have gone in.
+        ops.clear();
+    }
+    Ok(FirstPass { ops, looks })
+}
+
+/// How loud each of `sections` is against the song's loudest, 0 to 1: the
+/// mean, over the section, of the tracks' waveform peaks summed
+/// ([`crate::audio::peaks`], each track's peaks spread evenly over
+/// `length`, the song's), the sections placed by `tempo`. What
+/// [`first_pass`] takes as `energy`. A section that cannot be placed, or
+/// covers no peak, is 0.
+pub fn section_energy(
+    peaks: &[Vec<f32>],
+    length: std::time::Duration,
+    sections: &[Section],
+    tempo: &TempoMap,
+) -> Vec<f64> {
+    let secs = length.as_secs_f64();
+    let loudness = |from: f64, to: f64| -> f64 {
+        let (mut sum, mut n) = (0.0, 0usize);
+        for track in peaks.iter().filter(|t| !t.is_empty()) {
+            let at =
+                |t: f64| ((t / secs) * track.len() as f64).clamp(0.0, track.len() as f64) as usize;
+            let (a, b) = (at(from), at(to));
+            for peak in &track[a..b.max(a)] {
+                sum += f64::from(*peak);
+            }
+            n = n.max(b.saturating_sub(a));
+        }
+        if n == 0 { 0.0 } else { sum / n as f64 }
+    };
+    let raw: Vec<f64> = sections
+        .iter()
+        .map(|section| {
+            let (start, end) = bounds(section);
+            let time = |(m, b): Bar| tempo.measure_to_time_with_offset(m, b, 0, 0.0);
+            match (time(start), time(end)) {
+                (Some(from), Some(to)) if secs > 0.0 && to > from => {
+                    loudness(from.as_secs_f64(), to.as_secs_f64())
+                }
+                _ => 0.0,
+            }
+        })
+        .collect();
+    let loudest = raw.iter().copied().fold(0.0, f64::max);
+    raw.into_iter()
+        .map(|e| if loudest > 0.0 { e / loudest } else { 0.0 })
+        .collect()
 }
 
 /// An effect line as a look is told by: its kind and its parameters as
@@ -1601,5 +1838,242 @@ mod tests {
         assert_eq!(StrobeRate::EveryTwoBeats.hz(120.0), 1.0);
         assert_eq!(StrobeRate::QuarterBeat.written(), "0.25beats");
         assert_eq!(StrobeRate::EveryTwoBeats.written(), "2beats");
+    }
+
+    fn song_of(names: &[&str]) -> Vec<Section> {
+        names
+            .iter()
+            .enumerate()
+            .map(|(i, n)| section(n, 1 + 8 * i, 9 + 8 * i))
+            .collect()
+    }
+
+    fn at_bpm(bpm: f64) -> TempoMap {
+        TempoMap::new(Duration::ZERO, bpm, TimeSignature::new(4, 4), vec![])
+    }
+
+    fn looks_of(pass: &FirstPass) -> Vec<Option<Look>> {
+        pass.looks
+            .iter()
+            .map(|l| l.as_ref().map(|l| l.look))
+            .collect()
+    }
+
+    /// A song's sections, by their names and its tempo, get the looks a
+    /// first pass gives them: never a strobe, a fade to dark only at the
+    /// end, a pre-chorus building rather than a chorus.
+    #[test]
+    fn a_first_pass_lights_each_section_by_what_it_is() {
+        let sections = song_of(&[
+            "Intro",
+            "Verse 1",
+            "Pre-Chorus",
+            "Chorus",
+            "Bridge",
+            "Guitar solo",
+            "Outro",
+            "Chorus",
+            "Outro",
+        ]);
+        let expected = |verse, chorus| {
+            vec![
+                Some(Look::Glow),
+                Some(verse),
+                Some(Look::Lift),
+                Some(chorus),
+                Some(Look::Sweep),
+                Some(Look::Sweep),
+                Some(Look::Glow),
+                Some(chorus),
+                Some(Look::FadeOut),
+            ]
+        };
+        for (bpm, verse, chorus) in [
+            (72.0, Look::Glow, Look::Steady),
+            (110.0, Look::Steady, Look::Full),
+            (150.0, Look::Pulse, Look::Full),
+        ] {
+            let map = at_bpm(bpm);
+            let pass = first_pass(&read(EMPTY), 0, &sections, &rig(), Some(&map), None).unwrap();
+            assert_eq!(looks_of(&pass), expected(verse, chorus), "at {bpm}");
+            let mut doc = read(EMPTY);
+            apply_all(&mut doc, &pass.ops).unwrap();
+            let read_back: Vec<Lighting> = recognise(&doc, 0, &sections, Some(&map))
+                .unwrap()
+                .into_iter()
+                .map(|s| s.lighting)
+                .collect();
+            let given: Vec<Lighting> = pass
+                .looks
+                .iter()
+                .cloned()
+                .map(|l| Lighting::Look(l.unwrap()))
+                .collect();
+            assert_eq!(read_back, given);
+            assert!(pass.looks.iter().flatten().all(|l| l.look != Look::Strobe));
+        }
+    }
+
+    /// A first pass written into an empty file plays: the parser loads it,
+    /// every section is lit and nothing is dark before the end, and the
+    /// lint finds nothing, not even a section left unlit.
+    #[test]
+    fn a_first_pass_plays_and_is_never_dark_before_the_end() {
+        let sections = song_of(&["Intro", "Verse", "Chorus", "Verse", "Chorus", "Outro"]);
+        let map = tempo();
+        let layers = LayerSet::default();
+        let pass =
+            first_pass(&Document::default(), 0, &sections, &rig(), Some(&map), None).unwrap();
+        assert!(matches!(pass.ops[0], LightShowOp::InsertShow { at: 0, .. }));
+        let mut doc = Document::default();
+        apply_all(&mut doc, &pass.ops).unwrap();
+        let text = checked("", &doc, &layers, None, Some(&map)).unwrap();
+        let shows: Vec<_> = parse_light_file(&layers, &text, None, Some(&map))
+            .unwrap()
+            .into_values()
+            .collect();
+        // Six sections of eight bars at 120: 96 seconds.
+        let times: Vec<Duration> = (0..95)
+            .map(|s| Duration::from_secs_f64(s as f64 + 0.5))
+            .collect();
+        let fixtures = vec![
+            rgb("front", 1),
+            rgb("back", 4),
+            create_test_fixture("movers", 1, 10),
+        ];
+        let seen = evaluate_show(
+            shows.clone(),
+            &fixtures,
+            &HashMap::new(),
+            None,
+            &times,
+            |e| e,
+        );
+        let dark: Vec<f64> = seen
+            .iter()
+            .filter(|e| e.is_dark() == Some(true))
+            .map(|e| e.time.as_secs_f64())
+            .collect();
+        assert!(dark.iter().all(|t| *t > 94.0), "dark at {dark:?}\n{text}");
+
+        let ctx = LintContext {
+            sections: sections
+                .iter()
+                .enumerate()
+                .map(|(i, s)| crate::lighting::lint::SongSection {
+                    name: label(&sections, i),
+                    start: map
+                        .measure_to_time_with_offset(s.start_measure as u32, 1.0, 0, 0.0)
+                        .unwrap(),
+                    end: map
+                        .measure_to_time_with_offset(s.end_measure as u32, 1.0, 0, 0.0)
+                        .unwrap(),
+                })
+                .collect(),
+            ..LintContext::default()
+        };
+        let found: Vec<&str> = lint_shows(&shows, &ctx).iter().map(|w| w.kind).collect();
+        assert!(found.is_empty(), "{found:?}");
+    }
+
+    /// A first pass leaves a section with a look and one made by hand as
+    /// they are, lights the rest, and is taken back by its inverses.
+    #[test]
+    fn a_first_pass_lights_only_what_is_unlit_and_comes_back() {
+        let text = "palette {\n    primary: \"red\"\n    accent: \"blue\"\n}\n\nshow \"S\" {\n    \
+                    @9/1\n    wash: static, color: \"red\", duration: 8measures\n}\n";
+        let mut doc = read(text);
+        doc = lit_up(&doc, 0, &lit(Look::Full, Colour::Second), &rig());
+        let before = writer::write_over(text, None, &doc);
+        let pass = first_pass(&doc, 0, &song(), &rig(), Some(&tempo()), None).unwrap();
+        assert_eq!(
+            looks_of(&pass),
+            [None, None, Some(Look::Steady), Some(Look::Full)]
+        );
+        // The palette was there: nothing added to it.
+        assert!(
+            !pass
+                .ops
+                .iter()
+                .any(|op| matches!(op, LightShowOp::EditPalette { .. }))
+        );
+        let mut next = doc.clone();
+        let inverses = apply_all(&mut next, &pass.ops).unwrap();
+        assert_eq!(lighting(&next)[1], Lighting::HandMade);
+        assert_eq!(
+            lighting(&next)[0],
+            Lighting::Look(lit(Look::Full, Colour::Second))
+        );
+        apply_all(&mut next, &inverses).unwrap();
+        assert_eq!(writer::write_over(&before, None, &next), before);
+    }
+
+    /// Sections a name says nothing of are lit by how loud they are; with
+    /// no loudness, steadily. A section with no length is skipped.
+    #[test]
+    fn a_first_pass_lights_unnamed_sections_by_their_energy() {
+        let mut sections = song_of(&["A", "B", "C", "D"]);
+        sections[3].end_measure = sections[3].start_measure;
+        let pass = first_pass(
+            &read(EMPTY),
+            0,
+            &sections,
+            &rig(),
+            Some(&tempo()),
+            Some(&[0.2, 0.5, 1.0, 1.0]),
+        )
+        .unwrap();
+        assert_eq!(
+            looks_of(&pass),
+            [Some(Look::Glow), Some(Look::Steady), Some(Look::Full), None]
+        );
+        let pass = first_pass(&read(EMPTY), 0, &sections, &rig(), Some(&tempo()), None).unwrap();
+        assert_eq!(looks_of(&pass)[..3], [Some(Look::Steady); 3]);
+        let none = first_pass(&Document::default(), 0, &[], &rig(), None, None).unwrap();
+        assert_eq!(
+            none,
+            FirstPass {
+                ops: vec![],
+                looks: vec![]
+            }
+        );
+    }
+
+    /// A section's energy is the mean of its tracks' peaks summed, against
+    /// the loudest section's.
+    #[test]
+    fn section_energy_is_against_the_loudest() {
+        // 32 bars at 120: 64 seconds; 64 buckets, one a second.
+        let quiet_then_loud: Vec<f32> = (0..64).map(|s| if s < 16 { 0.1 } else { 0.5 }).collect();
+        let flat = vec![0.5f32; 64];
+        let energy = section_energy(
+            &[quiet_then_loud, flat],
+            Duration::from_secs(64),
+            &song(),
+            &tempo(),
+        );
+        assert_eq!(energy.len(), 4);
+        assert!((energy[0] - 0.6).abs() < 1e-6, "{energy:?}");
+        assert_eq!(energy[1..], [1.0, 1.0, 1.0]);
+        assert_eq!(
+            section_energy(&[], Duration::from_secs(64), &song(), &tempo()),
+            [0.0; 4]
+        );
+    }
+
+    #[test]
+    fn a_sections_role_is_read_from_its_name() {
+        for (name, expected) in [
+            ("Pre-Chorus", Some(Role::Build)),
+            ("prechorus 2", Some(Role::Build)),
+            ("CHORUS", Some(Role::Chorus)),
+            ("Middle 8", Some(Role::Bridge)),
+            ("Breakdown", Some(Role::Breakdown)),
+            ("Verse", Some(Role::Verse)),
+            ("Tag", Some(Role::Outro)),
+            ("Weird bit", None),
+        ] {
+            assert_eq!(role(name), expected, "{name}");
+        }
     }
 }

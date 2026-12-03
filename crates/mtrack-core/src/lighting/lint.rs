@@ -78,6 +78,35 @@ pub struct LintContext<'a> {
     /// The player's lighting layers, by which warnings name a layer. The
     /// default set when left out.
     pub layers: LayerSet,
+    /// The song's sections, where they play. Leave empty for a bare
+    /// source, or a song whose sections cannot be placed.
+    pub sections: Vec<SongSection>,
+}
+
+/// A section of a song, as a finding names it (`Chorus 2`), and when it
+/// plays.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SongSection {
+    pub name: String,
+    pub start: Duration,
+    pub end: Duration,
+}
+
+impl SongSection {
+    /// The sections of `song` the song can place in time (by its beat
+    /// grid, as seeking to one does), each named as a finding names it.
+    pub fn of(song: &crate::songs::Song) -> Vec<SongSection> {
+        (0..song.sections().len())
+            .filter_map(|at| {
+                let (start, end) = song.section_times(at)?;
+                Some(SongSection {
+                    name: crate::project::changes::section_ref(song.sections(), at).to_string(),
+                    start,
+                    end,
+                })
+            })
+            .collect()
+    }
 }
 
 impl Want {
@@ -325,7 +354,35 @@ pub fn lint_shows(shows: &[LightShow], ctx: &LintContext) -> Vec<Warning> {
     // both driving `wash` on the background layer stomp each other exactly as
     // two cues in one show would. Checking them separately misses that.
     stomping_replace_effects(&cues, &ends, ctx, &mut warnings);
+    unlit_sections(&cues, &ends, ctx, &mut warnings);
     warnings
+}
+
+/// A section of the song nothing lights (`unlit-section`): no effect of
+/// any of the shows runs in any of it, by their real ends. A section only
+/// partly lit is not one: it may be meant.
+fn unlit_sections(cues: &[&Cue], ends: &[EffectEnd], ctx: &LintContext, out: &mut Vec<Warning>) {
+    if cues.is_empty() {
+        return;
+    }
+    for section in &ctx.sections {
+        let lit = ends.iter().any(|end| {
+            let from = cues[end.cue].time;
+            from < section.end && end.until() > section.start + MIN_REPORTED_SPAN
+        });
+        if lit {
+            continue;
+        }
+        out.push(Warning::new(
+            "unlit-section",
+            format!(
+                "{} ({:.3}s to {:.3}s) has no lighting: no effect runs in it",
+                section.name,
+                section.start.as_secs_f64(),
+                section.end.as_secs_f64(),
+            ),
+        ));
+    }
 }
 
 /// A song's `palette:` override for a slot none of its shows declares
@@ -2197,5 +2254,44 @@ show "s" {
             "a strobe on `front` at 2.000s (@2/1.00) flashes 4.0 times a second, more than 3: \
              flashing that fast can trigger seizures in people with photosensitive epilepsy"
         );
+    }
+
+    /// A section no effect runs in is reported, by its name; one an effect
+    /// from before reaches into, or lights only part of, is not; nor is
+    /// any section of a song with no shows' cues at all.
+    #[test]
+    fn a_section_nothing_lights_is_reported() {
+        let shows = shows(
+            r#"
+show "s" {
+    @00:00.000
+    wash: static color: "red", duration: 6s
+
+    @00:12.000
+    wash: static color: "red", duration: 1s
+}
+"#,
+        );
+        let section = |name: &str, from: u64, to: u64| SongSection {
+            name: name.to_string(),
+            start: Duration::from_secs(from),
+            end: Duration::from_secs(to),
+        };
+        let ctx = LintContext {
+            sections: vec![
+                section("Intro", 0, 4),
+                section("Verse", 4, 8),
+                section("Chorus 1", 8, 12),
+                section("Chorus 2", 12, 16),
+            ],
+            ..LintContext::default()
+        };
+        let warnings = lint_shows(&shows, &ctx);
+        assert_eq!(kinds(&warnings), ["unlit-section"], "{warnings:?}");
+        assert_eq!(
+            warnings[0].message,
+            "Chorus 1 (8.000s to 12.000s) has no lighting: no effect runs in it"
+        );
+        assert!(lint_shows(&[], &ctx).is_empty());
     }
 }
