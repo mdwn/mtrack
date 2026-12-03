@@ -662,9 +662,9 @@ impl Song {
                 .unwrap_or("Unreadable file stem");
             match FileKind::of(&path) {
                 FileKind::Midi => {
-                    if stem.starts_with("dmx_") {
+                    if is_dmx_light_show(stem) {
                         light_shows.push(LightShow {
-                            universe_name: "default universe".to_string(),
+                            universe_name: DMX_LIGHT_SHOW_UNIVERSE.to_string(),
                             dmx_file: path,
                             midi_channels: vec![],
                         });
@@ -1884,52 +1884,24 @@ impl Track {
             )
             .into());
         }
-        let track_name = crate::util::to_kebab_case(stem);
         let source = create_sample_source_from_file(track_path, None, 1024).map_err(
             |e| -> Box<dyn Error> { format!("file {}: {}", track_path.display(), e).into() },
         )?;
         let sample_rate = source.sample_rate();
         let sample_format = source.sample_format();
         let duration = source.duration().unwrap_or(Duration::ZERO);
-        let tracks = match source.channel_count() {
-            0 => vec![],
-            1 => vec![Track {
-                name: track_name,
+        let tracks = channel_track_names(&crate::util::to_kebab_case(stem), source.channel_count())
+            .into_iter()
+            .zip(1..)
+            .map(|(name, file_channel)| Track {
+                name,
                 file: track_path.to_path_buf(),
-                file_channel: 1,
+                file_channel,
                 sample_rate,
                 sample_format,
                 duration,
-            }],
-            2 => vec![
-                Track {
-                    name: format!("{track_name}-l"),
-                    file: track_path.to_path_buf(),
-                    file_channel: 1,
-                    sample_rate,
-                    sample_format,
-                    duration,
-                },
-                Track {
-                    name: format!("{track_name}-r"),
-                    file: track_path.to_path_buf(),
-                    file_channel: 2,
-                    sample_rate,
-                    sample_format,
-                    duration,
-                },
-            ],
-            _ => (0..source.channel_count())
-                .map(|channel| Track {
-                    name: format!("{track_name}-{}", channel + 1),
-                    file: track_path.to_path_buf(),
-                    file_channel: channel + 1,
-                    sample_rate,
-                    sample_format,
-                    duration,
-                })
-                .collect(),
-        };
+            })
+            .collect();
         Ok(tracks)
     }
 
@@ -1960,26 +1932,58 @@ impl Track {
     }
 }
 
+/// Whether a MIDI file of the stem `stem` is a light show (DMX recorded as
+/// MIDI) rather than the song's MIDI playback, for a song made from files:
+/// its name starts `dmx_`.
+pub(crate) fn is_dmx_light_show(stem: &str) -> bool {
+    stem.starts_with("dmx_")
+}
+
+/// The universe a MIDI light show of a song made from files plays to.
+pub(crate) const DMX_LIGHT_SHOW_UNIVERSE: &str = "default universe";
+
 /// Renames tracks in-place so that every name is unique. When two or more tracks
 /// share a name, a `-2`, `-3`, … suffix is appended to duplicates (the first
 /// occurrence keeps its original name). Suffixed names are checked against all
 /// existing names to avoid secondary collisions.
 fn deduplicate_track_names(tracks: &mut [Track]) {
+    let mut names: Vec<String> = tracks.iter().map(|t| t.name().to_string()).collect();
+    deduplicate_names(&mut names);
+    for (track, name) in tracks.iter_mut().zip(names) {
+        track.set_name(name);
+    }
+}
+
+/// [`deduplicate_track_names`]' rule, over names: what a song made from a
+/// folder and one proposed from files (`edit::song::propose`) both name
+/// their tracks by.
+pub(crate) fn deduplicate_names(names: &mut [String]) {
     let mut seen: HashSet<String> = HashSet::new();
-    for track in tracks.iter_mut() {
-        if seen.insert(track.name().to_string()) {
+    for name in names.iter_mut() {
+        if seen.insert(name.clone()) {
             continue;
         }
-        let base = track.name().to_string();
         let mut n = 2u32;
         loop {
-            let candidate = format!("{}-{}", base, n);
+            let candidate = format!("{name}-{n}");
             if seen.insert(candidate.clone()) {
-                track.set_name(candidate);
+                *name = candidate;
                 break;
             }
             n += 1;
         }
+    }
+}
+
+/// The tracks an audio file of `channels` channels is made into, named
+/// from `base`, in channel order: one `base` for a mono file, `base-l` and
+/// `base-r` for a stereo one, `base-1`, `base-2`, … for more.
+pub(crate) fn channel_track_names(base: &str, channels: u16) -> Vec<String> {
+    match channels {
+        0 => vec![],
+        1 => vec![base.to_string()],
+        2 => vec![format!("{base}-l"), format!("{base}-r")],
+        n => (1..=n).map(|channel| format!("{base}-{channel}")).collect(),
     }
 }
 

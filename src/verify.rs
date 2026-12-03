@@ -14,7 +14,14 @@
 
 use std::collections::{BTreeMap, HashMap};
 
+use mtrack_core::audio::routing::is_routed;
+
 use crate::songs::{Song, Songs};
+
+/// Whether `track_mappings` send the track `name` to an output channel.
+fn routed(track_mappings: &HashMap<String, Vec<u16>>, name: &str) -> bool {
+    is_routed(track_mappings.get(name).map(Vec::as_slice))
+}
 
 /// Severity level for a verification issue.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -27,7 +34,7 @@ pub enum Severity {
 /// issue is filed under. Clap refuses a name not listed here.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, clap::ValueEnum)]
 pub enum Check {
-    /// Every song track has an entry in the track mappings.
+    /// Every song track is sent to an output channel by the track mappings.
     TrackMappings,
 }
 
@@ -71,16 +78,24 @@ impl VerificationReport {
 }
 
 /// Checks a single song's tracks against the provided track mappings.
-/// Returns an issue for each track that has no entry in the mappings.
+/// Returns an issue for each track they send to no output channel: one
+/// with no entry, or an empty one.
 pub fn check_track_mappings(song: &Song, track_mappings: &HashMap<String, Vec<u16>>) -> Vec<Issue> {
     song.tracks()
         .iter()
-        .filter(|track| !track_mappings.contains_key(track.name()))
+        .filter(|track| !routed(track_mappings, track.name()))
         .map(|track| Issue {
             severity: Severity::Warning,
             category: Check::TrackMappings,
             song_name: song.name().to_string(),
-            message: format!("track \"{}\" has no entry in track_mappings", track.name()),
+            message: if track_mappings.contains_key(track.name()) {
+                format!(
+                    "track \"{}\" is mapped to no channels in track_mappings",
+                    track.name()
+                )
+            } else {
+                format!("track \"{}\" has no entry in track_mappings", track.name())
+            },
         })
         .collect()
 }
@@ -105,7 +120,7 @@ pub fn warn_unmapped_tracks(song: &Song, track_mappings: &HashMap<String, Vec<u1
     let unmapped: Vec<&str> = song
         .tracks()
         .iter()
-        .filter(|track| !track_mappings.contains_key(track.name()))
+        .filter(|track| !routed(track_mappings, track.name()))
         .map(|track| track.name())
         .collect();
 
@@ -204,6 +219,19 @@ mod tests {
         assert_eq!(issues[0].severity, Severity::Warning);
         assert_eq!(issues[0].category, Check::TrackMappings);
         assert_eq!(issues[0].category.to_string(), "track-mappings");
+    }
+
+    #[test]
+    fn a_track_mapped_to_no_channels_is_flagged_as_silent() {
+        let song = make_song("test-song", &["guitar", "keys"]);
+        let mut mappings = make_mappings(&["guitar"]);
+        mappings.insert("keys".to_string(), vec![]);
+        let issues = check_track_mappings(&song, &mappings);
+        assert_eq!(issues.len(), 1);
+        assert_eq!(
+            issues[0].message,
+            "track \"keys\" is mapped to no channels in track_mappings"
+        );
     }
 
     #[test]

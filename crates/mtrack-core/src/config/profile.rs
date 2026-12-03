@@ -74,8 +74,8 @@ impl AudioConfig {
         &self.audio
     }
 
-    /// Returns the track mappings as an IndexMap (preserves insertion order).
-    #[cfg(any(test, feature = "test-util"))]
+    /// The track mappings: each track name and the output channels it is
+    /// sent to, in the order written.
     pub fn track_mappings(&self) -> &IndexMap<String, Vec<u16>> {
         &self.track_mappings
     }
