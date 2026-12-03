@@ -781,6 +781,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A previewed strobe on a fixture with no strobe channel flashes its colour**: the Preview, the
+  gRPC `EvaluateSongLighting` and the Nonchord hub's 3D view gave such a fixture's channels as they
+  were at the instant asked for, dark in the off half of its cycle, so the Preview flashed it dark
+  on dark about half the time, and the hub's view, sampling a song 30 times a second, flashed a
+  strobe faster than 15 Hz irregularly. They now give the colour beneath the strobe, beside its
+  rate, as they do for a fixture with a strobe channel. `lighting::evaluate::evaluate_with_system`
+  takes `SoftwareStrobes` to say which; MCP's `evaluate_show` still gives the bytes the rig is
+  sent. What the rig is sent does not change.
+
 - **Renaming a venue renames it in the profiles too**: a profile whose `current_venue` named a
   venue kept the old name when the venue was renamed (the web UI's venue editor, gRPC's
   `SaveVenue` with `from`, MCP's `write_venue` with `from`), so the next time it loaded it had no

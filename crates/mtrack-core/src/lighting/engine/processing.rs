@@ -136,6 +136,7 @@ pub(crate) fn process_effect(
     elapsed: Duration,
     engine_elapsed: Duration,
     tempo_map: Option<&TempoMap>,
+    software_strobes_lit: bool,
 ) -> Result<Option<crate::lighting::names::NameTable<FixtureState>>, EffectError> {
     if !effect.enabled {
         return Ok(None);
@@ -185,7 +186,13 @@ pub(crate) fn process_effect(
         EffectType::Strobe { frequency, .. } => {
             let current_frequency =
                 frequency.to_rate_with_offset(tempo_map, absolute_time, effect.tempo_offset_secs);
-            apply_strobe(fixture_registry, effect, current_frequency, elapsed)
+            apply_strobe(
+                fixture_registry,
+                effect,
+                current_frequency,
+                elapsed,
+                software_strobes_lit,
+            )
         }
         EffectType::Dimmer {
             start_level,
@@ -422,12 +429,15 @@ fn build_spread_states(
     fixture_states
 }
 
-/// Apply a strobe effect and return fixture states
+/// Apply a strobe effect and return fixture states. With `software_lit`
+/// a software strobe holds its fixtures lit instead of flashing them
+/// ([`EffectEngine::light_software_strobes`](super::EffectEngine::light_software_strobes)).
 fn apply_strobe(
     fixture_registry: &crate::lighting::names::NameTable<FixtureInfo>,
     effect: &EffectInstance,
     frequency: f64,
     elapsed: Duration,
+    software_lit: bool,
 ) -> Result<Option<crate::lighting::names::NameTable<FixtureState>>, EffectError> {
     let crossfade_multiplier = effect.calculate_crossfade_multiplier(elapsed);
 
@@ -458,7 +468,7 @@ fn apply_strobe(
                         // Software strobe: calculate on/off value
                         let strobe_period = 1.0 / frequency;
                         let strobe_phase = cycle_progress(elapsed, strobe_period);
-                        let is_strobe_on = strobe_phase < 0.5; // 50% duty cycle
+                        let is_strobe_on = software_lit || strobe_phase < 0.5; // 50% duty cycle
                         (frequency, Some(if is_strobe_on { 1.0 } else { 0.0 }))
                     };
 
@@ -1364,6 +1374,7 @@ mod tests {
             Duration::ZERO,
             Duration::ZERO,
             None,
+            false,
         )
         .unwrap();
         assert!(result.is_none());

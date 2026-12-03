@@ -49,7 +49,9 @@ pub struct FixtureSnapshot {
     /// which the bytes alone do not say, and — on a single-instant
     /// snapshot only ([`StrobeRates::Instant`]: an evaluation, the
     /// preview) — the rate of the software strobe flashing a fixture that
-    /// has no strobe channel, whose bytes show only that instant's phase.
+    /// has no strobe channel, whose bytes show that instant's phase, or in
+    /// the preview the level beneath the strobe
+    /// ([`SoftwareStrobes`](crate::lighting::evaluate::SoftwareStrobes)).
     /// The live stream ([`StrobeRates::Live`]) leaves a software strobe
     /// out: its bytes flip on and off on the stream itself, and a view
     /// that gated them again would flash twice over. `None` when the
@@ -71,8 +73,8 @@ pub enum StrobeRates {
     /// strobe's bytes flip on the stream frame by frame already.
     Live,
     /// A single instant (an evaluation, the preview): a strobe channel's
-    /// rate and a software strobe's, since the bytes of one instant show
-    /// only the phase.
+    /// rate and a software strobe's, since the bytes of one instant do not
+    /// flash.
     Instant,
 }
 
