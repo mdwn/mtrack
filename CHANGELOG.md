@@ -787,9 +787,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   indented by two spaces rewrote every indented line, and a file saved untouched was reformatted
   too. A save now writes over the file as it was: the lines an edit changed are written, at the
   file's own indent and line ends, and every other byte is kept, blank lines and a line's own
-  spacing included; a file saved untouched is saved as it was. What the raw tab's text says is
+  spacing included; a file saved untouched is saved as it was. Text typed in the Raw DSL tab is
   saved as typed. `writer::write_over` is the writer this is done by, and
   `edit::light_show::checked` takes the file's text the edit was made to, to write over.
+
+- **A pull that cannot reach the hub says what the rig is left on**: with the hub down or the
+  network gone, `mtrack hub pull` said only "talking to the hub failed: error sending request for
+  url (...)". It now says the hub at that address can't be reached and why (Connection refused),
+  that nothing here was changed, and which revision the rig is still on and plays from its own
+  copy (or that it has none from the hub yet), and to pull again once the hub can be reached. An
+  upload, a pairing or any other request that cannot reach the hub says "the hub can't be
+  reached" too.
 
 - **A previewed strobe on a fixture with no strobe channel flashes its colour**: the Preview, the
   gRPC `EvaluateSongLighting` and the Nonchord hub's 3D view gave such a fixture's channels as they

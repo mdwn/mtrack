@@ -32,7 +32,10 @@ use super::protocol::{
 pub enum HubError {
     /// The hub could not be reached, or stopped answering, or what it sent
     /// could not be read.
-    #[error("talking to the hub failed: {0}")]
+    #[error("{}", match self.unreachable() {
+        Some(cause) => format!("the hub can't be reached: {cause}"),
+        None => format!("talking to the hub failed: {_0}"),
+    })]
     Http(#[from] reqwest::Error),
     /// An address the rig's token cannot be sent to.
     #[error("{0} is not an https address, and a rig's token is sent only over https")]
@@ -56,6 +59,27 @@ pub enum HubError {
     Corrupt(String),
     #[error(transparent)]
     Io(#[from] std::io::Error),
+}
+
+impl HubError {
+    /// Why the hub could not be reached, when that is what went wrong: it
+    /// did not answer, or stopped answering part-way. Not a refusal, nor an
+    /// answer that could not be read.
+    pub fn unreachable(&self) -> Option<String> {
+        let HubError::Http(e) = self else {
+            return None;
+        };
+        if !(e.is_connect() || e.is_timeout() || e.is_request() || e.is_body()) {
+            return None;
+        }
+        // The innermost cause says it plainly ("Connection refused"); those
+        // around it only say a request failed, and to which address.
+        let mut cause: &dyn std::error::Error = e;
+        while let Some(inner) = cause.source() {
+            cause = inner;
+        }
+        Some(cause.to_string())
+    }
 }
 
 /// What asking for a pairing's token found.

@@ -72,9 +72,38 @@ pub enum SyncError {
     /// The hub has nothing to pull.
     #[error("nothing has been uploaded to this project yet")]
     NothingToPull,
+    /// A pull could not reach the hub, so nothing here was changed: the rig
+    /// is still on `on`, the revision it has whole and plays.
+    #[error(
+        "the hub at {hub} can't be reached: {cause}. Nothing here was changed: {}. Pull again \
+         once the hub can be reached",
+        still_on(.on.as_ref(), *.changed_here)
+    )]
+    Unreachable {
+        hub: String,
+        cause: String,
+        on: Option<Revision>,
+        changed_here: bool,
+    },
     /// The pairing code was not entered in time, or was refused.
     #[error("the pairing was not completed: {0}")]
     NotPairedInTime(&'static str),
+}
+
+/// What a rig that could not pull is left on.
+fn still_on(on: Option<&Revision>, changed_here: bool) -> String {
+    match (on, changed_here) {
+        (Some(on), false) => format!(
+            "this rig is still on revision {} and plays it from its own copy",
+            on.number
+        ),
+        (Some(on), true) => format!(
+            "this rig is still on revision {}, with the changes made here since, and plays it \
+             from its own copy",
+            on.number
+        ),
+        (None, _) => "this rig has no revision from the hub yet".to_string(),
+    }
 }
 
 /// A paired project on this rig.
@@ -279,7 +308,8 @@ impl Rig {
     /// Brings the project to the hub's current revision. Files changed here
     /// since the last pull or upload stop it unless `discard_local_changes`;
     /// a revision that is not a project, or whose config does not load with
-    /// this player, stops it with nothing in the project touched.
+    /// this player, stops it with nothing in the project touched, as does a
+    /// hub that cannot be reached ([`SyncError::Unreachable`]).
     pub async fn pull(&self, discard_local_changes: bool) -> Result<Pulled, SyncError> {
         let _lock = self.state.lock()?;
         self.recovered()?;
@@ -290,104 +320,124 @@ impl Rig {
         let stamps = project::stamps(self.project())?;
         let local = Manifest::of_dir(self.project())?;
         let recorded = self.state.sync_state()?;
+        // What the rig is left on if the hub cannot be reached.
+        let on = recorded.as_ref().and_then(|r| r.revision.clone());
+        let changed_here = Self::changed_since(recorded.as_ref(), &local);
 
-        let remote = self.client.project().await?;
-        let revision = remote.revision.ok_or(SyncError::NothingToPull)?;
-        let manifest = self.client.manifest(&revision).await?;
-        manifest
-            .validate()
-            .map_err(|e| SyncError::BadRevision(e.to_string()))?;
-        let config_name = self.config_name();
-        if !manifest.files.contains_key(config_name) {
-            return Err(SyncError::BadRevision(format!(
-                "it has no player config named {config_name}"
-            )));
-        }
-        if manifest == local {
-            self.state.record(Some(revision.clone()), &local)?;
-            self.report(Some(&revision)).await;
-            return Ok(Pulled::UpToDate(revision));
-        }
-        if Self::changed_since(recorded.as_ref(), &local) {
-            if !discard_local_changes {
-                return Err(SyncError::LocalChanges);
+        let pulled = async {
+            let remote = self.client.project().await?;
+            let revision = remote.revision.ok_or(SyncError::NothingToPull)?;
+            let manifest = self.client.manifest(&revision).await?;
+            manifest
+                .validate()
+                .map_err(|e| SyncError::BadRevision(e.to_string()))?;
+            let config_name = self.config_name();
+            if !manifest.files.contains_key(config_name) {
+                return Err(SyncError::BadRevision(format!(
+                    "it has no player config named {config_name}"
+                )));
             }
-            // Files that were never the hub's and are not a project's: not
-            // something to replace on anyone's say-so.
-            if recorded.is_none() && !local.files.contains_key(config_name) {
-                return Err(SyncError::NotAProject(self.project().display().to_string()));
+            if manifest == local {
+                self.state.record(Some(revision.clone()), &local)?;
+                self.report(Some(&revision)).await;
+                return Ok(Pulled::UpToDate(revision));
             }
-        }
-        apply::preflight(&self.state, &local, &manifest)?;
-
-        // Fetch what differs. A file staged by a pull that did not finish is
-        // kept when it is one this pull wants, so a pull picks up where one
-        // left off; anything else staged is not this pull's and goes.
-        let staged = self.state.staging().join("files");
-        let wanted: BTreeSet<&String> = changed(&local, &manifest).collect();
-        if staged.is_dir() {
-            // Whatever else is there is not looked at, only cleared.
-            let keep = self.state.staging().join("keep");
-            remove_dir_all(&keep)?;
-            for path in &wanted {
-                let left = file_at(&staged, path);
-                let whole = std::fs::symlink_metadata(&left).is_ok_and(|m| m.is_file())
-                    && hash_file(&left).ok().as_ref() == manifest.files.get(*path);
-                if whole {
-                    let to = file_at(&keep, path);
-                    if let Some(parent) = to.parent() {
-                        std::fs::create_dir_all(parent)?;
-                    }
-                    std::fs::rename(&left, &to)?;
+            if changed_here {
+                if !discard_local_changes {
+                    return Err(SyncError::LocalChanges);
+                }
+                // Files that were never the hub's and are not a project's: not
+                // something to replace on anyone's say-so.
+                if recorded.is_none() && !local.files.contains_key(config_name) {
+                    return Err(SyncError::NotAProject(self.project().display().to_string()));
                 }
             }
-            remove_dir_all(&staged)?;
-            if keep.is_dir() {
-                std::fs::rename(&keep, &staged)?;
-            }
-        }
-        let mut fetched = 0;
-        for path in &wanted {
-            let entry = &manifest.files[*path];
-            let to = file_at(&staged, path);
-            if to.is_file() {
-                continue;
-            }
-            tracing::info!(path = path.as_str(), size = entry.size, "Fetching");
-            self.client
-                .download(entry, &to)
-                .await
-                .map_err(|e| match e {
-                    HubError::Corrupt(_) => HubError::Corrupt((*path).clone()),
-                    other => other,
-                })?;
-            fetched += 1;
-        }
+            apply::preflight(&self.state, &local, &manifest)?;
 
-        let report = self.check_as_it_would_be(&manifest, &wanted, &staged)?;
+            // Fetch what differs. A file staged by a pull that did not finish is
+            // kept when it is one this pull wants, so a pull picks up where one
+            // left off; anything else staged is not this pull's and goes.
+            let staged = self.state.staging().join("files");
+            let wanted: BTreeSet<&String> = changed(&local, &manifest).collect();
+            if staged.is_dir() {
+                // Whatever else is there is not looked at, only cleared.
+                let keep = self.state.staging().join("keep");
+                remove_dir_all(&keep)?;
+                for path in &wanted {
+                    let left = file_at(&staged, path);
+                    let whole = std::fs::symlink_metadata(&left).is_ok_and(|m| m.is_file())
+                        && hash_file(&left).ok().as_ref() == manifest.files.get(*path);
+                    if whole {
+                        let to = file_at(&keep, path);
+                        if let Some(parent) = to.parent() {
+                            std::fs::create_dir_all(parent)?;
+                        }
+                        std::fs::rename(&left, &to)?;
+                    }
+                }
+                remove_dir_all(&staged)?;
+                if keep.is_dir() {
+                    std::fs::rename(&keep, &staged)?;
+                }
+            }
+            let mut fetched = 0;
+            for path in &wanted {
+                let entry = &manifest.files[*path];
+                let to = file_at(&staged, path);
+                if to.is_file() {
+                    continue;
+                }
+                tracing::info!(path = path.as_str(), size = entry.size, "Fetching");
+                self.client
+                    .download(entry, &to)
+                    .await
+                    .map_err(|e| match e {
+                        HubError::Corrupt(_) => HubError::Corrupt((*path).clone()),
+                        other => other,
+                    })?;
+                fetched += 1;
+            }
 
-        if project::stamps(self.project())? != stamps {
-            return Err(SyncError::ChangedMeanwhile);
+            let report = self.check_as_it_would_be(&manifest, &wanted, &staged)?;
+
+            if project::stamps(self.project())? != stamps {
+                return Err(SyncError::ChangedMeanwhile);
+            }
+            apply::apply(
+                &self.state,
+                &Journal {
+                    source: Source::Staging,
+                    state: Some(SyncState {
+                        revision: Some(revision.clone()),
+                        digest: manifest.digest(),
+                    }),
+                    manifest,
+                    before: local,
+                    state_before: recorded,
+                    moved: false,
+                },
+            )?;
+            self.report(Some(&revision)).await;
+            Ok::<_, SyncError>(Pulled::Updated {
+                revision,
+                fetched,
+                report,
+            })
         }
-        apply::apply(
-            &self.state,
-            &Journal {
-                source: Source::Staging,
-                state: Some(SyncState {
-                    revision: Some(revision.clone()),
-                    digest: manifest.digest(),
-                }),
-                manifest,
-                before: local,
-                state_before: recorded,
-                moved: false,
+        .await;
+        // Nothing is put in place until every file has arrived, so a hub
+        // that cannot be reached, at any point, left the project as it was.
+        pulled.map_err(|e| match &e {
+            SyncError::Hub(hub) => match hub.unreachable() {
+                Some(cause) => SyncError::Unreachable {
+                    hub: self.credentials.hub.clone(),
+                    cause,
+                    on,
+                    changed_here,
+                },
+                None => e,
             },
-        )?;
-        self.report(Some(&revision)).await;
-        Ok(Pulled::Updated {
-            revision,
-            fetched,
-            report,
+            _ => e,
         })
     }
 
