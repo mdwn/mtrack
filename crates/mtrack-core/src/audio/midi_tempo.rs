@@ -705,13 +705,16 @@ mod tests {
             ],
             alignment_rms_ms: None,
         };
-        let positions = ["1/1", "2/3", "5/1", "5/3", "6/1", "9/1", "9/3", "10/1", "12/5"];
-        let show: String = std::iter::once("show \"T\" {\n".to_string())
-            .chain(positions.iter().map(|at| {
-                format!("    @{at}\n    wash: static color: \"blue\", duration: 1s\n")
-            }))
-            .chain(std::iter::once("}\n".to_string()))
-            .collect();
+        let positions = [
+            "1/1", "2/3", "5/1", "5/3", "6/1", "9/1", "9/3", "10/1", "12/5",
+        ];
+        let show: String =
+            std::iter::once("show \"T\" {\n".to_string())
+                .chain(positions.iter().map(|at| {
+                    format!("    @{at}\n    wash: static color: \"blue\", duration: 1s\n")
+                }))
+                .chain(std::iter::once("}\n".to_string()))
+                .collect();
         let cue_times = |shows: crate::lighting::parser::LightShows| -> Vec<std::time::Duration> {
             shows["T"].cues.iter().map(|cue| cue.time).collect()
         };
@@ -724,12 +727,18 @@ mod tests {
         assert_eq!(by_block.len(), positions.len());
         for ((at, song), block) in positions.iter().zip(&by_song).zip(&by_block) {
             let apart = song.as_secs_f64() - block.as_secs_f64();
-            assert!(apart.abs() < 1e-6, "@{at}: song {song:?}, block {block:?}\n{written}");
+            assert!(
+                apart.abs() < 1e-6,
+                "@{at}: song {song:?}, block {block:?}\n{written}"
+            );
         }
         // The block says what the guess says.
         assert!(written.contains("bpm: 120"), "{written}");
         assert!(written.contains("7/8"), "{written}");
-        assert_eq!(guess.to_section().changes[0].transition.as_deref(), Some("4"));
+        assert_eq!(
+            guess.to_section().changes[0].transition.as_deref(),
+            Some("4")
+        );
     }
 
     /// The guess as a `tempo:` block: defaults left out, changes in bar

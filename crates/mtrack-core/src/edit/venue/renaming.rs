@@ -258,7 +258,11 @@ pub fn profiles_renamed(
 
 /// Whether `lighting` names `from` as its current venue, and names `to`
 /// after this.
-fn renamed_in(lighting: Option<&mut crate::config::lighting::Lighting>, from: &str, to: &str) -> bool {
+fn renamed_in(
+    lighting: Option<&mut crate::config::lighting::Lighting>,
+    from: &str,
+    to: &str,
+) -> bool {
     match lighting {
         Some(lighting) if lighting.current_venue() == Some(from) => {
             lighting.set_current_venue(Some(to.to_string()));
@@ -272,7 +276,8 @@ fn renamed_in(lighting: Option<&mut crate::config::lighting::Lighting>, from: &s
 mod tests {
     use super::*;
 
-    const CLUB: &str = "# The club.\nvenue \"Club\" {\n  fixture \"Wash\" Par @ 1:1  # stage left\n}\n";
+    const CLUB: &str =
+        "# The club.\nvenue \"Club\" {\n  fixture \"Wash\" Par @ 1:1  # stage left\n}\n";
     const OTHER: &str = "venue \"Other\" {\n  fixture \"Spot\" Par @ 1:10\n}\n";
 
     const CONFIG: &str = "\
@@ -338,17 +343,26 @@ dmx:
         let renaming = rename("Club", "Hall", project(&venues, &profiles, CONFIG)).unwrap();
 
         assert_eq!(renaming.venue.path, Path::new("venues/club.venue"));
-        assert_eq!(renaming.moved_to.as_deref(), Some(Path::new("venues/hall.venue")));
+        assert_eq!(
+            renaming.moved_to.as_deref(),
+            Some(Path::new("venues/hall.venue"))
+        );
         assert_eq!(
             renaming.venue.text,
             "# The club.\nvenue \"Hall\" {\n  fixture \"Wash\" Par @ 1:1  # stage left\n}\n"
         );
 
         let edited: Vec<&Path> = renaming.profiles.iter().map(|e| e.path.as_path()).collect();
-        assert_eq!(edited, [Path::new("mtrack.yaml"), Path::new("profiles/foh.yaml")]);
+        assert_eq!(
+            edited,
+            [Path::new("mtrack.yaml"), Path::new("profiles/foh.yaml")]
+        );
         assert_eq!(
             renaming.profiles[0].text,
-            CONFIG.replace("current_venue: Club  # tonight", "current_venue: Hall  # tonight")
+            CONFIG.replace(
+                "current_venue: Club  # tonight",
+                "current_venue: Hall  # tonight"
+            )
         );
         assert_eq!(
             renaming.profiles[1].text,
@@ -358,9 +372,18 @@ dmx:
         assert_eq!(
             renaming.writes(),
             [
-                (PathBuf::from("venues/hall.venue"), Some(renaming.venue.text.clone())),
-                (PathBuf::from("mtrack.yaml"), Some(renaming.profiles[0].text.clone())),
-                (PathBuf::from("profiles/foh.yaml"), Some(renaming.profiles[1].text.clone())),
+                (
+                    PathBuf::from("venues/hall.venue"),
+                    Some(renaming.venue.text.clone())
+                ),
+                (
+                    PathBuf::from("mtrack.yaml"),
+                    Some(renaming.profiles[0].text.clone())
+                ),
+                (
+                    PathBuf::from("profiles/foh.yaml"),
+                    Some(renaming.profiles[1].text.clone())
+                ),
                 (PathBuf::from("venues/club.venue"), None),
             ]
         );
@@ -369,7 +392,10 @@ dmx:
             [
                 (PathBuf::from("venues/club.venue"), Some(CLUB.to_string())),
                 (PathBuf::from("mtrack.yaml"), Some(CONFIG.to_string())),
-                (PathBuf::from("profiles/foh.yaml"), Some(STAGE_PROFILE.to_string())),
+                (
+                    PathBuf::from("profiles/foh.yaml"),
+                    Some(STAGE_PROFILE.to_string())
+                ),
                 (PathBuf::from("venues/hall.venue"), None),
             ]
         );
@@ -406,7 +432,10 @@ dmx:
     #[test]
     fn a_project_where_nothing_names_it_changes_only_its_file() {
         let venues = venues();
-        let profiles = files(&[("profiles/other.yaml", OTHER_PROFILE), ("profiles/bad.yaml", "dmx: [")]);
+        let profiles = files(&[
+            ("profiles/other.yaml", OTHER_PROFILE),
+            ("profiles/bad.yaml", "dmx: ["),
+        ]);
         let renaming = rename(
             "Club",
             "Hall",
@@ -425,13 +454,25 @@ dmx:
         let at = |venues: &[(PathBuf, String)], from: &str, to: &str| {
             rename(from, to, project(venues, &[], CONFIG)).unwrap_err()
         };
-        assert_eq!(at(&venues, "Nowhere", "Hall"), RenameError::NoVenue("Nowhere".into()));
-        assert_eq!(at(&venues, "Club", "Club"), RenameError::Unchanged("Club".into()));
-        assert!(matches!(at(&venues, "Club", "Other"), RenameError::Taken { .. }));
+        assert_eq!(
+            at(&venues, "Nowhere", "Hall"),
+            RenameError::NoVenue("Nowhere".into())
+        );
+        assert_eq!(
+            at(&venues, "Club", "Club"),
+            RenameError::Unchanged("Club".into())
+        );
+        assert!(matches!(
+            at(&venues, "Club", "Other"),
+            RenameError::Taken { .. }
+        ));
 
         // The new name's own file holds another venue.
         let mut taken = venues.clone();
-        taken.push((PathBuf::from("venues/hall.venue"), "venue \"HALL!\" {\n}\n".into()));
+        taken.push((
+            PathBuf::from("venues/hall.venue"),
+            "venue \"HALL!\" {\n}\n".into(),
+        ));
         assert_eq!(
             at(&taken, "Club", "Hall"),
             RenameError::FileTaken {
@@ -441,6 +482,9 @@ dmx:
 
         // A file holding two venues is not one venue's to rename.
         let shared = files(&[("venues/both.venue", &format!("{CLUB}{OTHER}"))]);
-        assert!(matches!(at(&shared, "Club", "Hall"), RenameError::ReadOnly { .. }));
+        assert!(matches!(
+            at(&shared, "Club", "Hall"),
+            RenameError::ReadOnly { .. }
+        ));
     }
 }

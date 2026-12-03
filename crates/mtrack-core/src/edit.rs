@@ -181,7 +181,8 @@ mod parts_test {
     #[test]
     fn a_part_as_written_is_what_its_inverse_carries() {
         use super::{config, profile, song};
-        let song_text = "name: Song\n# The click.\nmetronome:\n  volume: 0.5  # quiet\n\ntracks: []";
+        let song_text =
+            "name: Song\n# The click.\nmetronome:\n  volume: 0.5  # quiet\n\ntracks: []";
         let applied = |mut text: String, op: &song::SongOp| song::apply(&mut text, op).unwrap();
         let inverse = applied(
             song_text.to_string(),
@@ -199,7 +200,10 @@ mod parts_test {
         };
         let read = song::part_text(song_text, song::SongPart::Metronome);
         assert_eq!(read, carried);
-        assert_eq!(read.as_deref(), Some("metronome:\n  volume: 0.5  # quiet\n"));
+        assert_eq!(
+            read.as_deref(),
+            Some("metronome:\n  volume: 0.5  # quiet\n")
+        );
         // The file's last part, its last line with no line break.
         assert_eq!(
             song::part_text(song_text, song::SongPart::Name).as_deref(),
@@ -221,7 +225,10 @@ mod parts_test {
         )
         .unwrap()
         .inverse;
-        assert_eq!(config::part_text(config_text, config::ConfigPart::Metronome), carried);
+        assert_eq!(
+            config::part_text(config_text, config::ConfigPart::Metronome),
+            carried
+        );
 
         let profile_text = "dmx:\n  universes: []  # none yet\nhostname: pi\n";
         let mut edited = profile_text.to_string();
@@ -237,7 +244,10 @@ mod parts_test {
         )
         .unwrap()
         .inverse;
-        assert_eq!(profile::part_text(profile_text, profile::ProfilePart::Hostname), carried);
+        assert_eq!(
+            profile::part_text(profile_text, profile::ProfilePart::Hostname),
+            carried
+        );
         assert_eq!(
             profile::part_text(profile_text, profile::ProfilePart::Dmx).as_deref(),
             Some("dmx:\n  universes: []  # none yet\n")
