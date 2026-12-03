@@ -524,7 +524,7 @@ fn compare_heads(
             // Evaluate draws a head as the live snapshot does: one with no
             // pose where its held pan points (a clear released it), else at
             // rest, at 0.
-            let drawn = crate::state::shown_poses_on_wire(&live)
+            let drawn = crate::lighting::snapshot::shown_poses_on_wire(&live)
                 .get(head)
                 .map(|pose| pose.pan);
             let e = eval_pan(src, fixtures, at, head);

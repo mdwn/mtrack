@@ -127,8 +127,8 @@ mod ambient_mode;
 #[path = "../../mtrack-core/src/playlist/ambient_source.rs"]
 mod ambient_source;
 
-/// Where a mover points (`src/state/pose.rs`).
-#[path = "../../../src/state/pose.rs"]
+/// Where a mover points (`crates/mtrack-core/src/lighting/snapshot/pose.rs`).
+#[path = "../../mtrack-core/src/lighting/snapshot/pose.rs"]
 mod pose;
 
 /// What a file in a song directory is, by its extension

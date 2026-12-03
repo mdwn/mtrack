@@ -341,44 +341,7 @@ fn next_up(playlist: &crate::playlist::Playlist, is_playing: bool) -> Option<wir
     })
 }
 
-/// The stage at one instant, by fixture -- channel values, poses,
-/// per-cell values and strobe rates -- from a snapshot's parts. The live
-/// stream and the preview's evaluation both build it here, so the stage
-/// views are fed the same shape either way and the two cannot drift apart.
-pub fn stage_frame(
-    fixtures: &[crate::state::FixtureSnapshot],
-    poses: &[crate::state::PoseSnapshot],
-) -> wire::StageValues {
-    wire::StageValues {
-        fixtures: fixtures
-            .iter()
-            .map(|f| (f.name.to_string(), f.channels.to_map()))
-            .collect(),
-        poses: poses
-            .iter()
-            .map(|p| (p.name.to_string(), p.clone()))
-            .collect(),
-        // Per-cell values, by fixture then cell, only for fixtures a
-        // per-cell effect is driving this frame (design §17.4).
-        cells: fixtures
-            .iter()
-            .filter(|f| !f.cells.is_empty())
-            .map(|f| {
-                let cells = f
-                    .cells
-                    .iter()
-                    .map(|(cell, values)| (cell.to_string(), values.to_map()));
-                (f.name.to_string(), cells.collect())
-            })
-            .collect(),
-        // The rate a strobing fixture flashes at: the stage views flash at
-        // it rather than guess from the byte.
-        strobe_rates: fixtures
-            .iter()
-            .filter_map(|f| f.strobe_hz.map(|hz| (f.name.to_string(), hz)))
-            .collect(),
-    }
-}
+pub use crate::lighting::evaluate::stage_frame;
 
 /// Polls the log ring buffer at ~2Hz and broadcasts log lines.
 #[tracing::instrument(skip_all, name = "log_poller")]
