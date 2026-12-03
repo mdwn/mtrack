@@ -1330,7 +1330,23 @@ mod tests {
         let both = "palette {\n    primary: \"red\"\n    accent: \"blue\"\n}\nshow \"S\" {\n}\n";
         assert!(adds(both, Colour::Main).is_empty());
         let included = "include \"common.light\"\nshow \"S\" {\n}\n";
-        assert!(adds(included, Colour::Main).is_empty());
+        let included = document(included, Some(std::path::Path::new("/song/show.light")))
+            .document
+            .unwrap();
+        let ops = apply_look(
+            &included,
+            0,
+            &song(),
+            0,
+            &lit(Look::Steady, Colour::Main),
+            &rig(),
+            None,
+        )
+        .unwrap();
+        assert!(
+            !ops.iter()
+                .any(|op| matches!(op, LightShowOp::EditPalette { .. }))
+        );
     }
 
     /// A new cue goes among the show's cues in time order, numbered under
