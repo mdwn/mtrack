@@ -1043,6 +1043,7 @@ verify-light-show` check syntax, and the latter with `--config` the group names,
 | `past-end-of-song` | An effect that runs past the end of the song and is cut short |
 | `cue-past-end` | A measure-based cue that resolves to a bar past the song's last bar |
 | `tempo-grid-mismatch` | A `tempo {}` block whose bars drift from where the click track puts them |
+| `fast-strobe` | A strobe flashing more than three times a second where it starts, which can trigger seizures in people with photosensitive epilepsy; reported once per group, with its bar |
 
 Beyond the lint, the Lighting area's **Overview** page reports whether the rig is ready at all
 (fixture types that load, a current venue that loads, universes patched in olad, groups that

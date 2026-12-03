@@ -44,6 +44,7 @@ use crate::lighting::parser::document::EffectKind;
 
 pub use edited::{Edited, describe_edit};
 pub use snapshot::Snapshot;
+pub(crate) use snapshot::{section_at, section_ref};
 
 /// One change, and what it is a change of.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -364,6 +365,16 @@ pub struct TempoPoint {
 pub struct SectionRef {
     pub name: String,
     pub number: Option<usize>,
+}
+
+impl std::fmt::Display for SectionRef {
+    /// As a page or a message names it: `Chorus 2`.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self.number {
+            Some(n) => write!(f, "{} {n}", self.name),
+            None => f.write_str(&self.name),
+        }
+    }
 }
 
 /// Where a section is, in bars: from `start_bar` up to `end_bar`, which is

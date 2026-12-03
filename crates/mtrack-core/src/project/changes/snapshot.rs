@@ -529,7 +529,7 @@ fn place(
 
 /// Which of `sections` a bar and beat is in: the last that starts at or
 /// before it and ends after it.
-fn section_at(sections: &[config::Section], (bar, beat): (u32, f64)) -> Option<usize> {
+pub(crate) fn section_at(sections: &[config::Section], (bar, beat): (u32, f64)) -> Option<usize> {
     let at = (bar as f64, beat);
     let before = |(m, b): (f64, f64), (n, c): (f64, f64)| m < n || (m == n && b <= c);
     sections.iter().rposition(|s| {
@@ -540,7 +540,7 @@ fn section_at(sections: &[config::Section], (bar, beat): (u32, f64)) -> Option<u
 }
 
 /// The `i`th section by its name, numbered among those that share it.
-pub(super) fn section_ref(sections: &[config::Section], i: usize) -> SectionRef {
+pub(crate) fn section_ref(sections: &[config::Section], i: usize) -> SectionRef {
     let name = &sections[i].name;
     let shared = sections.iter().filter(|s| &s.name == name).count() > 1;
     SectionRef {
