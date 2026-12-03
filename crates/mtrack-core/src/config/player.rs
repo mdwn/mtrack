@@ -735,10 +735,7 @@ impl Player {
         match &self.profiles {
             Some(profiles) => profiles
                 .iter()
-                .filter(|p| match p.hostname() {
-                    Some(h) => h == hostname,
-                    None => true,
-                })
+                .filter(|p| p.is_for_host(hostname))
                 .collect(),
             None => vec![],
         }
@@ -752,15 +749,11 @@ impl Player {
     }
 
     /// Returns a mutable reference to the active profile for the given
-    /// hostname: the first profile whose hostname matches or that has no
-    /// hostname constraint (same selection rule as `profiles`).
+    /// hostname ([`super::profile::profile_for_host`]).
     pub fn active_profile_mut(&mut self, hostname: &str) -> Option<&mut Profile> {
-        self.profiles.as_mut().and_then(|profiles| {
-            profiles.iter_mut().find(|p| match p.hostname() {
-                Some(h) => h == hostname,
-                None => true,
-            })
-        })
+        self.profiles
+            .as_mut()
+            .and_then(|profiles| profiles.iter_mut().find(|p| p.is_for_host(hostname)))
     }
 
     /// Returns all profiles without hostname filtering (for verify command).

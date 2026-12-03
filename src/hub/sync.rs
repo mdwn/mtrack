@@ -112,6 +112,11 @@ pub struct Rig {
     state: StateDir,
     credentials: Credentials,
     client: Client,
+    /// The host the player picks its hardware profile by, told to the hub
+    /// with every report. Resolved as the player resolves it, in this
+    /// process: a player started with another `MTRACK_HOSTNAME` than the
+    /// one `mtrack hub` runs with picks by its own.
+    hostname: String,
 }
 
 /// What an upload did.
@@ -177,6 +182,7 @@ impl Rig {
             state,
             credentials,
             client,
+            hostname: mtrack_core::config::resolve_hostname(),
         })
     }
 
@@ -213,10 +219,11 @@ impl Rig {
         }
     }
 
-    /// Tells the hub which revision this rig is on. The rig is on it whether
-    /// or not the hub hears, so a hub that cannot be told is only logged.
+    /// Tells the hub which revision this rig is on, and the host it picks
+    /// its hardware profile by. The rig is on it whether or not the hub
+    /// hears, so a hub that cannot be told is only logged.
     async fn report(&self, revision: Option<&Revision>) {
-        if let Err(e) = self.client.report(revision).await {
+        if let Err(e) = self.client.report(revision, &self.hostname).await {
             tracing::warn!("The hub was not told which revision this rig is on: {e}");
         }
     }

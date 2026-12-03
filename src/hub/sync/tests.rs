@@ -103,6 +103,11 @@ async fn a_project_goes_from_one_rig_to_another() {
     assert_eq!(hub.uploads().len(), 4);
     assert!(!first.status().unwrap().local_changes);
     assert_eq!(hub.reported("first"), Some(revision.id.clone()));
+    // With it, the host the player picks its profile by.
+    assert_eq!(
+        hub.reported_hostname("first"),
+        Some(mtrack_core::config::resolve_hostname())
+    );
 
     let second_dir = tempfile::tempdir().unwrap();
     let second = paired(&hub, &second_dir, "second").await;
@@ -849,4 +854,43 @@ async fn an_upload_that_cannot_reach_the_hub_says_so() {
     let (offline, _) = hub_gone(&first_dir, &first).await;
     let said = offline.upload().await.unwrap_err().to_string();
     assert!(said.starts_with("the hub can't be reached: "), "{said}");
+}
+
+/// What `MTRACK_HOSTNAME` is set to in the process
+/// [`a_report_names_the_host_mtrack_hostname_names`] runs itself in.
+const NAMED_HOST: &str = "mtrack-hub-test-host";
+
+#[tokio::test]
+async fn a_report_names_the_host_mtrack_hostname_names() {
+    use mtrack_core::config::hostname::HOSTNAME_VAR;
+    // The variable is the whole process's, and other tests read it, so it
+    // is set only in a process of this test's own: this test binary run
+    // again with it set, for this one test.
+    if std::env::var(HOSTNAME_VAR).as_deref() != Ok(NAMED_HOST) {
+        let name = concat!(
+            module_path!(),
+            "::a_report_names_the_host_mtrack_hostname_names"
+        );
+        let name = name.split_once("::").map_or(name, |(_, path)| path);
+        let run = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", name, "--test-threads", "1"])
+            .env(HOSTNAME_VAR, NAMED_HOST)
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&run.stdout);
+        assert!(run.status.success(), "{said}");
+        // A name that matched no test would pass having run nothing.
+        assert!(said.contains("1 passed"), "{said}");
+        return;
+    }
+    let hub = StandIn::start("The show").await;
+    let dir = a_project();
+    let rig = paired(&hub, &dir, "first").await;
+    rig.upload().await.unwrap();
+    assert_eq!(hub.reported_hostname("first").as_deref(), Some(NAMED_HOST));
+    assert_ne!(
+        mtrack_core::config::hostname::machine_hostname().as_deref(),
+        Some(NAMED_HOST),
+        "the machine is not called what the variable says"
+    );
 }

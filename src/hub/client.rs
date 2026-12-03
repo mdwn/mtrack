@@ -351,12 +351,18 @@ impl Client {
         whole
     }
 
-    /// Tells the hub which revision this rig is on.
-    pub async fn report(&self, revision: Option<&Revision>) -> Result<(), HubError> {
+    /// Tells the hub which revision this rig is on, and the host it picks
+    /// its hardware profile by.
+    pub async fn report(
+        &self,
+        revision: Option<&Revision>,
+        hostname: &str,
+    ) -> Result<(), HubError> {
         Self::accepted(
             self.request(reqwest::Method::PUT, "rig")
                 .json(&RigReport {
                     revision: revision.map(|revision| revision.id.clone()),
+                    hostname: Some(hostname.to_string()),
                 })
                 .send()
                 .await?,

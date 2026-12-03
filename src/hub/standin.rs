@@ -55,8 +55,8 @@ struct Inner {
     /// Token to (rig, project).
     tokens: HashMap<String, (Named, String)>,
     projects: BTreeMap<String, Project>,
-    /// The revision each rig last said it was on.
-    reports: HashMap<String, Option<String>>,
+    /// What each rig last reported.
+    reports: HashMap<String, RigReport>,
     downloads: Vec<String>,
     uploads: Vec<String>,
     /// Hashes served with the wrong bytes, and how.
@@ -371,7 +371,7 @@ async fn report(
     if inner.reports_fail {
         return refuse(StatusCode::INTERNAL_SERVER_ERROR, "unavailable", None);
     }
-    inner.reports.insert(rig.id, report.revision);
+    inner.reports.insert(rig.id, report);
     StatusCode::NO_CONTENT.into_response()
 }
 
@@ -526,13 +526,22 @@ impl StandIn {
 
     /// The revision the rig named `rig` last said it was on.
     pub fn reported(&self, rig: &str) -> Option<String> {
+        self.last_report(rig)?.revision
+    }
+
+    /// The host the rig named `rig` last said it picks its profile by.
+    pub fn reported_hostname(&self, rig: &str) -> Option<String> {
+        self.last_report(rig)?.hostname
+    }
+
+    fn last_report(&self, rig: &str) -> Option<RigReport> {
         let inner = self.inner.lock();
         let id = inner
             .tokens
             .values()
             .find(|(named, _)| named.name == rig)
             .map(|(named, _)| named.id.clone())?;
-        inner.reports.get(&id).cloned().flatten()
+        inner.reports.get(&id).cloned()
     }
 
     /// Serves the file of this hash other than whole from now on.

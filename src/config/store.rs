@@ -1015,11 +1015,7 @@ fn persist_gains_to_profile_file(
                 source,
             })?;
 
-        let matches = match profile.hostname() {
-            Some(h) => h == hostname,
-            None => true,
-        };
-        if !matches {
+        if !profile.is_for_host(hostname) {
             continue;
         }
 
