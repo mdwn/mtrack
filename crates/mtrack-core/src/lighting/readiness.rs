@@ -33,7 +33,7 @@ use std::sync::Arc;
 
 use crate::lighting::effects::LayerSet;
 use crate::lighting::lint::{
-    GroupCapabilities, LintContext, Severity, Warning, lint_shows, universe_coverage,
+    GroupCapabilities, LintContext, Severity, SongSection, Warning, lint_shows, universe_coverage,
 };
 use crate::lighting::parser::LightShow;
 use crate::lighting::system::LightingSystem;
@@ -182,6 +182,7 @@ impl VenueFacts {
                 .map(|s| s.palette().keys().cloned().collect())
                 .unwrap_or_default(),
             layers: self.layers.clone(),
+            sections: song.map(SongSection::of).unwrap_or_default(),
         }
     }
 

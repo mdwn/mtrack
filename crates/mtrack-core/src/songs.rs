@@ -1240,7 +1240,13 @@ impl Song {
     /// Returns `None` if no beat grid, section not found, or measures out of range.
     /// Times are returned as `(start_time, end_time)` in Duration.
     pub fn resolve_section(&self, name: &str) -> Option<(Duration, Duration)> {
-        let section = self.sections.iter().find(|s| s.name == name)?;
+        self.section_times(self.sections.iter().position(|s| s.name == name)?)
+    }
+
+    /// [`Self::resolve_section`] for the section at place `at` among the
+    /// song's sections, of whatever name.
+    pub fn section_times(&self, at: usize) -> Option<(Duration, Duration)> {
+        let section = self.sections.get(at)?;
         let grid = self.beat_grid.as_ref()?;
 
         // Measures are 1-indexed in config, 0-indexed in beat grid. Beats

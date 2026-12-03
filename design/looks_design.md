@@ -79,7 +79,36 @@ second (`MAX_SAFE_FLASH_RATE`), the threshold beyond which flashing can
 trigger seizures in people with photosensitive epilepsy; `StrobeRate::hz`
 says a rate's flashes at a tempo, against the same number.
 
-## 6. What this does not do
+## 6. A first pass
+
+`first_pass` lights every unlit section of a song in one change (the hub's
+"Suggest lights"), as the operations `apply_look` writes, applied in turn so
+each is made against the file as the last left it. The hub applies them as
+one undo group. A section with a look, or made by hand, is left as it is.
+
+The look comes from what the section's name says it is, and how lively the
+song is there (calm under 90 beats a minute, driving over 130):
+
+| Section | Calm | Steady | Driving |
+|---|---|---|---|
+| intro, breakdown | Glow | Glow | Glow |
+| verse | Glow | Steady | Pulse |
+| pre-chorus, build, lift | Lift | Lift | Lift |
+| chorus, refrain, hook, drop | Steady | Full | Full |
+| bridge, middle 8, solo, instrumental (in the second colour) | Sweep | Sweep | Sweep |
+| outro, ending, coda, tag | Fade out when last, else Glow | the same | the same |
+| anything else | by its loudness (below) | the same | the same |
+
+A section its name says nothing of is lit by how loud it is against the song's
+loudest, from the tracks' waveform peaks (`section_energy`): Glow under 0.4,
+Full from 0.75, else Steady, and Steady when it is not known.
+
+It is **safe by default**: it never adds a strobe, never goes dark before the
+end (a fade out only for a last section named as an ending), and lights only
+the rig it is given, which the hub makes of the groups every rig has. The
+lint's `unlit-section` reports a section of a song that nothing lights at all.
+
+## 7. What this does not do
 
 - Hits (a flash or blackout on one beat) are hand-made cues for now.
 - A look is applied to one show of a file. Other shows of the same file still
