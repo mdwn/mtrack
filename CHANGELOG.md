@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A rig tells the hub which host it picks its hardware profile by**: with each report of the
+  revision it is on (`PUT rig`), a rig's hub client now says the hostname the player matches
+  profiles on, `MTRACK_HOSTNAME` when it is set and the machine's hostname otherwise
+  (`RigReport::hostname`). The Nonchord hub uses it to tell which profile a rig plays, instead of
+  guessing from the rig's name. It is optional both ways: a hub that predates it ignores it, and a
+  report without it still reads. The hostname is resolved by the `mtrack hub` process, so run it
+  with the same `MTRACK_HOSTNAME` as the player. mtrack-core's `config::profile::profile_for_host`
+  and `Profile::is_for_host` are the player's profile choice as one rule (the first profile, in
+  order, that names the host or no host), which the player, saving track gains and the hub all
+  take.
+
 - **A first pass at a song's lights, from its sections, in mtrack-core**: `edit::looks::first_pass`
   gives every unlit section of a song a look, from what its name says it is (an intro glows, a
   pre-chorus lifts, a chorus is full, a bridge sweeps, a last outro fades out), how lively the song

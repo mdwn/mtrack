@@ -26,7 +26,7 @@
 //! | `PUT` (the URL given) | One file's bytes. |
 //! | `POST revisions` | A new revision: a manifest whose files the hub now has. |
 //! | `GET blobs/{sha256}` | One file's bytes. |
-//! | `PUT rig` | Which revision this rig is on. |
+//! | `PUT rig` | Which revision this rig is on, and which host it picks its hardware profile by. |
 //!
 //! Pairing is the OAuth device authorization grant (RFC 8628) in shape: the
 //! rig polls while a person approves.
@@ -161,4 +161,47 @@ pub struct NewRevision {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct RigReport {
     pub revision: Option<String>,
+    /// The host this rig's player picks its hardware profile by
+    /// ([`crate::config::resolve_hostname`]: `MTRACK_HOSTNAME`, else the
+    /// machine's hostname), so the hub can tell which of a project's
+    /// profiles the rig plays ([`crate::config::profile::profile_for_host`]).
+    /// Absent from a rig that predates it; a hub that predates it ignores it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hostname: Option<String>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_report_without_a_hostname_reads_as_one_that_says_none() {
+        let report: RigReport = serde_json::from_str(r#"{"revision":"r1"}"#).unwrap();
+        assert_eq!(report.revision.as_deref(), Some("r1"));
+        assert_eq!(report.hostname, None);
+        assert_eq!(
+            serde_json::to_value(&report).unwrap(),
+            serde_json::json!({ "revision": "r1" })
+        );
+    }
+
+    #[test]
+    fn a_hub_that_knows_only_the_revision_reads_a_report_with_a_hostname() {
+        /// `RigReport` as a hub built before the hostname has it.
+        #[derive(Deserialize)]
+        struct Before {
+            revision: Option<String>,
+        }
+        let sent = serde_json::to_string(&RigReport {
+            revision: Some("r1".to_string()),
+            hostname: Some("stage-left".to_string()),
+        })
+        .unwrap();
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&sent).unwrap(),
+            serde_json::json!({ "revision": "r1", "hostname": "stage-left" })
+        );
+        let read: Before = serde_json::from_str(&sent).unwrap();
+        assert_eq!(read.revision.as_deref(), Some("r1"));
+    }
 }

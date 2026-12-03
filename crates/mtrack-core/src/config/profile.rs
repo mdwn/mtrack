@@ -185,6 +185,26 @@ where
     Ok(Option::<Vec<T>>::deserialize(deserializer)?.unwrap_or_default())
 }
 
+/// Whether a profile naming the hostname `hostname` is one the host `host`
+/// may play: a profile naming a hostname is that host's alone, and one
+/// naming none is any host's.
+pub fn is_for_host(hostname: Option<&str>, host: &str) -> bool {
+    hostname.is_none_or(|h| h == host)
+}
+
+/// The profile the host `host` plays, by its place among profiles given in
+/// the order the player tries them (as [`super::Player::all_profiles`] has
+/// them), each by the hostname it names: the first that is for the host
+/// ([`is_for_host`]), so a profile naming no hostname plays wherever no
+/// profile before it is the host's. None when no profile is for it, and the
+/// host plays nothing.
+pub fn profile_for_host<'a>(
+    hostnames: impl IntoIterator<Item = Option<&'a str>>,
+    host: &str,
+) -> Option<usize> {
+    hostnames.into_iter().position(|h| is_for_host(h, host))
+}
+
 impl Profile {
     /// The profile a whole-profile update means: `body` laid over `current`.
     ///
@@ -268,6 +288,11 @@ impl Profile {
 
     pub fn hostname(&self) -> Option<&str> {
         self.hostname.as_deref()
+    }
+
+    /// Whether the host `host` may play this profile ([`is_for_host`]).
+    pub fn is_for_host(&self, host: &str) -> bool {
+        is_for_host(self.hostname(), host)
     }
 
     pub fn audio_config(&self) -> Option<&AudioConfig> {
@@ -448,6 +473,27 @@ mod tests {
     use config::{Config, File, FileFormat};
 
     use super::*;
+
+    #[test]
+    fn a_host_plays_the_first_profile_that_is_for_it() {
+        let profiles = [Some("pi-a"), None, Some("pi-b")];
+        assert_eq!(profile_for_host(profiles, "pi-a"), Some(0));
+        // A profile with no hostname is any host's: pi-b reaches it before
+        // its own, so it plays that one.
+        assert_eq!(profile_for_host(profiles, "pi-b"), Some(1));
+        assert_eq!(profile_for_host(profiles, "laptop"), Some(1));
+        assert_eq!(
+            profile_for_host([Some("pi-a"), Some("pi-b")], "pi-b"),
+            Some(1)
+        );
+        assert_eq!(
+            profile_for_host([Some("pi-a"), Some("pi-b")], "laptop"),
+            None
+        );
+        assert_eq!(profile_for_host([], "pi-a"), None);
+        // A hostname is matched as written, case and all.
+        assert_eq!(profile_for_host([Some("Pi-A")], "pi-a"), None);
+    }
 
     fn rig_with_trigger() -> Profile {
         serde_json::from_value(serde_json::json!({
