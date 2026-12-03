@@ -781,3 +781,72 @@ async fn a_fetched_song_that_does_not_load_is_named_where_it_now_is() {
         named.display()
     );
 }
+
+/// `rig`'s project, paired to an address nothing answers at.
+async fn hub_gone(dir: &tempfile::TempDir, rig: &Rig) -> (Rig, String) {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let gone = format!("http://{}", listener.local_addr().unwrap());
+    drop(listener);
+    let mut credentials = rig.credentials.clone();
+    credentials.hub = gone.clone();
+    rig.state.set_credentials(&credentials).unwrap();
+    (Rig::open(&config(dir)).unwrap(), gone)
+}
+
+#[tokio::test]
+async fn a_pull_that_cannot_reach_the_hub_says_the_rig_stays_on_its_revision() {
+    let (_hub, _first_dir, _first, second_dir, second) = two_rigs().await;
+    let before = files(&second_dir);
+    let (offline, gone) = hub_gone(&second_dir, &second).await;
+
+    let failed = offline.pull(false).await.unwrap_err();
+    assert!(
+        matches!(&failed, SyncError::Unreachable { hub, on: Some(on), changed_here: false, .. }
+            if *hub == gone && on.number == 1),
+        "{failed:?}"
+    );
+    let said = failed.to_string();
+    assert!(
+        said.starts_with(&format!("the hub at {gone} can't be reached: ")),
+        "{said}"
+    );
+    assert!(
+        said.contains(
+            "Nothing here was changed: this rig is still on revision 1 and plays it from its \
+             own copy. Pull again once the hub can be reached"
+        ),
+        "{said}"
+    );
+    assert_eq!(files(&second_dir), before);
+    assert_eq!(offline.status().unwrap().revision.unwrap().number, 1);
+
+    // Changed here since, it says so.
+    write(second_dir.path(), "songs/one/notes.txt", "mine");
+    let said = offline.pull(false).await.unwrap_err().to_string();
+    assert!(
+        said.contains("still on revision 1, with the changes made here since,"),
+        "{said}"
+    );
+}
+
+#[tokio::test]
+async fn a_first_pull_that_cannot_reach_the_hub_says_there_is_no_revision_yet() {
+    let hub = StandIn::start("The show").await;
+    let dir = tempfile::tempdir().unwrap();
+    let rig = paired(&hub, &dir, "new").await;
+    let (offline, _) = hub_gone(&dir, &rig).await;
+    let said = offline.pull(false).await.unwrap_err().to_string();
+    assert!(
+        said.contains("Nothing here was changed: this rig has no revision from the hub yet."),
+        "{said}"
+    );
+}
+
+#[tokio::test]
+async fn an_upload_that_cannot_reach_the_hub_says_so() {
+    let (_hub, first_dir, first, _second_dir, _second) = two_rigs().await;
+    write(first_dir.path(), "songs/one/notes.txt", "new");
+    let (offline, _) = hub_gone(&first_dir, &first).await;
+    let said = offline.upload().await.unwrap_err().to_string();
+    assert!(said.starts_with("the hub can't be reached: "), "{said}");
+}
