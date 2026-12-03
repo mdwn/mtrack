@@ -20,7 +20,7 @@
 
 use std::collections::BTreeMap;
 
-use super::snapshot::{Snapshot, SongState, colour, section_ref};
+use super::snapshot::{Snapshot, SongState, TrackState, colour, section_ref};
 use super::{At, Change, Span, TempoPoint, What, differing_parts};
 use crate::config::{Section, Song, TempoConfig};
 use crate::edit::song::SongPart;
@@ -123,7 +123,7 @@ pub(super) fn describe(old: &Snapshot, new: &Snapshot, changes: &mut Vec<Change>
         match (was, now) {
             (None, Some(Side::Loaded(song))) => push(What::SongAdded {
                 tracks: song.tracks.iter().map(|t| t.name.clone()).collect(),
-                length_ms: song.length_ms,
+                length_ms: Some(song.length_ms),
                 bpm: song.config.tempo().map(|t| t.bpm),
             }),
             (None, Some(Side::Failed { why, .. })) => push(What::SongUnreadable {
@@ -159,20 +159,8 @@ fn song(was: &SongState, now: &SongState, push: &mut impl FnMut(What)) {
             to_ms: now.length_ms,
         });
     }
-    tempo(was.config.tempo(), now.config.tempo(), push);
-    tracks(was, now, push);
-    sections(was.config.sections(), now.config.sections(), push);
-    colours(&was.config, &now.config, push);
-    let keys: Vec<&'static str> = SongPart::ALL
-        .iter()
-        .map(|part| part.key())
-        // Said by the changes above and the light shows'.
-        .filter(|key| !matches!(*key, "name" | "lighting"))
-        .collect();
-    let parts = differing_parts(&was.config, &now.config, &keys);
-    if !parts.is_empty() {
-        push(What::SongSettings { parts });
-    }
+    settings(&was.config, &now.config, push);
+    tracks(&was.tracks, &now.tracks, push);
     for (file, sha) in &now.midi {
         if let Some((_, was_sha)) = was.midi.iter().find(|(f, _)| f == file)
             && was_sha != sha
@@ -181,6 +169,24 @@ fn song(was: &SongState, now: &SongState, push: &mut impl FnMut(What)) {
         }
     }
     super::lighting::describe(was, now, push);
+}
+
+/// What a song's `song.yaml` says of it but its name, tracks and light
+/// shows: its tempo map, sections, colours and other settings.
+pub(super) fn settings(was: &Song, now: &Song, push: &mut impl FnMut(What)) {
+    tempo(was.tempo(), now.tempo(), push);
+    sections(was.sections(), now.sections(), push);
+    colours(was, now, push);
+    let keys: Vec<&'static str> = SongPart::ALL
+        .iter()
+        .map(|part| part.key())
+        // Said by the changes above, the tracks' and the light shows'.
+        .filter(|key| !matches!(*key, "name" | "lighting"))
+        .collect();
+    let parts = differing_parts(was, now, &keys);
+    if !parts.is_empty() {
+        push(What::SongSettings { parts });
+    }
 }
 
 fn tempo(was: Option<&TempoConfig>, now: Option<&TempoConfig>, push: &mut impl FnMut(What)) {
@@ -251,20 +257,17 @@ fn tempo(was: Option<&TempoConfig>, now: Option<&TempoConfig>, push: &mut impl F
     }
 }
 
-fn tracks(was: &SongState, now: &SongState, push: &mut impl FnMut(What)) {
+pub(super) fn tracks(was: &[TrackState], now: &[TrackState], push: &mut impl FnMut(What)) {
     // The audio a track plays: its file's contents where the manifest
     // knows them, wherever the file is now, else the file.
-    let sound =
-        |t: &super::snapshot::TrackState| (t.sha256.clone().or_else(|| t.file.clone()), t.channel);
+    let sound = |t: &TrackState| (t.sha256.clone().or_else(|| t.file.clone()), t.channel);
     let mut removed: Vec<_> = was
-        .tracks
         .iter()
-        .filter(|t| !now.tracks.iter().any(|n| n.name == t.name))
+        .filter(|t| !now.iter().any(|n| n.name == t.name))
         .collect();
     let mut added: Vec<_> = now
-        .tracks
         .iter()
-        .filter(|t| !was.tracks.iter().any(|o| o.name == t.name))
+        .filter(|t| !was.iter().any(|o| o.name == t.name))
         .collect();
     // A track taken out and one added that play the same audio: renamed.
     removed.retain(|gone| {
@@ -287,8 +290,8 @@ fn tracks(was: &SongState, now: &SongState, push: &mut impl FnMut(What)) {
             track: track.name.clone(),
         });
     }
-    for track in &now.tracks {
-        if let Some(before) = was.tracks.iter().find(|t| t.name == track.name)
+    for track in now {
+        if let Some(before) = was.iter().find(|t| t.name == track.name)
             && sound(before) != sound(track)
         {
             push(What::AudioReplaced {

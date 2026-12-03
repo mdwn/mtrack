@@ -19,14 +19,18 @@
 //! here accounts for is still named, so that nothing changes unsaid.
 //!
 //! [`describe_changes`] compares two [`Snapshot`]s, each a project read as
-//! the player loads it. The changes are data, not sentences: numbers, names,
-//! bars and positions, for whoever shows them to write in their own words.
+//! the player loads it. [`describe_edit`] says the same of one edit of one
+//! file, from its text before and after, for saying who changed what one
+//! operation at a time. The changes are data, not sentences: numbers,
+//! names, bars and positions, for whoever shows them to write in their own
+//! words.
 //!
 //! Some changes cannot be said in musical terms, and are said for what they
 //! are: an audio file replaced is the track and both lengths, a light show
 //! that does not read as a document is the file changed, and a song that
 //! does not load is why.
 
+mod edited;
 mod lighting;
 mod rig;
 mod setlist;
@@ -38,6 +42,7 @@ use serde::{Deserialize, Serialize};
 use crate::config::TransitionConfig;
 use crate::lighting::parser::document::EffectKind;
 
+pub use edited::{Edited, describe_edit};
 pub use snapshot::Snapshot;
 
 /// One change, and what it is a change of.
@@ -129,7 +134,8 @@ pub enum What {
 
     SongAdded {
         tracks: Vec<String>,
-        length_ms: f64,
+        /// `None` where only the song's text was read ([`describe_edit`]).
+        length_ms: Option<f64>,
         /// Its starting tempo, when it has a tempo map.
         bpm: Option<f64>,
     },
@@ -197,8 +203,10 @@ pub enum What {
     /// said; how long it lasts can.
     AudioReplaced {
         track: String,
-        from_ms: f64,
-        to_ms: f64,
+        /// `None` where only the song's text was read
+        /// ([`describe_edit`]).
+        from_ms: Option<f64>,
+        to_ms: Option<f64>,
     },
     /// The song's MIDI file, or a MIDI light show's, has other contents.
     MidiReplaced {
