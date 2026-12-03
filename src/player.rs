@@ -903,6 +903,15 @@ impl Player {
         Ok(())
     }
 
+    /// After the venue `from` was renamed `to`: the engine, when it plays
+    /// against `from`, plays against `to`, as the profiles that named it now
+    /// do. Its venues are read again by the reload that follows the save.
+    pub fn venue_renamed(&self, from: &str, to: &str) {
+        if let Some(system) = self.broadcast_handles().and_then(|h| h.lighting_system) {
+            system.lock().venue_renamed(from, to);
+        }
+    }
+
     /// [`Self::reload_current_venue`] for an edit to a fixture type: re-reads
     /// the types and the venues, re-registers the current venue's fixtures
     /// and tells every stage watcher the stage changed. No DMX engine is not an

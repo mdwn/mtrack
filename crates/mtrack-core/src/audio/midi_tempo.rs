@@ -60,6 +60,14 @@ impl GuessedTempo {
         config.normalized().0
     }
 
+    /// The guess as a light show's `tempo { }` block
+    /// ([`TempoConfig::to_section`] of [`Self::to_config`]): set on a show
+    /// (`light_show.set_tempo`), it times the show as the song's guessed
+    /// `tempo:` would.
+    pub fn to_section(&self) -> crate::lighting::parser::document::TempoSection {
+        self.to_config().to_section()
+    }
+
     /// The suggestion a tempo map makes: a beat grid's, derived as lighting
     /// derives it. The grid's measured tempo is rounded to a hundredth of a
     /// BPM, which is what an author would write (a hundredth over a
@@ -667,6 +675,62 @@ fn dedup_changes(changes: &mut Vec<GuessedTempoChange>) {
 mod tests {
     use super::*;
     use std::io::Write;
+
+    /// The guess written as a show's `tempo { }` block times the show's
+    /// cues where the song's guessed `tempo:` times the same show with no
+    /// block of its own: bar 1 after a lead-in, a ramp from 120 to 90 over
+    /// four beats, a change into 7/8 mid-bar, and bars past each.
+    #[test]
+    fn a_guess_as_a_show_s_tempo_block_times_the_show_as_the_song_s_tempo_would() {
+        use crate::lighting::parser::{parse_light_shows, parse_light_shows_with_tempo, writer};
+        let guess = GuessedTempo {
+            start_seconds: 1.25,
+            bpm: 120.0,
+            time_signature: [4, 4],
+            changes: vec![
+                GuessedTempoChange {
+                    measure: 5,
+                    beat: 1,
+                    bpm: 90.0,
+                    time_signature: [4, 4],
+                    transition_beats: Some(4),
+                },
+                GuessedTempoChange {
+                    measure: 9,
+                    beat: 3,
+                    bpm: 90.0,
+                    time_signature: [7, 8],
+                    transition_beats: None,
+                },
+            ],
+            alignment_rms_ms: None,
+        };
+        let positions = ["1/1", "2/3", "5/1", "5/3", "6/1", "9/1", "9/3", "10/1", "12/5"];
+        let show: String = std::iter::once("show \"T\" {\n".to_string())
+            .chain(positions.iter().map(|at| {
+                format!("    @{at}\n    wash: static color: \"blue\", duration: 1s\n")
+            }))
+            .chain(std::iter::once("}\n".to_string()))
+            .collect();
+        let cue_times = |shows: crate::lighting::parser::LightShows| -> Vec<std::time::Duration> {
+            shows["T"].cues.iter().map(|cue| cue.time).collect()
+        };
+
+        let song_map = guess.to_config().to_tempo_map().unwrap();
+        let by_song = cue_times(parse_light_shows_with_tempo(&show, Some(&song_map)).unwrap());
+        let written = writer::write_tempo(&guess.to_section());
+        let by_block = cue_times(parse_light_shows(&format!("{written}\n{show}")).unwrap());
+
+        assert_eq!(by_block.len(), positions.len());
+        for ((at, song), block) in positions.iter().zip(&by_song).zip(&by_block) {
+            let apart = song.as_secs_f64() - block.as_secs_f64();
+            assert!(apart.abs() < 1e-6, "@{at}: song {song:?}, block {block:?}\n{written}");
+        }
+        // The block says what the guess says.
+        assert!(written.contains("bpm: 120"), "{written}");
+        assert!(written.contains("7/8"), "{written}");
+        assert_eq!(guess.to_section().changes[0].transition.as_deref(), Some("4"));
+    }
 
     /// The guess as a `tempo:` block: defaults left out, changes in bar
     /// order, a ramp as its beats.

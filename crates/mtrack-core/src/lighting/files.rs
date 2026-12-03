@@ -404,8 +404,26 @@ impl Owner {
     /// written: in `dir` itself, with `name`'s [`stem`] (in any case) and
     /// one of the kind's extensions. Only such a file follows a rename.
     pub fn at_canonical_place(&self, kind: Kind, dir: &Path, name: &str) -> bool {
-        self.path.parent() == Some(dir) && has_stem_of_kind(&self.path, kind, &stem(name))
+        at_canonical_place(&self.path, kind, dir, name)
     }
+
+    /// Where the owner's file goes when the name it holds is renamed from
+    /// `from` to `to`: the new name's canonical file, when the owner's is at
+    /// the old name's canonical place and the two names' stems differ;
+    /// `None` when it keeps its file. The one rule every rename follows, on
+    /// disk ([`super::writes::Save::plan`]) and in a project kept as text
+    /// ([`crate::edit::venue::rename`]).
+    pub fn renamed_file(&self, kind: Kind, dir: &Path, from: &str, to: &str) -> Option<PathBuf> {
+        (self.at_canonical_place(kind, dir, from) && stem(to) != stem(from))
+            .then(|| canonical_path(kind, dir, to))
+    }
+}
+
+/// Whether `path` is where a new file of `name` would be written: in `dir`
+/// itself, with `name`'s [`stem`] (in any case) and one of the kind's
+/// extensions. A file there for another name takes that name's file.
+pub fn at_canonical_place(path: &Path, kind: Kind, dir: &Path, name: &str) -> bool {
+    path.parent() == Some(dir) && has_stem_of_kind(path, kind, &stem(name))
 }
 
 /// Whether `path` is a file of `kind` whose stem folds to `wanted`.

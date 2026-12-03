@@ -2256,8 +2256,10 @@ impl McpServer {
     ) -> Result<CallToolResult, McpError> {
         let dir = self.resolve_lighting_dir(Kind::Venue).await?;
         let project = self.project_root()?;
-        let saved = save_by_name(move || {
-            lighting_writes::save_venue(lighting_writes::VenueSave {
+        let config = self.config_store()?.path().to_path_buf();
+        let saved = crate::webui::api::lighting_api::save_venue(
+            &self.player,
+            lighting_writes::VenueSave {
                 project,
                 dir,
                 name: args.name,
@@ -2265,9 +2267,11 @@ impl McpServer {
                 expected: None,
                 needs_new_format: None,
                 body: lighting_writes::Body::Text(args.source),
-            })
-        })
-        .await?;
+                config: Some(config),
+            },
+        )
+        .await
+        .map_err(answer_err)?;
         let (reloaded, venue_error) = self.reload_venue_if_current().await;
         let mut body = json!({
             "path": saved.file.display().to_string(),
@@ -2774,6 +2778,7 @@ impl McpServer {
                 expected: None,
                 needs_new_format: None,
                 body: lighting_writes::Body::Patch(patch),
+                config: None,
             })
         })
         .await?;
@@ -5862,6 +5867,34 @@ profiles:
         assert!(
             !root.join("rig/venues").exists(),
             "a type save makes no venues dir"
+        );
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_venue_renamed_by_write_venue_takes_its_profiles_along() {
+        let (server, fixture) = server(&[("rig/venues/club.venue", &venue("Club", ""))]).await;
+        let config = std::fs::read_to_string(&fixture.config_path).unwrap();
+        let rig = "        directories:\n          fixture_types: rig/types";
+        let naming = config.replacen(rig, &format!("        current_venue: Club\n{rig}"), 1);
+        assert_ne!(naming, config);
+        std::fs::write(&fixture.config_path, &naming).unwrap();
+
+        let _ = answer(
+            server
+                .write_venue(Parameters(write_venue_args(
+                    "Hall",
+                    venue("Hall", ""),
+                    Some("Club"),
+                )))
+                .await,
+        );
+        assert_eq!(
+            read(&fixture.root, "rig/venues/hall.venue"),
+            Some(venue("Hall", ""))
+        );
+        assert_eq!(
+            std::fs::read_to_string(&fixture.config_path).unwrap(),
+            naming.replace("current_venue: Club", "current_venue: Hall")
         );
     }
 

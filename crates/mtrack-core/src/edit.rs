@@ -154,4 +154,93 @@ mod parts_test {
                 - &BTreeSet::from(["sections", "tracks", "tempo", "palette", "kind"])
         );
     }
+
+    /// A plain value changed at the top of a file, through each file's
+    /// `bring`, keeps the comment on its line, as one inside a part does.
+    #[test]
+    fn a_top_level_value_brought_keeps_its_comment() {
+        use super::{config, song};
+        let config_text = "songs: songs  # the library\n";
+        let mut to: crate::config::Player = super::yaml::read_as(config_text).unwrap();
+        to.set_songs("tracks");
+        assert_eq!(
+            config::bring(config_text, &to).unwrap(),
+            "songs: tracks  # the library\n"
+        );
+        let song_text = "name: Old  # working title\ntracks: []\n";
+        assert_eq!(
+            song::set(song_text, "name", Some(serde_json::json!("New")), None).unwrap(),
+            "name: New  # working title\ntracks: []\n"
+        );
+    }
+
+    /// A part read as written ([`super::song::part_text`] and the config's
+    /// and a profile's) is the text an edit's inverse carries for it: its
+    /// lines from its key on, a comment on them and all, and nothing of the
+    /// part after it. `None` when the file does not write it.
+    #[test]
+    fn a_part_as_written_is_what_its_inverse_carries() {
+        use super::{config, profile, song};
+        let song_text = "name: Song\n# The click.\nmetronome:\n  volume: 0.5  # quiet\n\ntracks: []";
+        let applied = |mut text: String, op: &song::SongOp| song::apply(&mut text, op).unwrap();
+        let inverse = applied(
+            song_text.to_string(),
+            &song::SongOp::SetPart {
+                part: song::SongPart::Metronome,
+                value: Some(serde_json::json!({"volume": 0.25})),
+                text: None,
+                before: None,
+                gap: None,
+            },
+        )
+        .inverse;
+        let song::SongOp::SetPart { text: carried, .. } = inverse else {
+            panic!("{inverse:?}");
+        };
+        let read = song::part_text(song_text, song::SongPart::Metronome);
+        assert_eq!(read, carried);
+        assert_eq!(read.as_deref(), Some("metronome:\n  volume: 0.5  # quiet\n"));
+        // The file's last part, its last line with no line break.
+        assert_eq!(
+            song::part_text(song_text, song::SongPart::Name).as_deref(),
+            Some("name: Song\n")
+        );
+        assert_eq!(song::part_text(song_text, song::SongPart::Samples), None);
+
+        let config_text = "songs: songs\nmetronome:\n  # Loud.\n  volume: 1.0\n";
+        let mut edited = config_text.to_string();
+        let config::ConfigOp::SetPart { text: carried, .. } = config::apply(
+            &mut edited,
+            &config::ConfigOp::SetPart {
+                part: config::ConfigPart::Metronome,
+                value: None,
+                text: None,
+                before: None,
+                gap: None,
+            },
+        )
+        .unwrap()
+        .inverse;
+        assert_eq!(config::part_text(config_text, config::ConfigPart::Metronome), carried);
+
+        let profile_text = "dmx:\n  universes: []  # none yet\nhostname: pi\n";
+        let mut edited = profile_text.to_string();
+        let profile::ProfileOp::SetPart { text: carried, .. } = profile::apply(
+            &mut edited,
+            &profile::ProfileOp::SetPart {
+                part: profile::ProfilePart::Hostname,
+                value: Some(serde_json::json!("other")),
+                text: None,
+                before: None,
+                gap: None,
+            },
+        )
+        .unwrap()
+        .inverse;
+        assert_eq!(profile::part_text(profile_text, profile::ProfilePart::Hostname), carried);
+        assert_eq!(
+            profile::part_text(profile_text, profile::ProfilePart::Dmx).as_deref(),
+            Some("dmx:\n  universes: []  # none yet\n")
+        );
+    }
 }

@@ -16,40 +16,15 @@
 // the lighting editor's TempoSection model (measure- or time-anchored).
 
 import type { BeatGrid, TempoConfig, TempoChangeConfig } from "./api/songs";
-import type { TempoSection, TempoChange } from "./lighting/types";
+import type { TempoSection } from "./lighting/types";
 import { rules } from "./rules";
 
-/** `[numerator, denominator]` of a `4/4`-style string, by the player's own
- * parser; the player's default metre stands in for a string it refuses,
- * since the editor's model has to show something. */
-function sigOf(raw: string | undefined): [number, number] {
-  return (
-    rules.signature_parse(raw ?? "") ?? rules.tempo_defaults().time_signature
-  );
-}
-
-/** song.yaml tempo config -> the lighting TempoEditor's data model. */
-export function configToSection(config: TempoConfig): TempoSection {
-  return {
-    start: { value: config.start ?? 0, unit: "s" },
-    bpm: config.bpm,
-    time_signature: sigOf(config.time_signature),
-    changes: (config.changes ?? []).map((c) => {
-      const change: TempoChange = {
-        timestamp: {
-          type: "measure_beat",
-          measure: c.measure,
-          beat: c.beat ?? 1,
-        },
-        bpm: c.bpm,
-        time_signature: c.time_signature ? sigOf(c.time_signature) : undefined,
-      };
-      if (c.transition) {
-        change.transition = rules.transition_text(c.transition);
-      }
-      return change;
-    }),
-  };
+/** song.yaml tempo config -> the lighting TempoEditor's data model: the
+ * player's own conversion (`rules.tempo_section`), a block that times a
+ * show as the song's `tempo:` does. `undefined` for a value that is not a
+ * `tempo:` block. */
+export function configToSection(config: TempoConfig): TempoSection | undefined {
+  return rules.tempo_section(config);
 }
 
 /** A light show change's `transition:` as a song change's, as the

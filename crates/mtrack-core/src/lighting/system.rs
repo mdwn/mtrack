@@ -1156,6 +1156,15 @@ impl LightingSystem {
         self.current_venue.as_deref()
     }
 
+    /// After the venue `from` was renamed `to`: the current venue, when it
+    /// is `from`, is `to`. Its venues are read again by
+    /// [`Self::reload_venues`].
+    pub fn venue_renamed(&mut self, from: &str, to: &str) {
+        if self.current_venue.as_deref() == Some(from) {
+            self.current_venue = Some(to.to_string());
+        }
+    }
+
     pub fn get_current_venue(&self) -> Option<&crate::lighting::types::Venue> {
         let venue_name = self.current_venue.as_deref()?;
         self.venues.get(venue_name)
@@ -1482,6 +1491,16 @@ mod tests {
     use super::*;
     use crate::config::lighting::Directories;
     use std::collections::HashMap;
+
+    #[test]
+    fn a_rename_of_the_current_venue_is_followed_and_another_is_not() {
+        let mut system = LightingSystem::new();
+        system.current_venue = Some("Club".to_string());
+        system.venue_renamed("Other", "Elsewhere");
+        assert_eq!(system.current_venue(), Some("Club"));
+        system.venue_renamed("Club", "Hall");
+        assert_eq!(system.current_venue(), Some("Hall"));
+    }
 
     #[test]
     fn a_fallback_cycle_resolves_to_nothing_instead_of_overflowing_the_stack() {

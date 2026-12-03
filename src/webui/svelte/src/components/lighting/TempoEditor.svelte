@@ -56,10 +56,11 @@
     guessing = true;
     try {
       const result = await fetchTempoGuess(songName);
-      if (result) {
+      const section = result && configToSection(result.config);
+      if (result && section) {
         guessSource = result.source;
         guessAlignmentRms = result.tempo.alignment_rms_ms ?? null;
-        onchange(configToSection(result.config));
+        onchange(section);
       }
     } finally {
       guessing = false;

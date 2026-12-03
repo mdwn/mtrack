@@ -145,6 +145,71 @@ impl TempoConfig {
         )
     }
 
+    /// This tempo map as a light show's `tempo { }` block, which times a
+    /// show as the song's `tempo:` times a show that has no block of its
+    /// own: bar 1 at the same start (in seconds), each change at the same
+    /// bar and beat with its tempo, its time signature and its transition
+    /// (`4` beats, `2m` measures). The two are read by the one tempo map
+    /// ([`Self::to_tempo_map`], `parser::tempo_parse`), and a beat is a
+    /// quarter note in both. A time signature the song's parser refuses is
+    /// written as the player's default, as a block must name one.
+    pub fn to_section(&self) -> crate::lighting::parser::document::TempoSection {
+        use crate::config::length::DurationUnit;
+        use crate::lighting::parser::document::{
+            DurationValue, TempoChange as ShowChange, TempoSection, Timestamp, TimestampKind,
+        };
+        let signature = |raw: &str| {
+            let meter = parse_time_signature(raw).unwrap_or(crate::tempo::DEFAULT_TIME_SIGNATURE);
+            (meter.numerator, meter.denominator)
+        };
+        let transition = |transition: TransitionConfig| {
+            let transition = match transition {
+                TransitionConfig::Beats(n) => TempoTransition::Beats(n, TransitionCurve::Linear),
+                TransitionConfig::Measures(n) => {
+                    TempoTransition::Measures(n, TransitionCurve::Linear)
+                }
+            };
+            crate::lighting::parser::writer::transition_text(&transition)
+        };
+        TempoSection {
+            start: DurationValue {
+                value: self.start.unwrap_or(0.0),
+                unit: DurationUnit::S,
+                written: None,
+            },
+            bpm: self.bpm,
+            bpm_text: None,
+            time_signature: signature(&self.time_signature),
+            time_signature_text: None,
+            changes: self
+                .changes
+                .iter()
+                .map(|change| ShowChange {
+                    timestamp: Timestamp {
+                        kind: TimestampKind::MeasureBeat,
+                        text: None,
+                        ms: None,
+                        measure: Some(change.measure),
+                        beat: Some(change.beat.unwrap_or(1.0)),
+                    },
+                    bpm: change.bpm,
+                    time_signature: change.time_signature.as_deref().map(signature),
+                    transition: change.transition.map(transition),
+                    written: None,
+                    comment_before_comma: None,
+                    comments_before: None,
+                    comment: None,
+                })
+                .collect(),
+            comments_before: None,
+            comment: None,
+            comments: None,
+            changes_comments_after: None,
+            fields: None,
+            close_comment: None,
+        }
+    }
+
     /// Converts this configuration into a resolved tempo map.
     pub fn to_tempo_map(&self) -> Result<TempoMap, String> {
         check_bpm(self.bpm)?;

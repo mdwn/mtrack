@@ -9,6 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A venue renamed across its project, a guessed tempo as a show's tempo block, and a config's
+  part read as written, in mtrack-core**: `edit::venue::rename` renames a venue in a project kept
+  as text: its opening line, its file moved to the new name's when it is at the old name's own
+  place, and every hardware profile whose `current_venue` names it, in `mtrack.yaml` or a file of
+  the profiles folder, each changed only on that line; it is refused when the new name or its file
+  is taken, and gives back what puts every file back. `GuessedTempo::to_section` (and
+  `TempoConfig::to_section`, a song's `tempo:` as a show's `tempo { }` block) writes a guessed
+  tempo map as a light show's tempo block that times the show as the song's guessed `tempo:`
+  would, and is what the web UI's light show tempo editor now fills in from a guess.
+  `edit::song::part_text`, `edit::config::part_text` and `edit::profile::part_text` read a part
+  of a file as it is written, comments and all. The Nonchord hub renames a venue, offers a guessed
+  tempo for a show, and shows a config's text as the player does.
+
 - **A song's show evaluated offline, in mtrack-core**: `lighting::evaluate::of_project` answers
   what a song's fixtures would be doing at each of a list of times (their channel bytes and cells,
   their strobe rates, where each mover points, the effects running) from a project's files, with
@@ -767,6 +780,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   did. See [gRPC](docs/src/interfaces/grpc.md).
 
 ### Fixed
+
+- **Renaming a venue renames it in the profiles too**: a profile whose `current_venue` named a
+  venue kept the old name when the venue was renamed (the web UI's venue editor, gRPC's
+  `SaveVenue` with `from`, MCP's `write_venue` with `from`), so the next time it loaded it had no
+  venue and the rig stayed dark. A rename now also changes `mtrack.yaml` or the profile's own file,
+  on that one line, and the running engine plays on against the venue under its new name.
+
+- **A value changed in a config keeps the comment beside it**: a save that changes one setting of
+  `mtrack.yaml`, a profile or a song (`volume: 0.5  # quiet`) wrote its line anew and lost the
+  comment on it; the comment now stays.
 
 - **A file at another sample rate than the audio interface's plays on time**: the resampler's own
   delay was played before it, so the file was late against its MIDI, its click, its light show and

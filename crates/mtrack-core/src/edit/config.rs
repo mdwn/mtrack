@@ -176,6 +176,14 @@ pub fn apply(text: &mut String, op: &ConfigOp) -> Result<Applied, OpError> {
     })
 }
 
+/// The part `part` of `text`, the player's config, as the file writes it,
+/// comments on its lines and all: its lines from its key on, as
+/// [`ConfigOp::SetPart`] takes them and an inverse carries them. `None`
+/// when the file does not write it.
+pub fn part_text(text: &str, part: ConfigPart) -> Option<String> {
+    super::yaml::part_text(text, part.key())
+}
+
 /// `text`, the player's config's file, brought to say `to`, by this module's operations:
 /// each part that differs set whole, or taken out, so the rest of the file,
 /// its comments and all, stays as written. What a service that makes a new
