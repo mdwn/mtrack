@@ -343,7 +343,7 @@ fn is_identifier(name: &str) -> bool {
 }
 
 /// A colour as a palette slot writes it, or `None` for text that is none.
-fn written_color(value: &str) -> Option<String> {
+pub(crate) fn written_color(value: &str) -> Option<String> {
     let value = value.trim();
     parse_color_string(value)?;
     Some(quoted(value.trim_matches('"')))

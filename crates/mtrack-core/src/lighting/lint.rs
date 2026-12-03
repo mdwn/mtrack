@@ -310,6 +310,7 @@ pub fn lint_shows(shows: &[LightShow], ctx: &LintContext) -> Vec<Warning> {
         cell_checks(show, ctx, &mut warnings);
         tempo_disagrees_with_grid(show, ctx, &mut warnings);
         cues_beyond_the_tempo_map(show, ctx, &mut warnings);
+        fast_strobes(show, &mut warnings);
     }
     // Across all shows at once, for the same reason the stomp check is: a
     // `clear` in one show of a file ends effects in its siblings. Each
@@ -417,6 +418,48 @@ fn cell_checks(show: &LightShow, ctx: &LintContext, out: &mut Vec<Warning>) {
                     ),
                 ));
             }
+        }
+    }
+}
+
+/// The most flashes a second a strobe is safe at: faster, flashing can
+/// trigger seizures in people with photosensitive epilepsy (the WCAG
+/// three-flashes threshold). The one number the lint and the looks
+/// ([`crate::edit::looks::StrobeRate::hz`]) hold a strobe to.
+pub const MAX_SAFE_FLASH_RATE: f64 = 3.0;
+
+/// A strobe flashing faster than [`MAX_SAFE_FLASH_RATE`] (`fast-strobe`),
+/// at the rate it has where its cue starts: once per group it flashes, at
+/// the first time it does, as the rest are the same finding.
+fn fast_strobes(show: &LightShow, out: &mut Vec<Warning>) {
+    let map = show.tempo_map.as_ref();
+    let mut reported = HashSet::new();
+    for cue in &show.cues {
+        for effect in &cue.effects {
+            let EffectType::Strobe { frequency, .. } = &effect.effect_type else {
+                continue;
+            };
+            let hz = frequency.to_hz(map, cue.time);
+            if hz <= MAX_SAFE_FLASH_RATE || !reported.insert(effect.groups.join(", ")) {
+                continue;
+            }
+            let at = match map {
+                Some(map) => format!(
+                    "{:.3}s ({})",
+                    cue.time.as_secs_f64(),
+                    map.position_label(cue.time)
+                ),
+                None => format!("{:.3}s", cue.time.as_secs_f64()),
+            };
+            out.push(Warning::new(
+                "fast-strobe",
+                format!(
+                    "a strobe on `{}` at {at} flashes {hz:.1} times a second, more than \
+                     {MAX_SAFE_FLASH_RATE}: flashing that fast can trigger seizures in people \
+                     with photosensitive epilepsy",
+                    effect.groups.join(", "),
+                ),
+            ));
         }
     }
 }
@@ -937,8 +980,8 @@ show "s" {
             r#"
 show "s" {
     @00:00.000
-    wash: strobe frequency: 10, duration: 1s
-    spots: strobe frequency: 10, duration: 1s
+    wash: strobe frequency: 2, duration: 1s
+    spots: strobe frequency: 2, duration: 1s
 
     @00:02.000
     spots: rainbow speed: 1, duration: 1s
@@ -1108,7 +1151,7 @@ show "s" {
     #[test]
     fn without_a_venue_the_capability_check_does_not_guess() {
         let shows = shows(
-            "\nshow \"s\" {\n    @00:00.000\n    wash: strobe frequency: 10, duration: 1s\n}\n",
+            "\nshow \"s\" {\n    @00:00.000\n    wash: strobe frequency: 2, duration: 1s\n}\n",
         );
         assert!(lint_shows(&shows, &LintContext::default()).is_empty());
     }
@@ -2121,5 +2164,38 @@ show "T" {
             ..Default::default()
         };
         assert!(lint_shows(&shows(source), &ctx).is_empty());
+    }
+
+    /// A strobe faster than three flashes a second is reported once per
+    /// group, at its first, with its rate and bar; one at the threshold,
+    /// or slower, is not. A rate in beats is read at its cue's tempo.
+    #[test]
+    fn a_strobe_flashing_more_than_three_times_a_second_is_reported() {
+        let shows = shows(
+            r#"
+tempo {
+    start: 0.0s
+    bpm: 120
+    time_signature: 4/4
+}
+
+show "s" {
+    @2/1
+    front: strobe frequency: 0.5beats, duration: 1measure
+    back: strobe frequency: 3, duration: 1measure
+    side: strobe frequency: 1beat, duration: 1measure
+
+    @4/1
+    front: strobe frequency: 8, duration: 1measure
+}
+"#,
+        );
+        let warnings = lint_shows(&shows, &LintContext::default());
+        assert_eq!(kinds(&warnings), ["fast-strobe"], "{warnings:?}");
+        assert_eq!(
+            warnings[0].message,
+            "a strobe on `front` at 2.000s (@2/1.00) flashes 4.0 times a second, more than 3: \
+             flashing that fast can trigger seizures in people with photosensitive epilepsy"
+        );
     }
 }

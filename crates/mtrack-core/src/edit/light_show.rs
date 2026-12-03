@@ -1049,6 +1049,25 @@ pub fn apply(document: &mut Document, op: &LightShowOp) -> Result<Applied, OpErr
     }
 }
 
+/// Applies `ops` in turn, all or none: what one change made of several
+/// operations ([`crate::edit::looks`]'s) does to the document. Answers the
+/// operations that take it back, in the order they are applied; on a
+/// refusal the document is left as it was, and the error says which
+/// operation, by its place in `ops`, was refused.
+pub fn apply_all(
+    document: &mut Document,
+    ops: &[LightShowOp],
+) -> Result<Vec<LightShowOp>, (usize, OpError)> {
+    let mut next = document.clone();
+    let mut inverses = Vec::with_capacity(ops.len());
+    for (at, op) in ops.iter().enumerate() {
+        inverses.push(apply(&mut next, op).map_err(|e| (at, e))?.inverse);
+    }
+    *document = next;
+    inverses.reverse();
+    Ok(inverses)
+}
+
 /// The cue's `lines`, when it keeps them, holding as many offset and reset
 /// lines as the writer writes for it now: the last of a kind taken out
 /// while there are too many, a new one put last (an offset just before the

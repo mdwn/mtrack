@@ -106,6 +106,10 @@ A fixture with a strobe channel is sent the rate on it, through the fixture's
 [strobe curve](configuration.md#strobe-curve-strobe_curve); a fixture without one is flashed by
 mtrack itself, switching its output on and off.
 
+Flashing more than three times a second can trigger seizures in people with photosensitive
+epilepsy, and the lint reports such a strobe as `fast-strobe`
+([Lint warnings](configuration.md#lint-warnings)). The default rate, `8`, is one.
+
 **Example:**
 ```light
 @00:15.000

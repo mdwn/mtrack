@@ -27,6 +27,7 @@ pub mod config;
 pub mod exchange;
 pub mod fixture_type;
 pub mod light_show;
+pub mod looks;
 pub mod playlist;
 pub mod profile;
 pub mod song;

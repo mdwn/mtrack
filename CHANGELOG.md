@@ -9,6 +9,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A section lit by a look, in mtrack-core**: `edit::looks` names eight ways of lighting a
+  section of a song (Glow, Steady, Pulse, Lift, Sweep, Full, Strobe, Fade out), each a recipe of
+  ordinary effects over the parts of a rig (`LookRig`: its front, back, moving lights and strobes,
+  read from a profile's groups by `LookRig::from_groups`), in the song's main or second colour (the
+  palette's `primary` and `accent`, written as references) or a colour of the section's own, timed
+  in bars and beats so it follows the tempo. `apply_look` answers the light show operations that
+  write a section's look as one cue at its start (adding the palette slots it names when the file
+  has none), which take back as any operation does; `set_colour` recolours a section's look;
+  `recognise` reads which look each section has from the cues themselves, so a look written by hand
+  reads as one and a look edited by hand reads as hand-made. A hand-made section is never rewritten
+  by a look: both refuse it. `edit::light_show::apply_all` applies several operations as one
+  change, all or none. Nothing of a look is stored but its cue, so the file plays on any mtrack.
+  The Nonchord hub lights a song's sections by these. See `design/looks_design.md`.
+
+- **A strobe flashing more than three times a second is reported**: the lint's `fast-strobe`
+  finding names the group, the time and bar, and the rate, once per group, in the web UI's
+  Lighting overview and MCP's `validate_lighting`: flashing that fast can trigger seizures in
+  people with photosensitive epilepsy.
+
 - **A song brought back as it was, and one edit said in musical terms, in mtrack-core**:
   `edit::song::restore` (`song.restore`) brings a song back from an older state of its project
   into the current one: its `song.yaml`, its tracks' audio, its MIDI files and its light shows,

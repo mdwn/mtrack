@@ -2028,7 +2028,7 @@ async fn mcp_analyze_show_reports_gaps_and_coverage() -> Result<(), Box<dyn Erro
     all_lights: static color: "red", duration: 2s
 
     @00:10.000
-    movers: strobe frequency: 8, duration: 2s
+    movers: strobe frequency: 2, duration: 2s
 }
 "#;
 
