@@ -40,9 +40,10 @@ use crate::lighting::EffectEngine;
 use crate::lighting::effects::{EffectInstance, EffectLayer, FixtureInfo};
 use crate::lighting::names::Name;
 use crate::lighting::parser::LightShow;
+use crate::lighting::preview::{Preview, PreviewEffect, PreviewEvaluation, StageValues};
+use crate::lighting::snapshot::FixtureSnapshot;
 use crate::lighting::tempo::TempoMap;
 use crate::lighting::timeline::LightingTimeline;
-use crate::state::FixtureSnapshot;
 
 /// An effect running at the evaluated instant.
 #[derive(Clone, Debug)]
@@ -72,7 +73,7 @@ pub struct Evaluation {
     /// Where every placed fixture points at this instant — the same
     /// snapshots the live state message carries, so a preview feeds the 3D
     /// scene exactly what the engine would.
-    pub poses: Vec<crate::state::PoseSnapshot>,
+    pub poses: Vec<crate::lighting::snapshot::PoseSnapshot>,
 }
 
 impl Evaluation {
@@ -505,6 +506,146 @@ pub fn evaluate_with_system(
     })
 }
 
+/// The stage at one instant, by fixture -- channel values, poses,
+/// per-cell values and strobe rates -- from a snapshot's parts. The live
+/// stream and the preview's evaluation both build it here, so the stage
+/// views are fed the same shape either way and the two cannot drift apart.
+pub fn stage_frame(
+    fixtures: &[FixtureSnapshot],
+    poses: &[crate::lighting::snapshot::PoseSnapshot],
+) -> StageValues {
+    StageValues {
+        fixtures: fixtures
+            .iter()
+            .map(|f| (f.name.to_string(), f.channels.to_map()))
+            .collect(),
+        poses: poses
+            .iter()
+            .map(|p| (p.name.to_string(), p.clone()))
+            .collect(),
+        // Per-cell values, by fixture then cell, only for fixtures a
+        // per-cell effect is driving this frame (design §17.4).
+        cells: fixtures
+            .iter()
+            .filter(|f| !f.cells.is_empty())
+            .map(|f| {
+                let cells = f
+                    .cells
+                    .iter()
+                    .map(|(cell, values)| (cell.to_string(), values.to_map()));
+                (f.name.to_string(), cells.collect())
+            })
+            .collect(),
+        // The rate a strobing fixture flashes at: the stage views flash at
+        // it rather than guess from the byte.
+        strobe_rates: fixtures
+            .iter()
+            .filter_map(|f| f.strobe_hz.map(|hz| (f.name.to_string(), hz)))
+            .collect(),
+    }
+}
+
+/// Why a song's preview could not be made.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PreviewError {
+    /// The project has no song of that name.
+    NoSong(String),
+    /// The song has no lighting loaded.
+    NoLighting(String),
+    /// The times asked for are more, or later, than an evaluation takes.
+    Evaluate(EvaluateError),
+}
+
+impl std::fmt::Display for PreviewError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            PreviewError::NoSong(song) => write!(f, "no song `{song}`"),
+            PreviewError::NoLighting(song) => write!(f, "song `{song}` has no lighting loaded"),
+            PreviewError::Evaluate(e) => e.fmt(f),
+        }
+    }
+}
+
+impl std::error::Error for PreviewError {}
+
+/// What `song`'s shows would be doing at each of `times`, offline, against
+/// the venue `system` has loaded (none: no rig), in the shape the live
+/// `state` message has ([`Preview`]): each instant's fixture bytes, cells,
+/// strobe rates and poses ([`stage_frame`]) with the effects running and the
+/// groups each cue named, effects' layers named by `layers`, and the venue
+/// fixtures no cue targets once, as `untouched`. One replay for all the
+/// times ([`evaluate_with_system`]). What the web UI's Preview, the gRPC
+/// `LightingPreview` and the Nonchord hub's 3D view are sent. Blocking: the
+/// system's lock is shared with the effects loop, and evaluation is CPU.
+pub fn preview(
+    song: &crate::songs::Song,
+    times: &[Duration],
+    system: Option<&parking_lot::Mutex<crate::lighting::system::LightingSystem>>,
+    layers: &crate::lighting::effects::LayerSet,
+) -> Result<Preview, PreviewError> {
+    let shows = registered_shows(song);
+    if shows.is_empty() {
+        return Err(PreviewError::NoLighting(song.name().to_string()));
+    }
+    let tempo = song.lighting_tempo_map();
+    let evaluated = evaluate_with_system(shows, tempo.as_ref(), times, system)
+        .map_err(PreviewError::Evaluate)?;
+    let untouched = evaluated
+        .venue_fixtures
+        .iter()
+        .filter(|name| !evaluated.targeted.contains(*name))
+        .cloned()
+        .collect();
+    let evaluations = evaluated
+        .evaluations
+        .iter()
+        .map(|evaluation| PreviewEvaluation {
+            time: evaluation.time.as_secs_f64(),
+            frame: stage_frame(&evaluation.fixtures, &evaluation.poses),
+            active_effects: evaluation
+                .active_effects
+                .iter()
+                .map(|effect| PreviewEffect {
+                    id: effect.id.clone(),
+                    groups: evaluated.effect_groups.get(&effect.id).cloned(),
+                    kind: effect.effect_type.to_string(),
+                    layer: layers.display_name(effect.layer),
+                    elapsed: effect.elapsed.as_secs_f64(),
+                    duration: effect.duration.as_secs_f64(),
+                    fixtures: effect.fixtures.clone(),
+                })
+                .collect(),
+        })
+        .collect();
+    Ok(Preview {
+        song: song.name().to_string(),
+        evaluations,
+        untouched,
+        venue_error: evaluated.venue_error,
+    })
+}
+
+/// [`preview`] of the song `song` of a project, from its files alone, with
+/// no hardware: `dmx` is the running profile's DMX section (`None` when it
+/// has none), whose lighting is loaded from `project` as the player's
+/// engine loads it (`readiness::with_project_dmx`) and whose layers name
+/// the effects', and `songs` the project's songs as they were read.
+pub fn of_project(
+    project: &std::path::Path,
+    dmx: Option<&crate::config::Dmx>,
+    songs: &crate::songs::Songs,
+    song: &str,
+    times: &[Duration],
+) -> Result<Preview, PreviewError> {
+    let song = songs
+        .get(song)
+        .map_err(|_| PreviewError::NoSong(song.to_string()))?;
+    let layers = crate::config::lighting::layer_set(dmx.and_then(|d| d.lighting()));
+    crate::lighting::readiness::with_project_dmx(project, dmx, |rig| {
+        preview(&song, times, rig.and_then(|rig| rig.system), &layers)
+    })
+}
+
 /// Snapshots a running engine into the same shape [`evaluate_show`] produces.
 ///
 /// This is the live twin of offline evaluation: predicted and actual state come
@@ -555,20 +696,22 @@ pub fn snapshot(engine: &EffectEngine, at: Duration) -> Evaluation {
 
     let registry = engine.get_fixture_registry();
     // What the rig shows: mid-crossfade, the blend going out.
-    let mut fixtures = crate::state::fixture_snapshots_with_cells(
+    let mut fixtures = crate::lighting::snapshot::fixture_snapshots_with_cells(
         engine.shown_fixture_states(),
         registry,
         engine.wire(),
-        crate::state::StrobeRates::Instant,
+        crate::lighting::snapshot::StrobeRates::Instant,
     );
     // The engine only holds state for fixtures something is touching, so
     // without this a dark fixture would be missing -- indistinguishable
     // from one not in the venue. "Par2 is dark" and "Par2 does not exist"
     // are different answers when checking a show's coverage.
-    crate::state::fill_dark_fixtures(&mut fixtures, registry);
+    crate::lighting::snapshot::fill_dark_fixtures(&mut fixtures, registry);
 
-    let poses =
-        crate::state::compute_pose_snapshots(&crate::state::shown_poses_on_wire(engine), registry);
+    let poses = crate::lighting::snapshot::compute_pose_snapshots(
+        &crate::lighting::snapshot::shown_poses_on_wire(engine),
+        registry,
+    );
     Evaluation {
         time: at,
         fixtures,
@@ -579,7 +722,7 @@ pub fn snapshot(engine: &EffectEngine, at: Duration) -> Evaluation {
 
 /// Applies one timeline update to the engine as the live path does (see
 /// [`EffectEngine::apply_timeline_update`]), its groups resolved first.
-pub(crate) fn apply_timeline_update<F>(
+pub fn apply_timeline_update<F>(
     engine: &mut EffectEngine,
     mut update: crate::lighting::timeline::TimelineUpdate,
     resolve_groups: &mut F,
@@ -596,8 +739,8 @@ pub(crate) fn apply_timeline_update<F>(
 /// Starts a fresh engine from a seek's history, as the live start paths do
 /// (see [`EffectEngine::start_from`]), its groups resolved first: for tests
 /// of the live start against an evaluation.
-#[cfg(test)]
-pub(crate) fn start_from<F>(
+#[cfg(any(test, feature = "test-util"))]
+pub fn start_from<F>(
     engine: &mut EffectEngine,
     mut history: crate::lighting::timeline::SeekHistory,
     resolve_groups: &mut F,

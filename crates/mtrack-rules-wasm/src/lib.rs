@@ -127,8 +127,8 @@ mod ambient_mode;
 #[path = "../../mtrack-core/src/playlist/ambient_source.rs"]
 mod ambient_source;
 
-/// Where a mover points (`src/state/pose.rs`).
-#[path = "../../../src/state/pose.rs"]
+/// Where a mover points (`crates/mtrack-core/src/lighting/snapshot/pose.rs`).
+#[path = "../../mtrack-core/src/lighting/snapshot/pose.rs"]
 mod pose;
 
 /// What a file in a song directory is, by its extension
@@ -1334,6 +1334,52 @@ pub fn fixture_color(channels: ChannelValuesJs) -> Result<Ts<Triple>, JsError> {
             .iter()
             .filter_map(|(name, value)| Some((name.as_str(), (*value)?))),
     )))
+}
+
+/// The channels the page handed over, those with a value.
+fn channel_values(channels: ChannelValuesJs) -> std::collections::HashMap<String, f64> {
+    read::<ChannelValues>(JsValue::from(channels))
+        .map(|ChannelValues(values)| {
+            values
+                .into_iter()
+                .filter_map(|(name, value)| Some((name, value?)))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// What a fixture with these channel values shows, strobing at
+/// `strobe_hz`, `seconds` into the view's clock (`look::look`): its colour,
+/// brightness, strobe half and whether it is lit. Every stage view draws a
+/// fixture by it. A value that is not channels is no channels: dark.
+#[wasm_bindgen]
+pub fn fixture_look(
+    channels: ChannelValuesJs,
+    strobe_hz: Option<f64>,
+    seconds: f64,
+) -> Result<Ts<lighting::look::Look>, JsError> {
+    give_or_throw(&lighting::look::look(
+        &channel_values(channels),
+        strobe_hz,
+        seconds,
+    ))
+}
+
+/// What a cell shows (`look::cell_look`): its own channels, its fixture's
+/// dimmer when it has none, at the fixture's strobe.
+#[wasm_bindgen]
+pub fn cell_look(
+    fixture: ChannelValuesJs,
+    cell: ChannelValuesJs,
+    strobe_hz: Option<f64>,
+    seconds: f64,
+) -> Result<Ts<lighting::look::Look>, JsError> {
+    give_or_throw(&lighting::look::cell_look(
+        &channel_values(fixture),
+        &channel_values(cell),
+        strobe_hz,
+        seconds,
+    ))
 }
 
 /// The file name an MVR export of `venue` writes (`export_file_name`):

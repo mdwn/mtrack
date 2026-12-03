@@ -1588,91 +1588,41 @@ pub(crate) async fn evaluate_song(
     // A song whose lighting fails to parse never loads: the registry
     // keeps its failure, and the message says why.
     let song_loaded = songs.get(song)?;
-    let shows = crate::lighting::evaluate::registered_shows(&song_loaded);
-    if shows.is_empty() {
-        return Err(error(
-            StatusCode::BAD_REQUEST,
-            format!("song `{song}` has no lighting loaded"),
-        ));
-    }
-    let tempo = song_loaded.lighting_tempo_map();
-    // Duration::from_secs_f64 panics on what it cannot hold; the evaluator
-    // bounds the count and the latest instant itself. Collected rather than
-    // sized up front: a capacity taken from the request is what CodeQL flags.
-    let times: Vec<std::time::Duration> = match times
+    // Duration::from_secs_f64 panics on what it cannot hold: a time it
+    // cannot hold is handed over as one past the latest an evaluation takes,
+    // so the evaluation refuses it ("time out of range") after it has said
+    // whether the song has lighting at all. Collected rather than sized up
+    // front: a capacity taken from the request is what CodeQL flags.
+    let past = crate::lighting::evaluate::MAX_EVALUATE_TIME + std::time::Duration::from_secs(1);
+    let times: Vec<std::time::Duration> = times
         .iter()
-        .map(|t| crate::util::duration_from_secs(*t))
-        .collect::<Option<Vec<_>>>()
-    {
-        Some(times) => times,
-        None => {
-            return Err(error(
-                StatusCode::BAD_REQUEST,
-                crate::lighting::evaluate::EvaluateError::TimeOutOfRange.to_string(),
-            ));
-        }
-    };
+        .map(|t| crate::util::duration_from_secs(*t).unwrap_or(past))
+        .collect();
     let lighting_system = player
         .dmx_engine()
         .and_then(|dmx| dmx.broadcast_handles().lighting_system);
+    let layers = player.layers();
 
+    // mtrack-core's preview, the one the Nonchord hub makes of the files.
     // The lighting system is a `parking_lot` mutex shared with the effects
     // loop, and evaluation is pure CPU besides: off the async worker.
-    let evaluated = tokio::task::spawn_blocking(move || {
-        crate::lighting::evaluate::evaluate_with_system(
-            shows,
-            tempo.as_ref(),
+    let previewed = tokio::task::spawn_blocking(move || {
+        crate::lighting::evaluate::preview(
+            &song_loaded,
             &times,
             lighting_system.as_deref(),
+            &layers,
         )
     })
     .await;
-    let evaluated = match evaluated {
-        Ok(Ok(evaluated)) => evaluated,
-        Ok(Err(e)) => return Err(error(StatusCode::BAD_REQUEST, e.to_string())),
-        Err(e) => {
-            return Err(error(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                format!("Failed to evaluate: {e}"),
-            ));
-        }
-    };
-
-    use crate::webui::wire::preview::{Preview, PreviewEffect, PreviewEvaluation};
-    let untouched = evaluated
-        .venue_fixtures
-        .iter()
-        .filter(|name| !evaluated.targeted.contains(*name))
-        .cloned()
-        .collect();
-    let layers = player.layers();
-    let evaluations = evaluated
-        .evaluations
-        .iter()
-        .map(|evaluation| PreviewEvaluation {
-            time: evaluation.time.as_secs_f64(),
-            frame: super::super::state::stage_frame(&evaluation.fixtures, &evaluation.poses),
-            active_effects: evaluation
-                .active_effects
-                .iter()
-                .map(|effect| PreviewEffect {
-                    id: effect.id.clone(),
-                    groups: evaluated.effect_groups.get(&effect.id).cloned(),
-                    kind: effect.effect_type.to_string(),
-                    layer: layers.display_name(effect.layer),
-                    elapsed: effect.elapsed.as_secs_f64(),
-                    duration: effect.duration.as_secs_f64(),
-                    fixtures: effect.fixtures.clone(),
-                })
-                .collect(),
-        })
-        .collect();
-    Ok(Preview {
-        song: song.to_string(),
-        evaluations,
-        untouched,
-        venue_error: evaluated.venue_error,
-    })
+    match previewed {
+        Ok(Ok(preview)) => Ok(preview),
+        Ok(Err(e)) => Err(error(StatusCode::BAD_REQUEST, e.to_string())),
+        Err(e) => Err(error(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Failed to evaluate: {e}"),
+        )),
+    }
 }
 
 /// The logical group names declared under `dmx.lighting.groups`, read from the

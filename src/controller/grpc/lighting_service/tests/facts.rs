@@ -1046,3 +1046,112 @@ async fn the_preview_answer_carries_every_fact() {
         without_ids(serde_json::to_value(&facts).unwrap())
     );
 }
+
+/// The player's Preview and mtrack-core's preview of the same project's
+/// files (what the Nonchord hub's 3D view plays) are one answer: each
+/// instant's bytes, cells, strobe rates, poses and running effects, and the
+/// untouched fixtures. Effect ids are counted across evaluations, so they
+/// are set aside.
+#[tokio::test]
+async fn the_preview_is_mtrack_core_s_preview_of_the_files() {
+    let without_ids = |preview: &crate::lighting::preview::Preview| {
+        let mut value = serde_json::to_value(preview).unwrap();
+        for evaluation in value["evaluations"].as_array_mut().unwrap() {
+            for effect in evaluation["active_effects"].as_array_mut().unwrap() {
+                effect.as_object_mut().unwrap().remove("id");
+            }
+        }
+        value
+    };
+    let times = [0.0, 0.5, 1.25, 3.0, 0.5];
+    let cases: Vec<(&str, Rig)> = vec![
+        ("a mover and a par, the par untouched", preview_rig()),
+        (
+            "a venue that does not register",
+            rig(
+                &[("mover.light", TYPE_MOVER), ("par.light", TYPE_PAR)],
+                Some("venue \"v\" {\n  fixture \"A\" Missing @ 1:1\n}\n"),
+                &[("Song", PREVIEW_SHOW)],
+                &[1],
+            ),
+        ),
+        (
+            "no current venue",
+            rig(
+                &[("mover.light", TYPE_MOVER)],
+                None,
+                &[("Song", PREVIEW_SHOW)],
+                &[1],
+            ),
+        ),
+    ];
+    let mut seen = Vec::new();
+    for (what, rig) in &cases {
+        let player = rig.p.state.player.clone();
+        let page = crate::webui::api::lighting_api::evaluate_song(&player, "Song", &times)
+            .await
+            .unwrap();
+        let durations: Vec<std::time::Duration> = times
+            .iter()
+            .map(|t| std::time::Duration::from_secs_f64(*t))
+            .collect();
+        let files = mtrack_core::lighting::evaluate::of_project(
+            rig._project.path(),
+            Some(&rig.dmx),
+            &player.songs(),
+            "Song",
+            &durations,
+        )
+        .unwrap();
+        assert_eq!(without_ids(&page), without_ids(&files), "{what}");
+        assert!(
+            !seen.contains(&without_ids(&files)),
+            "{what} says nothing new"
+        );
+        seen.push(without_ids(&files));
+    }
+    // A song the project does not have, or one with no lighting.
+    let rig = preview_rig();
+    let songs = rig.p.state.player.songs();
+    assert_eq!(
+        mtrack_core::lighting::evaluate::of_project(
+            rig._project.path(),
+            Some(&rig.dmx),
+            &songs,
+            "Nowhere",
+            &[]
+        ),
+        Err(mtrack_core::lighting::evaluate::PreviewError::NoSong(
+            "Nowhere".to_string()
+        ))
+    );
+}
+
+/// A song with no lighting is said to have none before any time asked of it
+/// is: one too large to be a time answers so, not "time out of range".
+#[tokio::test]
+async fn a_song_with_no_lighting_says_so_before_its_times_are_read() {
+    let project = tempfile::tempdir().unwrap();
+    let dir = project.path().join("songs/Plain");
+    std::fs::create_dir_all(&dir).unwrap();
+    crate::testutil::write_wav(dir.join("kick.wav"), vec![vec![0i32; 4410]], 44100).unwrap();
+    std::fs::write(
+        dir.join("song.yaml"),
+        "kind: song\nname: Plain\ntracks:\n  - name: kick\n    file: kick.wav\n",
+    )
+    .unwrap();
+    let songs = crate::songs::get_all_songs(&project.path().join("songs")).unwrap();
+    let (state, dir) = test_state_with_registry(songs);
+    let p = serve(state, dir);
+    for times in [vec![1.0], vec![1e300]] {
+        let refused =
+            crate::webui::api::lighting_api::evaluate_song(&p.state.player, "Plain", &times)
+                .await
+                .unwrap_err();
+        assert!(
+            refused.message().contains("has no lighting loaded"),
+            "{times:?}: {}",
+            refused.message()
+        );
+    }
+}

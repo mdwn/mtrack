@@ -12,7 +12,7 @@
 // this program. If not, see <https://www.gnu.org/licenses/>.
 //
 
-import type { Matrix4, RigModel } from "../../gen/rules/mtrack_rules";
+import type { Look, Matrix4, RigModel } from "../../gen/rules/mtrack_rules";
 import { rules } from "../rules";
 
 /**
@@ -159,19 +159,16 @@ export interface BeamLook {
 
 /**
  * The colour and level a fixture's state shows, the one reading every
- * stage view (2D plot, timeline preview, 3D scene) draws from: the
- * player's own (`rules.fixture_color`, which the TUI draws by too) --
- * each part that lights the fixture in its emitters' colours (red, amber,
- * UV, white, ...) at their levels, added, times its dimmer; a dimmer alone
- * a warm white -- and lit as the player has it
- * (`rules.fixture_lit`). The level is the colour's mean.
+ * stage view (2D plot, timeline preview, 3D scene) draws from: mtrack-core's
+ * (`lighting::look`, through `rules.fixture_look`), which the Nonchord hub's
+ * 3D view draws by too -- each part that lights the fixture in its emitters'
+ * colours at their levels, added, times its dimmer, a dimmer alone a warm
+ * white; the level the colour's mean; lit as the engine has it.
  *
  * `strobeHz` is the rate the player says the fixture is flashing at (the
- * state's `strobe_rates`: its strobe byte read back through its own strobe
- * rule, or in an evaluation a software strobe's rate), and the look is
- * dark for half of each cycle at `now` (ms). The view does not guess a
- * rate from the byte: the fixture's range and curve are the player's to
- * know.
+ * state's `strobe_rates`), and the look is dark for the second half of each
+ * cycle at `now` (ms). The view does not guess a rate from the byte: the
+ * fixture's range and curve are the player's to know.
  *
  * `undefined` channels (nothing reported for the fixture) is dark, not
  * full.
@@ -185,17 +182,27 @@ export function beamLook(
   // dark.
   if (!channels)
     return { rgb: [0, 0, 0], intensity: 0, strobeOn: true, lit: false };
-  const rgb = rules.fixture_color(channels);
-  let strobeOn = true;
-  const hz = strobeHz ?? 0;
-  if (hz > 0) {
-    strobeOn = Math.sin((now / 1000) * hz * Math.PI * 2) > 0;
-  }
+  return asBeamLook(rules.fixture_look(channels, strobeHz, now / 1000));
+}
+
+/** What a cell of a fixture whose state is `fixture` shows, by its own
+ *  channels `cell`: mtrack-core's rule (`rules.cell_look`), a cell without
+ *  a dimmer of its own taking the fixture's, and flashing with it. */
+export function cellLook(
+  fixture: Record<string, number | undefined> | undefined,
+  cell: Record<string, number | undefined>,
+  strobeHz?: number,
+  now: number = Date.now(),
+): BeamLook {
+  return asBeamLook(rules.cell_look(fixture ?? {}, cell, strobeHz, now / 1000));
+}
+
+function asBeamLook(look: Look): BeamLook {
   return {
-    rgb,
-    intensity: (rgb[0] + rgb[1] + rgb[2]) / 3,
-    strobeOn,
-    lit: strobeOn && rules.fixture_lit(channels),
+    rgb: look.rgb,
+    intensity: look.intensity,
+    strobeOn: look.strobe_on,
+    lit: look.lit,
   };
 }
 

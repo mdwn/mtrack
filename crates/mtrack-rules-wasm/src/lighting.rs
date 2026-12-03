@@ -43,11 +43,19 @@ pub mod geometry;
 pub mod import_report;
 #[path = "../../mtrack-core/src/lighting/lengths.rs"]
 pub mod lengths;
+#[path = "../../mtrack-core/src/lighting/look.rs"]
+pub mod look;
 #[path = "../../mtrack-core/src/lighting/mvr_types.rs"]
 pub mod mvr_types;
 #[path = "../../mtrack-core/src/lighting/names.rs"]
 pub mod names;
 pub mod parser;
+#[path = "../../mtrack-core/src/lighting/preview.rs"]
+pub mod preview;
+/// The pose a stage view draws a mover at (`lighting::snapshot`).
+pub mod snapshot {
+    pub use crate::pose::PoseSnapshot;
+}
 #[path = "../../mtrack-core/src/lighting/stage_model.rs"]
 pub mod stage_model;
 #[path = "../../mtrack-core/src/lighting/venue_rows.rs"]

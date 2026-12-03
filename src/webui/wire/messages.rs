@@ -16,7 +16,7 @@
 //! reload notices, which `Watch` sends. (The stage is not here: it is the gRPC
 //! stream `WatchStage`; its types below are what the web UI reads it into.)
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 
 use serde::Serialize;
 
@@ -24,8 +24,8 @@ use crate::audio::beat_grid::BeatGrid;
 use crate::config::{FadeStatus, Section};
 use crate::dmx::engine::AmbientMode;
 use crate::lighting::geometry::Vec3;
+pub use crate::lighting::preview::StageValues;
 use crate::playlist::AmbientSource;
-use crate::state::PoseSnapshot;
 
 /// One message of the hub's feeds: what the player's pollers and watchers
 /// report, which `Watch` maps to its events.
@@ -250,26 +250,6 @@ pub struct NextUp {
     pub fade_in: Option<Option<FadeStatus>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub auto_play_ms: Option<Option<f64>>,
-}
-
-/// The stage at one instant, by fixture: what the live `state` message and
-/// a preview's evaluation both carry, so the stage views are fed the same
-/// shape either way.
-#[cfg_attr(feature = "tsify", derive(tsify::Tsify))]
-#[cfg_attr(feature = "tsify", tsify(missing_as_null, hashmap_as_object))]
-#[derive(Serialize, Clone, Debug, Default, PartialEq)]
-pub struct StageValues {
-    pub fixtures: BTreeMap<String, HashMap<String, u8>>,
-    /// Where each mover points.
-    pub poses: BTreeMap<String, PoseSnapshot>,
-    /// Per-cell bytes by fixture then cell, only for fixtures a per-cell
-    /// effect is driving (design §17.4); a fixture absent here shows its
-    /// own channels on every cell.
-    pub cells: BTreeMap<String, BTreeMap<String, HashMap<String, u8>>>,
-    /// The rate each strobing fixture flashes at, in hertz: a map of its
-    /// own, not a channel, so the byte maps stay bytes. A fixture that is
-    /// not strobing is absent.
-    pub strobe_rates: BTreeMap<String, f64>,
 }
 
 /// The stage now: what a frame of the gRPC stage stream says, read against
