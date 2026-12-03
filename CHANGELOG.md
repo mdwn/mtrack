@@ -781,6 +781,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A pull that cannot reach the hub says what the rig is left on**: with the hub down or the
+  network gone, `mtrack hub pull` said only "talking to the hub failed: error sending request for
+  url (...)". It now says the hub at that address can't be reached and why (Connection refused),
+  that nothing here was changed, and which revision the rig is still on and plays from its own
+  copy (or that it has none from the hub yet), and to pull again once the hub can be reached. An
+  upload, a pairing or any other request that cannot reach the hub says "the hub can't be
+  reached" too.
+
 - **A previewed strobe on a fixture with no strobe channel flashes its colour**: the Preview, the
   gRPC `EvaluateSongLighting` and the Nonchord hub's 3D view gave such a fixture's channels as they
   were at the instant asked for, dark in the off half of its cycle, so the Preview flashed it dark
