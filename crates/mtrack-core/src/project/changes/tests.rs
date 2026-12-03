@@ -426,8 +426,8 @@ fn tracks_audio_routing_and_a_new_song_are_said_by_name() {
             },
             &What::AudioReplaced {
                 track: "bass".into(),
-                from_ms: 1000.0,
-                to_ms: 2000.0
+                from_ms: Some(1000.0),
+                to_ms: Some(2000.0)
             }
         ]
     );
@@ -450,7 +450,7 @@ fn tracks_audio_routing_and_a_new_song_are_said_by_name() {
         of(&changes, "Paper Moon"),
         [&What::SongAdded {
             tracks: vec!["bass".into()],
-            length_ms: 1000.0,
+            length_ms: Some(1000.0),
             bpm: None
         }]
     );
@@ -706,4 +706,280 @@ fn the_example_project_reads_and_matches_itself() {
     assert!(!snapshot.songs.is_empty());
     assert!(!snapshot.venues.is_empty());
     assert_eq!(describe_changes(&snapshot, &snapshot), Vec::new());
+}
+
+/// `changes` made to `project`, each file's contents found by its hash in
+/// one of `stores`.
+fn apply(project: &Project, changes: &[crate::edit::song::FileChange], stores: &[&Project]) {
+    for change in changes {
+        let at = project.0.path().join(&change.path);
+        match &change.to {
+            None => std::fs::remove_file(at).unwrap(),
+            Some(entry) => {
+                let bytes = stores
+                    .iter()
+                    .flat_map(|store| Manifest::of_dir(store.0.path()).unwrap().files)
+                    .find(|(_, e)| e == entry)
+                    .map(|(path, _)| path)
+                    .and_then(|path| {
+                        stores
+                            .iter()
+                            .find_map(|store| std::fs::read(store.0.path().join(&path)).ok())
+                    })
+                    .expect("stored");
+                std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+                std::fs::write(at, bytes).unwrap();
+            }
+        }
+    }
+}
+
+#[test]
+fn a_song_brought_back_is_as_it_was_and_its_inverse_takes_it_back() {
+    use crate::edit::song::restore;
+    let old = Project::show();
+    let new = old.copy();
+    let song = "songs/Glass Harbor/breakwater/song.yaml";
+    new.edit(song, "bpm: 128", "bpm: 124");
+    new.edit(
+        "songs/Glass Harbor/breakwater/breakwater.light",
+        "@17/1",
+        "@18/1",
+    );
+    new.wav("songs/Glass Harbor/breakwater/keys.wav", 3.0);
+    // Another song's change, which bringing Breakwater back leaves alone.
+    new.edit(
+        "songs/Glass Harbor/undertow/song.yaml",
+        "bpm: 128",
+        "bpm: 90",
+    );
+    let before = new.copy();
+    let restoration = restore(&old.snapshot(), &new.snapshot(), "Breakwater").unwrap();
+    let mut paths: Vec<&str> = restoration
+        .changes
+        .iter()
+        .map(|c| c.path.as_str())
+        .collect();
+    paths.sort();
+    assert_eq!(
+        paths,
+        [
+            "songs/Glass Harbor/breakwater/breakwater.light",
+            "songs/Glass Harbor/breakwater/keys.wav",
+            "songs/Glass Harbor/breakwater/song.yaml",
+        ]
+    );
+    assert!(restoration.shared.is_empty());
+    apply(&new, &restoration.changes, &[&old]);
+    let changes = describe(&old, &new);
+    assert_eq!(of(&changes, "Breakwater"), Vec::<&What>::new());
+    assert_eq!(changes.len(), 1, "{changes:#?}");
+    assert_eq!(
+        of(&changes, "Undertow"),
+        [&What::Tempo {
+            from: Some(128.0),
+            to: Some(90.0)
+        }]
+    );
+    // Already as it was: nothing to do.
+    let again = restore(&old.snapshot(), &new.snapshot(), "Breakwater").unwrap();
+    assert!(again.changes.is_empty(), "{again:#?}");
+    // Taken back.
+    apply(&new, &restoration.inverse, &[&before]);
+    assert_eq!(
+        Manifest::of_dir(new.0.path()).unwrap(),
+        Manifest::of_dir(before.0.path()).unwrap()
+    );
+}
+
+#[test]
+fn a_song_removed_or_moved_since_comes_back_where_it_was() {
+    use crate::edit::song::restore;
+    let old = Project::show();
+    let new = old.copy();
+    new.remove("songs/Glass Harbor/low-tide-choir/song.yaml");
+    std::fs::create_dir_all(new.0.path().join("songs/The Lantern Rite")).unwrap();
+    std::fs::rename(
+        new.0.path().join("songs/Glass Harbor/breakwater"),
+        new.0.path().join("songs/The Lantern Rite/breakwater"),
+    )
+    .unwrap();
+    let current = new.snapshot();
+    let removed = restore(&old.snapshot(), &current, "Low Tide Choir").unwrap();
+    assert_eq!(
+        removed.changes,
+        [crate::edit::song::FileChange {
+            path: "songs/Glass Harbor/low-tide-choir/song.yaml".into(),
+            to: old
+                .snapshot()
+                .manifest
+                .files
+                .get("songs/Glass Harbor/low-tide-choir/song.yaml")
+                .cloned(),
+        }]
+    );
+    assert_eq!(removed.inverse[0].to, None);
+    let moved = restore(&old.snapshot(), &current, "Breakwater").unwrap();
+    assert!(
+        moved.changes.contains(&crate::edit::song::FileChange {
+            path: "songs/The Lantern Rite/breakwater/song.yaml".into(),
+            to: None
+        }),
+        "{moved:#?}"
+    );
+    apply(&new, &removed.changes, &[&old]);
+    apply(&new, &moved.changes, &[&old]);
+    let changes = describe(&old, &new);
+    // Back where it was, as it was; what it left in the other band's
+    // folder is named by nothing.
+    assert!(
+        changes.iter().all(|c| matches!(c.at, At::File { .. })),
+        "{changes:#?}"
+    );
+}
+
+#[test]
+fn a_song_is_not_brought_back_over_a_name_in_use() {
+    use crate::edit::song::{RestoreError, restore};
+    let old = Project::show();
+    let new = old.copy();
+    new.edit(
+        "songs/Glass Harbor/signal-fire/song.yaml",
+        "name: Signal Fire",
+        "name: Signal Fires",
+    );
+    new.edit(
+        "playlists/harbor-club-set.yaml",
+        "Signal Fire\n",
+        "Signal Fires\n",
+    );
+    assert_eq!(
+        restore(&old.snapshot(), &new.snapshot(), "Signal Fire"),
+        Err(RestoreError::Renamed {
+            from: "Signal Fires".into(),
+            to: "Signal Fire".into(),
+            playlists: vec!["harbor-club-set".into()],
+        })
+    );
+    // Another song took Undertow's name.
+    let other = old.copy();
+    other.edit(
+        "songs/Glass Harbor/undertow/song.yaml",
+        "name: Undertow",
+        "name: Undertow (old)",
+    );
+    other.edit(
+        "songs/Glass Harbor/signal-fire/song.yaml",
+        "name: Signal Fire",
+        "name: Undertow",
+    );
+    assert_eq!(
+        restore(&old.snapshot(), &other.snapshot(), "Undertow"),
+        Err(RestoreError::Taken {
+            song: "Undertow".into(),
+            path: "songs/Glass Harbor/signal-fire/song.yaml".into(),
+        })
+    );
+    assert_eq!(
+        restore(&old.snapshot(), &new.snapshot(), "Nowhere"),
+        Err(RestoreError::NotThere("Nowhere".into()))
+    );
+}
+
+#[test]
+fn one_edit_of_a_file_is_said_as_the_whole_comparison_says_it() {
+    let layers = crate::lighting::effects::LayerSet::default();
+    let song_file = "songs/Glass Harbor/breakwater/song.yaml";
+    let lights = "songs/Glass Harbor/breakwater/breakwater.light";
+    let changed = LIGHTS.replace(
+        "@33/1\n    front_wash: static color: \"blue\"",
+        "@33/1\n    front_wash: static color: \"purple\"",
+    );
+    let edit = describe_edit(
+        lights,
+        Edited::LightShow {
+            song_file,
+            song_text: BREAKWATER,
+            layers: &layers,
+        },
+        Some(LIGHTS),
+        Some(&changed),
+    );
+    assert_eq!(edit.len(), 1, "{edit:#?}");
+    assert_eq!(
+        edit[0].at,
+        At::Song {
+            song: "Breakwater".into(),
+            file: song_file.into()
+        }
+    );
+    let What::CueChanged { at, effects, .. } = &edit[0].what else {
+        panic!("{edit:#?}");
+    };
+    assert_eq!(at.section, Some(section("Chorus", Some(2))));
+    assert_eq!(effects[0].to.as_ref().unwrap().colours[0].written, "purple");
+
+    // The same as the whole project's comparison of it.
+    let old = Project::show();
+    let new = old.copy();
+    new.write(lights, &changed);
+    let whole = describe(&old, &new);
+    assert_eq!(whole, edit);
+
+    let slower = BREAKWATER.replace("bpm: 128", "bpm: 124").replace(
+        "  - name: keys\n    file: keys.wav\n",
+        "  - name: keys\n    file: keys-2.wav\n",
+    );
+    assert_eq!(
+        describe_edit(song_file, Edited::Song, Some(BREAKWATER), Some(&slower))
+            .into_iter()
+            .map(|c| c.what)
+            .collect::<Vec<_>>(),
+        [
+            What::Tempo {
+                from: Some(128.0),
+                to: Some(124.0)
+            },
+            What::AudioReplaced {
+                track: "keys".into(),
+                from_ms: None,
+                to_ms: None
+            }
+        ]
+    );
+    let set = describe_edit(
+        "playlists/harbor-club-set.yaml",
+        Edited::Playlist {
+            name: "harbor-club-set",
+        },
+        Some("kind: playlist\nsongs: [A, B, C]\n"),
+        Some("kind: playlist\nsongs: [C, A, B]\n"),
+    );
+    assert_eq!(
+        set.last().map(|c| &c.what),
+        Some(&What::PlaylistSongMoved {
+            song: "C".into(),
+            from: 3,
+            to: 1
+        })
+    );
+    assert_eq!(
+        describe_edit(song_file, Edited::Song, None, Some(BREAKWATER))[0].what,
+        What::SongAdded {
+            tracks: vec!["bass".into(), "keys".into()],
+            length_ms: None,
+            bpm: Some(128.0)
+        }
+    );
+    let unreadable = describe_edit(song_file, Edited::Song, Some(BREAKWATER), Some("name: ["));
+    assert!(
+        matches!(
+            &unreadable[..],
+            [Change {
+                at: At::Song { song, .. },
+                what: What::SongUnreadable { old: None, new: Some(_) },
+            }] if song == "Breakwater"
+        ),
+        "{unreadable:#?}"
+    );
 }

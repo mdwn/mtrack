@@ -78,7 +78,7 @@ fn tagged(entries: &[PlaylistEntry]) -> Vec<(&str, usize)> {
     tags
 }
 
-fn entries(was: &Playlist, now: &Playlist, push: &mut impl FnMut(What)) {
+pub(super) fn entries(was: &Playlist, now: &Playlist, push: &mut impl FnMut(What)) {
     let (from, to) = (was.songs(), now.songs());
     let (old, new) = (tagged(was.entries()), tagged(now.entries()));
     if from != to {

@@ -62,7 +62,7 @@ pub(super) fn describe(was: &SongState, now: &SongState, push: &mut impl FnMut(W
     }
 }
 
-fn file(file: &str, was: &ShowRead, now: &ShowRead, push: &mut impl FnMut(What)) {
+pub(super) fn file(file: &str, was: &ShowRead, now: &ShowRead, push: &mut impl FnMut(What)) {
     if timing(was.tempo.as_ref()) != timing(now.tempo.as_ref()) {
         push(What::LightShowTempo {
             file: file.to_string(),

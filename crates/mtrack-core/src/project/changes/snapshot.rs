@@ -40,13 +40,13 @@ use crate::tempo::TempoMap;
 pub struct Snapshot {
     pub(super) config_file: String,
     pub(super) player: Player,
-    pub(super) manifest: Manifest,
+    pub(crate) manifest: Manifest,
     /// The songs that load, by name.
-    pub(super) songs: Vec<SongState>,
+    pub(crate) songs: Vec<SongState>,
     /// The songs that do not: their config's path, their name as the
     /// player gives it, and why.
-    pub(super) failed: Vec<(String, String, String)>,
-    pub(super) playlists: Vec<PlaylistState>,
+    pub(crate) failed: Vec<(String, String, String)>,
+    pub(crate) playlists: Vec<PlaylistState>,
     pub(super) profiles: Vec<ProfileState>,
     pub(super) venues: Vec<VenueState>,
     /// The files a song, a playlist, a profile, a venue or the config
@@ -54,8 +54,11 @@ pub struct Snapshot {
     pub(super) accounted: BTreeSet<String>,
 }
 
-pub(super) struct SongState {
+pub(crate) struct SongState {
     pub file: String,
+    /// Every file of the project it is made of: its `song.yaml`, its
+    /// tracks' audio, its MIDI files and its light shows.
+    pub files: Vec<String>,
     pub name: String,
     pub config: config::Song,
     pub length_ms: f64,
@@ -67,16 +70,31 @@ pub(super) struct SongState {
     pub midi: Vec<(String, Option<String>)>,
 }
 
-pub(super) struct TrackState {
+pub(crate) struct TrackState {
     pub name: String,
     /// Its file in the project; `None` for one outside it.
     pub file: Option<String>,
     pub channel: u16,
     pub sha256: Option<String>,
-    pub duration_ms: f64,
+    /// How long its file plays; `None` where only the song's text is read.
+    pub duration_ms: Option<f64>,
 }
 
-pub(super) struct ShowState {
+impl TrackState {
+    /// A track as a `song.yaml` names it, its file read no further: its file
+    /// as written, from the song's folder.
+    pub(super) fn named(track: &config::Track) -> TrackState {
+        TrackState {
+            name: track.name().to_string(),
+            file: Some(track.file().to_string()),
+            channel: track.file_channel().unwrap_or(1),
+            sha256: None,
+            duration_ms: None,
+        }
+    }
+}
+
+pub(crate) struct ShowState {
     /// Its path from the song's folder: the same show in a song moved to
     /// another folder.
     pub named: String,
@@ -86,7 +104,7 @@ pub(super) struct ShowState {
     pub read: Result<ShowRead, String>,
 }
 
-pub(super) struct ShowRead {
+pub(crate) struct ShowRead {
     /// Each show's cues, by the show's name.
     pub shows: BTreeMap<String, Vec<CueState>>,
     pub tempo: Option<document::TempoSection>,
@@ -94,7 +112,7 @@ pub(super) struct ShowRead {
     pub palette: BTreeMap<String, Colour>,
 }
 
-pub(super) struct CueState {
+pub(crate) struct CueState {
     /// Where it is written: a cue at the same key in two states is the
     /// same cue.
     pub key: String,
@@ -106,7 +124,7 @@ pub(super) struct CueState {
     pub summary: CueSummary,
 }
 
-pub(super) struct PlaylistState {
+pub(crate) struct PlaylistState {
     pub name: String,
     pub file: String,
     /// The playlist, or why it does not read.
@@ -295,10 +313,14 @@ impl SongState {
             Err(e) => return Some(Err((file, song.name().to_string(), e.to_string()))),
         };
         let folder = config_path.parent().unwrap_or(root);
+        let mut files = vec![file.clone()];
         let mut sha = |path: &Path| {
             let file = relative(root, path)?;
             let entry = manifest.files.get(&file).map(|e| e.sha256.clone());
             accounted.insert(file.clone());
+            if !files.contains(&file) {
+                files.push(file.clone());
+            }
             Some((file, entry))
         };
         let named = |path: &Path, file: &str| relative(folder, path).unwrap_or(file.to_string());
@@ -312,7 +334,7 @@ impl SongState {
                     file,
                     channel: track.file_channel(),
                     sha256: sha256.flatten(),
-                    duration_ms: ms(track.duration()),
+                    duration_ms: Some(ms(track.duration())),
                 }
             })
             .collect();
@@ -333,8 +355,18 @@ impl SongState {
             .iter()
             .filter_map(|show| {
                 let (file, sha256) = sha(show.file_path())?;
-                let read =
-                    ShowRead::read(layers, show.file_path(), tempo.as_ref(), length, &config);
+                let read = crate::util::read_to_string(show.file_path())
+                    .map_err(|e| e.to_string())
+                    .and_then(|text| {
+                        ShowRead::of_text(
+                            layers,
+                            &text,
+                            Some(show.file_path()),
+                            tempo.as_ref(),
+                            length,
+                            &config,
+                        )
+                    });
                 Some(ShowState {
                     named: named(show.file_path(), &file),
                     file,
@@ -345,6 +377,7 @@ impl SongState {
             .collect();
         Some(Ok(SongState {
             file,
+            files,
             name: song.name().to_string(),
             length_ms: ms(length),
             tracks,
@@ -356,19 +389,22 @@ impl SongState {
 }
 
 impl ShowRead {
-    fn read(
+    /// The light show `text`, at `path` (which its `include`s are read
+    /// from), as a document, its cues placed with its song's `tempo` and
+    /// sections.
+    pub(super) fn of_text(
         layers: &LayerSet,
-        path: &Path,
+        text: &str,
+        path: Option<&Path>,
         tempo: Option<&TempoMap>,
         length: Duration,
         song: &config::Song,
     ) -> Result<ShowRead, String> {
-        let text = crate::util::read_to_string(path).map_err(|e| e.to_string())?;
-        let read = document::document(&text, Some(path));
+        let read = document::document(text, path);
         let document = read
             .document
             .ok_or_else(|| read.error.unwrap_or_default())?;
-        let laid = layout(layers, &text, Some(path), tempo, &DiskReader, length);
+        let laid = layout(layers, text, path, tempo, &DiskReader, length);
         let palette = palette(&document, song);
         let shows = document
             .shows

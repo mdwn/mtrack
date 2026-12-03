@@ -9,6 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A song brought back as it was, and one edit said in musical terms, in mtrack-core**:
+  `edit::song::restore` (`song.restore`) brings a song back from an older state of its project
+  into the current one: its `song.yaml`, its tracks' audio, its MIDI files and its light shows,
+  each as it was, as changes of files by their manifest entries, with the changes that take it
+  back, and the files it puts back that other songs play too. A song whose `song.yaml` moved
+  folder since comes back where it was and the newer one is taken out; a song removed since comes
+  back. It is refused for a song that was not there, did not load then, has been renamed since
+  and is named by its new name in a playlist, or whose name another song has now. And
+  `project::changes::describe_edit` says what one edit of a song's `song.yaml`, a light show (with
+  its song) or a playlist changed, from the file's text before and after, in the same terms as
+  `describe_changes`. The Nonchord hub brings back one song as it was, and says who changed what in
+  its draft, by these.
+
 - **What changed between two states of a project, in musical terms, in mtrack-core**:
   `project::changes::describe_changes` compares two `project::changes::Snapshot`s (each a project
   read as the player loads it, `Snapshot::read`, from its config and the manifest of its files) and
