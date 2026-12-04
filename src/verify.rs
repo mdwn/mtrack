@@ -34,6 +34,9 @@ pub enum Severity {
 /// issue is filed under. Clap refuses a name not listed here.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, clap::ValueEnum)]
 pub enum Check {
+    /// Every song loads as the player loads it, light shows and all: one
+    /// that does not is skipped whole.
+    Loads,
     /// Every song track is sent to an output channel by the track mappings.
     TrackMappings,
 }
@@ -74,6 +77,23 @@ impl VerificationReport {
 
     pub fn merge(&mut self, other: VerificationReport) {
         self.issues.extend(other.issues);
+    }
+}
+
+/// An error for each song that does not load as the player loads it,
+/// which the player then skips: its audio, MIDI and lights all.
+pub fn check_loads(songs: &Songs) -> VerificationReport {
+    VerificationReport {
+        issues: songs
+            .failures()
+            .iter()
+            .map(|failure| Issue {
+                severity: Severity::Error,
+                category: Check::Loads,
+                song_name: failure.name().to_string(),
+                message: format!("does not load, so the player skips it: {}", failure.error()),
+            })
+            .collect(),
     }
 }
 
@@ -357,6 +377,48 @@ mod tests {
     fn test_warn_unmapped_tracks_empty_tracks() {
         let song = make_song("test-song", &[]);
         warn_unmapped_tracks(&song, &HashMap::new());
+    }
+
+    /// A song whose light show is timed in bars with no tempo anywhere
+    /// does not load, and is an error naming it; a song that loads is not.
+    #[test]
+    fn a_song_that_does_not_load_is_an_error() {
+        let tmp = tempfile::tempdir().unwrap();
+        for (name, tempo) in [
+            ("Timed", "tempo:\n  bpm: 120\n  time_signature: 4/4\n"),
+            ("Untimed", ""),
+        ] {
+            let dir = tmp.path().join(name);
+            std::fs::create_dir_all(&dir).unwrap();
+            crate::testutil::write_wav(dir.join("track.wav"), vec![vec![0_i32; 48000]], 48000)
+                .unwrap();
+            std::fs::write(
+                dir.join("song.yaml"),
+                format!(
+                    "kind: song\nname: {name}\nlighting:\n  - file: show.light\ntracks:\n  - \
+                     name: track\n    file: track.wav\n{tempo}"
+                ),
+            )
+            .unwrap();
+            std::fs::write(
+                dir.join("show.light"),
+                "show \"S\" {\n    @1/1\n    wash: static color: \"blue\", duration: 4measures\n}\n",
+            )
+            .unwrap();
+        }
+        let songs = crate::songs::get_all_songs(tmp.path()).unwrap();
+        let report = check_loads(&songs);
+        assert!(report.has_errors());
+        assert_eq!(report.issues.len(), 1);
+        assert_eq!(report.issues[0].song_name, "Untimed");
+        assert_eq!(report.issues[0].category, Check::Loads);
+        assert!(
+            report.issues[0]
+                .message
+                .contains("Measure-based timing requires a tempo section"),
+            "{}",
+            report.issues[0].message
+        );
     }
 
     #[test]

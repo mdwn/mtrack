@@ -2576,6 +2576,59 @@ pub fn configured_song_names(root: &Path) -> std::io::Result<HashSet<String>> {
         .collect())
 }
 
+/// A song as loaded from its config, or why it does not load.
+pub type SongLoad = Result<Song, Box<dyn Error>>;
+
+/// The song whose folder `show` is in, when its `lighting` names that file:
+/// its name and the song loaded as [`get_all_songs_with_defaults`] loads
+/// it, against `layers`. The song's folder is the nearest at or above the
+/// show's that holds a song config, below the project's (its `mtrack.yaml`). What a show is checked against on its
+/// own, since a show timed in bars with no `tempo` of its own counts them
+/// by its song's. The load fails when the song does, this show included.
+/// `None` when that song does not name it, or there is none.
+pub fn song_of_show(show: &Path, layers: &LayerSet) -> Option<(String, SongLoad)> {
+    let wanted = show.canonicalize().ok()?;
+    for dir in wanted.ancestors().skip(1) {
+        let Ok(entries) = fs::read_dir(dir) else {
+            return None;
+        };
+        let mut files: Vec<PathBuf> = entries
+            .filter_map(|entry| entry.ok().map(|entry| entry.path()))
+            .filter(|path| path.is_file())
+            .collect();
+        files.sort();
+        let configs: Vec<config::Song> = files
+            .iter()
+            .filter_map(|path| read_song_config(path)?.ok())
+            .collect();
+        if configs.is_empty() {
+            // A project's folder is as far up as its songs go.
+            if dir.join("mtrack.yaml").is_file() {
+                return None;
+            }
+            continue;
+        }
+        return configs.into_iter().find_map(|config| {
+            let names = config.lighting().unwrap_or_default().iter().any(|light| {
+                let file = Path::new(light.file());
+                let at = if file.is_absolute() {
+                    file.to_path_buf()
+                } else {
+                    dir.join(file)
+                };
+                at.canonicalize().is_ok_and(|at| at == wanted)
+            });
+            names.then(|| {
+                (
+                    config.name().to_string(),
+                    Song::new_in(layers, dir, &config),
+                )
+            })
+        });
+    }
+    None
+}
+
 /// Recurse into the given path and return all valid songs found.
 pub fn get_all_songs(path: &Path) -> Result<Arc<Songs>, Box<dyn Error>> {
     get_all_songs_with_defaults(path, false, LayerSet::standard())

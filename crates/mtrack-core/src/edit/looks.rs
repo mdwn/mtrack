@@ -389,6 +389,10 @@ pub enum LookError {
     NoFront,
     #[error("{0} starts or ends inside a bar, which needs the song's tempo to measure")]
     NeedsTempo(String),
+    #[error(
+        "the show has no tempo to count bars by: give the song a tempo, or a click to read one from"
+    )]
+    NoTempo,
     #[error("{0} starts before the bars the show's offsets number from")]
     BeforeOffset(String),
     #[error("{0:?} is not a colour mtrack reads")]
@@ -508,7 +512,8 @@ pub fn recognise(
 /// cue; a section with a look has it rewritten, its comments kept; one
 /// already lit so gets nothing. A hand-made section is refused.
 /// `tempo` as for [`recognise`]; a section that starts or ends inside a
-/// bar needs it to be measured.
+/// bar needs it to be measured. Refused with no tempo at all, given or the
+/// file's own, as a file of bars with none does not load.
 pub fn apply_look(
     document: &Document,
     show: usize,
@@ -519,6 +524,15 @@ pub fn apply_look(
     tempo: Option<&TempoMap>,
 ) -> Result<Vec<LightShowOp>, LookError> {
     let target = sections.get(section).ok_or(LookError::NoSection(section))?;
+    // A look is written in bars, which the parser resolves at load against
+    // the file's own tempo, else the song's: with neither, the player would
+    // refuse the file, and the song with it.
+    if tempo.is_none()
+        && document.tempo.is_none()
+        && document.includes.as_ref().is_none_or(Vec::is_empty)
+    {
+        return Err(LookError::NoTempo);
+    }
     let name = label(sections, section);
     let lights = recognise(document, show, sections, tempo)?;
     let now = &lights[section];
@@ -1212,6 +1226,10 @@ mod tests {
 
     const EMPTY: &str = "show \"S\" {\n}\n";
 
+    /// A file with a tempo of its own, and one empty show.
+    const TIMED: &str = "tempo {\n    start: 0.0s\n    bpm: 96\n    time_signature: 3/4\n}\n\
+                         show \"S\" {\n}\n";
+
     fn lit(look: Look, colour: Colour) -> Lit {
         Lit {
             look,
@@ -1548,7 +1566,7 @@ mod tests {
                 0,
                 &lit(Look::Steady, colour),
                 &rig(),
-                None,
+                Some(&tempo()),
             )
             .unwrap()
             .into_iter()
@@ -1622,7 +1640,7 @@ mod tests {
                 1,
                 &lit(Look::Glow, Colour::Main),
                 &rig(),
-                None
+                Some(&tempo())
             ),
             Err(LookError::BeforeOffset("Count".into()))
         );
@@ -1665,7 +1683,7 @@ mod tests {
             3,
             Colour::Own("#123456".into()),
             &rig(),
-            None,
+            Some(&tempo()),
         )
         .unwrap();
         let mut next = doc.clone();
@@ -1689,7 +1707,7 @@ mod tests {
                 3,
                 Colour::Own("nope".into()),
                 &rig(),
-                None
+                Some(&tempo())
             ),
             Err(LookError::BadColour("nope".into()))
         );
@@ -1723,9 +1741,10 @@ mod tests {
                 .any(|p| p.name == "duration" && p.value == "30beats"),
             "{cue:?}"
         );
+        // The file's own tempo lets bars be written, but not measured here.
         assert_eq!(
             apply_look(
-                &read(EMPTY),
+                &read(TIMED),
                 0,
                 &sections,
                 1,
@@ -1734,6 +1753,19 @@ mod tests {
                 None
             ),
             Err(LookError::NeedsTempo("Chorus 1".into()))
+        );
+        // With no tempo at all, nothing is written in bars.
+        assert_eq!(
+            apply_look(
+                &read(EMPTY),
+                0,
+                &song(),
+                0,
+                &lit(Look::Glow, Colour::Main),
+                &rig(),
+                None
+            ),
+            Err(LookError::NoTempo)
         );
     }
 
@@ -1801,7 +1833,7 @@ mod tests {
                 0,
                 &lit(Look::Glow, Colour::Main),
                 &LookRig::default(),
-                None
+                Some(&tempo())
             ),
             Err(LookError::NoFront)
         );
@@ -1917,6 +1949,66 @@ mod tests {
     /// A first pass written into an empty file plays: the parser loads it,
     /// every section is lit and nothing is dark before the end, and the
     /// lint finds nothing, not even a section left unlit.
+    /// What a first pass writes loads as the player loads a song's show:
+    /// parsed against the song's tempo map, for sections on bar lines or
+    /// inside bars, at any tempo and metre, into a file or a new one; and
+    /// against none when the file has its own tempo. With no tempo
+    /// anywhere it writes nothing, as nothing could time its bars.
+    #[test]
+    fn every_first_pass_loads_as_the_player_loads_it() {
+        let layers = LayerSet::default();
+        let named = song_of(&["Intro", "Verse", "Chorus", "Outro"]);
+        let mut inside = named.clone();
+        inside[1].start_beat = Some(3.0);
+        let tapped = vec![section("Section 1", 1, 5), section("Section 2", 5, 9)];
+        let maps = [
+            tempo(),
+            at_bpm(72.0),
+            TempoMap::new(
+                Duration::from_millis(500),
+                140.0,
+                TimeSignature::new(7, 8),
+                vec![],
+            ),
+        ];
+        for sections in [&named, &inside, &tapped] {
+            for map in &maps {
+                for source in ["", EMPTY] {
+                    let doc = if source.is_empty() {
+                        Document::default()
+                    } else {
+                        read(source)
+                    };
+                    let pass = first_pass(&doc, 0, sections, &rig(), Some(map), None).unwrap();
+                    let mut next = doc.clone();
+                    apply_all(&mut next, &pass.ops).unwrap();
+                    if let Err(e) = checked(source, &next, &layers, None, Some(map)) {
+                        panic!("{sections:?} at {map:?}: {e}");
+                    }
+                }
+            }
+            let doc = read(TIMED);
+            match first_pass(&doc, 0, sections, &rig(), None, None) {
+                Ok(pass) => {
+                    let mut next = doc.clone();
+                    apply_all(&mut next, &pass.ops).unwrap();
+                    if let Err(e) = checked(TIMED, &next, &layers, None, None) {
+                        panic!("{sections:?} by its own tempo: {e}");
+                    }
+                }
+                // A section inside a bar is measured by a tempo given.
+                Err(LookError::NeedsTempo(_)) => assert!(std::ptr::eq(sections, &inside)),
+                Err(e) => panic!("{e}"),
+            }
+            for doc in [Document::default(), read(EMPTY)] {
+                assert_eq!(
+                    first_pass(&doc, 0, sections, &rig(), None, None),
+                    Err(LookError::NoTempo)
+                );
+            }
+        }
+    }
+
     #[test]
     fn a_first_pass_plays_and_is_never_dark_before_the_end() {
         let sections = song_of(&["Intro", "Verse", "Chorus", "Verse", "Chorus", "Outro"]);

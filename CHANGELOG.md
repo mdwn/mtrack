@@ -875,6 +875,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`mtrack verify` says when a song does not load**: a song the player cannot load (a light show
+  that does not parse, a track file missing, a crossfade naming no track) is skipped whole when the
+  player starts, its audio, MIDI and lights all, but `verify` checked only the songs that loaded and
+  could report "All N song(s) passed" without it. Each one is now an error, under the new `loads`
+  check (`--check loads`), naming the song and why, and `verify` exits 1.
+
+- **`mtrack verify-light-show` reads a song's show with the song's tempo**: a show timed in bars
+  with no `tempo` block of its own, which the player counts by its song's tempo map or click, failed
+  here with "requires a tempo section" although it played. When a song config in the show's folder
+  (or the nearest one above with a song config) names it, the show is now checked with that song's
+  tempo, as the player loads it, and a song that does not load is reported as such. mtrack-core's
+  `songs::song_of_show` finds and loads the song.
+
+- **A look or a first pass at a song's lights is refused with no tempo to count bars by**:
+  `edit::looks::apply_look` and `first_pass` write cues and lengths in bars, so with no tempo given
+  and none in the file they wrote a show the player would refuse, skipping the song with it. They
+  now refuse with the new `LookError::NoTempo`, unless the file has a `tempo` block or an
+  `include` that may bring one.
+
 - **A click track with no accent has bars**: click track analysis took the minority of two kinds
   of click as the downbeats even when every click sounded alike, so the small differences in how
   each was caught put bar lines at random, or none at all. A song with such a click had beats but
