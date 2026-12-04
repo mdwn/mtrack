@@ -1074,7 +1074,7 @@ fn shapes(effects: &[CueEffect]) -> Vec<Shape> {
 /// those of a look on a rig with or without each part but the front, in
 /// one of the colours its lines name, and nothing else is written under
 /// it.
-fn read_look(cue: &Cue) -> Option<Lit> {
+pub(crate) fn read_look(cue: &Cue) -> Option<Lit> {
     let plain = cue.commands.is_empty()
         && cue.sequences.is_empty()
         && cue.loops.as_ref().is_none_or(Vec::is_empty)

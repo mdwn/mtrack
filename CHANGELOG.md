@@ -875,6 +875,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **What changed says the song that moved, a new song's sections and lights, and a cue's bar
+  with no tempo, in mtrack-core**: `project::changes` now says two neighbouring songs swapped as
+  the one that went up ("Undertow to the top", not "Breakwater down one"); it said the other. A
+  song new in the later state is followed by a `SectionAdded` for each of its sections and a
+  `LightShowAdded` for each of its light shows, which were left unsaid, so someone who did not
+  have the song saw only its tracks. A cue written at a bar is placed at that bar (`Place::bar`,
+  `beat`, `section`) though its song has no tempo, as in one edit of a light show whose song
+  takes its beats from its click, where it was placed nowhere. `Place::starts_section` says a cue
+  is at the very start of its section, and `CueSummary::look` which look (`edit::looks`) a cue
+  is, if it is one, so a section's look changing can be said as that. The Nonchord hub says
+  these.
+
 - **`mtrack verify` says when a song does not load**: a song the player cannot load (a light show
   that does not parse, a track file missing, a crossfade naming no track) is skipped whole when the
   player starts, its audio, MIDI and lights all, but `verify` checked only the songs that loaded and

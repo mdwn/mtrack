@@ -411,13 +411,19 @@ impl ShowRead {
             .iter()
             .map(|show| {
                 let times = laid_out(&laid, &show.name);
+                let written = written_bars(&show.cues);
                 let cues = show
                     .cues
                     .iter()
                     .enumerate()
                     .map(|(i, cue)| {
-                        let (place, within) =
-                            place(cue, times.get(i).copied().flatten(), tempo, song);
+                        let (place, within) = place(
+                            cue,
+                            times.get(i).copied().flatten(),
+                            written[i],
+                            tempo,
+                            song,
+                        );
                         CueState {
                             key: key(cue),
                             within,
@@ -489,11 +495,37 @@ fn key(cue: &Cue) -> String {
     }
 }
 
+/// The bar and beat each of `cues` is written at, as the player numbers
+/// it (`@M/B` plus the measure offsets of the cues before it); `None` for
+/// one written in seconds.
+fn written_bars(cues: &[Cue]) -> Vec<Option<(u32, f64)>> {
+    let mut offset = 0u32;
+    cues.iter()
+        .map(|cue| {
+            let ts = &cue.timestamp;
+            let at = (ts.kind == TimestampKind::MeasureBeat).then(|| {
+                (
+                    ts.measure.unwrap_or(1).saturating_add(offset),
+                    ts.beat.unwrap_or(1.0),
+                )
+            });
+            if cue.reset_measures == Some(true) {
+                offset = 0;
+            }
+            offset = offset.saturating_add(cue.offset_measures.unwrap_or(0));
+            at
+        })
+        .collect()
+}
+
 /// Where `cue`, firing at `ms`, is in its song, and where in its section
-/// for one written at a bar ([`CueState::within`]).
+/// for one written at a bar ([`CueState::within`]). One written at a bar
+/// is at that bar whether or not the song's tempo is known (`written`):
+/// only its time needs the tempo.
 fn place(
     cue: &Cue,
     ms: Option<f64>,
+    written: Option<(u32, f64)>,
     tempo: Option<&TempoMap>,
     song: &config::Song,
 ) -> (Place, Option<String>) {
@@ -501,12 +533,19 @@ fn place(
         TimestampKind::MeasureBeat => Anchor::Bars,
         TimestampKind::Absolute => Anchor::Seconds,
     };
-    let at = ms.zip(tempo).map(|(ms, tempo)| {
-        tempo.time_to_measure_beat(Duration::from_secs_f64(ms.max(0.0) / 1000.0))
-    });
+    let at = ms
+        .zip(tempo)
+        .map(|(ms, tempo)| {
+            tempo.time_to_measure_beat(Duration::from_secs_f64(ms.max(0.0) / 1000.0))
+        })
+        .or(written);
     let sections = song.sections();
     let i = at.and_then(|at| section_at(sections, at));
     let section = i.map(|i| section_ref(sections, i));
+    let starts_section = i.zip(at).is_some_and(|(i, (bar, beat))| {
+        sections[i].start_measure as u32 == bar
+            && (sections[i].start_beat.unwrap_or(1.0) - beat).abs() < 1e-6
+    });
     let within = match (anchor, &section, i, at) {
         (Anchor::Bars, Some(section), Some(i), Some((bar, beat))) => Some(format!(
             "{}#{}+{}/{:.3}",
@@ -523,6 +562,7 @@ fn place(
         bar: at.map(|(bar, _)| bar),
         beat: at.map(|(_, beat)| beat),
         section,
+        starts_section,
     };
     (place, within)
 }
@@ -587,6 +627,7 @@ fn summary(cue: &Cue, palette: &BTreeMap<String, String>) -> CueSummary {
                 text
             })
             .collect(),
+        look: crate::edit::looks::read_look(cue),
     }
 }
 
