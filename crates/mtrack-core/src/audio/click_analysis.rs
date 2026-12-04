@@ -40,6 +40,12 @@ const NOISE_ALPHA: f32 = 0.001;
 const MIN_THRESHOLD: f32 = 0.001;
 const MIN_ONSETS_FOR_ANALYSIS: usize = 4;
 
+/// Where a click starts: its first sample at least this share as loud as
+/// its loudest. The energy windows only say which hop a click is in, a hop
+/// (5-6ms) of play in each beat time; the samples say where in it the
+/// click begins.
+const ATTACK_FRACTION: f32 = 0.2;
+
 // ── ZCR window for accent classification ─────────────────────────────────────
 
 const ZCR_WINDOW_MS: f64 = 10.0;
@@ -137,7 +143,9 @@ fn read_mono_samples(file: &Path, file_channel: u16) -> Option<(Vec<f32>, u32)> 
 }
 
 /// Detects onsets in a mono audio buffer using short-time energy with adaptive
-/// noise floor tracking.
+/// noise floor tracking. An onset's time is the click's first sample
+/// ([`attack_sample`]), so a click at sample 0 is at 0 and the spacing of
+/// clicks is kept to the sample.
 pub fn detect_onsets(samples: &[f32], sample_rate: u32) -> Vec<Onset> {
     if samples.len() < WINDOW_SIZE {
         return vec![];
@@ -149,7 +157,8 @@ pub fn detect_onsets(samples: &[f32], sample_rate: u32) -> Vec<Onset> {
     let mut lockout_remaining: usize = 0;
     let mut in_onset = false;
     let mut onset_peak: f32 = 0.0;
-    let mut onset_start_sample: usize = 0;
+    let mut onset_first_window: usize = 0;
+    let mut onset_peak_window: usize = 0;
 
     let mut pos = 0;
     while pos + WINDOW_SIZE <= samples.len() {
@@ -170,17 +179,17 @@ pub fn detect_onsets(samples: &[f32], sample_rate: u32) -> Vec<Onset> {
             if !in_onset {
                 in_onset = true;
                 onset_peak = rms;
-                onset_start_sample = pos;
+                onset_first_window = pos;
+                onset_peak_window = pos;
             } else if rms > onset_peak {
                 onset_peak = rms;
-                onset_start_sample = pos;
+                onset_peak_window = pos;
             }
         } else if in_onset {
             // End of onset — record it.
-            let time_secs =
-                (onset_start_sample as f64 + WINDOW_SIZE as f64 / 2.0) / sample_rate as f64;
             onsets.push(Onset {
-                time_secs,
+                time_secs: attack_sample(samples, onset_first_window, onset_peak_window) as f64
+                    / sample_rate as f64,
                 amplitude: onset_peak,
             });
             in_onset = false;
@@ -197,9 +206,9 @@ pub fn detect_onsets(samples: &[f32], sample_rate: u32) -> Vec<Onset> {
 
     // If we ended mid-onset, capture it.
     if in_onset {
-        let time_secs = (onset_start_sample as f64 + WINDOW_SIZE as f64 / 2.0) / sample_rate as f64;
         onsets.push(Onset {
-            time_secs,
+            time_secs: attack_sample(samples, onset_first_window, onset_peak_window) as f64
+                / sample_rate as f64,
             amplitude: onset_peak,
         });
     }
@@ -207,12 +216,28 @@ pub fn detect_onsets(samples: &[f32], sample_rate: u32) -> Vec<Onset> {
     onsets
 }
 
+/// The sample a click starts on, given the starts of the first window loud
+/// enough to be it and of its loudest. The window a hop before the first
+/// was quiet, so the click starts after that one's start: the first sample
+/// from there that reaches [`ATTACK_FRACTION`] of the loudest up to the end
+/// of the loudest window. Measured against the loudest, a little noise
+/// that crossed the threshold just ahead of the click is not taken for it.
+fn attack_sample(samples: &[f32], first_window: usize, peak_window: usize) -> usize {
+    let start = first_window.saturating_sub(HOP_SIZE);
+    let end = (peak_window + WINDOW_SIZE).min(samples.len());
+    let span = &samples[start..end];
+    let loudest = span.iter().fold(0.0_f32, |loudest, s| loudest.max(s.abs()));
+    span.iter()
+        .position(|s| s.abs() >= loudest * ATTACK_FRACTION)
+        .map_or(first_window, |offset| start + offset)
+}
+
 // ── Accent classification ────────────────────────────────────────────────────
 
-/// Computes the zero-crossing rate of a short window around sample index `center`.
-fn compute_zcr(samples: &[f32], center: usize, half_window: usize) -> f32 {
-    let start = center.saturating_sub(half_window);
-    let end = (center + half_window).min(samples.len());
+/// The zero-crossing rate of the `len` samples from `start`.
+fn compute_zcr(samples: &[f32], start: usize, len: usize) -> f32 {
+    let start = start.min(samples.len());
+    let end = (start + len).min(samples.len());
     let window = &samples[start..end];
 
     if window.len() < 2 {
@@ -257,13 +282,16 @@ impl AccentClassifier for ZcrClassifier {
             return vec![];
         }
 
-        let half_window = ((ZCR_WINDOW_MS / 1000.0) * sample_rate as f64 / 2.0) as usize;
+        // From each click's start, so every click is measured over the
+        // same part of itself: a window reaching back into the silence
+        // before a click counts fewer crossings, by however far it reaches.
+        let window = ((ZCR_WINDOW_MS / 1000.0) * sample_rate as f64) as usize;
 
         let zcr_values: Vec<f32> = onsets
             .iter()
             .map(|onset| {
-                let center = (onset.time_secs * sample_rate as f64) as usize;
-                compute_zcr(samples, center, half_window)
+                let start = (onset.time_secs * sample_rate as f64).round() as usize;
+                compute_zcr(samples, start, window)
             })
             .collect();
 
@@ -374,7 +402,7 @@ pub fn analyze_click_track_default(file: &Path, file_channel: u16) -> Option<Bea
 }
 
 /// Refine beat positions by snapping beats in stable tempo sections to an
-/// ideal grid. This removes onset detection jitter (typically ±5-10ms) which
+/// ideal grid. This removes onset jitter (a recorded click's attack, noise) which
 /// can cause BPM miscalculations at section boundaries.
 ///
 /// Only beats within stable sections (where consecutive intervals are within
@@ -491,34 +519,76 @@ mod tests {
         accented_every: u32,
         sample_rate: u32,
     ) -> Vec<f32> {
+        // A 5ms burst: accented ~4kHz and louder, normal ~1kHz.
+        generate_clicks(
+            bpm,
+            duration_secs,
+            accented_every,
+            sample_rate,
+            |accented, t| {
+                (t < 0.005).then(|| {
+                    let (freq, amplitude) = if accented {
+                        (4000.0, 0.9)
+                    } else {
+                        (1000.0, 0.7)
+                    };
+                    (2.0 * std::f64::consts::PI * freq * t).sin() * amplitude
+                })
+            },
+        )
+    }
+
+    /// A click track of 30ms bursts that ring down, every click as loud,
+    /// the accent told only by its pitch: 1500Hz against 1000Hz.
+    fn generate_ringing_click_track(
+        bpm: f64,
+        duration_secs: f64,
+        accented_every: u32,
+        sample_rate: u32,
+    ) -> Vec<f32> {
+        generate_clicks(
+            bpm,
+            duration_secs,
+            accented_every,
+            sample_rate,
+            |accented, t| {
+                (t < 0.03).then(|| {
+                    let freq = if accented { 1500.0 } else { 1000.0 };
+                    (2.0 * std::f64::consts::PI * freq * t).sin() * 0.8 * (1.0 - t / 0.03)
+                })
+            },
+        )
+    }
+
+    /// Clicks `bpm` times a minute from sample 0, each at the sample its
+    /// time falls in (so the spacing is not a whole number of samples),
+    /// every `accented_every`th accented. `click` is the click's waveform
+    /// at `t` seconds into it, `None` once it has ended.
+    fn generate_clicks(
+        bpm: f64,
+        duration_secs: f64,
+        accented_every: u32,
+        sample_rate: u32,
+        click: impl Fn(bool, f64) -> Option<f64>,
+    ) -> Vec<f32> {
         let total_samples = (duration_secs * sample_rate as f64) as usize;
         let mut samples = vec![0.0_f32; total_samples];
         let beat_interval = 60.0 / bpm;
-        let click_duration_samples = (0.005 * sample_rate as f64) as usize; // 5ms click
-
         let mut beat = 0u32;
-        let mut t = 0.0;
-
-        while t < duration_secs {
-            let sample_idx = (t * sample_rate as f64) as usize;
-            let is_accented = beat.is_multiple_of(accented_every);
-
-            // Accented: ~4kHz burst. Normal: ~1kHz burst.
-            let freq = if is_accented { 4000.0 } else { 1000.0 };
-            let amplitude = if is_accented { 0.9 } else { 0.7 };
-
-            for i in 0..click_duration_samples {
-                let idx = sample_idx + i;
-                if idx < total_samples {
-                    let phase = 2.0 * std::f64::consts::PI * freq * i as f64 / sample_rate as f64;
-                    samples[idx] = (phase.sin() * amplitude) as f32;
+        loop {
+            let start = (beat as f64 * beat_interval * sample_rate as f64) as usize;
+            if start >= total_samples {
+                break;
+            }
+            let accented = beat.is_multiple_of(accented_every);
+            for (i, sample) in samples[start..].iter_mut().enumerate() {
+                match click(accented, i as f64 / sample_rate as f64) {
+                    Some(value) => *sample = value as f32,
+                    None => break,
                 }
             }
-
             beat += 1;
-            t += beat_interval;
         }
-
         samples
     }
 
@@ -550,6 +620,44 @@ mod tests {
                 ioi
             );
         }
+    }
+
+    /// An onset is at its click's first sample, wherever the click falls
+    /// among the energy windows, not at a window's middle.
+    #[test]
+    fn an_onset_is_at_its_click_s_first_sample() {
+        let sample_rate = 48000;
+        let samples = generate_click_track(97.5, 5.0, 4, sample_rate);
+        let onsets = detect_onsets(&samples, sample_rate);
+        assert_eq!(onsets.len(), 9, "{onsets:?}");
+        for (beat, onset) in onsets.iter().enumerate() {
+            let click = (beat as f64 * 60.0 / 97.5 * sample_rate as f64) as usize;
+            let found = onset.time_secs * sample_rate as f64;
+            assert!(
+                (found - click as f64).abs() <= 2.0,
+                "click {beat} at sample {click}, found at {found}"
+            );
+        }
+    }
+
+    /// A little noise loud enough to open an onset just ahead of a click is
+    /// not taken for the click's start.
+    #[test]
+    fn noise_just_ahead_of_a_click_is_not_its_start() {
+        let sample_rate = 44100;
+        let mut samples = vec![0.0_f32; sample_rate as usize];
+        let click = 10_000;
+        for (i, sample) in samples[click - 200..click].iter_mut().enumerate() {
+            *sample = if i % 2 == 0 { 0.05 } else { -0.05 };
+        }
+        for (i, sample) in samples[click..click + 1000].iter_mut().enumerate() {
+            *sample = ((2.0 * std::f64::consts::PI * 1000.0 * i as f64 / sample_rate as f64).sin()
+                * 0.8) as f32;
+        }
+        let onsets = detect_onsets(&samples, sample_rate);
+        assert_eq!(onsets.len(), 1, "{onsets:?}");
+        let found = onsets[0].time_secs * sample_rate as f64;
+        assert!((found - click as f64).abs() <= 2.0, "found at {found}");
     }
 
     #[test]
@@ -819,6 +927,100 @@ mod tests {
                 grid.beats[4]
             );
         }
+    }
+
+    type ClickGenerator = fn(f64, f64, u32, u32) -> Vec<f32>;
+
+    /// The tempo a click track at `bpm` guesses, clicking `bpm` times a
+    /// minute from sample 0 at `sample_rate` with an accent every
+    /// `accented_every` clicks: as a song made from it is guessed
+    /// (`guess_for_song` with no MIDI file reads its click as this does).
+    fn guessed_from_click(
+        generate: ClickGenerator,
+        bpm: f64,
+        accented_every: u32,
+        sample_rate: u32,
+    ) -> crate::config::TempoConfig {
+        let samples = generate(bpm, 8.0, accented_every, sample_rate);
+        let dir = tempfile::tempdir().unwrap();
+        let wav_path = dir.path().join("click.wav");
+        let samples_i32: Vec<i32> = samples
+            .iter()
+            .map(|&s| (s * i32::MAX as f32) as i32)
+            .collect();
+        crate::testutil::write_wav(wav_path.clone(), vec![samples_i32], sample_rate).unwrap();
+        let grid = analyze_click_track_default(&wav_path, 1).expect("a beat grid");
+        let (source, guessed) =
+            crate::audio::midi_tempo::guess(None, Some(&grid)).expect("a guess");
+        assert_eq!(source, crate::audio::midi_tempo::GuessSource::BeatGrid);
+        guessed.to_config()
+    }
+
+    /// What is wrong with the guess for a steady click (none when it is
+    /// right): one tempo in one meter from its first click, no change, the
+    /// tempo to within a twentieth of a BPM (so it is not rounded to the
+    /// next whole one), and bar 1 within 2ms of the click. Both kinds of
+    /// click are tried, at 44.1kHz and 48kHz: a short one whose accent is
+    /// higher and louder, and one that rings for 30ms, its accent only
+    /// higher.
+    fn wrong_steady_guesses(bpm: f64, accented_every: u32, signature: &str) -> Vec<String> {
+        let generators: [(&str, ClickGenerator); 2] = [
+            ("short", generate_click_track),
+            ("ringing", generate_ringing_click_track),
+        ];
+        let mut wrong = Vec::new();
+        for sample_rate in [44100, 48000] {
+            for (kind, generate) in generators {
+                let config = guessed_from_click(generate, bpm, accented_every, sample_rate);
+                let start = config.start.unwrap_or(0.0);
+                if config.time_signature != signature
+                    || !config.changes.is_empty()
+                    || (config.bpm - bpm).abs() > 0.05
+                    || start.abs() > 0.002
+                {
+                    wrong.push(format!(
+                        "{kind} click, {bpm} BPM, accent every {accented_every}, \
+                         {sample_rate} Hz: {config:?}"
+                    ));
+                }
+            }
+        }
+        wrong
+    }
+
+    #[test]
+    fn a_four_four_click_at_120_guesses_four_four_at_120() {
+        let wrong = wrong_steady_guesses(120.0, 4, "4/4");
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    }
+
+    #[test]
+    fn a_four_four_click_at_132_guesses_132() {
+        let wrong = wrong_steady_guesses(132.0, 4, "4/4");
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    }
+
+    #[test]
+    fn a_four_four_click_at_97_5_guesses_97_5() {
+        let wrong = wrong_steady_guesses(97.5, 4, "4/4");
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    }
+
+    #[test]
+    fn a_three_four_click_guesses_three_four() {
+        let wrong = wrong_steady_guesses(120.0, 3, "3/4");
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    }
+
+    /// A 6/8 click at a quarter note of 120 clicks every eighth, 240 a
+    /// minute, an accent every six. The accents alone cannot tell 6/8 from
+    /// 6/4 at twice the tempo, and the grid reads its clicks as quarter
+    /// notes (`TimeSignature::from_grid_beats`), so it guesses 6/4 at 240:
+    /// bars of six clicks, each where the 6/8 bar is.
+    #[test]
+    fn a_six_eight_click_guesses_bars_of_six_clicks() {
+        let wrong = wrong_steady_guesses(240.0, 6, "6/4");
+        assert!(wrong.is_empty(), "{wrong:#?}");
     }
 
     #[test]
