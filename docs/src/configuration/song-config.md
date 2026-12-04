@@ -437,7 +437,9 @@ during playback — activating a section loop causes playback to repeat that sec
 stopped.
 
 Sections require a beat grid — from an explicit `tempo:` block or from click track
-analysis — so that measure boundaries can be resolved to audio positions.
+analysis — so that measure boundaries can be resolved to audio positions. Click track analysis
+finds a bar line at each accented click; a click whose clicks all sound alike has no accent to
+find, and is read as bars of four from its first click.
 
 ```yaml
 sections:

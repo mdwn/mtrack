@@ -279,6 +279,49 @@ mod tests {
     }
 
     #[test]
+    fn a_part_set_whole_changes_only_the_lines_that_differ() {
+        let text = "kind: hardware_profile\nhostname: club-rig\naudio:\n  device: \"Behringer WING\" # the desk\n  sample_rate: 48000\n  track_mappings:\n    click: [1]\n    keys: [5, 6] # stereo\n    bass: [2]\n";
+        let audio = |text: &str, edit: &dyn Fn(&mut serde_json::Value)| {
+            let mut value = serde_json::to_value(read(text).unwrap()).unwrap()["audio"].clone();
+            edit(&mut value["track_mappings"]);
+            ProfileOp::SetPart {
+                part: ProfilePart::Audio,
+                value: Some(value),
+                text: None,
+                before: None,
+                gap: None,
+            }
+        };
+        // A track routed: one line more, written as its neighbours are.
+        let routed = round_trip(text, audio(text, &|m| m["pad"] = serde_json::json!([7, 8])));
+        assert_eq!(routed, format!("{text}    pad: [7, 8]\n"));
+        // A route changed: its line, its comment kept.
+        let moved = round_trip(text, audio(text, &|m| m["keys"] = serde_json::json!([9])));
+        assert_eq!(
+            moved,
+            text.replace("keys: [5, 6] # stereo", "keys: [9] # stereo")
+        );
+        // A route taken out: its line.
+        let out = round_trip(
+            text,
+            audio(text, &|m| {
+                m.as_object_mut().unwrap().remove("bass");
+            }),
+        );
+        assert_eq!(out, text.replace("    bass: [2]\n", ""));
+        // A track whose name has to be quoted.
+        let quoted = round_trip(
+            text,
+            audio(text, &|m| m["Keys: L"] = serde_json::json!([3])),
+        );
+        assert_eq!(
+            serde_json::to_value(read(&quoted).unwrap()).unwrap()["audio"]["track_mappings"]["Keys: L"],
+            serde_json::json!([3])
+        );
+        assert!(quoted.starts_with(text), "{quoted}");
+    }
+
+    #[test]
     fn inline_fixtures_are_taken_out_and_the_rest_kept() {
         let text = "hostname: pi-a\ndmx:\n  universes:\n    - universe: 1\n      name: main\n  lighting:\n    current_venue: house\n    # retired\n    fixtures:\n      emergency_light: \"Emergency @ 1:500\"\n# after\n";
         assert_eq!(
