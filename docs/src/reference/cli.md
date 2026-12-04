@@ -29,12 +29,12 @@ These talk to the player's gRPC server (`-H host:port`); see [gRPC Control](../i
 |---|---|
 | `mtrack songs <path> [--init] [--config <project>]` | Lists and checks the songs under a directory. With `--config` (a project directory or its `mtrack.yaml`), light shows are read against the lighting layers that host's profile configures, else the defaults. See [Song Configuration](../configuration/song-config.md). |
 | `mtrack playlist <songs> <playlist> [--config <project>]` | Checks a playlist against the songs, its shows read against the project's layers as for `songs`. |
-| `mtrack verify <mtrack.yaml>` | Checks the songs against the player config (`--check`, `--hostname`). |
+| `mtrack verify <mtrack.yaml>` | Checks the songs against the player config (`--check`, `--hostname`): that each loads as the player loads it, light shows and all (`loads`; one that does not is an error, since the player skips it), and that each track is mapped to an output (`track-mappings`). |
 | `mtrack devices`, `mtrack midi-devices` | Lists audio or MIDI devices. See [Discovering Devices](../getting-started/devices.md). |
 | `mtrack test-audio <mtrack.yaml>` | Opens the configured audio device silently and confirms it streams. |
 | `mtrack brightness-changes [project] [--hostname <name>]` | Lists the cues in a project's lighting shows whose brightness changes in the release that gave every fixture one brightness model (layered dimming, dimmer `replace`, colour with no dimmer, level with no colour). Run it before upgrading; it exits 0 either way. |
 | `mtrack calibrate-triggers <device>` | Measures an audio input for trigger settings. See [Trigger Configuration](../configuration/triggers.md). |
-| `mtrack verify-light-show <file> [--config <mtrack.yaml>]` | Checks a `.light` show. See [Light Show Verification](../lighting/verification.md). |
+| `mtrack verify-light-show <file> [--config <mtrack.yaml>]` | Checks a `.light` show, as its song plays it when a song beside it names it. See [Light Show Verification](../lighting/verification.md). |
 
 ## Lighting files
 

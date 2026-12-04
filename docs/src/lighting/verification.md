@@ -18,12 +18,14 @@ This will verify that:
 - All referenced fixture groups exist in your configuration (a show targets logical groups, not
   fixtures by name)
 
-**Beat-based shows.** `verify-light-show` reads the file on its own, with no song to inherit a
-tempo map from. A show that relies on its song's tempo map for `@measure/beat` cues or
-`4measures` durations therefore fails here with "requires a tempo section", although it plays
-correctly. To check such a show from the command line, give it a `tempo {}` block ([Where the
-tempo comes from](cueing.md#where-the-tempo-comes-from)); the web UI's **Validate** button has no
-such limit, since it validates with the song's tempo.
+**Beat-based shows.** A show its song plays is read as the player reads it: when a song config in
+the show's folder (or the nearest folder above it that has one) names the file under `lighting:`,
+`verify-light-show` loads that song and counts `@measure/beat` cues and `4measures` durations by its
+tempo map, its `tempo:` block, else its click track's beats ([Where the tempo comes
+from](cueing.md#where-the-tempo-comes-from)). It says so ("Read as the song … plays it"). If the
+song itself does not load, this show included, that is the error it reports. A show no song beside
+it names has only its own `tempo {}` block to count bars by, and without one fails with "requires a
+tempo section".
 
 `verify-light-show` checks `.light` shows only. Fixture types and venues (`.light`, `.fixture`
 and `.venue`) are parsed when the player loads them, and `mtrack import-gdtf` and

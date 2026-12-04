@@ -513,9 +513,6 @@ pub fn verify_light_show(show_path: &str, config_path: Option<&str>) -> Result<(
     }
 
     let content = crate::util::read_to_string(path)?;
-    // Verified standalone, so there is no song to inherit a tempo from: a show
-    // that relies on its song's tempo cannot be checked here, and will report
-    // that it needs a tempo section.
     // The layers this host's profile configures, when a config is given
     // (the shows are checked against them), else the defaults.
     let layers = config_path
@@ -524,7 +521,23 @@ pub fn verify_light_show(show_path: &str, config_path: Option<&str>) -> Result<(
         .and_then(|p| config::Player::deserialize(p).ok())
         .map(|c| c.layer_set())
         .unwrap_or_default();
-    let shows = match parse_light_file(&layers, &content, Some(path), None) {
+    // A show its song plays is read as the player reads it, with the song's
+    // tempo (its `tempo:`, else its click's beats), which a show timed in
+    // bars with no tempo of its own counts by. A show no song beside it
+    // names has only its own.
+    let tempo = match crate::songs::song_of_show(path, &layers) {
+        None => None,
+        Some((name, Ok(song))) => {
+            println!("   Read as the song \"{name}\" plays it");
+            song.lighting_tempo_map()
+        }
+        Some((name, Err(e))) => {
+            eprintln!("❌ The song \"{name}\", which plays this show, does not load:");
+            eprintln!("{e}");
+            return Err(format!("the song \"{name}\" does not load").into());
+        }
+    };
+    let shows = match parse_light_file(&layers, &content, Some(path), tempo.as_ref()) {
         Ok(shows) => shows,
         Err(e) => {
             eprintln!("❌ Syntax error in light show:");
@@ -677,7 +690,7 @@ pub fn verify(
     let songs_path = crate::util::resolved_dir(&player_config.songs(config_path));
     let songs = songs::get_all_songs_with_defaults(&songs_path, false, &player_config.layer_set())?;
 
-    if songs.is_empty() {
+    if songs.is_empty() && songs.failures().is_empty() {
         println!("No songs found in {}.", songs_path.display());
         return Ok(());
     }
@@ -686,6 +699,10 @@ pub fn verify(
     let checks: Vec<verify::Check> = check.unwrap_or_default();
 
     let mut report = verify::VerificationReport::default();
+
+    if run_all || checks.contains(&verify::Check::Loads) {
+        report.merge(verify::check_loads(&songs));
+    }
 
     // Track mapping checks.
     if run_all || checks.contains(&verify::Check::TrackMappings) {
@@ -1806,6 +1823,57 @@ mod tests {
 
     mod verify_light_show_tests {
         use super::*;
+
+        /// A show timed in bars, with no tempo of its own.
+        const BARS: &str = "show \"S\" {\n    @1/1\n    \
+                            front_wash: static color: \"blue\", dimmer: 100%, duration: 4measures\n}\n";
+
+        /// A song in `dir`, with a track of a second's silence (no click to
+        /// read beats from) and `tempo` (a `tempo:` block, or none), whose
+        /// lighting is `show.light`, timed in bars.
+        fn song_with_show(dir: &Path, tempo: &str) -> std::path::PathBuf {
+            crate::testutil::write_wav(dir.join("track.wav"), vec![vec![0_i32; 48000]], 48000)
+                .unwrap();
+            std::fs::write(
+                dir.join("song.yaml"),
+                format!(
+                    "kind: song\nname: Song\nlighting:\n  - file: show.light\ntracks:\n  - \
+                     name: track\n    file: track.wav\n{tempo}"
+                ),
+            )
+            .unwrap();
+            let show = dir.join("show.light");
+            std::fs::write(&show, BARS).unwrap();
+            show
+        }
+
+        #[test]
+        fn a_show_in_bars_counts_them_by_its_songs_tempo() {
+            let tmp = tempfile::tempdir().unwrap();
+            let show = song_with_show(tmp.path(), "tempo:\n  bpm: 120\n  time_signature: 4/4\n");
+            assert!(verify_light_show(show.to_str().unwrap(), None).is_ok());
+        }
+
+        #[test]
+        fn a_show_in_bars_fails_with_its_song_when_the_song_has_no_tempo() {
+            let tmp = tempfile::tempdir().unwrap();
+            let show = song_with_show(tmp.path(), "");
+            let error = verify_light_show(show.to_str().unwrap(), None).unwrap_err();
+            assert_eq!(error.to_string(), "the song \"Song\" does not load");
+        }
+
+        #[test]
+        fn a_show_in_bars_no_song_plays_has_only_its_own_tempo() {
+            let tmp = tempfile::tempdir().unwrap();
+            let show = tmp.path().join("show.light");
+            std::fs::write(&show, BARS).unwrap();
+            assert!(verify_light_show(show.to_str().unwrap(), None).is_err());
+            let timed = format!(
+                "tempo {{\n    start: 0.0s\n    bpm: 90\n    time_signature: 4/4\n}}\n{BARS}"
+            );
+            std::fs::write(&show, timed).unwrap();
+            assert!(verify_light_show(show.to_str().unwrap(), None).is_ok());
+        }
 
         #[test]
         fn nonexistent_file_returns_error() {
