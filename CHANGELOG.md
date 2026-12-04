@@ -875,6 +875,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A click track with no accent has bars**: click track analysis took the minority of two kinds
+  of click as the downbeats even when every click sounded alike, so the small differences in how
+  each was caught put bar lines at random, or none at all. A song with such a click had beats but
+  no tempo map, its sections had no bars to sit on, and a light show cued in bars on it would not
+  parse ("requires a tempo section"). Now two kinds of click must differ by at least 15% to be
+  told apart, and a click with no accent is read as bars of four from its first click.
+
+- **Setting a part of a config file whole keeps the rest of it as written**: `edit::profile` and
+  `edit::config`'s `SetPart` wrote the part anew from its value, so routing one track in a
+  profile's `audio` re-sorted its keys, wrote `[5, 6]` as a list a line, and dropped quotes and
+  comments across the whole part. The part is now brought to its new value key by key, as `bring`
+  already did, so only the lines that change change; a list of plain values goes on its key's line
+  when the map around it writes its lists so. A part that cannot be brought so is written anew, as
+  before.
+
 - **An edit to a light show changes only what it edits**: saving a `.light` file from the web
   UI's lighting editor, or an edit through `mtrack-core`'s light show operations (as the Nonchord
   hub makes one), wrote the whole file in the writer's own layout, so one colour changed in a file

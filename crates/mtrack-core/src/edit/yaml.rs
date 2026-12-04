@@ -652,13 +652,54 @@ pub(super) fn brought(
         let block = match (old, new) {
             (_, None) => None,
             (Some(old), Some(new)) => Some(
-                part_brought(&text, key, old, new).map_or_else(|| written_part(key, new), Some)?,
+                part_brought(&text, key, old, new)
+                    .or_else(|| flow_part(&text, key, new))
+                    .or_else(|| written_part(key, new))?,
             ),
-            (None, Some(new)) => Some(written_part(key, new)?),
+            (None, Some(new)) => {
+                Some(flow_part(&text, key, new).or_else(|| written_part(key, new))?)
+            }
         };
         set_part(&mut text, key, block, None, None);
     }
     Some(text)
+}
+
+/// `key: [a, b]`, a list of plain values written on its key's line, when
+/// the map `text` writes such a list so: the key's own line, or, for a key
+/// it does not have yet, any of its keys' (`track_mappings` written
+/// `keys: [5, 6]`). The comment beside the key stays. `None` for any other
+/// value, or a map that writes its lists a `- ` a line.
+fn flow_part(text: &str, key: &str, value: &serde_json::Value) -> Option<String> {
+    let items = value.as_array()?;
+    if items.is_empty() || items.iter().any(|v| v.is_array() || v.is_object()) {
+        return None;
+    }
+    let flow = |part: &str| {
+        part.split_once(':')
+            .is_some_and(|(_, rest)| rest.trim_start().starts_with('['))
+    };
+    let found = blocks(text);
+    let written_so = match found.iter().find(|b| b.key == key) {
+        Some(b) => flow(&text[b.span.clone()]),
+        None => found.iter().any(|b| flow(&text[b.span.clone()])),
+    };
+    if !written_so {
+        return None;
+    }
+    // The key as mtrack writes it, quoted where it has to be.
+    let empty = written_part(key, &serde_json::Value::Array(Vec::new()))?;
+    let head = empty.trim_end().strip_suffix("[]")?;
+    let items = items
+        .iter()
+        .map(serde_json::to_string)
+        .collect::<Result<Vec<_>, _>>()
+        .ok()?;
+    Some(commented(
+        text,
+        key,
+        format!("{head}[{}]\n", items.join(", ")),
+    ))
 }
 
 /// `written`, the part `key` of `text` written anew, with the comment that
@@ -821,14 +862,18 @@ pub(super) fn set_whole<T: Serialize + serde::de::DeserializeOwned>(
     let blocks = match (value, given) {
         (None, _) => vec![None],
         (Some(_), Some(given)) => vec![Some(given.clone())],
-        // Written anew, its unset options left out, as a part brought key by
-        // key leaves them out; with them, when that does not read back as
-        // meant (a null that says what its absence does not).
+        // Brought from what is written, key by key, so that only what
+        // changed changes; else written anew, its unset options left out, as
+        // a part brought key by key leaves them out; with them, when that
+        // does not read back as meant (a null that says what its absence
+        // does not).
         (Some(value), None) => {
             let whole = yaml(&std::collections::BTreeMap::from([(key, value)]))
                 .map_err(PartError::Unwritable)?;
-            written_part(key, value)
+            old.as_ref()
+                .and_then(|old| part_brought(&edited, key, old, value))
                 .into_iter()
+                .chain(written_part(key, value))
                 .chain([whole])
                 .map(Some)
                 .collect()

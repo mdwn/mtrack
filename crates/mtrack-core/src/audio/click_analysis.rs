@@ -44,6 +44,16 @@ const MIN_ONSETS_FOR_ANALYSIS: usize = 4;
 
 const ZCR_WINDOW_MS: f64 = 10.0;
 
+/// How far apart, as a share of the largest value, the two kinds of click
+/// have to be for one to be the accent. Clicks that all sound alike still
+/// differ a little, by where each onset is caught; split anyway, they would
+/// put bar lines wherever that jitter fell.
+const MIN_ACCENT_CONTRAST: f32 = 0.15;
+
+/// The beats in a bar of a click with no accent to find bars by: four, as
+/// most music is counted.
+const UNACCENTED_BEATS_PER_BAR: usize = 4;
+
 // ── Public types ─────────────────────────────────────────────────────────────
 
 /// A detected onset (click) in the audio.
@@ -257,24 +267,7 @@ impl AccentClassifier for ZcrClassifier {
             })
             .collect();
 
-        let threshold = split_threshold(&zcr_values);
-
-        // Determine which class (above or below threshold) is the minority —
-        // the minority class is the accented one (downbeats are less frequent).
-        let above_count = zcr_values.iter().filter(|&&v| v >= threshold).count();
-        let below_count = zcr_values.len() - above_count;
-        let accent_is_above = above_count <= below_count;
-
-        zcr_values
-            .iter()
-            .map(|&v| {
-                if accent_is_above {
-                    v >= threshold
-                } else {
-                    v < threshold
-                }
-            })
-            .collect()
+        minority(&zcr_values)
     }
 }
 
@@ -285,23 +278,43 @@ impl AccentClassifier for AmplitudeClassifier {
         }
 
         let amplitudes: Vec<f32> = onsets.iter().map(|o| o.amplitude).collect();
-        let threshold = split_threshold(&amplitudes);
-
-        let above_count = amplitudes.iter().filter(|&&v| v >= threshold).count();
-        let below_count = amplitudes.len() - above_count;
-        let accent_is_above = above_count <= below_count;
-
-        amplitudes
-            .iter()
-            .map(|&v| {
-                if accent_is_above {
-                    v >= threshold
-                } else {
-                    v < threshold
-                }
-            })
-            .collect()
+        minority(&amplitudes)
     }
+}
+
+/// Which of `values` (one a click) are the accent: split in two at the
+/// widest gap, the smaller side, since downbeats are the fewer. None when
+/// that gap is narrower than [`MIN_ACCENT_CONTRAST`]: the clicks are all of
+/// one kind.
+fn minority(values: &[f32]) -> Vec<bool> {
+    let threshold = split_threshold(values);
+    let above_count = values.iter().filter(|&&v| v >= threshold).count();
+    let below_count = values.len() - above_count;
+    let below_max = values
+        .iter()
+        .copied()
+        .filter(|&v| v < threshold)
+        .fold(f32::MIN, f32::max);
+    let above_min = values
+        .iter()
+        .copied()
+        .filter(|&v| v >= threshold)
+        .fold(f32::MAX, f32::min);
+    let largest = values.iter().copied().fold(0.0_f32, f32::max);
+    if below_count == 0 || above_min - below_max < MIN_ACCENT_CONTRAST * largest {
+        return vec![false; values.len()];
+    }
+    let accent_is_above = above_count <= below_count;
+    values
+        .iter()
+        .map(|&v| {
+            if accent_is_above {
+                v >= threshold
+            } else {
+                v < threshold
+            }
+        })
+        .collect()
 }
 
 // ── Main entry point ─────────────────────────────────────────────────────────
@@ -332,12 +345,17 @@ pub fn analyze_click_track(
     let accents = classifier.classify(&onsets, &samples, sample_rate);
 
     let beats: Vec<f64> = onsets.iter().map(|o| o.time_secs).collect();
-    let measure_starts: Vec<usize> = accents
+    let mut measure_starts: Vec<usize> = accents
         .iter()
         .enumerate()
         .filter(|&(_, &a)| a)
         .map(|(i, _)| i)
         .collect();
+    // With no downbeats to hear, bars of four from its first click: so the
+    // song still has bars to place its sections and `@bar/beat` cues by.
+    if measure_starts.len() < 2 {
+        measure_starts = (0..beats.len()).step_by(UNACCENTED_BEATS_PER_BAR).collect();
+    }
 
     let mut grid = BeatGrid {
         beats,
@@ -767,6 +785,39 @@ mod tests {
         // Verify measure boundaries are every 4 beats.
         for w in grid.measure_starts.windows(2) {
             assert_eq!(w[1] - w[0], 4);
+        }
+    }
+
+    #[test]
+    fn a_click_with_no_accent_is_read_as_bars_of_four() {
+        // Every click alike (`accented_every` 1), and only the first unlike
+        // the rest: no downbeats to find, either way.
+        for accented_every in [1, u32::MAX] {
+            let samples = generate_click_track(120.0, 10.0, accented_every, TEST_SAMPLE_RATE);
+            let dir = tempfile::tempdir().unwrap();
+            let wav_path = dir.path().join("click.wav");
+            let samples_i32: Vec<i32> = samples
+                .iter()
+                .map(|&s| (s * i32::MAX as f32) as i32)
+                .collect();
+            crate::testutil::write_wav(wav_path.clone(), vec![samples_i32], TEST_SAMPLE_RATE)
+                .unwrap();
+
+            let grid = analyze_click_track_default(&wav_path, 1).unwrap();
+            assert!(grid.beat_count() >= 18, "{accented_every}: {grid:?}");
+            assert_eq!(
+                grid.measure_starts,
+                (0..grid.beats.len()).step_by(4).collect::<Vec<_>>(),
+                "{accented_every}"
+            );
+            // So a show can be cued in bars on it.
+            let map = grid.to_tempo_map().expect("a tempo map");
+            let bar_two = map.measure_to_time_with_offset(2, 1.0, 0, 0.0).unwrap();
+            assert!(
+                (bar_two.as_secs_f64() - grid.beats[4]).abs() < 0.02,
+                "{accented_every}: bar 2 at {bar_two:?}, its click at {}",
+                grid.beats[4]
+            );
         }
     }
 
