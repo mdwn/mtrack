@@ -983,3 +983,169 @@ fn one_edit_of_a_file_is_said_as_the_whole_comparison_says_it() {
         "{unreadable:#?}"
     );
 }
+
+#[test]
+fn two_neighbours_swapped_are_said_as_the_one_that_went_up() {
+    let moved = |before: &str, after: &str| -> Vec<What> {
+        describe_edit(
+            "playlists/set.yaml",
+            Edited::Playlist { name: "set" },
+            Some(&format!("kind: playlist\nsongs: [{before}]\n")),
+            Some(&format!("kind: playlist\nsongs: [{after}]\n")),
+        )
+        .into_iter()
+        .map(|c| c.what)
+        .filter(|w| matches!(w, What::PlaylistSongMoved { .. }))
+        .collect()
+    };
+    // Undertow to the top of a two-song set.
+    assert_eq!(
+        moved("Breakwater, Undertow", "Undertow, Breakwater"),
+        [What::PlaylistSongMoved {
+            song: "Undertow".into(),
+            from: 2,
+            to: 1
+        }]
+    );
+    // Vigil up one place.
+    assert_eq!(
+        moved("A, B, Vigil, D", "A, Vigil, B, D"),
+        [What::PlaylistSongMoved {
+            song: "Vigil".into(),
+            from: 3,
+            to: 2
+        }]
+    );
+    // A song taken further than one place is said as itself, either way.
+    assert_eq!(
+        moved("A, B, C, D, E", "B, C, D, A, E"),
+        [What::PlaylistSongMoved {
+            song: "A".into(),
+            from: 1,
+            to: 4
+        }]
+    );
+}
+
+#[test]
+fn a_new_song_comes_with_its_sections_and_light_shows() {
+    let old = Project::show();
+    let new = old.copy();
+    let folder = "songs/The Lantern Rite/tide-clock";
+    new.wav(&format!("{folder}/bass.wav"), 1.0);
+    new.write(
+        &format!("{folder}/song.yaml"),
+        "kind: song\nname: Tide Clock\ntempo:\n  bpm: 120\nsections:\n  - name: Verse\n    start_measure: 1\n    end_measure: 5\n  - name: Chorus\n    start_measure: 5\n    end_measure: 9\nlighting:\n  - file: show.light\ntracks:\n  - name: bass\n    file: bass.wav\n",
+    );
+    new.write(
+        &format!("{folder}/show.light"),
+        "show \"Tide Clock\" {\n    @1/1\n    front_wash: static color: \"blue\", duration: 4s\n    @5/1\n    front_wash: static color: \"red\", duration: 4s\n}\n",
+    );
+    let said = of(&describe(&old, &new), "Tide Clock")
+        .into_iter()
+        .cloned()
+        .collect::<Vec<_>>();
+    assert!(matches!(said[0], What::SongAdded { .. }), "{said:#?}");
+    assert_eq!(
+        &said[1..],
+        [
+            What::SectionAdded {
+                section: section("Verse", None),
+                span: span(1, 5)
+            },
+            What::SectionAdded {
+                section: section("Chorus", None),
+                span: span(5, 9)
+            },
+            What::LightShowAdded {
+                file: format!("{folder}/show.light"),
+                cues: 2
+            },
+        ]
+    );
+    // An edit making the song says its sections too, from its text alone.
+    let made = describe_edit(
+        &format!("{folder}/song.yaml"),
+        Edited::Song,
+        None,
+        Some(BREAKWATER),
+    );
+    assert_eq!(
+        made.iter()
+            .filter(|c| matches!(c.what, What::SectionAdded { .. }))
+            .count(),
+        5,
+        "{made:#?}"
+    );
+}
+
+#[test]
+fn a_cue_written_at_a_bar_is_placed_there_with_no_tempo_and_says_its_look() {
+    use crate::edit::looks::{Colour, Lit, Look, LookRig, apply_look};
+    let layers = crate::lighting::effects::LayerSet::default();
+    let song_file = "songs/Glass Harbor/breakwater/song.yaml";
+    let lights = "songs/Glass Harbor/breakwater/breakwater.light";
+    // The chorus at bar 17 lit as a look, in the song with its tempo; then
+    // read in the song as one whose beats come from its click: no tempo.
+    let song = crate::edit::song::read(BREAKWATER).unwrap();
+    let tempo = song.tempo().and_then(|t| t.to_tempo_map().ok());
+    let rig = LookRig {
+        front: vec!["front_wash".into()],
+        ..LookRig::default()
+    };
+    let lit = |look| {
+        let empty = "show \"Breakwater\" {\n}\n";
+        let document = crate::lighting::parser::document::document(empty, None)
+            .document
+            .unwrap();
+        let lit = Lit {
+            look,
+            colour: Colour::Own("#F0A033".into()),
+            strobe: None,
+        };
+        let ops = apply_look(&document, 0, song.sections(), 2, &lit, &rig, tempo.as_ref()).unwrap();
+        let mut next = document.clone();
+        crate::edit::light_show::apply_all(&mut next, &ops).unwrap();
+        crate::lighting::parser::writer::write(&next)
+    };
+    let (before, after) = (lit(Look::Pulse), lit(Look::Glow));
+    let untimed = BREAKWATER.replace("tempo:\n  bpm: 128\n", "");
+    let said = |after: &str| {
+        describe_edit(
+            lights,
+            Edited::LightShow {
+                song_file,
+                song_text: &untimed,
+                layers: &layers,
+            },
+            Some(&before),
+            Some(after),
+        )
+    };
+    let edit = said(&after);
+    let [
+        Change {
+            what: What::CueChanged { at, from, to, .. },
+            ..
+        },
+    ] = &edit[..]
+    else {
+        panic!("{edit:#?}");
+    };
+    assert_eq!((at.bar, at.beat, at.ms), (Some(17), Some(1.0), None));
+    assert_eq!(at.section, Some(section("Chorus", Some(1))));
+    assert!(at.starts_section);
+    let look = |cue: &CueSummary| cue.look.as_ref().map(|lit| lit.look);
+    assert_eq!(look(from), Some(Look::Pulse), "{from:#?}");
+    assert_eq!(look(to), Some(Look::Glow), "{to:#?}");
+    // A cue moved inside the section neither starts it nor is a look's place.
+    let moved = said(&before.replace("@17/1", "@18/3"));
+    assert!(
+        !moved.iter().any(|c| match &c.what {
+            What::CueMoved { to, .. } => to.starts_section,
+            What::CueAdded { at, .. } => at.starts_section,
+            _ => false,
+        }),
+        "{moved:#?}"
+    );
+}

@@ -40,6 +40,7 @@ mod song;
 use serde::{Deserialize, Serialize};
 
 use crate::config::TransitionConfig;
+use crate::edit::looks::Lit;
 use crate::lighting::parser::document::EffectKind;
 
 pub use edited::{Edited, describe_edit};
@@ -133,6 +134,9 @@ pub enum What {
         parts: Vec<String>,
     },
 
+    /// A new song: followed by a [`What::SectionAdded`] for each of its
+    /// sections and a [`What::LightShowAdded`] for each of its light shows,
+    /// since whoever did not have the song has none of them either.
     SongAdded {
         tracks: Vec<String>,
         /// `None` where only the song's text was read ([`describe_edit`]).
@@ -391,8 +395,9 @@ pub struct Span {
 
 /// Where a cue is in its song. `bar`, `beat` and `section` are read from
 /// the song's tempo map at its time, so they say where in the music it
-/// falls whichever way it is written; each is `None` when the song has no
-/// tempo, or its sections none there.
+/// falls whichever way it is written; one written at a bar is at that bar
+/// with no tempo too. Each is `None` for one written in seconds in a song
+/// with no tempo, and `section` where the song's sections have none there.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Place {
     /// Whether it is written at a bar (`@3/1`) or a time (`@0:06.000`).
@@ -402,6 +407,9 @@ pub struct Place {
     pub bar: Option<u32>,
     pub beat: Option<f64>,
     pub section: Option<SectionRef>,
+    /// It is at the very start of `section`: where a look is written.
+    #[serde(default)]
+    pub starts_section: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -420,6 +428,10 @@ pub struct CueSummary {
     pub commands: Vec<String>,
     /// The sequences it starts, or stops (`stop` before the name).
     pub sequences: Vec<String>,
+    /// The look it is, when it is one a look writes
+    /// ([`crate::edit::looks`]): what a section lit by it is said as.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub look: Option<Lit>,
 }
 
 /// An effect of a cue.

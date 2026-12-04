@@ -121,11 +121,27 @@ pub(super) fn describe(old: &Snapshot, new: &Snapshot, changes: &mut Vec<Change>
             }
         }
         match (was, now) {
-            (None, Some(Side::Loaded(song))) => push(What::SongAdded {
-                tracks: song.tracks.iter().map(|t| t.name.clone()).collect(),
-                length_ms: Some(song.length_ms),
-                bpm: song.config.tempo().map(|t| t.bpm),
-            }),
+            (None, Some(Side::Loaded(song))) => {
+                push(What::SongAdded {
+                    tracks: song.tracks.iter().map(|t| t.name.clone()).collect(),
+                    length_ms: Some(song.length_ms),
+                    bpm: song.config.tempo().map(|t| t.bpm),
+                });
+                // What a new song comes with, beyond its tracks, is as new as
+                // it is: someone who did not have the song gets its sections
+                // and its lights too.
+                added_sections(song.config.sections(), &mut push);
+                for show in &song.shows {
+                    push(What::LightShowAdded {
+                        file: show.file.clone(),
+                        cues: show
+                            .read
+                            .as_ref()
+                            .map(|read| read.shows.values().map(Vec::len).sum())
+                            .unwrap_or_default(),
+                    });
+                }
+            }
             (None, Some(Side::Failed { why, .. })) => push(What::SongUnreadable {
                 old: None,
                 new: Some(why.to_string()),
@@ -416,5 +432,15 @@ fn colours(was: &Song, now: &Song, push: &mut impl FnMut(What)) {
                 to: to.map(|c| colour(c, &none)),
             });
         }
+    }
+}
+
+/// Every section of a song that is new, as added.
+pub(super) fn added_sections(sections: &[Section], push: &mut impl FnMut(What)) {
+    for i in 0..sections.len() {
+        push(What::SectionAdded {
+            section: section_ref(sections, i),
+            span: span(&sections[i]),
+        });
     }
 }

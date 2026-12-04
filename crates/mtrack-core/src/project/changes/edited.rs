@@ -101,11 +101,14 @@ fn song_file(file: &str, before: Option<&str>, after: Option<&str>, changes: &mu
         song.tracks().iter().map(TrackState::named).collect()
     };
     match (was, now) {
-        (None, Some(Ok(now))) => push(What::SongAdded {
-            tracks: now.tracks().iter().map(|t| t.name().to_string()).collect(),
-            length_ms: None,
-            bpm: now.tempo().map(|t| t.bpm),
-        }),
+        (None, Some(Ok(now))) => {
+            push(What::SongAdded {
+                tracks: now.tracks().iter().map(|t| t.name().to_string()).collect(),
+                length_ms: None,
+                bpm: now.tempo().map(|t| t.bpm),
+            });
+            song::added_sections(now.sections(), &mut push);
+        }
         (Some(_), None) => push(What::SongRemoved),
         (Some(Ok(was)), Some(Ok(now))) => {
             if was.name() != now.name() {

@@ -104,10 +104,15 @@ pub(super) fn entries(was: &Playlist, now: &Playlist, push: &mut impl FnMut(What
         }
     }
     // Of the entries in both, those outside the longest run kept in order
-    // moved; the rest only shifted along.
+    // moved; the rest only shifted along. Where two runs are as long (two
+    // neighbours swapped: one went up, or the other down), the song that
+    // went up is the one said to move, as a band says "Undertow to the
+    // top", not "Breakwater down one": the run is taken from the newer
+    // order, whose ties `longest_common` settles by passing over its first
+    // argument's entry.
     let kept_old: Vec<_> = old.iter().filter(|t| new.contains(t)).collect();
     let kept_new: Vec<_> = new.iter().filter(|t| old.contains(t)).collect();
-    let stayed = longest_common(&kept_old, &kept_new);
+    let stayed = longest_common(&kept_new, &kept_old);
     for (j, tag) in new.iter().enumerate() {
         let Some(i) = old.iter().position(|t| t == tag) else {
             continue;
@@ -151,7 +156,8 @@ fn entry_parts(was: &PlaylistEntry, now: &PlaylistEntry) -> Vec<String> {
         .collect()
 }
 
-/// The longest run of `a` that is also, in order, in `b`.
+/// The longest run of `a` that is also, in order, in `b`. Of two runs as
+/// long, the one that leaves out `a`'s earlier entry.
 pub(super) fn longest_common<T: PartialEq + Copy>(a: &[T], b: &[T]) -> Vec<T> {
     let mut lengths = vec![vec![0usize; b.len() + 1]; a.len() + 1];
     for i in (0..a.len()).rev() {
