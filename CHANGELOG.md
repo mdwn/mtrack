@@ -875,6 +875,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A click track's tempo is read to the sample, and its bars from every accent**: click analysis
+  placed each click at the middle of the 512-sample window it was loudest in, so a beat was up to a
+  hop (5.8ms at 44.1kHz) off its click, by a different amount each time, and mostly late: a song
+  guessed from a click that starts at once got a `start` of up to 7ms, and its tempo was off by up
+  to 0.1 BPM (132 read as 132.1, 97.5 as 97.58). The accent was then told by pitch over a window
+  centred on that late time, which for some clicks held more silence than for others, so an accent
+  could read as a plain click: a plain 4/4 click at 120 was guessed as an 8/4 first bar and a change
+  to 4/4 at bar 2, and a 6/8 click as 4/4 with a tempo change every bar. A click's time is now its
+  first sample, and its pitch is measured from there. A click with six to a bar is guessed as 6/4 at
+  the click's tempo, which plays its bars where 6/8 at half that tempo would. Beat grids cached in
+  `.mtrack-cache.json` by an earlier version are analysed again.
+
 - **What changed says the song that moved, a new song's sections and lights, and a cue's bar
   with no tempo, in mtrack-core**: `project::changes` now says two neighbouring songs swapped as
   the one that went up ("Undertow to the top", not "Breakwater down one"); it said the other. A

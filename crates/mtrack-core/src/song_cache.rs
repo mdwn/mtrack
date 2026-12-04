@@ -26,7 +26,9 @@ use crate::util::FileStamp;
 use crate::webui::config_io::staged_write;
 use serde::{Deserialize, Serialize};
 
-const CACHE_VERSION: u32 = 2;
+/// Raised when what is cached is computed differently, so a cache written
+/// by an older mtrack is computed again rather than read.
+const CACHE_VERSION: u32 = 3;
 const CACHE_FILENAME: &str = ".mtrack-cache.json";
 
 #[derive(Serialize, Deserialize)]

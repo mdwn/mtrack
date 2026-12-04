@@ -439,7 +439,9 @@ stopped.
 Sections require a beat grid — from an explicit `tempo:` block or from click track
 analysis — so that measure boundaries can be resolved to audio positions. Click track analysis
 finds a bar line at each accented click; a click whose clicks all sound alike has no accent to
-find, and is read as bars of four from its first click.
+find, and is read as bars of four from its first click. Each click counts as one beat, so a 6/8
+click that clicks every eighth note reads as bars of six beats (6/4 at the click's tempo, which
+places its bars as 6/8 at half that tempo does).
 
 ```yaml
 sections:
@@ -489,7 +491,8 @@ during playback, beat/measure counts in song detail).
 
 Computed song data (waveform peaks, beat grids) is persisted to `.mtrack-cache.json` in each
 song's directory. The cache uses file mtime+size for invalidation — if an audio file changes,
-its cached data is recomputed on next access.
+its cached data is recomputed on next access, as is all of it when an mtrack upgrade changes how
+it is computed.
 
 ## CLI: Listing Songs
 

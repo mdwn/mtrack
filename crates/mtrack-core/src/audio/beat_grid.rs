@@ -333,7 +333,7 @@ impl BeatGrid {
 
         // Pass one: where does the tempo or the meter actually move? The
         // decision uses each bar's own measured tempo, which is why
-        // `TEMPO_CHANGE_TOLERANCE` has to stay coarser than the detector's hop.
+        // `TEMPO_CHANGE_TOLERANCE` has to stay coarser than a beat's jitter.
         let mut boundaries = Vec::new();
         let mut current_bpm = first.bpm;
         let mut current_beats = first.beats;
@@ -354,8 +354,9 @@ impl BeatGrid {
         }
 
         // Pass two: re-measure each constant-tempo run across its whole span.
-        // A single bar is a poor tempo estimate — detected beats land on hop
-        // boundaries, so a 2s bar carries ~0.3% of BPM error, and holding that
+        // A single bar is a poor tempo estimate — a recorded click's beats
+        // jitter by milliseconds, so a 2s bar carries ~0.3% of BPM error from
+        // a 6ms one, and holding that
         // estimate for the rest of the song walks the bars off the grid
         // linearly (0.27s across 100 bars of a metronomic click). Averaging
         // over the run divides that error by the number of bars in it.
@@ -689,12 +690,13 @@ mod to_tempo_map_tests {
 
     #[test]
     fn a_steady_click_derives_no_tempo_changes_despite_detector_quantization() {
-        // Detected beat times land on hop boundaries (256 samples @ 44.1k =
-        // 5.805ms), so even a metronomic click reports a per-bar BPM that
-        // wobbles. Any emit threshold finer than that hop mistakes the
-        // quantization for tempo movement: a 5ms drift bound derived 93 changes
+        // Beat times jittered by up to a 5.805ms step (256 samples @ 44.1k,
+        // an energy window's hop; a recorded click's attack wobbles as
+        // much), so even a metronomic click reports a per-bar BPM that
+        // wobbles. Any emit threshold finer than that step mistakes the
+        // jitter for tempo movement: a 5ms drift bound derived 93 changes
         // across these 100 bars. The relative tolerance has to stay coarser
-        // than the detector's own resolution.
+        // than the beats' own resolution.
         let hop = 256.0 / 44100.0;
         let spacing = 0.5_f64; // 120bpm
         let mut beats = Vec::new();
