@@ -74,6 +74,10 @@ pub const OPERATIONS: &[Operation] = &[
         area: "song",
     },
     Operation {
+        name: "song.replace_sections",
+        area: "song",
+    },
+    Operation {
         name: "song.set_tempo",
         area: "song",
     },
@@ -195,6 +199,15 @@ pub enum SongOp {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         was: Option<String>,
     },
+    /// The song's sections made `sections`, all of them in one operation:
+    /// those it keeps stay as written, comments and all, and the others are
+    /// put in, taken out or changed among them. An empty list leaves
+    /// `sections: []`.
+    ReplaceSections {
+        sections: Vec<Section>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        was: Option<String>,
+    },
     /// The song's tempo map made `tempo`, or taken out (`None`), when the
     /// beat grid comes from the click track. A tempo map put where there
     /// was none goes before the part of the file `before` names, when it
@@ -279,6 +292,7 @@ impl SongOp {
             SongOp::InsertSection { .. } => "song.insert_section",
             SongOp::RemoveSection { .. } => "song.remove_section",
             SongOp::ReplaceSection { .. } => "song.replace_section",
+            SongOp::ReplaceSections { .. } => "song.replace_sections",
             SongOp::SetTempo { .. } => "song.set_tempo",
             SongOp::SetPaletteColor { .. } => "song.set_palette_color",
             SongOp::InsertTrack { .. } => "song.insert_track",
@@ -293,7 +307,8 @@ impl SongOp {
         match self {
             SongOp::InsertSection { .. }
             | SongOp::RemoveSection { .. }
-            | SongOp::ReplaceSection { .. } => "sections",
+            | SongOp::ReplaceSection { .. }
+            | SongOp::ReplaceSections { .. } => "sections",
             SongOp::SetTempo { .. } => "tempo",
             SongOp::SetPaletteColor { .. } => "palette",
             SongOp::InsertTrack { .. }
@@ -308,6 +323,7 @@ impl SongOp {
             SongOp::InsertSection { was, .. }
             | SongOp::RemoveSection { was, .. }
             | SongOp::ReplaceSection { was, .. }
+            | SongOp::ReplaceSections { was, .. }
             | SongOp::SetPaletteColor { was, .. }
             | SongOp::InsertTrack { was, .. }
             | SongOp::RemoveTrack { was, .. }
@@ -321,6 +337,7 @@ impl SongOp {
             SongOp::InsertSection { was, .. }
             | SongOp::RemoveSection { was, .. }
             | SongOp::ReplaceSection { was, .. }
+            | SongOp::ReplaceSections { was, .. }
             | SongOp::SetPaletteColor { was, .. }
             | SongOp::InsertTrack { was, .. }
             | SongOp::RemoveTrack { was, .. }
@@ -426,29 +443,10 @@ pub fn set(
     let mut ops: Vec<SongOp> = Vec::new();
     match key {
         "kind" => {}
-        "sections" => {
-            let (old, new) = (from.sections(), to.sections());
-            for step in list_steps(old, new) {
-                ops.push(match step {
-                    Step::Remove(at) => SongOp::RemoveSection {
-                        section: at,
-                        was: None,
-                    },
-                    Step::Insert(at, j) => SongOp::InsertSection {
-                        at,
-                        section: new[j].clone(),
-                        text: None,
-                        was: None,
-                    },
-                    Step::Replace(at, j) => SongOp::ReplaceSection {
-                        section: at,
-                        with: new[j].clone(),
-                        text: None,
-                        was: None,
-                    },
-                });
-            }
-        }
+        "sections" => ops.push(SongOp::ReplaceSections {
+            sections: to.sections().to_vec(),
+            was: None,
+        }),
         "tracks" => {
             let (old, new) = (from.tracks(), to.tracks());
             for step in list_steps(old, new) {
@@ -545,6 +543,20 @@ fn list_written(
     old: &[serde_json::Value],
     new: &[serde_json::Value],
 ) -> Option<String> {
+    let scratch = list_edited(text, key, old, new)?;
+    let block = blocks(&scratch).into_iter().find(|b| b.key == key)?;
+    Some(scratch[block.span].to_string())
+}
+
+/// `text` with its list `key`, written an entry a line, made `new` from
+/// `old` entry by entry: the entries both have stay as written, comments
+/// and all. `None` when the list is not written so (inline, or not there).
+fn list_edited<T: PartialEq + Serialize>(
+    text: &str,
+    key: &str,
+    old: &[T],
+    new: &[T],
+) -> Option<String> {
     let mut scratch = text.to_string();
     for step in list_steps(old, new) {
         scratch = match step {
@@ -557,8 +569,7 @@ fn list_written(
             }
         };
     }
-    let block = blocks(&scratch).into_iter().find(|b| b.key == key)?;
-    Some(scratch[block.span].to_string())
+    Some(scratch)
 }
 
 /// The part `part` of `text`, a song's file, as the file writes it,
@@ -845,6 +856,22 @@ fn edit(text: &str, song: &Song, op: &SongOp) -> Result<(String, SongOp), OpErro
                     section: *section,
                     with: old,
                     text: taken,
+                    was: None,
+                },
+            )
+        }
+        SongOp::ReplaceSections { sections, was } => {
+            let old = song.sections().to_vec();
+            if was.is_none() {
+                edited = match list_edited(&edited, key, &old, sections) {
+                    Some(rest) => rest,
+                    None => rewrite_list(&edited, key, sections)?,
+                };
+            }
+            (
+                serde_json::to_value(sections),
+                SongOp::ReplaceSections {
+                    sections: old,
                     was: None,
                 },
             )
@@ -1658,6 +1685,135 @@ palette:
             apply(&mut text, &inverse).unwrap();
         }
         assert_eq!(text, SONG);
+    }
+
+    #[test]
+    fn the_sections_replaced_whole_keep_those_they_share_as_written() {
+        let (edited, inverse) = round_trip_by(
+            SONG,
+            SongOp::ReplaceSections {
+                sections: vec![
+                    section("intro", 1, 5),
+                    section("verse", 5, 14),
+                    section("bridge", 14, 18),
+                    section("chorus", 18, 26),
+                ],
+                was: None,
+            },
+        );
+        assert_eq!(sections(&edited), ["intro", "verse", "bridge", "chorus"]);
+        // The section kept as it was keeps its comment; the rest of the
+        // file is as written.
+        assert!(edited.contains("  # Before the band comes in.\n  - name: intro\n"));
+        assert!(edited.contains("palette:\n  front: \"#ff2000\" # hot\n"));
+        // Its inverse taken back gives the edit again: an undo's redo.
+        let mut redone = edited.clone();
+        let undo = apply(&mut redone, &inverse).unwrap();
+        assert_eq!(redone, SONG);
+        apply(&mut redone, &undo.inverse).unwrap();
+        assert_eq!(redone, edited);
+    }
+
+    #[test]
+    fn every_example_songs_sections_replaced_whole_are_taken_back() {
+        for text in examples() {
+            let old = read(&text).unwrap().sections().to_vec();
+            let mut shifted = old.clone();
+            if let Some(first) = shifted.first_mut() {
+                first.end_measure += 1;
+            }
+            let mut fewer = old.clone();
+            fewer.pop();
+            for sections in [
+                vec![],
+                vec![section("only", 1, 9)],
+                old.clone(),
+                shifted,
+                fewer,
+                [old.clone(), vec![section("tail", 90, 99)]].concat(),
+            ] {
+                let edited = round_trip(
+                    &text,
+                    SongOp::ReplaceSections {
+                        sections: sections.clone(),
+                        was: None,
+                    },
+                );
+                assert_eq!(read(&edited).unwrap().sections(), sections.as_slice());
+            }
+            // The same sections leave the file as it is.
+            assert_eq!(
+                round_trip(
+                    &text,
+                    SongOp::ReplaceSections {
+                        sections: old,
+                        was: None
+                    }
+                ),
+                text
+            );
+        }
+    }
+
+    #[test]
+    fn sections_replaced_whole_where_none_were_or_they_were_inline_are_given_back() {
+        let none = round_trip(
+            SONG,
+            SongOp::ReplaceSections {
+                sections: vec![],
+                was: None,
+            },
+        );
+        assert!(none.contains("sections: []\n"));
+        let bare = "name: x\ntracks: []\n";
+        let edited = round_trip(
+            bare,
+            SongOp::ReplaceSections {
+                sections: vec![section("intro", 1, 5), section("verse", 5, 9)],
+                was: None,
+            },
+        );
+        assert_eq!(sections(&edited), ["intro", "verse"]);
+        let inline =
+            "name: x\nsections: [{name: a, start_measure: 1, end_measure: 2}]\ntracks: []\n";
+        let edited = round_trip(
+            inline,
+            SongOp::ReplaceSections {
+                sections: vec![section("a", 1, 3), section("b", 3, 5)],
+                was: None,
+            },
+        );
+        assert_eq!(sections(&edited), ["a", "b"]);
+        assert!(edited.ends_with("tracks: []\n"));
+    }
+
+    #[test]
+    fn sections_replaced_whole_that_would_not_read_as_meant_are_refused_and_the_text_kept() {
+        let mut text = SONG.to_string();
+        // A `was` that does not say the sections the operation means.
+        assert_eq!(
+            apply(
+                &mut text,
+                &SongOp::ReplaceSections {
+                    sections: vec![section("intro", 1, 5)],
+                    was: Some("sections: []\n".to_string()),
+                }
+            ),
+            Err(OpError::NotAsMeant("sections"))
+        );
+        assert_eq!(text, SONG);
+        let mut unreadable = "name: [\n".to_string();
+        assert!(matches!(
+            apply(
+                &mut unreadable,
+                &SongOp::ReplaceSections {
+                    sections: vec![],
+                    was: None
+                }
+            ),
+            Err(OpError::Unreadable(_))
+        ));
+        assert_eq!(unreadable, "name: [\n");
     }
 
     #[test]
