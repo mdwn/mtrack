@@ -84,7 +84,7 @@ $SUDO mkdir -p "$WASM_TOOLS_PREFIX/bin"
 # install_tool <tool> <version> <url of the .tar.gz> <directory inside it>
 install_tool() {
     local tool="$1" version="$2" url="$3" dir="$4" sha
-    if "$WASM_TOOLS_PREFIX/bin/$tool" --version 2>/dev/null | grep -qF " $version"; then
+    if grep -qF " $version" <<<"$("$WASM_TOOLS_PREFIX/bin/$tool" --version 2>/dev/null)"; then
         echo "$tool $version already installed"
         return
     fi

@@ -139,7 +139,7 @@ ok "mounted the ext4 root at byte offset $root_offset, read-only"
 echo
 echo "== the player =="
 have "mtrack installed" usr/bin/mtrack
-if $SUDO file -b "$MNT/usr/bin/mtrack" 2>/dev/null | grep -q "ARM aarch64"; then
+if grep -q "ARM aarch64" <<<"$($SUDO file -b "$MNT/usr/bin/mtrack" 2>/dev/null)"; then
     ok "mtrack is an arm64 binary"
 else
     fail "mtrack is not arm64: $($SUDO file -b "$MNT/usr/bin/mtrack" 2>/dev/null | cut -c1-60)"
