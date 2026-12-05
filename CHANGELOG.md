@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A song's sections replaced whole, as one operation**: `edit::song`'s `replace_sections` makes a
+  song's `sections:` the list it is given in one operation, with one inverse that gives back the file
+  it was applied to, comments and all. The sections the old and new lists share stay as written, and
+  the others are put in, taken out or changed among them; an empty list leaves `sections: []`. The
+  Nonchord hub uses it to bring a chart's sections into a song as one change with one undo.
+  `edit::song::set` of a song's `sections` is now this operation.
+
 - **A rig tells the hub which host it picks its hardware profile by**: with each report of the
   revision it is on (`PUT rig`), a rig's hub client now says the hostname the player matches
   profiles on, `MTRACK_HOSTNAME` when it is set and the machine's hostname otherwise
