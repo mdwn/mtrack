@@ -40,7 +40,6 @@ use tracing::{Level, info, span, warn};
 
 use crate::{config, player::Player};
 
-mod dsl_reference;
 mod service;
 
 #[cfg(test)]

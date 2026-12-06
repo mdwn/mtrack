@@ -529,6 +529,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **A show's analysis, the comparison of two versions and the DSL reference are in mtrack-core**:
+  `lighting::analyze` (where the rig goes dark, each group's and layer's share), `lighting::diff`
+  (two versions compared by resolved time) and `lighting::dsl_reference` (the `.light` format's
+  reference, filled from the parser's tables) moved from the player into mtrack-core unchanged.
+  MCP's `analyze_show`, `diff_shows` and `lighting_dsl_reference` answer as before, and the
+  Nonchord hub can give the same answers without a player.
+
 - **A fixture type's rename changes only the type in each venue line that names it**: the
   type's word is replaced where it is written, so a wrapped fixture line keeps its layout; the
   rest of the line was written anew before.

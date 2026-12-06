@@ -16,10 +16,13 @@
 //! a song's shows and their lint. Sending the result to a rig is the player's.
 
 pub mod aim;
+pub mod analyze;
 pub mod arrange;
 pub(crate) mod capped_zip;
 pub mod channels;
+pub mod diff;
 pub mod distill;
+pub mod dsl_reference;
 mod universe;
 pub use universe::{UNIVERSE_SIZE, channel_slot};
 pub mod effects;

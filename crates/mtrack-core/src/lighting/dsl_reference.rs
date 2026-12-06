@@ -11,9 +11,11 @@
 // You should have received a copy of the GNU General Public License along with
 // this program. If not, see <https://www.gnu.org/licenses/>.
 //
-//! The `lighting_dsl_reference` text: the prose of `dsl_reference.md`, its
-//! `{{name}}` slots filled from the parser's own tables, so the effects,
-//! their parameters and defaults, and every keyword list are the grammar's.
+//! The `.light` format's reference for an assistant writing a show (the MCP
+//! tool `lighting_dsl_reference` answers with it): the prose of
+//! `dsl_reference.md`, its `{{name}}` slots filled from the parser's own
+//! tables, so the effects, their parameters and defaults, and every keyword
+//! list are the grammar's.
 
 use crate::config::length::UNITS;
 use crate::lighting::effects::{LayerSet, NAMED_COLORS};
@@ -169,7 +171,7 @@ fn slot(name: &str, layers: &LayerSet) -> Option<String> {
 }
 
 /// The reference, every slot filled.
-pub(super) fn dsl_reference(layers: &LayerSet) -> String {
+pub fn dsl_reference(layers: &LayerSet) -> String {
     let mut out = String::with_capacity(TEMPLATE.len() * 2);
     let mut rest = TEMPLATE;
     while let Some(start) = rest.find("{{") {
