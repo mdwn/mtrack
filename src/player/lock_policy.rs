@@ -17,8 +17,7 @@
 //! lock guard (`controller::grpc::LockGuard`, for native gRPC and gRPC-Web,
 //! on every service: an RPC is named by its method name alone, so no two
 //! services may share one, which a test in `controller::grpc` holds) ask,
-//! and one refusal, [`super::LockedError`]. MCP refuses the same operations
-//! on a project paired with a hub, locked or not, with a refusal of its own.
+//! and one refusal, [`super::LockedError`].
 //!
 //! The web server has no table of its own: everything the web UI does is a
 //! gRPC-Web call, held to the gRPC guard's. The three HTTP routes beside
