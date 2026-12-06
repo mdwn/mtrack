@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **mtrack's MCP refuses writes on a project paired with a hub**: with the `hub` feature, a
+  project whose `.mtrack-hub/rig.json` pairs it with the Nonchord hub has every tool a locked
+  player refuses (the `write_*`, `patch_*`, `delete_*`, `update_*` and profile tools, the imports
+  and the MVR export) refused, locked or not, with a tool error naming the hub's project and
+  saying to change it through the Nonchord MCP. A change made here skipped the hub's review and
+  stopped the rig's next pull. Reads, `evaluate_show`, `analyze_show`, `diff_shows` and playback
+  stay open. See [MCP](docs/src/interfaces/mcp.md#a-project-paired-with-a-hub).
+
 - **A song's sections replaced whole, as one operation**: `edit::song`'s `replace_sections` makes a
   song's `sections:` the list it is given in one operation, with one inverse that gives back the file
   it was applied to, comments and all. The sections the old and new lists share stay as written, and

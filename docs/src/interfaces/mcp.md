@@ -159,6 +159,15 @@ profile while locked. mtrack starts locked, so unlock it from the web UI before 
 the show. When the web UI cannot start, the player runs unlocked, since nothing else could
 release the lock.
 
+### A project paired with a hub
+
+When the project is paired with the Nonchord hub (`mtrack hub`, built with the `hub` feature),
+the same tools are refused whether the player is locked or not. A paired project is changed at
+the hub, where each change waits to be reviewed and sent to the rig; one written here would stop
+the rig's next pull. The tool error names the hub's project and says to change it through the
+Nonchord MCP. Reads, validation, `evaluate_show`, `analyze_show`, `diff_shows` and the playback
+controls stay open. A pairing file (`.mtrack-hub/rig.json`) that cannot be read refuses them too.
+
 ### Resources
 
 Three resources can be subscribed to (via `resources/subscribe`) for live push updates:

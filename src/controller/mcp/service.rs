@@ -39,6 +39,11 @@
 //! runs, with a tool error (`isError: true`) whose text says the player is
 //! locked. The gate sits in
 //! `call_tool`, so a new tool is refused while locked until it is listed.
+//!
+//! **Paired with a hub.** With the `hub` feature, a project paired with the
+//! Nonchord hub (its `.mtrack-hub/rig.json`, as `hub::state` keeps it) has the
+//! same tools refused, locked or not, with a tool error naming the hub's
+//! project: its changes are made at the hub.
 
 use crate::lighting::effects::LayerSet;
 use std::collections::HashMap;
@@ -2830,6 +2835,54 @@ impl McpServer {
             e.to_string(),
         )]))
     }
+
+    /// The tool error a write is answered with while the project is paired
+    /// with a hub, or `None` when the call may proceed. A paired project is
+    /// changed at the hub, where a change waits to be reviewed and sent: one
+    /// made here would stop the rig's next pull, and reach the hub only as
+    /// an upload nobody reviewed. The writes refused are the ones a locked
+    /// player refuses. A pairing that cannot be read refuses them too, since
+    /// it may be one.
+    #[cfg(feature = "hub")]
+    async fn refused_while_paired(&self, tool: &str) -> Option<CallToolResult> {
+        if !self.tool_router.has_route(tool)
+            || crate::player::lock_policy::open_while_locked(Surface::Mcp, tool)
+        {
+            return None;
+        }
+        let project = crate::util::project_dir_of(self.player.config_store()?.path());
+        let state = crate::hub::state::StateDir::of(&project);
+        let text = match tokio::task::spawn_blocking(move || state.credentials()).await {
+            Ok(Ok(None)) => return None,
+            Ok(Ok(Some(paired))) => format!(
+                "this project is paired with the hub's project \"{}\" ({}), so it is \
+                 changed there and not here: change it through the Nonchord MCP",
+                paired.project.name, paired.hub
+            ),
+            Ok(Err(e)) => {
+                // A parse error quotes what it found, which may be the token
+                // in the wrong field: only the file's own I/O error is told.
+                let why = match e.kind() {
+                    std::io::ErrorKind::InvalidData => {
+                        "it is not a pairing mtrack reads".to_string()
+                    }
+                    _ => e.to_string(),
+                };
+                format!(
+                    "this project's hub pairing ({}) cannot be read ({why}), so it may be \
+                     paired and is not changed here: change it through the Nonchord MCP",
+                    std::path::Path::new(crate::hub::state::DIR)
+                        .join("rig.json")
+                        .display()
+                )
+            }
+            Err(e) => format!(
+                "this project's hub pairing cannot be read ({e}), so it may be paired and \
+                 is not changed here: change it through the Nonchord MCP"
+            ),
+        };
+        Some(CallToolResult::error(vec![ContentBlock::text(text)]))
+    }
 }
 
 #[tool_handler]
@@ -2840,6 +2893,10 @@ impl ServerHandler for McpServer {
         context: RequestContext<RoleServer>,
     ) -> Result<rmcp::model::CallToolResponse, McpError> {
         if let Some(refused) = self.refused_while_locked(&request.name) {
+            return Ok(refused.into());
+        }
+        #[cfg(feature = "hub")]
+        if let Some(refused) = self.refused_while_paired(&request.name).await {
             return Ok(refused.into());
         }
         let tcc = rmcp::handler::server::tool::ToolCallContext::new(self, request, context);
