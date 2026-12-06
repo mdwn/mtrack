@@ -1357,6 +1357,11 @@ async fn mcp_config_store_round_trip() -> Result<(), Box<dyn Error>> {
         ambiguous.get("error").is_some() || ambiguous["result"]["isError"].as_bool() == Some(true),
         "non-unique patch should be rejected without replace_all: {ambiguous}",
     );
+    assert!(
+        ambiguous.to_string().contains("occurs 2 times")
+            && ambiguous.to_string().contains("replace_all: true"),
+        "the refusal should count the occurrences and name replace_all: {ambiguous}",
+    );
 
     // --- patch_song_lighting: replace_all succeeds
     let _ = call_tool(

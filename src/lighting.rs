@@ -13,17 +13,16 @@
 //
 
 pub use mtrack_core::lighting::{
-    UNIVERSE_SIZE, channel_slot, channels, distill, effects, engine, evaluate, export, files,
-    findings, fixture_data, gdtf, geometry, import, library, lint, mvr, mvr_types, names, parser,
-    patch, preview, project_files, stage_model, system, timeline, types, venue_rows, writes,
+    UNIVERSE_SIZE, analyze, channel_slot, channels, diff, distill, dsl_reference, effects, engine,
+    evaluate, export, files, findings, fixture_data, gdtf, geometry, import, library, lint, mvr,
+    mvr_types, names, parser, patch, preview, project_files, stage_model, system, timeline, types,
+    venue_rows, writes,
 };
 
-pub mod analyze;
 pub mod asset_store;
 pub mod brightness_changes;
 #[cfg(test)]
 mod consistency_tests;
-pub mod diff;
 #[cfg(test)]
 mod engine_tests;
 pub mod fit;
