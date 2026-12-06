@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **mtrack's MCP refuses writes on a project paired with a hub**: with the `hub` feature, a
+  project whose `.mtrack-hub/rig.json` pairs it with the Nonchord hub has every tool a locked
+  player refuses (the `write_*`, `patch_*`, `delete_*`, `update_*` and profile tools, the imports
+  and the MVR export) refused, locked or not, with a tool error naming the hub's project and
+  saying to change it through the Nonchord MCP. A change made here skipped the hub's review and
+  stopped the rig's next pull. Reads, `evaluate_show`, `analyze_show`, `diff_shows` and playback
+  stay open. See [MCP](docs/src/interfaces/mcp.md#a-project-paired-with-a-hub).
+
 - **A cue just off the beat is a lint finding**: `cue-off-beat` reports each cue of a show that
   sits within 50 ms of a beat of the song's beat grid (and within a tenth of the beat) but more
   than 5 ms from it, with its time, the bar and beat it misses, by how many milliseconds and
