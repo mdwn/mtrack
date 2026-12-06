@@ -339,6 +339,7 @@ pub fn lint_shows(shows: &[LightShow], ctx: &LintContext) -> Vec<Warning> {
         cell_checks(show, ctx, &mut warnings);
         tempo_disagrees_with_grid(show, ctx, &mut warnings);
         cues_beyond_the_tempo_map(show, ctx, &mut warnings);
+        cues_just_off_the_beat(show, ctx, &mut warnings);
         fast_strobes(show, &mut warnings);
     }
     // Across all shows at once, for the same reason the stomp check is: a
@@ -909,6 +910,143 @@ fn cues_beyond_the_tempo_map(show: &LightShow, ctx: &LintContext, out: &mut Vec<
             format!("cue {index} resolves to bar {measure}, past the song's {last_measure} bars"),
         ));
         return;
+    }
+}
+
+/// A cue close to a beat of the song's grid and not on it: one meant for the
+/// beat that misses it, because it was placed by ear, by a tempo block that
+/// drifts from the click, or before the audio under it moved
+/// ([`cues_off_the_beat`]).
+#[derive(Clone, Debug, PartialEq)]
+pub struct OffBeat {
+    /// The show's name, as its file writes it.
+    pub show: String,
+    /// The cue's index in the show's cues, as `cue-past-end` counts them.
+    pub cue: usize,
+    /// When the cue plays.
+    pub time: Duration,
+    /// The beat it misses: `bar` 1-based (0 the count-in), `beat` 1-based
+    /// within the bar.
+    pub bar: usize,
+    pub beat: usize,
+    /// Seconds from the beat to the cue: negative when the cue is early.
+    pub offset: f64,
+    /// The section the cue plays in, as a finding names it, when the song
+    /// has sections and one holds the cue.
+    pub section: Option<String>,
+}
+
+impl OffBeat {
+    /// The beat as a finding names it: `beat 1 of bar 33`, or a click of the
+    /// count-in.
+    pub fn beat_name(&self) -> String {
+        if self.bar == 0 {
+            format!("click {} of the count-in", self.beat)
+        } else {
+            format!("beat {} of bar {}", self.beat, self.bar)
+        }
+    }
+}
+
+/// Closer to a beat than this is on it: a time written to the millisecond
+/// and a click read to the sample both land well inside it. Further off, the
+/// cue can fall in the engine's next frame.
+const ON_THE_BEAT: f64 = 0.005;
+/// Further from a beat than this, a cue is not near it: it sits between
+/// beats on purpose (an eighth, a sixteenth, a triplet). A tenth of the beat
+/// keeps a thirty-second note clear of it at any tempo.
+const NEAR_THE_BEAT: f64 = 0.050;
+const NEAR_THE_BEAT_FRACTION: f64 = 0.1;
+
+/// Every cue of `show` near a beat of `grid` but not on it: more than
+/// [`ON_THE_BEAT`] from its nearest beat, and less than [`NEAR_THE_BEAT`]
+/// or a tenth of that beat's length, whichever is shorter. A cue at the
+/// song's very start is not aimed at a beat and is left out. `sections`
+/// names where each cue plays.
+pub fn cues_off_the_beat(
+    show: &LightShow,
+    grid: &BeatGrid,
+    sections: &[SongSection],
+) -> Vec<OffBeat> {
+    let beats = &grid.beats;
+    if beats.len() < 2 {
+        return Vec::new();
+    }
+    show.cues
+        .iter()
+        .enumerate()
+        .filter(|(_, cue)| !cue.time.is_zero())
+        .filter_map(|(index, cue)| {
+            let at = cue.time.as_secs_f64();
+            // The beats either side of the cue; the nearer is the one it
+            // was meant for.
+            let next = beats
+                .partition_point(|beat| *beat < at)
+                .min(beats.len() - 1);
+            let nearest = match next.checked_sub(1) {
+                Some(previous) if at - beats[previous] < beats[next] - at => previous,
+                _ => next,
+            };
+            let offset = at - beats[nearest];
+            // The length of the beat the cue is near: the gap to the
+            // neighbouring beat on the cue's side, or the other side's at
+            // either end of the grid.
+            let before = nearest.checked_sub(1).map(|i| beats[nearest] - beats[i]);
+            let after = beats.get(nearest + 1).map(|b| b - beats[nearest]);
+            let length = if offset < 0.0 {
+                before.or(after)
+            } else {
+                after.or(before)
+            }?;
+            let near = NEAR_THE_BEAT.min(length * NEAR_THE_BEAT_FRACTION);
+            if offset.abs() <= ON_THE_BEAT || offset.abs() >= near {
+                return None;
+            }
+            let point = grid.position_at(beats[nearest])?;
+            Some(OffBeat {
+                show: show.name.clone(),
+                cue: index,
+                time: cue.time,
+                bar: point.measure,
+                beat: point.beat.round() as usize,
+                offset,
+                section: sections
+                    .iter()
+                    .find(|s| s.start <= cue.time && cue.time < s.end)
+                    .map(|s| s.name.clone()),
+            })
+        })
+        .collect()
+}
+
+/// Each cue just off a beat of the song's grid (`cue-off-beat`), by
+/// [`cues_off_the_beat`]. A note: the cue still plays, a few milliseconds
+/// from the music.
+fn cues_just_off_the_beat(show: &LightShow, ctx: &LintContext, out: &mut Vec<Warning>) {
+    let Some(grid) = ctx.beat_grid else {
+        return;
+    };
+    for off in cues_off_the_beat(show, grid, &ctx.sections) {
+        let show = match off.show.as_str() {
+            "" => String::new(),
+            name => format!(" of show \"{name}\""),
+        };
+        let section = off
+            .section
+            .as_deref()
+            .map(|s| format!(", in {s},"))
+            .unwrap_or_default();
+        out.push(Warning::new(
+            "cue-off-beat",
+            format!(
+                "cue {}{show} at {:.3}s{section} is {:.0} ms {} {}",
+                off.cue,
+                off.time.as_secs_f64(),
+                (off.offset.abs() * 1000.0).round(),
+                if off.offset < 0.0 { "before" } else { "after" },
+                off.beat_name(),
+            ),
+        ));
     }
 }
 
@@ -1779,6 +1917,113 @@ show "T" {
             lint_shows(&shows(source), &ctx).is_empty(),
             "a correct block should be silent"
         );
+    }
+
+    // ── cues off the beat ─────────────────────────────────────────
+
+    /// A show with one cue at each of `times`.
+    fn cues_at(times: &[&str]) -> Vec<LightShow> {
+        let cues: String = times
+            .iter()
+            .map(|t| format!("    @{t}\n    wash: static color: \"blue\", duration: 100ms\n"))
+            .collect();
+        shows(&format!("show \"T\" {{\n{cues}}}\n"))
+    }
+
+    #[test]
+    fn a_cue_just_after_a_beat_is_reported_with_its_bar_and_beat() {
+        // 120 bpm: a beat every 0.5 s, bar 3 from 4.0 s.
+        let g = grid(120.0, 8);
+        let ctx = LintContext {
+            beat_grid: Some(&g),
+            ..Default::default()
+        };
+        let warnings = lint_shows(&cues_at(&["00:04.012"]), &ctx);
+        assert_eq!(kinds(&warnings), ["cue-off-beat"], "{warnings:?}");
+        assert_eq!(
+            warnings[0].message,
+            "cue 0 of show \"T\" at 4.012s is 12 ms after beat 1 of bar 3"
+        );
+        assert_eq!(warnings[0].severity, Severity::Note);
+    }
+
+    #[test]
+    fn a_cue_just_before_a_beat_is_reported_as_early_and_in_its_section() {
+        let g = grid(120.0, 8);
+        let ctx = LintContext {
+            beat_grid: Some(&g),
+            sections: vec![SongSection {
+                name: "Chorus 2".to_string(),
+                start: Duration::from_secs(2),
+                end: Duration::from_secs(6),
+            }],
+            ..Default::default()
+        };
+        let shows = cues_at(&["00:05.490"]);
+        let off = cues_off_the_beat(&shows[0], &g, &ctx.sections);
+        assert_eq!(off.len(), 1, "{off:?}");
+        assert_eq!((off[0].bar, off[0].beat), (3, 4));
+        assert!((off[0].offset + 0.010).abs() < 1e-9, "{off:?}");
+        assert_eq!(off[0].section.as_deref(), Some("Chorus 2"));
+        assert_eq!(
+            lint_shows(&shows, &ctx)[0].message,
+            "cue 0 of show \"T\" at 5.490s, in Chorus 2, is 10 ms before beat 4 of bar 3"
+        );
+    }
+
+    #[test]
+    fn cues_on_the_beat_between_beats_or_at_the_start_are_quiet() {
+        let g = grid(120.0, 8);
+        let ctx = LintContext {
+            beat_grid: Some(&g),
+            ..Default::default()
+        };
+        // On a beat; within rounding of one; on an eighth; on a sixteenth;
+        // on a triplet; at the song's start, 20 ms before the first click.
+        let g_late = BeatGrid {
+            beats: g.beats.iter().map(|b| b + 0.020).collect(),
+            measure_starts: g.measure_starts.clone(),
+        };
+        let times = [
+            "00:04.000",
+            "00:04.004",
+            "00:04.250",
+            "00:04.125",
+            "00:04.167",
+        ];
+        assert!(lint_shows(&cues_at(&times), &ctx).is_empty());
+        let late = LintContext {
+            beat_grid: Some(&g_late),
+            ..Default::default()
+        };
+        assert!(lint_shows(&cues_at(&["00:00.000"]), &late).is_empty());
+    }
+
+    #[test]
+    fn every_cue_off_the_beat_is_reported_not_only_the_first() {
+        let g = grid(120.0, 8);
+        let shows = cues_at(&["00:01.020", "00:02.000", "00:03.030"]);
+        let off = cues_off_the_beat(&shows[0], &g, &[]);
+        let found: Vec<(usize, usize, usize)> =
+            off.iter().map(|o| (o.cue, o.bar, o.beat)).collect();
+        assert_eq!(found, [(0, 1, 3), (2, 2, 3)]);
+    }
+
+    #[test]
+    fn a_cue_in_the_count_in_is_named_by_its_click() {
+        // Two clicks of count-in before bar 1.
+        let g = BeatGrid {
+            beats: vec![0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5],
+            measure_starts: vec![2, 6],
+        };
+        let off = cues_off_the_beat(&cues_at(&["00:00.510"])[0], &g, &[]);
+        assert_eq!(off.len(), 1, "{off:?}");
+        assert_eq!(off[0].beat_name(), "click 2 of the count-in");
+    }
+
+    #[test]
+    fn without_a_grid_no_cue_is_off_the_beat() {
+        assert!(lint_shows(&cues_at(&["00:04.012"]), &LintContext::default()).is_empty());
     }
 
     #[test]
