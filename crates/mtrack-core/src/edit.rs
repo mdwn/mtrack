@@ -22,6 +22,9 @@
 //! fixture type, the GDTF and MVR exchange) has its operations in a module of its own, and
 //! [`OPERATIONS`] lists every one by name, so that something offering them
 //! can see which it offers.
+//!
+//! [`replace`] is the one edit of text as text, old for new, which any of
+//! those files' whole-text saves then takes.
 
 pub mod config;
 pub mod exchange;
@@ -30,6 +33,7 @@ pub mod light_show;
 pub mod looks;
 pub mod playlist;
 pub mod profile;
+pub mod replace;
 pub mod song;
 pub mod venue;
 mod yaml;

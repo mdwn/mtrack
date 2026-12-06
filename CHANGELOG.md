@@ -9,6 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A cue just off the beat is a lint finding**: `cue-off-beat` reports each cue of a show that
+  sits within 50 ms of a beat of the song's beat grid (and within a tenth of the beat) but more
+  than 5 ms from it, with its time, the bar and beat it misses, by how many milliseconds and
+  which way, and the section it plays in. `tempo-grid-mismatch` compares only a `tempo` block
+  with the grid, at its first diverging bar; this compares every cue, however it was placed.
+  mtrack-core's `lighting::lint::cues_off_the_beat` gives the same findings as data, which the
+  Nonchord hub's checks use. See the [lint table](docs/src/lighting/configuration.md#lint-warnings).
+
+- **The patch tools' replacement is mtrack-core's**: `edit::replace::Replace` replaces one
+  occurrence of a file's text, or every one, and refuses text that is missing, empty, unchanged
+  or, for one, not unique, so MCP's `patch_*` tools and the Nonchord hub make the same edit. The
+  patch tools' refusals now say "the text to replace" where they said `old_string`.
+
 - **A song's sections replaced whole, as one operation**: `edit::song`'s `replace_sections` makes a
   song's `sections:` the list it is given in one operation, with one inverse that gives back the file
   it was applied to, comments and all. The sections the old and new lists share stay as written, and

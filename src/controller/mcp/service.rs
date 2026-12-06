@@ -485,26 +485,9 @@ pub struct WriteFixtureTypeArgs {
     pub ext: Option<String>,
 }
 
-/// String replacement parameters shared by every patch tool. Matches the
-/// `Edit`-tool ergonomic familiar from Claude Code: by default the change
-/// applies only when `old_string` occurs exactly once, forcing the caller to
-/// expand context until the match is unambiguous; `replace_all` opts into
-/// blanket replacement.
-///
-/// Each patch tool takes these three fields itself rather than through
-/// `#[serde(flatten)]`, which unknown-field rejection does not work with.
-#[derive(Debug, Deserialize, JsonSchema)]
-pub struct PatchFields {
-    /// Exact text to replace. Must occur in the file.
-    pub old_string: String,
-    /// Replacement text.
-    pub new_string: String,
-    /// If true, replace every occurrence. If false (default), the tool errors
-    /// when `old_string` occurs more than once.
-    #[serde(default)]
-    pub replace_all: bool,
-}
-
+// Each patch tool's arguments carry `old_string`, `new_string` and
+// `replace_all` themselves: `#[serde(flatten)]` does not work with
+// `deny_unknown_fields`.
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct PatchSongArgs {
@@ -2688,7 +2671,9 @@ impl McpServer {
         let original = read_text(&path).await?;
         let updated = apply_patch(
             &original,
-            &PatchFields::of(&args.old_string, &args.new_string, args.replace_all),
+            &args.old_string,
+            &args.new_string,
+            args.replace_all,
         )?;
         // Saved as the song editor saves it.
         let songs_root = self.songs_root_verified().await?;
@@ -2722,7 +2707,9 @@ impl McpServer {
         let original = read_text(&path).await?;
         let updated = apply_patch(
             &original,
-            &PatchFields::of(&args.old_string, &args.new_string, args.replace_all),
+            &args.old_string,
+            &args.new_string,
+            args.replace_all,
         )?;
         self.validate_playlist(&updated).await?;
         let project = self.project_dir()?;
@@ -2750,7 +2737,9 @@ impl McpServer {
         let original = read_song_show(&path, &args.file).await?;
         let updated = apply_patch(
             &original,
-            &PatchFields::of(&args.old_string, &args.new_string, args.replace_all),
+            &args.old_string,
+            &args.new_string,
+            args.replace_all,
         )?;
         // Saved as `write_song_lighting` saves, by the web UI's rule.
         self.save_light_show(&song, &path, updated.clone()).await?;
@@ -4210,54 +4199,41 @@ struct GroupSnapshot {
     logical_defs: Vec<(String, Vec<String>)>,
 }
 
-/// Applies a string-replacement patch with the same semantics as Claude Code's
-/// `Edit` tool: `old_string` must be present; if it occurs more than once and
-/// `replace_all` is false, the patch is rejected so the caller can disambiguate
-/// by adding context. Returns the new file contents.
-impl PatchFields {
-    fn of(old_string: &str, new_string: &str, replace_all: bool) -> Self {
-        PatchFields {
-            old_string: old_string.to_string(),
-            new_string: new_string.to_string(),
-            replace_all,
-        }
+/// A patch tool's replacement made in `content`: `old_string` for
+/// `new_string`, refused as `mtrack-core` refuses it
+/// ([`mtrack_core::edit::replace`]).
+fn apply_patch(
+    content: &str,
+    old_string: &str,
+    new_string: &str,
+    replace_all: bool,
+) -> Result<String, McpError> {
+    replace_of(old_string, new_string, replace_all)
+        .apply(content)
+        .map_err(|e| McpError::invalid_params(patch_refusal(e), None))
+}
+
+fn replace_of(
+    old_string: &str,
+    new_string: &str,
+    replace_all: bool,
+) -> mtrack_core::edit::replace::Replace {
+    mtrack_core::edit::replace::Replace {
+        old: old_string.to_string(),
+        new: new_string.to_string(),
+        all: replace_all,
     }
 }
 
-pub(crate) fn apply_patch(content: &str, patch: &PatchFields) -> Result<String, McpError> {
-    if patch.old_string.is_empty() {
-        return Err(McpError::invalid_params(
-            "old_string must not be empty",
-            None,
-        ));
+/// A refused replacement as a patch tool says it, naming the argument that
+/// asks for every occurrence.
+fn patch_refusal(e: mtrack_core::edit::replace::ReplaceError) -> String {
+    match e {
+        mtrack_core::edit::replace::ReplaceError::Ambiguous(_) => {
+            format!("{e} (`replace_all: true`)")
+        }
+        e => e.to_string(),
     }
-    if patch.old_string == patch.new_string {
-        return Err(McpError::invalid_params(
-            "old_string and new_string are identical",
-            None,
-        ));
-    }
-    let count = content.matches(patch.old_string.as_str()).count();
-    if count == 0 {
-        return Err(McpError::invalid_params(
-            "old_string was not found in the file",
-            None,
-        ));
-    }
-    if count > 1 && !patch.replace_all {
-        return Err(McpError::invalid_params(
-            format!(
-                "old_string occurs {count} times; expand the surrounding \
-                 context until it is unique, or pass replace_all: true"
-            ),
-            None,
-        ));
-    }
-    Ok(if patch.replace_all {
-        content.replace(&patch.old_string, &patch.new_string)
-    } else {
-        content.replacen(&patch.old_string, &patch.new_string, 1)
-    })
 }
 
 /// Standard response shape for a successful patch tool call. Echoes path,
@@ -4355,9 +4331,11 @@ async fn save_by_name<T: Send + 'static>(
 
 /// A patch tool's string replacement as the writers' change of a file.
 fn patch_of(args: &PatchLightingFileArgs) -> lighting_writes::Patch {
-    let fields = PatchFields::of(&args.old_string, &args.new_string, args.replace_all);
+    let replace = replace_of(&args.old_string, &args.new_string, args.replace_all);
     Box::new(move |text| {
-        apply_patch(text, &fields).map_err(|e| lighting_writes::Answer::bad(e.message))
+        replace
+            .apply(text)
+            .map_err(|e| lighting_writes::Answer::bad(patch_refusal(e)))
     })
 }
 

@@ -1043,6 +1043,7 @@ verify-light-show` check syntax, and the latter with `--config` the group names,
 | `past-end-of-song` | An effect that runs past the end of the song and is cut short |
 | `cue-past-end` | A measure-based cue that resolves to a bar past the song's last bar |
 | `tempo-grid-mismatch` | A `tempo {}` block whose bars drift from where the click track puts them |
+| `cue-off-beat` | A cue within 50 ms of a beat of the song's beat grid (and within a tenth of the beat) but more than 5 ms from it: meant for the beat, and missing it. Reported for every such cue, with the bar, beat and section; a cue at the song's start, and one between beats on purpose (an eighth, a sixteenth, a triplet), is not |
 | `unlit-section` | A section of the song (its `sections:`) in which no effect runs at all, from a cue in it or one before it; a section lit for part of its length is not reported |
 | `fast-strobe` | A strobe flashing more than three times a second where it starts, which can trigger seizures in people with photosensitive epilepsy; reported once per group, with its bar |
 
