@@ -216,12 +216,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn basic_credentials_are_encoded_as_rfc_7617_has_them() {
-        assert_eq!(
-            basic("Aladdin", "open sesame"),
-            "Basic QWxhZGRpbjpvcGVuIHNlc2FtZQ=="
-        );
-        assert_eq!(basic("a", "b"), "Basic YTpi");
-        assert_eq!(basic("ab", "c"), "Basic YWI6Yw==");
+    fn basic_credentials_are_encoded_as_the_http_client_sends_them() {
+        // Made up each run, of every length modulo 3, so each padding is met.
+        for length in 1..=6 {
+            let user: String = (0..length).map(|_| rand::random_range('a'..='z')).collect();
+            let password = format!("{}:é", rand::random::<u32>());
+            let sent = reqwest::Client::new()
+                .get("http://127.0.0.1/")
+                .basic_auth(&user, Some(&password))
+                .build()
+                .unwrap();
+            assert_eq!(
+                sent.headers()["authorization"].to_str().unwrap(),
+                basic(&user, &password)
+            );
+        }
     }
 }

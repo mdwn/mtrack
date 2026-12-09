@@ -352,7 +352,9 @@ async fn credentials_come_from_the_address_netrc_or_configured_headers() {
     let root = tempfile::tempdir().unwrap();
     published(root.path(), 1);
     let server = LayoutServer::serve(root.path()).await.unwrap();
-    server.require_basic("band", "p@ss word");
+    // Made up each run: a password, with characters an address encodes.
+    let password = format!("p@ss word {}", rand::random::<u32>());
+    server.require_basic("band", &password);
     let (_dir, state) = rig();
     let refused = pull_from(&state, &server.url, &Options::default())
         .await
@@ -360,9 +362,10 @@ async fn credentials_come_from_the_address_netrc_or_configured_headers() {
     assert_eq!(refused.exit_code(), 4, "{refused}");
     assert!(refused.to_string().contains("401"), "{refused}");
 
+    let encoded = password.replace('@', "%40").replace(' ', "%20");
     let with_user = server
         .url
-        .replacen("http://", "http://band:p%40ss%20word@", 1);
+        .replacen("http://", &format!("http://band:{encoded}@"), 1);
     pull_from(&state, &with_user, &Options::default())
         .await
         .unwrap();
@@ -372,8 +375,10 @@ async fn credentials_come_from_the_address_netrc_or_configured_headers() {
     let netrc = tempfile::NamedTempFile::new().unwrap();
     std::fs::write(
         netrc.path(),
-        "machine elsewhere.example login no password no\n\
-         machine 127.0.0.1\n  login band\n  password p@ss\tword\n",
+        format!(
+            "machine elsewhere.example login no password no\n\
+             machine 127.0.0.1\n  login band\n  password {password}\n"
+        ),
     )
     .unwrap();
     let options = Options {
@@ -389,8 +394,13 @@ async fn credentials_come_from_the_address_netrc_or_configured_headers() {
             .exit_code(),
         4
     );
-    server.require_basic("band", "pass");
-    std::fs::write(netrc.path(), "machine 127.0.0.1 login band password pass\n").unwrap();
+    let plain = format!("pass{}", rand::random::<u32>());
+    server.require_basic("band", &plain);
+    std::fs::write(
+        netrc.path(),
+        format!("machine 127.0.0.1 login band password {plain}\n"),
+    )
+    .unwrap();
     pull_from(&state, &server.url, &options).await.unwrap();
 
     let headed = tempfile::tempdir().unwrap();
