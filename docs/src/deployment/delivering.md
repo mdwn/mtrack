@@ -207,3 +207,8 @@ version before included; the project itself is not touched by it. The marker is 
 its name and renamed, so the rig never reads half of it. Leave out the last command to take the
 version later, from the web page or the phone; until then the rig says it has arrived, and plays
 what it played.
+
+rsync passes over a file whose length and last write match the one already in the folder.
+A file changed without either changing (rare: a fix of the same length, saved within the same
+second) is then not sent; `--checksum` compares contents instead, at the cost of reading every
+file at both ends.

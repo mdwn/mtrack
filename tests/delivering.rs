@@ -50,15 +50,21 @@ fn song(name: &str, note: &str) -> String {
     format!("kind: song\nname: {name}\n# {note}\n")
 }
 
+/// Neon at `version`. Each version's file is a length of its own: rsync
+/// passes over a file of the same length and time, and two versions
+/// written in the same second would have the same time.
+fn neon(version: u64) -> String {
+    song(
+        "Neon",
+        &format!("v{version}{}", "+".repeat(version as usize)),
+    )
+}
+
 /// A show at `version`: two songs, Neon saying which version it is.
 fn show(root: &Path, version: u64) {
     write(root, "mtrack.yaml", "songs: songs\n");
     write(root, "songs/Hold On/song.yaml", &song("Hold On", "v14"));
-    write(
-        root,
-        "songs/Neon/song.yaml",
-        &song("Neon", &format!("v{version}")),
-    );
+    write(root, "songs/Neon/song.yaml", &neon(version));
 }
 
 /// A directory with `mtrack` (this build's) and, for the recipe from
@@ -148,7 +154,7 @@ fn delivers_by(recipe_name: &str, extra: &[(&str, &Path)]) {
         "{}",
         String::from_utf8_lossy(&output.stdout)
     );
-    assert_eq!(read(&project, "songs/Neon/song.yaml"), song("Neon", "v15"));
+    assert_eq!(read(&project, "songs/Neon/song.yaml"), neon(15));
     let status = status(&project);
     assert_eq!(status["plays"], 15);
     assert_eq!(status["changed_here"], serde_json::json!([]));
@@ -198,7 +204,7 @@ fn a_copy_in_place_into_the_arrivals_folder_changes_the_project_and_is_reported(
     );
     assert_eq!(
         read(&project, "songs/Neon/song.yaml"),
-        song("Neon", "v15"),
+        neon(15),
         "written through the link, the live file changed"
     );
     let status = status(&project);
@@ -258,6 +264,6 @@ fn a_take_of_a_partial_arrival_exits_3_and_one_that_does_not_load_exits_4() {
         "{}",
         String::from_utf8_lossy(&broken.stderr)
     );
-    assert_eq!(read(&project, "songs/Neon/song.yaml"), song("Neon", "v14"));
+    assert_eq!(read(&project, "songs/Neon/song.yaml"), neon(14));
     assert_eq!(read(&project, "mtrack.yaml"), "songs: songs\n");
 }
