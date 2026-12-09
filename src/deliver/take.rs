@@ -345,7 +345,30 @@ pub struct Taken {
 /// Takes what has arrived, as `by`: the whole of [`plan`], and then the
 /// moves. The lock must be held. Nothing is changed unless it all is.
 pub fn take_locked(state: &StateDir, config_path: &Path, by: &By) -> Result<Taken, DeliverError> {
+    take_planned(state, plan(state, config_path)?, by)
+}
+
+/// [`take_locked`], of `version` alone: a take that waited for a song is
+/// of the version it was asked for, and what has arrived may have been
+/// replaced meanwhile.
+pub fn take_version_locked(
+    state: &StateDir,
+    config_path: &Path,
+    by: &By,
+    version: u64,
+) -> Result<Taken, DeliverError> {
     let plan = plan(state, config_path)?;
+    if plan.version != version {
+        return Err(DeliverError::Refused(format!(
+            "v{version} was not taken: v{} has arrived in its place.{}",
+            plan.version,
+            still_plays(plan.plays)
+        )));
+    }
+    take_planned(state, plan, by)
+}
+
+fn take_planned(state: &StateDir, plan: Plan, by: &By) -> Result<Taken, DeliverError> {
     // The same, no file was added, removed or written since the plan read
     // them: what a player saving a song does.
     if project::stamps(state.project())? != plan.stamps {
@@ -575,6 +598,8 @@ pub struct Arrived {
     pub by: Option<String>,
     /// The units it changes from the version the rig plays.
     pub changes: Vec<String>,
+    /// Why it stopped arriving part-way, when it did.
+    pub stopped: Option<arrival::Stopped>,
 }
 
 /// A unit's set-aside copy.
@@ -740,6 +765,7 @@ pub fn status(state: &StateDir) -> Result<Status, DeliverError> {
             sent: arrival.marker.sent.clone(),
             by: arrival.marker.by.clone(),
             changes,
+            stopped: arrival.marker.stopped.clone().filter(|_| !arrival.whole),
         }
     });
     // An arrival the rig plays already is nothing to take.

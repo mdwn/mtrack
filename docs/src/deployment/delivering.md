@@ -1,8 +1,8 @@
 # Delivering a Show to a Rig
 
 A new version of a show reaches a rig without touching what plays. Whatever carries it (`rsync`,
-a USB stick, a script, the mtrack hub) only fills a landing folder beside the project, the
-**arrivals** folder. The rig says what has arrived, and nothing the player reads changes until
+a USB stick, a script, `mtrack pull` from a [published show](publishing.md), the mtrack hub) only
+fills a landing folder beside the project, the **arrivals** folder. The rig says what has arrived, and nothing the player reads changes until
 someone **takes** it, from the rig's web page, its terminal, or the phone app. A take waits for
 the song playing to end, keeps any song that was changed on the rig, and can be undone with no
 network.
@@ -20,6 +20,7 @@ never one of the project's files.
 | `.mtrack/delivered.json` | The version last taken, file by file. |
 | `.mtrack/changes.json` | Which song was changed on the rig, where, and when. |
 | `.mtrack/previous/` | What the last take replaced, for its undo. |
+| `.mtrack/sources.json` | Headers to send to the sources `mtrack pull` pulls from ([Access](publishing.md#access)). Written by hand. |
 
 A rig set up by an mtrack from before this kept a hub's state in `.mtrack-hub/`. The first mtrack
 command, or the player's start, moves it into `.mtrack/`: the pairing to `.mtrack/hub/`, and the
@@ -45,8 +46,16 @@ write `.arrival.json` in it **last**:
   Without it, the version is every file in the folder.
 - Any name starting with a dot is not one of the version's files, at any depth.
 
-Until `.arrival.json` is there, nothing has arrived. With `files`, the rig says how much is there
-("v15 is arriving from files.example.org: 130 of 240 MB") until all of it is.
+- `stopped` is optional: `{ "at": "<RFC 3339>", "cause": "the connection dropped at 17:52" }`,
+  written by whatever fills the folder when it stops before every file is there. The rig then says
+  "v15 stopped arriving at 130 of 240 MB: the connection dropped at 17:52. …" rather than that it
+  is arriving. Write the marker again without it to carry on.
+
+Until `.arrival.json` is there, nothing has arrived. A marker with `files` may be written first,
+before the files: the arrival is not whole until every file it names is there at its length, and
+meanwhile the rig says how much is there ("v15 is arriving from files.example.org: 130 of 240
+MB"). Each file must then be put in place whole (written beside it and renamed), since its length
+is all that is looked at until the take checks its hash. `mtrack pull` fills the folder this way.
 
 `mtrack arrivals open` readies the folder: it takes away `.arrival.json`, so what is there can't
 be taken until it is written again, and links each of the project's files into the folder that it
@@ -112,12 +121,17 @@ mtrack undo          [--json] [<project>]
 mtrack arrivals      [--json] [open] [<project>]
 mtrack use-set-aside <song> [--json] [<project>]
 mtrack use-rigs      <song> [--json] [<project>]
+mtrack pull          --from <https-url|dir> [--json] [--allow-older] [<project>]
 ```
+
+`mtrack pull` fills the arrivals folder from a published show; [Publishing a Show for Rigs to
+Pull](publishing.md) describes it, with `mtrack publish`, which writes one.
 
 `<project>` is a project directory or its `mtrack.yaml`. Left out, it is the packaged player's
 (`MTRACK_PATH`, from the environment or `/etc/default/mtrack`), else the current directory. With
 a player running on the project, each command asks the player over its gRPC controller, so the
-player makes the take and reloads; with none, the command works on the files itself.
+player makes the take and reloads; with none, the command works on the files itself. `pull` only
+fills the arrivals folder, which the player does not read, so it does that itself either way.
 
 `take` does not wait for a song: it answers at once, `"waits_for_song": true` when the take waits.
 `--wait` blocks until the take is made or cancelled. Every command takes the project's lock, waits
@@ -129,8 +143,8 @@ working on this project." The exit codes are the same for every command:
 | 0 | Done. For `take`, also queued until the song ends, with `waits_for_song: true`. |
 | 2 | Usage. |
 | 3 | Nothing to do: nothing has arrived whole, nothing to undo, it already plays it, no take waits. |
-| 4 | Refused: the arrival does not load, a file is not the one named, its `.arrival.json` is of another format. Nothing changed. |
-| 75 | Try again: the lock was held for 30 seconds, or files were written while a take was checked. Nothing that plays changed. |
+| 4 | Refused: the arrival does not load, a file is not the one named, its `.arrival.json` is of another format; for `pull`, what [Pulling](publishing.md#pulling) lists. Nothing changed. |
+| 75 | Try again: the lock was held for 30 seconds, or files were written while a take was checked; for `pull`, its source could not be reached or stopped part-way. Nothing that plays changed. |
 | 1 | Anything else. |
 
 With `--json`, a command prints one JSON object: what it did beside the status after it, or
@@ -163,7 +177,7 @@ the exit code above.
 | `project_dir` | The project's directory. Every other path is from it. |
 | `plays` | The version last taken, or `null` before the first. |
 | `changed_here` | Each unit changed on the rig since that version: `unit` (its path), `where` (above), `device` (the phone's name or the Unix user, else `null`) and `at` (RFC 3339: the edit's time, or for a change by hand its newest file's last write; `null` for a song removed by hand). |
-| `arrived` | What is in the arrivals folder, or `null`: `version`, `source`, `whole`, `have_bytes`, `total_bytes`, `sent` and `by` (as `.arrival.json` says them, else `null`), and `changes` (each unit it changes from the version taken). `null` too when what is there is the version the rig plays. |
+| `arrived` | What is in the arrivals folder, or `null`: `version`, `source`, `whole`, `have_bytes`, `total_bytes`, `sent` and `by` (as `.arrival.json` says them, else `null`), `changes` (each unit it changes from the version taken), and `stopped` (`at` and `cause`, as `.arrival.json` says them, while it is not whole; else `null`). `null` too when what is there is the version the rig plays. |
 | `set_aside` | Each unit of the version the rig plays with a copy set aside: `unit`, `from_version`, `path`, and `copy`, whose it is: `arrival` (the rig's is in place) or `rig` (the arrival's is). |
 | `would_set_aside` | Each unit a take would keep now, setting the arrival's copy aside. |
 | `undo` | What the last take's undo goes back to, `{ "back_to": 14 }` (`null` for the files from before the first take), or `null` when there is nothing to undo. |

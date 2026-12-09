@@ -9,6 +9,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A show can be published as plain files, and pulled by any rig**: `mtrack publish <project>
+  <dir>` writes a project into a folder as an open, static layout (`project.json`, the version's
+  manifest, and each file once by its SHA-256), in an order that never shows a reader a version
+  whose files are not all there; it removes nothing unless `--prune-keep <n>` says. Serve the
+  folder from any HTTPS host, or carry it on a disk. `mtrack pull --from <https-url|dir>` brings
+  the version into the rig's arrivals folder, where it is taken as anything that arrives is:
+  nothing that plays changes. A pull checks every file's hash, links in the files the project has
+  already, keeps what it fetched when it stops part-way ("v15 stopped arriving at 130 of 240 MB:
+  the connection dropped at 17:52", exit 75), and fetches only the rest when run again. It takes
+  versions from a source forward (an older one needs `--allow-older`), refuses another format, a
+  bad manifest or a file with other bytes (exit 4), and makes only three kinds of `GET`. Access is
+  whatever the address allows: credentials in the URL, `~/.netrc`, or headers from
+  `MTRACK_PULL_HEADERS` or `.mtrack/sources.json`; plain `http://` only to this machine, and
+  redirects only to HTTPS. Released players now carry an HTTPS client for it. The layout's types
+  and its publisher are mtrack-core's `project::layout`. See
+  [Publishing a Show for Rigs to Pull](docs/src/deployment/publishing.md), which describes the
+  format fully, with a 30-line Python publisher that mtrack's tests run.
+
 - **A show reaches a rig as an arrival it takes**: any tool (rsync, a USB stick, a script, the
   hub later) fills `.mtrack/arrivals/next/` beside the project and writes `.arrival.json` last;
   nothing the player reads changes until someone takes it. A take checks that every file is there
@@ -562,6 +580,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   [Effects](docs/src/lighting/effects.md).
 
 ### Changed
+
+- **An arrival can say it stopped arriving**: `.arrival.json` takes an optional `stopped` (`at`,
+  `cause`), which `mtrack pull` writes when it stops part-way; the rig's surfaces then say "v15
+  stopped arriving at 130 of 240 MB: …" instead of that it is arriving, and `status --json` and
+  `GetDelivery` give it as `arrived.stopped`. A marker with `files` may be written before the
+  files, as the delivery docs now say.
+
+- **A take that waits for a song takes the version it was asked for**: when another version
+  arrived in its place before the song ended, the take is not made, and the rig says "v15 was not
+  taken: v16 has arrived in its place."
 
 - **`mtrack status` says where the rig stands with its deliveries**: after the player's playback
   status, as before, it says what version the rig plays, what was changed on it and what has

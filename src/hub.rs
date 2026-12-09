@@ -40,8 +40,6 @@
 
 pub mod client;
 pub mod protocol;
-#[cfg(test)]
-pub mod standin;
 pub mod state;
 pub mod sync;
 

@@ -70,3 +70,43 @@ fn the_docs_name_the_environment_variables_the_player_reads() {
     }
     assert!(profiles.contains(crate::config::hostname::HOSTNAME_VAR));
 }
+
+/// The publishing page's table of `project.json`'s keys is every key the
+/// layout's type has, and the page names the variable a pull reads its
+/// headers from.
+#[test]
+fn the_publishing_page_states_the_layouts_keys() {
+    use mtrack_core::project::layout::{FORMAT, Published};
+    let page = include_str!("../docs/src/deployment/publishing.md");
+    let full = Published {
+        format: FORMAT,
+        name: Some(String::new()),
+        version: 1,
+        manifest: String::new(),
+        published: Some(String::new()),
+        by: Some(String::new()),
+    };
+    let keys = serde_json::to_value(&full).unwrap();
+    let table = page
+        .split("### `project.json`")
+        .nth(1)
+        .and_then(|section| section.split("###").next())
+        .unwrap();
+    let rows: Vec<&str> = table
+        .lines()
+        .filter_map(|line| line.strip_prefix("| `"))
+        .filter_map(|line| line.split('`').next())
+        .collect();
+    let mut stated = rows;
+    stated.sort_unstable();
+    let mut actual: Vec<&str> = keys
+        .as_object()
+        .unwrap()
+        .keys()
+        .map(String::as_str)
+        .collect();
+    actual.sort_unstable();
+    assert_eq!(stated, actual);
+    assert!(page.contains(crate::deliver::pull::HEADERS_VAR));
+    assert!(page.contains(&format!("| `format` | Required. {FORMAT}.")));
+}

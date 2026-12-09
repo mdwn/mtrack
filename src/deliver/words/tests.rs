@@ -66,6 +66,7 @@ fn v15(whole: bool) -> Arrived {
         sent: None,
         by: Some("Alex".into()),
         changes: vec!["songs/Hold On".into(), "songs/Neon".into()],
+        stopped: None,
     }
 }
 
@@ -95,6 +96,30 @@ fn plays() {
     assert_eq!(
         texts(&lines(&status)),
         ["This rig plays v15, with Hold On as changed here on the web page at 16:40."]
+    );
+}
+
+#[test]
+fn stopped_arriving() {
+    let mut status = plays_v14();
+    status.arrived = Some(Arrived {
+        source: "files.example.org".into(),
+        stopped: Some(crate::deliver::arrival::Stopped {
+            at: "2026-12-09T17:52:00Z".into(),
+            cause: "the connection dropped at 17:52".into(),
+        }),
+        ..v15(false)
+    });
+    assert_eq!(
+        texts(&lines(&status))[1],
+        "v15 stopped arriving at 130 of 240 MB: the connection dropped at 17:52. Nothing that \
+         plays was changed: this rig still plays v14. The 130 MB fetched are kept, to carry on. \
+         Run the same pull to carry on."
+    );
+    assert_eq!(
+        stopped(15, 0, 400_000, "files.example.org can't be reached", None),
+        "v15 stopped arriving at 0.0 of 0.4 MB: files.example.org can't be reached. Nothing \
+         that plays was changed. Run the same pull to carry on."
     );
 }
 

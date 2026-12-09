@@ -58,6 +58,19 @@ pub struct Marker {
     /// Its files, when the source says them.
     #[serde(default)]
     pub files: Option<BTreeMap<String, FileEntry>>,
+    /// Why filling the folder stopped before every file was there, when
+    /// what fills it says so; written again without it when it carries on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stopped: Option<Stopped>,
+}
+
+/// When and why an arrival stopped arriving part-way.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Stopped {
+    /// RFC 3339.
+    pub at: String,
+    /// What went wrong, as it is said: "the connection dropped at 17:52".
+    pub cause: String,
 }
 
 /// An arrival as it stands.
@@ -249,6 +262,7 @@ mod tests {
             sent: None,
             by: None,
             files: files.map(|m| m.files.clone()),
+            stopped: None,
         }
     }
 

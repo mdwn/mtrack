@@ -1071,6 +1071,17 @@ message DeliveryArrived {
     optional string by = 7;
     // Changes is each unit it changes from the version the rig plays.
     repeated string changes = 8;
+    // Stopped is when and why it stopped arriving part-way, when what fills
+    // the folder says so. Absent while it arrives, and once it is whole.
+    optional DeliveryStopped stopped = 9;
+}
+
+// DeliveryStopped is why an arrival stopped part-way.
+message DeliveryStopped {
+    // At is when (RFC 3339).
+    string at = 1;
+    // Cause is what went wrong, as it is said.
+    string cause = 2;
 }
 
 // DeliverySetAside is a unit's set-aside copy.

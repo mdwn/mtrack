@@ -36,6 +36,8 @@ the current directory, when left out), and ask the player running on it, if one 
 | `mtrack take [--cancel] [--wait]` | Takes what has arrived, now or when the song playing ends; `--cancel` calls off a take that waits, `--wait` waits for it. |
 | `mtrack undo` | Puts back what the last take replaced, with no network. |
 | `mtrack use-set-aside <song>`, `mtrack use-rigs <song>` | Puts the arrival's set-aside copy of a song in place, or the rig's own back. |
+| `mtrack pull --from <https-url\|dir> [--allow-older]` | Pulls a published show into the arrivals folder; run it again to carry on after it stops part-way. See [Publishing a Show for Rigs to Pull](../deployment/publishing.md). |
+| `mtrack publish <project> <dir> [--version <n>] [--prune-keep <n>]` | Publishes a project into a folder, for rigs to pull. It takes its project as its first argument, and asks no player. See [Publishing a Show for Rigs to Pull](../deployment/publishing.md). |
 
 ## Checking a project and its hardware
 

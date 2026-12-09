@@ -11,7 +11,7 @@
 // You should have received a copy of the GNU General Public License along with
 // this program. If not, see <https://www.gnu.org/licenses/>.
 //
-//! A hub for tests: the rig's protocol ([`super::protocol`]) answered from
+//! A hub for tests: the rig's protocol ([`crate::hub::protocol`]) answered from
 //! memory, on a port of this machine. It keeps files by project and hash and
 //! revisions in order, as the hub does, and counts what it is asked for.
 
@@ -28,7 +28,7 @@ use mtrack_core::project::{Manifest, hex};
 use parking_lot::Mutex;
 use sha2::{Digest, Sha256};
 
-use super::protocol::{
+use crate::hub::protocol::{
     API, AUTHORIZATION_PENDING, ApiError, INVALID_PROJECT, MissingRequest, MissingResponse,
     NOT_CURRENT, Named, NewRevision, Paired, PairingRequest, PairingStarted, ProjectState,
     Revision, RigReport, TokenRequest, Upload,

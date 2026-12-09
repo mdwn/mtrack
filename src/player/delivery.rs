@@ -211,7 +211,12 @@ impl super::Player {
             );
             let taken = blocking(move || {
                 let _lock = lock;
-                take::take_locked(&StateDir::of_config(&config), &config, &waiting.by)
+                take::take_version_locked(
+                    &StateDir::of_config(&config),
+                    &config,
+                    &waiting.by,
+                    waiting.version,
+                )
             })
             .await;
             drop(join);

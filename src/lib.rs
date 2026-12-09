@@ -36,6 +36,7 @@ pub mod proto;
 pub mod samples;
 pub mod section_loop;
 pub mod songs;
+pub mod standin;
 pub mod state;
 #[cfg(test)]
 pub mod testutil;

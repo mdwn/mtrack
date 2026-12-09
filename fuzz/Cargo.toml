@@ -14,6 +14,9 @@ prost = "0.14"
 [dependencies.mtrack]
 path = ".."
 
+[dependencies.mtrack-core]
+path = "../crates/mtrack-core"
+
 [[bin]]
 name = "gdtf_archive"
 path = "fuzz_targets/gdtf_archive.rs"
@@ -73,6 +76,13 @@ bench = false
 [[bin]]
 name = "mvr_inspect"
 path = "fuzz_targets/mvr_inspect.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "layout"
+path = "fuzz_targets/layout.rs"
 test = false
 doc = false
 bench = false

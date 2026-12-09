@@ -24,13 +24,15 @@
 //! the next mtrack command or by the player before it reads the project.
 //! What a rig keeps is in `.mtrack` ([`state`]). The hub's pull
 //! (`crate::hub`) puts its versions in place through the same moves and
-//! the same record.
+//! the same record. [`pull`] fills the folder from a published show (the
+//! static layout, `docs/src/deployment/publishing.md`).
 
 pub mod apply;
 pub mod arrival;
 pub mod changes;
 pub mod hashes;
 pub mod migrate;
+pub mod pull;
 pub mod record;
 pub mod state;
 pub mod take;

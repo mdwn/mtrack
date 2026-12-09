@@ -45,6 +45,7 @@
 - [Running on Startup (systemd)](deployment/systemd.md)
 - [Service Hardening](deployment/security.md)
 - [Delivering a Show to a Rig](deployment/delivering.md)
+- [Publishing a Show for Rigs to Pull](deployment/publishing.md)
 
 # DMX
 
