@@ -902,7 +902,7 @@ impl Player {
                 let player = self.clone();
                 tokio::spawn(async move {
                     tokio::time::sleep(left).await;
-                    player.reload_deferred_hardware();
+                    player.run_deferred();
                 });
             }
             info!("Hardware reload deferred until playback ends");
@@ -1087,13 +1087,15 @@ impl Player {
         }
     }
 
-    /// Runs a hardware reload deferred by playback, if one is pending, now
-    /// that the player may be idle. Called wherever a song stops, a pause or
-    /// an auto play is called off, or a song's fade-out is over; the reload
-    /// looks again under the join lock, and defers once more if the player
+    /// Runs what waits for the player to be idle, now that it may be: a
+    /// hardware reload deferred by playback, and a take asked for while it
+    /// played ([`super::delivery`]). Called wherever a song stops, a pause
+    /// or an auto play is called off, or a song's fade-out is over; each
+    /// looks again under the join lock, and waits once more if the player
     /// is not idle after all — a song a loop break moves to, or one started
     /// in the meantime.
-    pub(super) fn reload_deferred_hardware(&self) {
+    pub(super) fn run_deferred(&self) {
+        self.take_waiting();
         if !self.hardware_reload_pending.load(Ordering::Relaxed) {
             return;
         }

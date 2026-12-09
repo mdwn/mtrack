@@ -883,6 +883,7 @@ mod tests {
             ambient_mode: None,
             ambient_state: None,
             locked: None,
+            delivery: None,
         }
     }
 

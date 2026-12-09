@@ -9,6 +9,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A show reaches a rig as an arrival it takes**: any tool (rsync, a USB stick, a script, the
+  hub later) fills `.mtrack/arrivals/next/` beside the project and writes `.arrival.json` last;
+  nothing the player reads changes until someone takes it. A take checks that every file is there
+  at its hash and size and that the project loads with the player's own loader, waits for the song
+  playing to end (Cancel stops the wait), and is journaled, so one cut short is finished by the
+  next command or the player's start. It works song by song: a song changed on the rig is kept,
+  and the arrival's copy is set aside in `.mtrack/arrivals/set-aside/v<n>/`, from where "Use
+  v15's Hold On instead" swaps it in and "Use the rig's Hold On again" swaps it back. One Undo
+  puts back what the last take replaced, with no network. The rig records where each song was
+  changed (the web page, a phone, the MCP, a terminal, or by hand) in `.mtrack/changes.json`, and
+  what it took in `.mtrack/delivered.json`. New commands `mtrack take [--cancel] [--wait]`,
+  `mtrack undo`, `mtrack arrivals [open]`, `mtrack use-set-aside` and `mtrack use-rigs`, each
+  with `--json` and the exit codes 0, 3 (nothing to do), 4 (refused) and 75 (try again: another
+  command held the project for 30 seconds); `arrivals open` links the project into the folder
+  so rsync sends only what differs. The web page's dashboard has an Arrivals card, with a line
+  above every page while something has arrived, and the terminal UI a line; gRPC gains
+  `GetDelivery`, `Take`, `CancelTake`, `Undo` and `UseSetAside` (also over Bluetooth), and
+  `WatchStatus` streams the delivery. See
+  [Delivering a Show to a Rig](docs/src/deployment/delivering.md), which gives the folder's
+  contract and the rsync recipes.
+
 - **A cue just off the beat is a lint finding**: `cue-off-beat` reports each cue of a show that
   sits within 50 ms of a beat of the song's beat grid (and within a tenth of the beat) but more
   than 5 ms from it, with its time, the bar and beat it misses, by how many milliseconds and
@@ -541,6 +562,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   [Effects](docs/src/lighting/effects.md).
 
 ### Changed
+
+- **`mtrack status` says where the rig stands with its deliveries**: after the player's playback
+  status, as before, it says what version the rig plays, what was changed on it and what has
+  arrived. It now takes a project (the packaged player's `MTRACK_PATH` when left out) and
+  `--json`, and says the delivery with no player running too.
+
+- **A rig's hub state is in `.mtrack/`**: the `hub` feature's `.mtrack-hub/` is moved into
+  `.mtrack/` by the first mtrack command or player start (the pairing to `.mtrack/hub/rig.json`,
+  the revision last pulled to `.mtrack/delivered.json`), and a hub pull puts its files in place
+  through the delivery's journal and record. A rig whose files no longer match what it last
+  pulled counts its changed songs as changed by hand.
 
 - **A show's analysis, the comparison of two versions and the DSL reference are in mtrack-core**:
   `lighting::analyze` (where the rig goes dark, each group's and layer's share), `lighting::diff`

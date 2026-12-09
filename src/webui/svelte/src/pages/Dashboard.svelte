@@ -18,6 +18,7 @@
   import TracksCard from "../components/cards/TracksCard.svelte";
   import EffectsCard from "../components/cards/EffectsCard.svelte";
   import LogsCard from "../components/cards/LogsCard.svelte";
+  import DeliveryCard from "../components/cards/DeliveryCard.svelte";
   import StageView from "../components/StageView.svelte";
   import { playbackStore } from "../lib/ws/stores";
   import { effectsStore } from "../lib/ws/stores";
@@ -31,6 +32,7 @@
 </script>
 
 <PlaybackCard />
+<DeliveryCard />
 
 {#if !hasPlaylist}
   <div class="empty-state card">

@@ -994,10 +994,190 @@ message RemoteStatus {
     // while it is, playlist edits are refused. Absent only from a player too
     // old to say.
     optional bool locked = 12;
+    // Delivery is where the rig stands with its deliveries, as GetDelivery
+    // gives it, read every few seconds. Absent over Bluetooth's status
+    // characteristic, which it would not fit: a phone there asks
+    // GetDelivery. Absent too from a player with no project directory, or
+    // too old to say.
+    optional Delivery delivery = 13;
 }
 
 // WatchStatusRequest opens the status stream. It has no fields.
 message WatchStatusRequest {}
+
+// Delivery is where a rig stands with its deliveries: the version it
+// plays, the units changed on it, what has arrived in its arrivals folder,
+// and what a take would do. Its fields are `mtrack status --json`'s, which
+// the docs' Delivering page says key by key, and `lines` is what the rig's
+// own surfaces say of them, with their buttons.
+message Delivery {
+    // Format is the status's format: 1.
+    uint32 format = 1;
+    // ProjectDir is the project's directory; every other path is from it.
+    string project_dir = 2;
+    // Plays is the version the rig last took. Absent before its first.
+    optional uint64 plays = 3;
+    // ChangedHere is each unit changed on the rig since that version.
+    repeated DeliveryChange changed_here = 4;
+    // Arrived is what is in the arrivals folder, whole or arriving. Absent
+    // when nothing is, or when what is there is the version it plays.
+    optional DeliveryArrived arrived = 5;
+    // SetAside is each unit of the version it plays with a copy set aside.
+    repeated DeliverySetAside set_aside = 6;
+    // WouldSetAside is each unit a take would keep now, setting the
+    // arrival's copy aside.
+    repeated string would_set_aside = 7;
+    // Undo is what the last take's undo goes back to. Absent when there is
+    // nothing to undo.
+    optional DeliveryUndo undo = 8;
+    // WaitsForSong is true while a take waits for the player to be idle.
+    bool waits_for_song = 9;
+    // Playing is the song playing, paused or fading out, if one is.
+    optional string playing = 10;
+    // Taken is when and where the version the rig plays was taken.
+    optional DeliveryTaken taken = 11;
+    // Refused is why what has arrived can't be taken, when it can't.
+    optional string refused = 12;
+    // Names is how each unit named above is said: a song by its name.
+    map<string, string> names = 13;
+    // Lines is what the rig's own surfaces say, in order.
+    repeated DeliveryLine lines = 14;
+}
+
+// DeliveryChange is a unit changed on the rig.
+message DeliveryChange {
+    // Unit is the unit's path: a song's folder, or a file.
+    string unit = 1;
+    // Where is "web", "phone", "terminal", "mcp", "by_hand" or "hub".
+    string where = 2;
+    // Device is the phone's name, or the terminal's Unix user.
+    optional string device = 3;
+    // At is when (RFC 3339). Absent for a unit removed by hand.
+    optional string at = 4;
+}
+
+// DeliveryArrived is what is in the arrivals folder.
+message DeliveryArrived {
+    uint64 version = 1;
+    // Source is where it came from, as it is said.
+    string source = 2;
+    // Whole is true once every file is there and is the one named.
+    bool whole = 3;
+    uint64 have_bytes = 4;
+    uint64 total_bytes = 5;
+    // Sent is when it was sent (RFC 3339), and By who sent it, when the
+    // source says.
+    optional string sent = 6;
+    optional string by = 7;
+    // Changes is each unit it changes from the version the rig plays.
+    repeated string changes = 8;
+}
+
+// DeliverySetAside is a unit's set-aside copy.
+message DeliverySetAside {
+    string unit = 1;
+    uint64 from_version = 2;
+    // Path is where the copy is, from the project's directory.
+    string path = 3;
+    // Copy is whose copy it is: "arrival" or "rig".
+    string copy = 4;
+}
+
+// DeliveryUndo is what an undo goes back to.
+message DeliveryUndo {
+    // BackTo is the version. Absent for the files from before the first
+    // take.
+    optional uint64 back_to = 1;
+}
+
+// DeliveryTaken is when and where a version was taken.
+message DeliveryTaken {
+    // At is when (RFC 3339).
+    string at = 1;
+    // Where is as DeliveryChange's.
+    string where = 2;
+    optional string device = 3;
+}
+
+// DeliveryLine is one sentence the rig's surfaces say, with the buttons
+// that go under it.
+message DeliveryLine {
+    string text = 1;
+    repeated DeliveryAction actions = 2;
+    // Part is what it is about: "plays" (what the rig plays, and its
+    // take's undo), "set_aside" (a set-aside copy) or "arrival" (what has
+    // arrived, is arriving, waits, or can't be taken), which Not now puts
+    // away.
+    string part = 3;
+}
+
+// DeliveryAction is a button.
+message DeliveryAction {
+    // Kind is what it does: "take" (Take), "not_now" (nothing on the rig:
+    // the surface puts the card away), "cancel" (CancelTake), "undo"
+    // (Undo), "use_set_aside" (UseSetAside) or "use_rigs" (UseSetAside
+    // with rigs set).
+    string kind = 1;
+    // Label is what it says.
+    string label = 2;
+    // Unit is the unit it is for, for the set-aside buttons.
+    optional string unit = 3;
+}
+
+// GetDeliveryRequest asks where the rig stands. It has no fields.
+message GetDeliveryRequest {}
+
+// TakeRequest takes what has arrived. It has no fields.
+message TakeRequest {}
+
+message TakeResponse {
+    // WaitsForSong is true when the take waits for the player to be idle;
+    // false when it was made.
+    bool waits_for_song = 1;
+    // Version is the version taken, or to be taken.
+    uint64 version = 2;
+    // Message is what the rig's surfaces say of it.
+    string message = 3;
+    // Delivery is where the rig stands now.
+    Delivery delivery = 4;
+}
+
+// CancelTakeRequest cancels a take that waits. It has no fields.
+message CancelTakeRequest {}
+
+message CancelTakeResponse {
+    // Cancelled is true when a take was waiting and is now called off.
+    bool cancelled = 1;
+    // Message is what the rig's surfaces say of it.
+    string message = 2;
+    Delivery delivery = 3;
+}
+
+// UndoRequest undoes the last take. It has no fields.
+message UndoRequest {}
+
+message UndoResponse {
+    // BackTo is the version the rig plays again. Absent for the files from
+    // before its first take.
+    optional uint64 back_to = 1;
+    string message = 2;
+    Delivery delivery = 3;
+}
+
+// UseSetAsideRequest puts a unit's set-aside copy in place, and sets the
+// copy that was there aside in its place.
+message UseSetAsideRequest {
+    // Unit is the unit's path, or a song's name.
+    string unit = 1;
+    // Rigs puts the rig's own copy back: "Use the rig's Hold On again".
+    // Unset, it puts the arrival's in place: "Use v15's Hold On instead".
+    bool rigs = 2;
+}
+
+message UseSetAsideResponse {
+    string message = 1;
+    Delivery delivery = 2;
+}
 
 // GetNetworkInfoRequest asks where the player is on the network. It has no
 // fields.
@@ -1813,6 +1993,36 @@ service PlayerService {
     // connected over Bluetooth asks it to learn where to find the player
     // over Wi-Fi. Open while locked.
     rpc GetNetworkInfo(GetNetworkInfoRequest) returns (GetNetworkInfoResponse);
+
+    // GetDelivery says where the rig stands with its deliveries: what it
+    // plays, what has arrived, what a take would do. UNAVAILABLE while
+    // another command works on the project. Open while locked.
+    rpc GetDelivery(GetDeliveryRequest) returns (Delivery);
+
+    // Take takes what has arrived in the arrivals folder: now when the
+    // player is idle, or when the song playing ends (waits_for_song).
+    // Refused while the player is locked. Nothing arrived whole, or the
+    // version the rig plays already, is FAILED_PRECONDITION with
+    // mtrack-delivery "nothing"; an arrival that does not load, or whose
+    // file is not the one named, is FAILED_PRECONDITION with "refused";
+    // another command working on the project is UNAVAILABLE ("again").
+    // Each says why in the words the rig's surfaces use.
+    rpc Take(TakeRequest) returns (TakeResponse);
+
+    // CancelTake calls off a take that waits for the song to end. Refused
+    // while the player is locked.
+    rpc CancelTake(CancelTakeRequest) returns (CancelTakeResponse);
+
+    // Undo puts back what the last take replaced, with no network, but
+    // for a unit changed on the rig since, which stays. Refused while the
+    // player is locked; nothing to undo is FAILED_PRECONDITION with
+    // mtrack-delivery "nothing".
+    rpc Undo(UndoRequest) returns (UndoResponse);
+
+    // UseSetAside swaps a unit with its set-aside copy, as Take's errors
+    // say. Neither the take's undo nor the version taken changes. Refused
+    // while the player is locked.
+    rpc UseSetAside(UseSetAsideRequest) returns (UseSetAsideResponse);
 }
 
 // ConfigService is what the editor pages use: config sections and the

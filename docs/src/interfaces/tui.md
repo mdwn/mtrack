@@ -12,6 +12,10 @@ player state without requiring any external clients:
   configured).
 - **Active Effects panel**: Lists currently running lighting effects.
 - **Log panel**: Displays tracing output (INFO/WARN/ERROR) inline, color-coded by severity.
+- **Delivery line**: Above the key hints, while there is something to say: what has arrived
+  in the project's arrivals folder, or a take waiting for the song to end, else the version the
+  rig plays ([Delivering a Show to a Rig](../deployment/delivering.md)). Take it from the web
+  page, the phone or `mtrack take`.
 - **Key hints bar**: Shows available keyboard shortcuts.
 
 ## Keyboard controls

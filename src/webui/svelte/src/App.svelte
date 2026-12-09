@@ -23,6 +23,8 @@
   import Lighting from "./pages/Lighting.svelte";
   import NotFound from "./pages/NotFound.svelte";
   import ConfirmDialog from "./components/ConfirmDialog.svelte";
+  import ArrivalsLine from "./components/ArrivalsLine.svelte";
+  import { watchDelivery } from "./lib/delivery";
   import { playbackStore, venueStore } from "./lib/ws/stores";
   import { confirmNavigation, hasDirty } from "./lib/dirtyGuard";
   import { lightingRoute, redirectRetiredHash } from "./lib/lightingRoute";
@@ -86,6 +88,8 @@
     currentHash = next;
   }
 
+  $effect(() => watchDelivery());
+
   $effect(() => {
     window.addEventListener("hashchange", onHashChange);
     return () => window.removeEventListener("hashchange", onHashChange);
@@ -141,6 +145,7 @@
 </script>
 
 <Nav {currentHash} />
+<ArrivalsLine {currentHash} />
 
 <main class="app-main">
   {#if currentHash === "#/" || currentHash === ""}

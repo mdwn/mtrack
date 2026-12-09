@@ -11,6 +11,7 @@
 // You should have received a copy of the GNU General Public License along with
 // this program. If not, see <https://www.gnu.org/licenses/>.
 //
+mod delivery;
 mod hardware;
 mod hardware_status;
 mod layers;
@@ -21,6 +22,7 @@ mod playback;
 mod seek;
 mod status;
 
+pub use delivery::TakeReply;
 pub use hardware::{ConfigApply, ConfigChange, DeferredReloads, HardwareReload, process_id};
 pub use hardware_status::{
     AudioOutputHealth, ControllerStatus, HardwareStatusSnapshot, LightingVenueStatus,
@@ -351,6 +353,12 @@ pub struct Player {
     hardware_reload_pending: Arc<AtomicBool>,
     /// The deferred hardware reloads started or refused, counted.
     deferred_reloads: Arc<parking_lot::Mutex<hardware::DeferredReloads>>,
+    /// A take asked for while the player was busy, made once it is idle
+    /// ([`delivery`]).
+    waiting_take: Arc<parking_lot::Mutex<Option<delivery::WaitingTake>>>,
+    /// Why the last waiting take could not be made, until another is asked
+    /// for.
+    take_refused: Arc<parking_lot::Mutex<Option<String>>>,
     /// Broadcast channel sender, stored so async init can wire DMX engine.
     broadcast_tx: Arc<
         parking_lot::Mutex<
@@ -751,6 +759,8 @@ impl Player {
             init_round: Arc::new(parking_lot::Mutex::new(None)),
             reload_lock: Arc::new(tokio::sync::Mutex::new(())),
             hardware_reload_pending: Arc::new(AtomicBool::new(false)),
+            waiting_take: Arc::new(parking_lot::Mutex::new(None)),
+            take_refused: Arc::new(parking_lot::Mutex::new(None)),
             deferred_reloads: Arc::default(),
             broadcast_tx: Arc::new(parking_lot::Mutex::new(Some(watch_hub.sender()))),
             watch_hub,
@@ -1148,14 +1158,23 @@ impl Player {
         match (self.config_store(), hostname) {
             (Some(store), Some(hostname)) => {
                 let gains = track_gains.snapshot_db_map();
+                // Saved later, so recorded as by whoever moved the fader.
+                let by = crate::deliver::changes::acting();
                 let mut pending = self.gain_persist_task.lock();
                 if let Some(task) = pending.take() {
                     task.abort();
                 }
                 *pending = Some(tokio::spawn(async move {
                     tokio::time::sleep(Duration::from_millis(750)).await;
+                    let project = crate::util::project_dir_of(store.path());
+                    let recorder = by
+                        .as_ref()
+                        .map(|_| crate::deliver::changes::Recorder::start(&project));
                     if let Err(e) = store.set_track_gains(&hostname, gains).await {
                         error!(err = %e, "Failed to persist track gains");
+                    }
+                    if let (Some(recorder), Some(by)) = (recorder, by) {
+                        recorder.finish(&by);
                     }
                 }));
             }
@@ -4142,6 +4161,107 @@ mod test {
         Ok(dir)
     }
 
+    /// A project for `player`'s config store that took v14, and v15 arrived
+    /// in it, changing Neon.
+    fn delivery_project(player: &Player) -> Result<tempfile::TempDir, Box<dyn Error>> {
+        use crate::deliver::{record::Delivered, state::StateDir};
+        let dir = tempfile::tempdir()?;
+        let yaml = "songs: songs\nprofiles:\n  - midi:\n      device: mock-midi-device\n";
+        let neon = |version: &str| format!("kind: song\nname: Neon\n# {version}\n");
+        for (root, version) in [
+            (dir.path().to_path_buf(), "v14"),
+            (dir.path().join(".mtrack/arrivals/next"), "v15"),
+        ] {
+            fs::create_dir_all(root.join("songs/Neon"))?;
+            fs::write(root.join("config.yaml"), yaml)?;
+            fs::write(root.join("songs/Neon/song.yaml"), neon(version))?;
+        }
+        let state = StateDir::of(dir.path());
+        state.set_delivered(Some(&Delivered::of(
+            Some(14),
+            &mtrack_core::project::Manifest::of_dir(dir.path())?,
+        )))?;
+        fs::write(
+            state.next().join(".arrival.json"),
+            r#"{"format": 1, "version": 15}"#,
+        )?;
+        let path = dir.path().join("config.yaml");
+        let cfg = config::Player::deserialize(&path)?;
+        player.set_config_store(std::sync::Arc::new(config::ConfigStore::new(cfg, path)));
+        Ok(dir)
+    }
+
+    fn neon_of(dir: &Path) -> String {
+        fs::read_to_string(dir.join("songs/Neon/song.yaml")).unwrap_or_default()
+    }
+
+    /// A take asked for while a song plays waits for it, and is made when
+    /// the song stops: the project is v15's then, and not before.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_take_while_a_song_plays_waits_and_is_made_on_stop() -> Result<(), Box<dyn Error>> {
+        let player = make_test_player().await?;
+        let dir = delivery_project(&player)?;
+        to_a_long_song(&player).await?;
+        player.play().await?;
+        assert!(player.is_playing().await);
+
+        let by = crate::deliver::record::By::new(crate::deliver::record::Where::Web);
+        assert_eq!(player.take(by).await?, TakeReply::Waits { version: 15 });
+        let status = player.delivery_status().await?;
+        assert!(status.waits_for_song);
+        assert_eq!(status.playing.as_deref(), Some("Song 5"));
+        assert_eq!(status.plays, Some(14));
+        assert!(
+            neon_of(dir.path()).contains("v14"),
+            "nothing changes under the song"
+        );
+
+        player.stop().await;
+        eventually(
+            || neon_of(dir.path()).contains("v15"),
+            "the waiting take was never made",
+        );
+        let status = player.delivery_status().await?;
+        assert_eq!(status.plays, Some(15));
+        assert!(!status.waits_for_song);
+        assert_eq!(
+            status.taken.map(|taken| taken.place),
+            Some(crate::deliver::record::Where::Web)
+        );
+        Ok(())
+    }
+
+    /// A take cancelled before the song stops is not made.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_take_cancelled_before_the_stop_is_not_made() -> Result<(), Box<dyn Error>> {
+        let player = make_test_player().await?;
+        let dir = delivery_project(&player)?;
+        to_a_long_song(&player).await?;
+        player.play().await?;
+        let by = crate::deliver::record::By::new(crate::deliver::record::Where::Web);
+        assert_eq!(player.take(by).await?, TakeReply::Waits { version: 15 });
+        assert_eq!(player.cancel_take(), Some(15));
+        assert_eq!(player.cancel_take(), None, "nothing waits now");
+
+        player.stop().await;
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        assert!(neon_of(dir.path()).contains("v14"));
+        let status = player.delivery_status().await?;
+        assert_eq!(status.plays, Some(14));
+        assert!(!status.waits_for_song);
+        assert_eq!(
+            status.arrived.map(|a| a.version),
+            Some(15),
+            "it is still there to take"
+        );
+
+        // Taken while stopped, it is made at once.
+        let by = crate::deliver::record::By::new(crate::deliver::record::Where::Web);
+        assert!(matches!(player.take(by).await?, TakeReply::Taken(_)));
+        assert!(neon_of(dir.path()).contains("v15"));
+        Ok(())
+    }
+
     /// A reload asked for during playback waits for the song to stop, rather
     /// than being refused while the config save that asked for it answers as
     /// saved and the rig keeps the old config.
@@ -4279,7 +4399,7 @@ mod test {
         player
             .hardware_reload_pending
             .store(true, Ordering::Relaxed);
-        player.reload_deferred_hardware();
+        player.run_deferred();
         tokio::time::sleep(Duration::from_millis(100)).await;
         assert!(player.audio_device().is_some(), "reloaded under the start");
         player.play_from_locked(Duration::ZERO, &mut join).await?;

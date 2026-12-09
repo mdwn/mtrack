@@ -20,8 +20,22 @@ These talk to the player's gRPC server (`-H host:port`); see [gRPC Control](../i
 | `mtrack seek <time or section>` | Seeks within the current song. |
 | `mtrack previous`, `mtrack next`, `mtrack stop` | Moves through the playlist, or stops. |
 | `mtrack switch-to-playlist <name>` | Switches playlist. |
-| `mtrack status` | Prints the player's status. |
+| `mtrack status [--json] [project]` | Prints the player's status, then where the rig stands with its deliveries (below). |
 | `mtrack active-effects`, `mtrack cues` | Prints the running lighting effects, or the current song's cues. |
+
+## Delivering a show
+
+These work on a project (its directory or `mtrack.yaml`; the packaged player's `MTRACK_PATH`, else
+the current directory, when left out), and ask the player running on it, if one is. Each takes
+`--json`, and exits 0 done, 3 nothing to do, 4 refused, 75 try again. See
+[Delivering a Show to a Rig](../deployment/delivering.md).
+
+| Command | What it does |
+|---|---|
+| `mtrack arrivals [open]` | Says what has arrived in the arrivals folder; `open` links the project's files into it, ready to be copied over. |
+| `mtrack take [--cancel] [--wait]` | Takes what has arrived, now or when the song playing ends; `--cancel` calls off a take that waits, `--wait` waits for it. |
+| `mtrack undo` | Puts back what the last take replaced, with no network. |
+| `mtrack use-set-aside <song>`, `mtrack use-rigs <song>` | Puts the arrival's set-aside copy of a song in place, or the rig's own back. |
 
 ## Checking a project and its hardware
 

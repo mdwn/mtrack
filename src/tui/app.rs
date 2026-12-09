@@ -58,7 +58,17 @@ pub struct App {
 
     // Log buffer
     pub log_lines: Vec<String>,
+
+    /// Where the rig stands with its deliveries, in one line, when there is
+    /// anything to say.
+    pub delivery_line: Option<String>,
+    /// The read of it under way, and when the last one began.
+    delivery_read: Option<tokio::task::JoinHandle<Option<String>>>,
+    delivery_read_at: Option<std::time::Instant>,
 }
+
+/// How often the TUI reads where the rig stands with its deliveries.
+const DELIVERY_EVERY: Duration = Duration::from_secs(3);
 
 impl App {
     pub fn new(player: Arc<Player>, state_rx: watch::Receiver<Arc<StateSnapshot>>) -> Self {
@@ -89,6 +99,9 @@ impl App {
             fixture_colors: Vec::new(),
             active_effects: Vec::new(),
             log_lines: Vec::new(),
+            delivery_line: None,
+            delivery_read: None,
+            delivery_read_at: None,
         }
     }
 
@@ -120,6 +133,29 @@ impl App {
         let snapshot = self.state_rx.borrow_and_update().clone();
         self.fixture_colors = fixture_colors_from_snapshot(&snapshot.fixtures);
         self.active_effects = snapshot.active_effects.clone();
+
+        // The delivery is read on a task of its own, as it walks the
+        // project's files, and taken up once read.
+        if self
+            .delivery_read
+            .as_ref()
+            .is_some_and(|read| read.is_finished())
+            && let Some(read) = self.delivery_read.take()
+        {
+            self.delivery_line = read.await.unwrap_or(None);
+        }
+        if self.delivery_read.is_none()
+            && self
+                .delivery_read_at
+                .is_none_or(|at| at.elapsed() >= DELIVERY_EVERY)
+        {
+            let player = self.player.clone();
+            self.delivery_read_at = Some(std::time::Instant::now());
+            self.delivery_read = Some(tokio::spawn(async move {
+                let status = player.delivery_status().await.ok()?;
+                crate::deliver::words::one_line(&status)
+            }));
+        }
 
         // Update log buffer (acquire parking_lot mutex off the async runtime).
         if let Some(buffer) = super::logging::get_log_buffer() {

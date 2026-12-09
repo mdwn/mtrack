@@ -1643,5 +1643,6 @@
   "palette.strip.title": "Colors across the set",
   "palette.strip.legend": "One column per song, one band per palette slot, in the order played. A notch marks a color the song or this playlist overrides.",
   "palette.strip.entry": "{position}. {song}: {colors}",
-  "palette.strip.noPalette": "{position}. {song}: no palette"
+  "palette.strip.noPalette": "{position}. {song}: no palette",
+  "delivery.title": "Arrivals"
 }

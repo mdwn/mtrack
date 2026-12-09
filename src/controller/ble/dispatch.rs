@@ -70,6 +70,11 @@ pub(crate) const ALLOWED: &[&str] = &[
     "WatchStage",
     "GetNetworkInfo",
     "GetLightingAsset",
+    "GetDelivery",
+    "Take",
+    "CancelTake",
+    "Undo",
+    "UseSetAside",
 ];
 
 /// An allowed method that is a server stream: it is answered on the stream
@@ -118,10 +123,18 @@ fn never_replaceable(_message: &[u8]) -> bool {
     false
 }
 
-/// The allowed methods that write playlists and songs: refused while the player is
-/// locked, which the phone lifts with `SetLock`.
+/// The allowed methods that write playlists and songs, or take a delivery:
+/// refused while the player is locked, which the phone lifts with `SetLock`.
 #[cfg(test)]
-const LOCKED_WRITES: &[&str] = &["SavePlaylist", "DeletePlaylist", "UpdateSongSettings"];
+const LOCKED_WRITES: &[&str] = &[
+    "SavePlaylist",
+    "DeletePlaylist",
+    "UpdateSongSettings",
+    "Take",
+    "CancelTake",
+    "Undo",
+    "UseSetAside",
+];
 
 /// The service name in a gRPC request path.
 const SERVICE: &str = <PlayerServiceServer<PlayerServer> as tonic::server::NamedService>::NAME;
@@ -228,6 +241,9 @@ impl Dispatcher {
         let request = http::Request::post(format!("/{SERVICE}/{method}"))
             .header("content-type", "application/grpc")
             .header("te", "trailers")
+            // Whatever a phone changes over Bluetooth is said to be from a
+            // phone.
+            .header(super::super::grpc::delivery::WHERE_KEY, "phone")
             .body(Full::new(Bytes::from(body)))
             .map_err(|e| Status::internal(e.to_string()))?;
 
@@ -607,7 +623,7 @@ mod tests {
         );
 
         // Every other allowed method is left open by the lock policy; the
-        // playlist writes are the exception, and are refused.
+        // writes are the exception, and are refused.
         let open: HashSet<&str> = open_on(Surface::Grpc).collect();
         for method in ALLOWED {
             if LOCKED_WRITES.contains(method) {
@@ -653,6 +669,33 @@ mod tests {
 
         let response = call(&dispatcher, 3, "WatchStatus", Vec::new()).await;
         assert_eq!(response.code, PERMISSION_DENIED, "{}", response.message);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_playlist_saved_over_bluetooth_is_recorded_as_changed_from_a_phone() {
+        use crate::deliver::record::Where;
+        use crate::proto::player::v1::SavePlaylistRequest;
+
+        let project = crate::testutil::player::playlist_project()
+            .await
+            .expect("project");
+        let dispatcher = Dispatcher::new(project.player.clone());
+        let save = SavePlaylistRequest {
+            name: "set".to_string(),
+            songs: vec!["Song 1".to_string()],
+            create: true,
+            ..Default::default()
+        };
+        let response = call(&dispatcher, 1, "SavePlaylist", save.encode_to_vec()).await;
+        assert_eq!(response.code, 0, "{}", response.message);
+        let changes = crate::deliver::state::StateDir::of(project.dir.path())
+            .changes_recorded()
+            .expect("changes");
+        let recorded: Vec<_> = changes
+            .iter()
+            .map(|change| (change.unit.as_str(), change.by.place))
+            .collect();
+        assert_eq!(recorded, [("playlists/set.yaml", Where::Phone)]);
     }
 
     #[tokio::test(flavor = "multi_thread")]

@@ -11,19 +11,22 @@
 // You should have received a copy of the GNU General Public License along with
 // this program. If not, see <https://www.gnu.org/licenses/>.
 //
-//! Putting fetched files in place, so that it is done whole or can be
-//! finished: the one step of a pull that changes the project.
+//! Putting files in place, so that it is done whole or can be finished:
+//! the one step of a take, an undo, a hub pull or a swap of a set-aside
+//! unit that changes the project.
 //!
 //! Before this runs, every file the new manifest needs and the project lacks
-//! is in a source directory (`staging/files` for a pull, `previous/files`
-//! for an undo), by its path, checked against its hash. [`preflight`] looks
-//! for what would stop a move part-way. A [`Journal`] of what will move is
-//! written first. Then each file the project has and the manifest replaces
-//! or lacks moves to `displaced/files`, and each source file moves to its
-//! place. Each move is a rename inside the project's directory, the only one
-//! a packaged player may write to. When all are made the journal says so;
-//! then `displaced` becomes `previous` (what [`undo`] puts back), the state
-//! is recorded and the journal goes.
+//! is in a source directory ([`Source`]), by its path, checked against its
+//! hash. [`preflight`] looks for what would stop a move part-way. A
+//! [`Journal`] of what will move is written first. Then each file the
+//! project has and the manifest replaces or lacks moves out (to `displaced`,
+//! or for a swap to `swap`), each source file moves to its place, and each
+//! file a take sets aside moves from the arrival to `arrivals/set-aside`.
+//! Each move is a rename inside the project's directory, the only one a
+//! packaged player may write to. When all are made the journal says so;
+//! then what was moved out becomes `previous` (what [`undo`] puts back), or
+//! for a swap the set-aside copy, the record is written and the journal
+//! goes.
 //!
 //! Cut short anywhere, the journal is still there, and [`recover`] carries
 //! on: a move is made only while its source file is still in the source
@@ -31,7 +34,7 @@
 //!
 //! What this cannot do is go back. A move that fails for a reason that does
 //! not pass (a disk that has gone read-only) leaves the project part-moved,
-//! with the journal saying so, until the reason is dealt with and a hub
+//! with the journal saying so, until the reason is dealt with and an mtrack
 //! command or the player is run again. [`preflight`] is there to make that
 //! rare.
 
@@ -41,44 +44,97 @@ use std::path::{Path, PathBuf};
 use mtrack_core::project::Manifest;
 use serde::{Deserialize, Serialize};
 
-use super::state::{StateDir, SyncState, read_json, write_json};
+use super::record::Delivered;
+use super::state::{StateDir, read_json, remove_dir, write_json};
+use super::units::Units;
 
 /// Where a journal's incoming files are.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Source {
-    /// `staging/files`: a pull.
-    Staging,
+    /// `arrivals/next`: a take of an arrival.
+    Next,
+    /// `hub/staging/files`: a hub pull.
+    HubStaging,
     /// `previous/files`: an undo.
     Previous,
+    /// `arrivals/set-aside/v<n>`: a swap of a set-aside unit.
+    SetAside(u64),
 }
 
-/// A pull's moves, kept on disk while they are made.
+/// What a journal's moves are for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Kind {
+    /// A version put in place (a take, or a hub pull): what it replaced is
+    /// kept for the undo, and the version recorded.
+    Take,
+    /// The last take undone: what it replaced back, and the record before it.
+    Undo,
+    /// A unit swapped with its set-aside copy: the project's copy is set
+    /// aside in its place, and neither the undo nor the record is touched.
+    Swap,
+}
+
+/// A take's moves, kept on disk while they are made.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Journal {
+    pub kind: Kind,
     pub source: Source,
     /// The project's files once every move is made.
     pub manifest: Manifest,
-    /// What to record the project as then: the revision and digest it is at.
-    /// None for a project that was never the hub's (an undo back to that).
-    pub state: Option<SyncState>,
+    /// What to record as taken then. None for the files a rig had before
+    /// its first take (an undo back to them). A swap leaves the record as
+    /// it is.
+    pub record: Option<Delivered>,
     /// The project's files before any move was.
     pub before: Manifest,
-    /// What the project was recorded as before, for the undo.
-    pub state_before: Option<SyncState>,
+    /// What was recorded before, for the undo.
+    pub record_before: Option<Delivered>,
+    /// The source's files a take sets aside rather than putting in place,
+    /// into `arrivals/set-aside/v<set_aside_as>`.
+    #[serde(default)]
+    pub set_aside: Vec<String>,
+    #[serde(default)]
+    pub set_aside_as: Option<u64>,
     /// Whether every move has been made.
     #[serde(default)]
     pub moved: bool,
 }
 
-/// What a pull replaced, kept to undo it.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+impl Journal {
+    /// A journal of moves from `before` to `manifest`, nothing set aside.
+    pub fn new(
+        kind: Kind,
+        source: Source,
+        before: Manifest,
+        manifest: Manifest,
+        record_before: Option<Delivered>,
+        record: Option<Delivered>,
+    ) -> Journal {
+        Journal {
+            kind,
+            source,
+            manifest,
+            record,
+            before,
+            record_before,
+            set_aside: Vec::new(),
+            set_aside_as: None,
+            moved: false,
+        }
+    }
+}
+
+/// What a take replaced, kept to undo it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Previous {
-    /// What the project was recorded as before the pull.
-    pub state: Option<SyncState>,
+    /// What was recorded as taken before it.
+    pub record: Option<Delivered>,
     /// The project's files before it.
     pub manifest: Manifest,
     /// The project's files after it. What differs between the two is what
-    /// the pull touched, and all an undo puts back.
+    /// the take touched, and all an undo puts back.
     pub after: Manifest,
 }
 
@@ -110,13 +166,6 @@ fn rename(from: &Path, to: &Path) -> std::io::Result<()> {
     std::fs::rename(from, to)
 }
 
-fn remove_dir(path: &Path) -> std::io::Result<()> {
-    match std::fs::remove_dir_all(path) {
-        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
-        _ => Ok(()),
-    }
-}
-
 /// Files a folder may hold and still count as empty: mtrack's own song
 /// cache, the probe [`preflight`] writes, and the one a Mac leaves in every
 /// folder it has shown. None is a project's file, and each is made again
@@ -124,7 +173,7 @@ fn remove_dir(path: &Path) -> std::io::Result<()> {
 const NOTHING: [&str; 3] = [".mtrack-cache.json", PROBE, ".DS_Store"];
 
 /// The file [`preflight`] makes and removes in a folder to see that it can.
-const PROBE: &str = ".mtrack-hub-probe";
+const PROBE: &str = ".mtrack-probe";
 
 /// Whether `dir` holds nothing but [`NOTHING`] and folders that do too.
 fn holds_nothing(dir: &Path) -> bool {
@@ -158,10 +207,21 @@ fn prune(root: &Path, path: &str) {
     }
 }
 
-fn source_dir(state: &StateDir, source: Source) -> PathBuf {
+/// The directory a journal's incoming files are in.
+pub fn source_dir(state: &StateDir, source: Source) -> PathBuf {
     match source {
-        Source::Staging => state.staging().join("files"),
+        Source::Next => state.next(),
+        Source::HubStaging => state.hub_staging().join("files"),
         Source::Previous => state.previous().join("files"),
+        Source::SetAside(version) => state.set_aside(version),
+    }
+}
+
+/// Where a journal's moves put the project's files they take out.
+fn moved_out(state: &StateDir, kind: Kind) -> PathBuf {
+    match kind {
+        Kind::Swap => state.swap(),
+        Kind::Take | Kind::Undo => state.displaced(),
     }
 }
 
@@ -169,9 +229,9 @@ fn refusal(message: String) -> std::io::Error {
     std::io::Error::new(std::io::ErrorKind::InvalidInput, message)
 }
 
-/// Whether everything under `dir` is a file this pull takes out (`leaving`,
+/// Whether everything under `dir` is a file this take takes out (`leaving`,
 /// by project path under `prefix`) or counts as nothing ([`NOTHING`]): a
-/// folder that will be gone, or removable, once the pull's removals are
+/// folder that will be gone, or removable, once the take's removals are
 /// made.
 fn will_be_empty(dir: &Path, prefix: &str, leaving: &BTreeSet<&String>) -> bool {
     let Ok(entries) = std::fs::read_dir(dir) else {
@@ -195,8 +255,8 @@ fn will_be_empty(dir: &Path, prefix: &str, leaving: &BTreeSet<&String>) -> bool 
 
 /// Looks, before anything moves, for what would stop a move part-way: a
 /// folder on another file system than the project (a rename cannot cross
-/// one), `.mtrack-hub` being on another, a folder a file has to be made in
-/// or taken from that cannot be written, and something not the project's
+/// one), `.mtrack` being on another, a folder a file has to be made in or
+/// taken from that cannot be written, and something not the project's
 /// standing where a file or folder is to go. Nothing is changed.
 pub fn preflight(state: &StateDir, before: &Manifest, manifest: &Manifest) -> std::io::Result<()> {
     let project = state.project();
@@ -207,7 +267,7 @@ pub fn preflight(state: &StateDir, before: &Manifest, manifest: &Manifest) -> st
         std::fs::create_dir_all(state.dir())?;
         if std::fs::metadata(state.dir())?.dev() != home {
             return Err(refusal(format!(
-                "{} is on another disk than the project's folder; a pull cannot move files \
+                "{} is on another disk than the project's folder; files cannot be moved \
                  between them",
                 state.dir().display()
             )));
@@ -220,7 +280,7 @@ pub fn preflight(state: &StateDir, before: &Manifest, manifest: &Manifest) -> st
         let live = file_at(project, path);
         if live.is_dir() && !will_be_empty(&live, path, &leaving) {
             return Err(refusal(format!(
-                "{} is a folder here and a file in the revision, and holds files that are \
+                "{} is a folder here and a file in the version, and holds files that are \
                  not the project's. Move or remove it and try again",
                 live.display()
             )));
@@ -230,7 +290,7 @@ pub fn preflight(state: &StateDir, before: &Manifest, manifest: &Manifest) -> st
         while !folder.is_dir() {
             if folder.exists() && !before.files.keys().any(|p| file_at(project, p) == folder) {
                 return Err(refusal(format!(
-                    "{} is a file here and a folder in the revision, and is not one of the \
+                    "{} is a file here and a folder in the version, and is not one of the \
                      project's files. Move or remove it and try again",
                     folder.display()
                 )));
@@ -244,8 +304,8 @@ pub fn preflight(state: &StateDir, before: &Manifest, manifest: &Manifest) -> st
             use std::os::unix::fs::MetadataExt;
             if folder.is_dir() && std::fs::metadata(&folder)?.dev() != home {
                 return Err(refusal(format!(
-                    "{} is on another disk than the project's folder; a pull cannot move \
-                     files between them",
+                    "{} is on another disk than the project's folder; files cannot be \
+                     moved between them",
                     folder.display()
                 )));
             }
@@ -277,37 +337,41 @@ pub fn apply(state: &StateDir, journal: &Journal) -> std::io::Result<()> {
     finish(state, journal.clone())
 }
 
-/// Sets a pull's moves down before any is made: an empty `displaced`,
-/// holding what an undo of this pull goes back to, and then the journal.
-pub(super) fn begin(state: &StateDir, journal: &Journal) -> std::io::Result<()> {
-    remove_dir(&state.displaced())?;
-    std::fs::create_dir_all(state.displaced())?;
-    write_json(
-        &state.displaced().join("previous.json"),
-        &Previous {
-            state: journal.state_before.clone(),
-            manifest: journal.before.clone(),
-            after: journal.manifest.clone(),
-        },
-        false,
-    )?;
+/// Sets a journal's moves down before any is made: an empty place for what
+/// they take out (holding, for a take or an undo, what an undo of it goes
+/// back to), and then the journal.
+pub(crate) fn begin(state: &StateDir, journal: &Journal) -> std::io::Result<()> {
+    let out = moved_out(state, journal.kind);
+    remove_dir(&out)?;
+    std::fs::create_dir_all(&out)?;
+    if journal.kind != Kind::Swap {
+        write_json(
+            &out.join("previous.json"),
+            &Previous {
+                record: journal.record_before.clone(),
+                manifest: journal.before.clone(),
+                after: journal.manifest.clone(),
+            },
+            false,
+        )?;
+    }
     write_json(&state.journal(), journal, false)
 }
 
-/// Whether a pull was cut short and is waiting to be finished.
+/// Whether a take was cut short and is waiting to be finished.
 pub fn pending(state: &StateDir) -> bool {
     state.journal().is_file()
 }
 
-/// Finishes a pull that was cut short, if one was. True when there was one.
+/// Finishes a take that was cut short, if one was. True when there was one.
 pub fn recover(state: &StateDir) -> std::io::Result<bool> {
     match read_json::<Journal>(&state.journal())? {
         Some(journal) => finish(state, journal).map(|()| true).map_err(|e| {
             std::io::Error::new(
                 e.kind(),
                 format!(
-                    "a pull of this project was cut short and could not be finished ({e}). \
-                     The project is part-way between two revisions until it is: deal with \
+                    "a take of this project was cut short and could not be finished ({e}). \
+                     The project is part-way between two versions until it is: deal with \
                      that and run this again"
                 ),
             )
@@ -316,13 +380,36 @@ pub fn recover(state: &StateDir) -> std::io::Result<bool> {
     }
 }
 
+/// Every file under `dir`, by its path from it.
+fn files_under(dir: &Path, prefix: &str, into: &mut Vec<String>) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let Some(name) = entry.file_name().to_str().map(str::to_string) else {
+            continue;
+        };
+        let path = if prefix.is_empty() {
+            name
+        } else {
+            format!("{prefix}/{name}")
+        };
+        match entry.file_type() {
+            Ok(kind) if kind.is_dir() => files_under(&entry.path(), &path, into),
+            Ok(kind) if kind.is_file() => into.push(path),
+            _ => {}
+        }
+    }
+}
+
 /// Every move of `journal` not yet made, then what follows them. Each step
 /// leaves what the next needs, and is skipped when already done.
 fn finish(state: &StateDir, mut journal: Journal) -> std::io::Result<()> {
     let project = state.project();
+    let source = source_dir(state, journal.source);
+    let out = moved_out(state, journal.kind);
     if !journal.moved {
-        let source = source_dir(state, journal.source);
-        let displaced = state.displaced().join("files");
+        let displaced = out.join("files");
         for path in removed(&journal.before, &journal.manifest) {
             let live = file_at(project, path);
             let kept = file_at(&displaced, path);
@@ -349,7 +436,7 @@ fn finish(state: &StateDir, mut journal: Journal) -> std::io::Result<()> {
             if live.is_file() {
                 let kept = file_at(&displaced, path);
                 if kept.exists() {
-                    // The project's own was kept before the pull was cut
+                    // The project's own was kept before the moves were cut
                     // short; this one was made since. Kept beside it.
                     let mut beside = kept.into_os_string();
                     beside.push(".made-since");
@@ -360,61 +447,93 @@ fn finish(state: &StateDir, mut journal: Journal) -> std::io::Result<()> {
             }
             rename(&incoming, &live)?;
         }
+        if let Some(version) = journal.set_aside_as {
+            let aside = state.set_aside(version);
+            for path in &journal.set_aside {
+                let incoming = file_at(&source, path);
+                let to = file_at(&aside, path);
+                if incoming.is_file() && !to.exists() {
+                    rename(&incoming, &to)?;
+                }
+            }
+        }
         // From here no move is made again, whatever the source then holds.
         journal.moved = true;
         write_json(&state.journal(), &journal, false)?;
     }
 
     // The folders the moves emptied go: done each time, as it costs nothing
-    // and a pull cut short may not have got to it.
+    // and a take cut short may not have got to it.
     for path in removed(&journal.before, &journal.manifest) {
         prune(project, path);
     }
 
-    // What was displaced is the pull's undo. Once it is `previous` there is
-    // no `displaced`.
-    if state.displaced().is_dir() {
-        remove_dir(&state.previous())?;
-        std::fs::rename(state.displaced(), state.previous())?;
+    match journal.kind {
+        Kind::Swap => {
+            // The project's copy is the set-aside one now, where the copy
+            // put in place was.
+            let mut paths = Vec::new();
+            files_under(&out.join("files"), "", &mut paths);
+            for path in paths {
+                let to = file_at(&source, &path);
+                if !to.exists() {
+                    rename(&file_at(&out.join("files"), &path), &to)?;
+                }
+            }
+            remove_dir(&out)?;
+        }
+        Kind::Take | Kind::Undo => {
+            // What was moved out is the take's undo. Once it is `previous`
+            // there is no `displaced`.
+            if out.is_dir() {
+                remove_dir(&state.previous())?;
+                std::fs::rename(&out, state.previous())?;
+            }
+            state.set_delivered(journal.record.as_ref())?;
+        }
     }
-    match &journal.state {
-        Some(recorded) => state.set_sync_state(recorded)?,
-        None => state.clear_sync_state()?,
+    // An arrival is the take's, and gone with it; so is what a hub pull
+    // fetched.
+    match journal.source {
+        Source::Next => remove_dir(&state.next())?,
+        Source::HubStaging => remove_dir(&state.hub_staging())?,
+        Source::Previous | Source::SetAside(_) => {}
     }
-    remove_dir(&state.staging())?;
     std::fs::remove_file(state.journal())
 }
 
-/// What undoing the last pull would go back to, when there is one to undo.
+/// What undoing the last take would go back to, when there is one to undo.
 pub fn undoable(state: &StateDir) -> std::io::Result<Option<Previous>> {
     read_json::<Previous>(&state.previous().join("previous.json"))
 }
 
-/// Puts back what the last pull replaced: the files it changed or removed
-/// as they were, and the files it added gone. A file the pull did not touch
-/// is not touched by its undo. `current` is the project's files as they are
-/// and `recorded` what they are recorded as. What this
-/// replaces is kept in turn, so an undo can itself be undone. The project
-/// is recorded as it was before the pull, so files that had been changed
-/// here then are known to be changed here still.
+/// Puts back what the last take replaced: the files it changed or removed
+/// as they were, and the files it added gone. A file the take did not touch
+/// is not touched by its undo; with `keep_changed`, nor is any unit changed
+/// since the take. `current` is the project's files as they are and
+/// `recorded` what they are recorded as. What this replaces is kept in
+/// turn, so an undo can itself be undone. The project is recorded as it was
+/// before the take, so files that had been changed here then are known to
+/// be changed here still. Returns that record.
 pub fn undo(
     state: &StateDir,
-    recorded: Option<SyncState>,
+    recorded: Option<Delivered>,
     current: &Manifest,
-) -> std::io::Result<Option<SyncState>> {
+    keep_changed: bool,
+) -> std::io::Result<Option<Delivered>> {
     let Some(previous) = undoable(state)? else {
         return Err(std::io::Error::new(
             std::io::ErrorKind::NotFound,
-            "there is no pull to undo",
+            "there is no take to undo",
         ));
     };
-    // Only what the pull touched goes back. A file it did not touch, made
+    // Only what the take touched goes back. A file it did not touch, made
     // or changed here since, stays as it is; so does one it touched whose
     // kept copy is not there.
     let kept = state.previous().join("files");
     let mut manifest = current.clone();
     for path in changed(&previous.manifest, &previous.after) {
-        // Changed or added by the pull: as it was, or gone.
+        // Changed or added by the take: as it was, or gone.
         match previous.manifest.files.get(path) {
             Some(entry) if current.files.get(path) == Some(entry) => {}
             Some(entry) => {
@@ -428,30 +547,42 @@ pub fn undo(
         }
     }
     for path in removed(&previous.manifest, &previous.after) {
-        // Removed by the pull: back, when it was kept.
+        // Removed by the take: back, when it was kept.
         let entry = &previous.manifest.files[path];
         if current.files.get(path) != Some(entry) && file_at(&kept, path).is_file() {
             manifest.files.insert(path.clone(), entry.clone());
         }
     }
-    apply(
-        state,
-        &Journal {
-            source: Source::Previous,
-            manifest,
-            state: previous.state.clone(),
-            before: current.clone(),
-            state_before: recorded,
-            moved: false,
-        },
-    )?;
-    Ok(previous.state)
+    if keep_changed {
+        // A unit changed since the take is the rig's: left whole as it is.
+        let units = Units::of(&[&previous.manifest, &previous.after, current]);
+        let now = units.split(current);
+        let then = units.split(&previous.after);
+        let put = units.split(&manifest);
+        for unit in now.keys().chain(then.keys()) {
+            if now.get(unit) != then.get(unit) && put.get(unit) != now.get(unit) {
+                manifest.files.retain(|path, _| units.unit(path) != unit);
+                if let Some(files) = now.get(unit) {
+                    manifest.files.extend(files.clone());
+                }
+            }
+        }
+    }
+    let journal = Journal::new(
+        Kind::Undo,
+        Source::Previous,
+        current.clone(),
+        manifest,
+        recorded,
+        previous.record.clone(),
+    );
+    apply(state, &journal)?;
+    Ok(previous.record)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::hub::protocol::Revision;
 
     fn write(root: &Path, path: &str, contents: &str) {
         let file = file_at(root, path);
@@ -463,22 +594,15 @@ mod tests {
         std::fs::read_to_string(file_at(root, path)).ok()
     }
 
-    fn at(number: u64, manifest: &Manifest) -> Option<SyncState> {
-        Some(SyncState {
-            revision: Some(Revision {
-                id: format!("rev-{number}"),
-                number,
-            }),
-            digest: manifest.digest(),
-        })
+    fn at(number: u64, manifest: &Manifest) -> Option<Delivered> {
+        Some(Delivered::of(Some(number), manifest))
     }
 
     fn number(state: &StateDir) -> Option<u64> {
         state
-            .sync_state()
+            .delivered_record()
             .unwrap()
-            .and_then(|recorded| recorded.revision)
-            .map(|revision| revision.number)
+            .and_then(|recorded| recorded.version)
     }
 
     /// A project of three files at revision 1, and the files of revision 2
@@ -498,18 +622,19 @@ mod tests {
         let manifest = Manifest::of_dir(target.path()).unwrap();
 
         let state = StateDir::of(project);
-        state.set_sync_state(&at(1, &before).unwrap()).unwrap();
-        let staged = state.staging().join("files");
+        state.set_delivered(at(1, &before).as_ref()).unwrap();
+        let staged = state.next();
         write(&staged, "songs/a/change.yaml", "new");
         write(&staged, "songs/c/new.wav", "added");
-        let journal = Journal {
-            source: Source::Staging,
-            state: at(2, &manifest),
-            manifest,
-            state_before: at(1, &before),
+        let (record_before, record) = (at(1, &before), at(2, &manifest));
+        let journal = Journal::new(
+            Kind::Take,
+            Source::Next,
             before,
-            moved: false,
-        };
+            manifest,
+            record_before,
+            record,
+        );
         (dir, state, journal)
     }
 
@@ -519,9 +644,9 @@ mod tests {
         assert_eq!(read(project, "songs/a/change.yaml").as_deref(), Some("new"));
         assert!(!project.join("songs/b").exists(), "an emptied folder goes");
         assert!(!pending(state));
-        assert!(!state.staging().exists());
+        assert!(!state.next().exists());
         assert!(!state.displaced().exists());
-        assert_eq!(state.sync_state().unwrap(), journal.state);
+        assert_eq!(state.delivered_record().unwrap(), journal.record);
         // What the pull replaced is there to undo it with.
         let kept = state.previous().join("files");
         assert_eq!(read(&kept, "songs/a/change.yaml").as_deref(), Some("old"));
@@ -529,7 +654,7 @@ mod tests {
         assert_eq!(read(&kept, "mtrack.yaml"), None, "an unchanged file stays");
         let previous = undoable(state).unwrap().unwrap();
         assert_eq!(previous.manifest, journal.before);
-        assert_eq!(previous.state, journal.state_before);
+        assert_eq!(previous.record, journal.record_before);
     }
 
     #[test]
@@ -559,13 +684,13 @@ mod tests {
             },
             |s| {
                 mv(
-                    file_at(&s.staging().join("files"), "songs/a/change.yaml"),
+                    file_at(&s.next(), "songs/a/change.yaml"),
                     file_at(s.project(), "songs/a/change.yaml"),
                 )
             },
             |s| {
                 mv(
-                    file_at(&s.staging().join("files"), "songs/c/new.wav"),
+                    file_at(&s.next(), "songs/c/new.wav"),
                     file_at(s.project(), "songs/c/new.wav"),
                 )
             },
@@ -602,7 +727,7 @@ mod tests {
                 remove_dir(&s.previous()).unwrap();
                 std::fs::rename(s.displaced(), s.previous()).unwrap();
             },
-            |s, j| s.set_sync_state(j.state.as_ref().unwrap()).unwrap(),
+            |s, j| s.set_delivered(j.record.as_ref()).unwrap(),
         ];
         for done in 1..=after.len() {
             let (_dir, state, journal) = staged_pull();
@@ -645,8 +770,8 @@ mod tests {
         let project = state.project().to_path_buf();
         apply(&state, &journal).unwrap();
 
-        let back = undo(&state, journal.state.clone(), &journal.manifest).unwrap();
-        assert_eq!(back, journal.state_before);
+        let back = undo(&state, journal.record.clone(), &journal.manifest, false).unwrap();
+        assert_eq!(back, journal.record_before);
         assert_eq!(Manifest::of_dir(&project).unwrap(), journal.before);
         assert_eq!(
             read(&project, "songs/a/change.yaml").as_deref(),
@@ -656,8 +781,14 @@ mod tests {
         assert!(!project.join("songs/c").exists());
         assert_eq!(number(&state), Some(1));
 
-        let forward = undo(&state, journal.state_before.clone(), &journal.before).unwrap();
-        assert_eq!(forward, journal.state);
+        let forward = undo(
+            &state,
+            journal.record_before.clone(),
+            &journal.before,
+            false,
+        )
+        .unwrap();
+        assert_eq!(forward, journal.record);
         assert_eq!(Manifest::of_dir(&project).unwrap(), journal.manifest);
         assert_eq!(number(&state), Some(2));
     }
@@ -675,14 +806,14 @@ mod tests {
 
             // What `undo` sets down, then some of its moves by hand.
             let previous = undoable(&state).unwrap().unwrap();
-            let undoing = Journal {
-                source: Source::Previous,
-                manifest: previous.manifest.clone(),
-                state: previous.state.clone(),
-                before: journal.manifest.clone(),
-                state_before: journal.state.clone(),
-                moved: false,
-            };
+            let undoing = Journal::new(
+                Kind::Undo,
+                Source::Previous,
+                journal.manifest.clone(),
+                previous.manifest.clone(),
+                journal.record.clone(),
+                previous.record.clone(),
+            );
             begin(&state, &undoing).unwrap();
             let by_hand: [(PathBuf, PathBuf); 4] = [
                 (
@@ -727,30 +858,30 @@ mod tests {
         // undone, they are back and known to be changed here still.
         let (_dir, state, mut journal) = staged_pull();
         let synced = Manifest::default();
-        journal.state_before = at(1, &synced);
-        state.set_sync_state(&at(1, &synced).unwrap()).unwrap();
+        journal.record_before = at(1, &synced);
+        state.set_delivered(at(1, &synced).as_ref()).unwrap();
         apply(&state, &journal).unwrap();
 
-        undo(&state, journal.state.clone(), &journal.manifest).unwrap();
-        let recorded = state.sync_state().unwrap().unwrap();
+        undo(&state, journal.record.clone(), &journal.manifest, false).unwrap();
+        let recorded = state.delivered_record().unwrap().unwrap();
         assert_eq!(Manifest::of_dir(state.project()).unwrap(), journal.before);
         assert_ne!(
-            recorded.digest,
-            journal.before.digest(),
-            "the files put back are not what was last the hub's"
+            recorded.manifest(),
+            Some(journal.before.clone()),
+            "the files put back are not what was last taken"
         );
-        assert_eq!(recorded.digest, synced.digest());
+        assert_eq!(recorded.manifest(), Some(synced));
     }
 
     #[test]
     fn an_undo_back_to_a_project_that_was_never_the_hubs_records_none() {
         let (_dir, state, mut journal) = staged_pull();
-        journal.state_before = None;
-        state.clear_sync_state().unwrap();
+        journal.record_before = None;
+        state.set_delivered(None).unwrap();
         apply(&state, &journal).unwrap();
         assert_eq!(number(&state), Some(2));
-        undo(&state, journal.state.clone(), &journal.manifest).unwrap();
-        assert_eq!(state.sync_state().unwrap(), None);
+        undo(&state, journal.record.clone(), &journal.manifest, false).unwrap();
+        assert_eq!(state.delivered_record().unwrap(), None);
     }
 
     #[test]
@@ -761,7 +892,7 @@ mod tests {
         // A file the pull left as it was, changed here since.
         write(&project, "mtrack.yaml", "edited after the pull");
         let current = Manifest::of_dir(&project).unwrap();
-        undo(&state, journal.state.clone(), &current).unwrap();
+        undo(&state, journal.record.clone(), &current, false).unwrap();
         assert_eq!(
             read(&project, "mtrack.yaml").as_deref(),
             Some("edited after the pull")
@@ -779,27 +910,23 @@ mod tests {
         write(dir.path(), "mtrack.yaml", "keep");
         let before = Manifest::of_dir(dir.path()).unwrap();
         let state = StateDir::of(dir.path());
-        write(&state.staging().join("files"), "songs/c/new.wav", "added");
+        write(&state.next(), "songs/c/new.wav", "added");
         let mut manifest = before.clone();
         manifest.files.insert(
             "songs/c/new.wav".to_string(),
-            mtrack_core::project::hash_file(&file_at(
-                &state.staging().join("files"),
-                "songs/c/new.wav",
-            ))
-            .unwrap(),
+            mtrack_core::project::hash_file(&file_at(&state.next(), "songs/c/new.wav")).unwrap(),
         );
-        let journal = Journal {
-            source: Source::Staging,
-            state: at(2, &manifest),
-            manifest: manifest.clone(),
-            state_before: at(1, &before),
-            before: before.clone(),
-            moved: false,
-        };
+        let journal = Journal::new(
+            Kind::Take,
+            Source::Next,
+            before.clone(),
+            manifest.clone(),
+            at(1, &before),
+            at(2, &manifest),
+        );
         apply(&state, &journal).unwrap();
         assert_eq!(Manifest::of_dir(dir.path()).unwrap(), manifest);
-        undo(&state, journal.state.clone(), &manifest).unwrap();
+        undo(&state, journal.record.clone(), &manifest, false).unwrap();
         assert_eq!(Manifest::of_dir(dir.path()).unwrap(), before);
     }
 
@@ -809,7 +936,9 @@ mod tests {
         let state = StateDir::of(dir.path());
         assert!(undoable(&state).unwrap().is_none());
         assert_eq!(
-            undo(&state, None, &Manifest::default()).unwrap_err().kind(),
+            undo(&state, None, &Manifest::default(), false)
+                .unwrap_err()
+                .kind(),
             std::io::ErrorKind::NotFound
         );
     }
@@ -882,7 +1011,7 @@ mod tests {
         apply(&state, &journal).unwrap();
         write(&project, "songs/mine/song.yaml", "recorded tonight");
         let current = Manifest::of_dir(&project).unwrap();
-        undo(&state, journal.state.clone(), &current).unwrap();
+        undo(&state, journal.record.clone(), &current, false).unwrap();
         assert_eq!(
             read(&project, "songs/mine/song.yaml").as_deref(),
             Some("recorded tonight")
@@ -893,7 +1022,7 @@ mod tests {
         );
         // And undone again, it is still there.
         let current = Manifest::of_dir(&project).unwrap();
-        undo(&state, state.sync_state().unwrap(), &current).unwrap();
+        undo(&state, state.delivered_record().unwrap(), &current, false).unwrap();
         assert_eq!(
             read(&project, "songs/mine/song.yaml").as_deref(),
             Some("recorded tonight")
@@ -922,21 +1051,21 @@ mod tests {
         let state = StateDir::of(dir.path());
         for path in changed(&from, &to) {
             let contents = std::fs::read(file_at(target.path(), path)).unwrap();
-            let staged = file_at(&state.staging().join("files"), path);
+            let staged = file_at(&state.next(), path);
             std::fs::create_dir_all(staged.parent().unwrap()).unwrap();
             std::fs::write(staged, contents).unwrap();
         }
-        let journal = Journal {
-            source: Source::Staging,
-            state: at(2, &to),
-            manifest: to.clone(),
-            state_before: at(1, &from),
-            before: from.clone(),
-            moved: false,
-        };
+        let journal = Journal::new(
+            Kind::Take,
+            Source::Next,
+            from.clone(),
+            to.clone(),
+            at(1, &from),
+            at(2, &to),
+        );
         apply(&state, &journal).unwrap();
         assert_eq!(Manifest::of_dir(dir.path()).unwrap(), to);
-        undo(&state, journal.state.clone(), &to).unwrap();
+        undo(&state, journal.record.clone(), &to, false).unwrap();
         assert_eq!(Manifest::of_dir(dir.path()).unwrap(), from);
     }
 
@@ -985,14 +1114,14 @@ mod tests {
             let project = state.project().to_path_buf();
             apply(&state, &journal).unwrap();
             let previous = undoable(&state).unwrap().unwrap();
-            let mut undoing = Journal {
-                source: Source::Previous,
-                manifest: previous.manifest.clone(),
-                state: previous.state.clone(),
-                before: journal.manifest.clone(),
-                state_before: journal.state.clone(),
-                moved: false,
-            };
+            let mut undoing = Journal::new(
+                Kind::Undo,
+                Source::Previous,
+                journal.manifest.clone(),
+                previous.manifest.clone(),
+                journal.record.clone(),
+                previous.record.clone(),
+            );
             begin(&state, &undoing).unwrap();
             let kept = state.previous().join("files");
             let displaced = state.displaced().join("files");

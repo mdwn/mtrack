@@ -316,18 +316,30 @@ pub async fn start(
     // Otherwise treat it as a project directory and look for mtrack.yaml inside.
     let player_path = &super::migrate::resolve_config_path(path);
 
-    // A pull that was cut short left the project part-way between two
-    // revisions: it is finished before the project is read.
+    // A take that was cut short left the project part-way between two
+    // versions: it is finished before the project is read.
     // One that cannot be finished does not stop the player: it starts on the
     // files that are there, and says so, rather than not at all.
-    #[cfg(feature = "hub")]
-    match crate::hub::sync::recover(player_path) {
-        Ok(true) => info!("Finished a pull from the hub that was cut short"),
+    match crate::deliver::ready(player_path) {
+        Ok(true) => info!("Finished a take that was cut short"),
         Ok(false) => {}
         Err(e) => tracing::error!(
-            "{e}. Starting on the project as it is, which may be part of two revisions"
+            "{e}. Starting on the project as it is, which may be part of two versions"
         ),
     }
+    // Held for as long as the player runs, so the delivery commands ask it
+    // rather than move files under it.
+    let _player_mark = match crate::deliver::state::StateDir::of_config(player_path).mark_player() {
+        Ok(Some(mark)) => Some(mark),
+        Ok(None) => {
+            tracing::warn!("Another player is running on this project");
+            None
+        }
+        Err(e) => {
+            tracing::warn!("This player could not mark the project as having a player: {e}");
+            None
+        }
+    };
 
     let player_config = match config::Player::deserialize(player_path) {
         Ok(cfg) => cfg,

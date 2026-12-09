@@ -159,8 +159,10 @@ The calls a phone may make, and no others:
 `SeekToSection`, `SwitchToPlaylist`, `Status`, `LoopSection`, `StopSectionLoop`, `SectionAck`,
 `StopSamples`, `CancelAutoPlay`, `ListPlaylists`, `GetPlaylist`, `GetTrackGains`, `SetTrackGain`,
 `SetTrackMute`, `SetAmbientMode`, `SavePlaylist`, `DeletePlaylist`, `ListLightShows`, `ListSongs`,
-`GetSong`, `UpdateSongSettings`, `SetLock`, `GetNetworkInfo`, and two streams,
-`WatchStage` and `GetLightingAsset` (see [Streams](#streams)).
+`GetSong`, `UpdateSongSettings`, `SetLock`, `GetNetworkInfo`, the delivery's `GetDelivery`,
+`Take`, `CancelTake`, `Undo` and `UseSetAside` ([Delivering a Show to a
+Rig](../deployment/delivering.md)), and two streams, `WatchStage` and `GetLightingAsset` (see
+[Streams](#streams)). A change a phone makes over Bluetooth is recorded as made from a phone.
 
 `GetNetworkInfo` answers with the player's `hostname`, its `addresses` and `grpc_port`, the port its
 gRPC controller listens on (absent when none is configured): a phone paired over Bluetooth
@@ -310,7 +312,7 @@ light's mode and state (`ambient_mode`: `auto`, `on` or `off`; `ambient_state`: 
 DMX engine) and `gains_revision`. That last is a count the player moves whenever any track's gain or mute changes, from any surface; call
 `GetTrackGains` again when it differs from the one you last saw. It wraps, so compare for
 inequality. `locked` says whether the player is locked, so a phone shows the lock without
-asking, and is pushed when it changes. The message carries no beat grid and no sections; fetch those with the `Status` call when the song changes.
+asking, and is pushed when it changes. The message carries no beat grid and no sections; fetch those with the `Status` call when the song changes. Nor does it carry `delivery`, which `WatchStatus` streams and an attribute cannot hold: ask `GetDelivery`.
 
 - **Read** returns the latest `RemoteStatus` as a bare encoded message, not chunked, at most 512
   bytes (a long name is shortened to fit). It uses long reads if the MTU is small.

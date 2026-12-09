@@ -84,7 +84,7 @@ impl Player {
             // go to ambient as after a stop, or dark with none.
             self.song_playing.store(false, Ordering::Relaxed);
             self.stopped_ambient(true);
-            self.reload_deferred_hardware();
+            self.run_deferred();
             return Ok(None);
         }
         let position = self.keep_paused_position(position);
@@ -94,7 +94,7 @@ impl Player {
         // a move off the song. A pause on a song's very end keeps nothing to
         // resume, though, and that is idle.
         if !self.is_paused() {
-            self.reload_deferred_hardware();
+            self.run_deferred();
         }
         Ok(Some(position))
     }
@@ -211,7 +211,7 @@ impl Player {
                 // The song a seek takes out of `join` counts as playing
                 // until it restarts; abandoned, it is not.
                 self.song_playing.store(false, Ordering::Relaxed);
-                self.reload_deferred_hardware();
+                self.run_deferred();
                 warn!(
                     timeout = ?SEEK_WINDDOWN_TIMEOUT,
                     "Playback did not wind down in time during seek; abandoning it"
