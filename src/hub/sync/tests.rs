@@ -250,7 +250,11 @@ async fn a_file_that_does_not_arrive_whole_leaves_the_project_as_it_was() {
         assert_eq!(files(&second_dir), before, "{how:?}");
         assert!(!second.state.journal().exists());
         assert!(
-            !file_at(&second.state.staging().join("files"), "songs/one/notes.txt").exists(),
+            !file_at(
+                &second.state.hub_staging().join("files"),
+                "songs/one/notes.txt"
+            )
+            .exists(),
             "{how:?}: what arrived is not kept"
         );
         assert_eq!(second.status().unwrap().revision.unwrap().number, 1);
@@ -274,7 +278,13 @@ async fn a_pull_picks_up_where_one_left_off() {
     assert!(second.pull(false).await.is_err());
     // The playlist arrived before the bad file stopped the pull.
     let fetched_before = hub.downloads().len();
-    assert!(file_at(&second.state.staging().join("files"), "playlists/set.yaml").is_file());
+    assert!(
+        file_at(
+            &second.state.hub_staging().join("files"),
+            "playlists/set.yaml"
+        )
+        .is_file()
+    );
 
     // The hub serving it right now, only the file that failed is fetched.
     drop(first);
@@ -303,6 +313,7 @@ async fn a_revision_that_names_a_path_outside_the_project_is_refused_whole() {
     for path in [
         "../escaped.txt",
         "/tmp/escaped.txt",
+        ".mtrack/hub/rig.json",
         ".mtrack-hub/rig.json",
         "songs/../../x",
     ] {
@@ -420,7 +431,7 @@ async fn a_refusal_of_the_rigs_token_is_said_as_one() {
     let rig = paired(&hub, &dir, "first").await;
     let mut credentials = rig.credentials.clone();
     credentials.token = "not-a-token".to_string();
-    rig.state.set_credentials(&credentials).unwrap();
+    crate::hub::state::set_credentials(&rig.state, &credentials).unwrap();
     let rig = Rig::open(&config(&dir)).unwrap();
     let refused = rig.upload().await.unwrap_err();
     assert!(
@@ -536,7 +547,7 @@ async fn what_a_failed_pull_fetched_does_not_poison_the_next() {
         second.pull(false).await,
         Err(SyncError::RevisionDoesNotLoad(_))
     ));
-    assert!(file_at(&second.state.staging().join("files"), "extra").is_file());
+    assert!(file_at(&second.state.hub_staging().join("files"), "extra").is_file());
     let mut as_folder = fixed.clone();
     as_folder
         .files
@@ -713,8 +724,8 @@ async fn a_pairing_refused_in_the_hub_is_said_plainly() {
 async fn a_pull_cut_short_is_finished_before_the_player_reads_the_project() {
     // Not paired, never pulled: nothing is done, and nothing is made.
     let plain = a_project();
-    assert!(!recover(&config(&plain)).unwrap());
-    assert!(!plain.path().join(crate::hub::state::DIR).exists());
+    assert!(!crate::deliver::ready(&config(&plain)).unwrap());
+    assert!(!plain.path().join(crate::deliver::state::DIR).exists());
 
     let (_hub, first_dir, first, second_dir, second) = two_rigs().await;
     write(first_dir.path(), "songs/one/notes.txt", "from the first");
@@ -725,24 +736,24 @@ async fn a_pull_cut_short_is_finished_before_the_player_reads_the_project() {
     // that takes it to revision 2.
     second.undo(false).await.unwrap();
     let previous = apply::undoable(&second.state).unwrap().unwrap();
-    let journal = Journal {
-        source: Source::Previous,
-        manifest: files(&first_dir),
-        state: previous.state,
-        before: files(&second_dir),
-        state_before: second.state.sync_state().unwrap(),
-        moved: false,
-    };
+    let journal = Journal::new(
+        Kind::Undo,
+        Source::Previous,
+        files(&second_dir),
+        files(&first_dir),
+        second.state.delivered_record().unwrap(),
+        previous.record,
+    );
     apply::begin(&second.state, &journal).unwrap();
     assert!(!second_dir.path().join("songs/one/notes.txt").exists());
 
-    assert!(recover(&config(&second_dir)).unwrap());
+    assert!(crate::deliver::ready(&config(&second_dir)).unwrap());
     assert_eq!(files(&second_dir), files(&first_dir));
     let status = second.status().unwrap();
     assert_eq!(status.revision.unwrap().number, 2);
     assert!(!status.local_changes);
     assert!(status.undoable);
-    assert!(!recover(&config(&second_dir)).unwrap());
+    assert!(!crate::deliver::ready(&config(&second_dir)).unwrap());
 }
 
 #[tokio::test]
@@ -781,7 +792,7 @@ async fn a_fetched_song_that_does_not_load_is_named_where_it_now_is() {
         named.ends_with("songs/broken/song.yaml")
             && !named
                 .components()
-                .any(|part| part.as_os_str() == crate::hub::state::DIR),
+                .any(|part| part.as_os_str() == crate::deliver::state::DIR),
         "{}",
         named.display()
     );
@@ -794,7 +805,7 @@ async fn hub_gone(dir: &tempfile::TempDir, rig: &Rig) -> (Rig, String) {
     drop(listener);
     let mut credentials = rig.credentials.clone();
     credentials.hub = gone.clone();
-    rig.state.set_credentials(&credentials).unwrap();
+    crate::hub::state::set_credentials(&rig.state, &credentials).unwrap();
     (Rig::open(&config(dir)).unwrap(), gone)
 }
 

@@ -206,9 +206,19 @@ impl Manifest {
     /// that is not a plain UTF-8 one is an error, not something passed over:
     /// a copy made from the manifest would silently lack it.
     pub fn of_dir(dir: &Path) -> Result<Manifest, ScanError> {
+        Manifest::of_dir_using(dir, &mut hash_file)
+    }
+
+    /// [`Manifest::of_dir`], each file's entry asked of `hash` rather than
+    /// read: for a caller that keeps the hashes of files it has read
+    /// before.
+    pub fn of_dir_using(
+        dir: &Path,
+        hash: &mut dyn FnMut(&Path) -> std::io::Result<FileEntry>,
+    ) -> Result<Manifest, ScanError> {
         let mut files = BTreeMap::new();
         walk(dir, "", &mut |relative, path| {
-            let hashed = hash_file(path).map_err(|e| ScanError::Io(path.to_path_buf(), e))?;
+            let hashed = hash(path).map_err(|e| ScanError::Io(path.to_path_buf(), e))?;
             files.insert(relative, hashed);
             Ok(())
         })?;

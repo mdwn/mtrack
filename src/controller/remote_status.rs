@@ -56,6 +56,7 @@ pub(crate) fn from_player(
         ambient_mode: ambient.map(|a| a.mode.clone()),
         ambient_state: ambient.map(|a| a.state.clone()),
         locked: Some(locked),
+        delivery: None,
     })
 }
 
@@ -93,6 +94,41 @@ async fn poll_ambient(
                 state: ambient.report.state.to_string(),
             }),
             Some(_) => continue,
+        };
+        let mut latest = latest.lock();
+        if *latest != read {
+            *latest = read;
+            wanted.notify_one();
+        }
+    }
+}
+
+/// How often where the rig stands with its deliveries is read. It moves
+/// as files arrive and as a take is asked for or made, so every few seconds
+/// loses nothing a person waits on.
+const DELIVERY_INTERVAL: Duration = Duration::from_secs(3);
+
+/// Reads where the rig stands with its deliveries every
+/// [`DELIVERY_INTERVAL`] into `latest`, and tells `wanted` when it changed.
+/// Apart from the status poll, as the read walks the project's files. A
+/// read that fails (another command working on the project) keeps the
+/// last one.
+async fn poll_delivery(
+    player: &crate::player::Player,
+    latest: &parking_lot::Mutex<Option<crate::proto::player::v1::Delivery>>,
+    wanted: &tokio::sync::Notify,
+) {
+    let mut ticks = tokio::time::interval(DELIVERY_INTERVAL);
+    ticks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    loop {
+        ticks.tick().await;
+        let read = match player.delivery_status().await {
+            Ok(status) => Some(super::grpc::delivery::to_proto(&status)),
+            Err(crate::deliver::take::DeliverError::Refused(_)) => None,
+            Err(e) => {
+                tracing::debug!(error = %e, "delivery not read");
+                continue;
+            }
         };
         let mut latest = latest.lock();
         if *latest != read {
@@ -145,6 +181,7 @@ pub(crate) async fn poll(
     publish: impl Fn(RemoteStatus),
 ) {
     let ambient = parking_lot::Mutex::new(None);
+    let delivery = parking_lot::Mutex::new(None);
     let status = async {
         let mut ticks = tokio::time::interval(PLAYING_INTERVAL);
         ticks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
@@ -164,12 +201,19 @@ pub(crate) async fn poll(
                 ambient.as_ref(),
                 player.is_locked(),
             ) {
-                Ok(status) => publish(status),
+                Ok(mut status) => {
+                    status.delivery = delivery.lock().clone();
+                    publish(status)
+                }
                 Err(e) => tracing::debug!(error = %e, "status not read"),
             }
         }
     };
-    tokio::join!(status, poll_ambient(&player, &ambient, &wanted));
+    tokio::join!(
+        status,
+        poll_ambient(&player, &ambient, &wanted),
+        poll_delivery(&player, &delivery, &wanted)
+    );
 }
 
 #[cfg(test)]
@@ -198,6 +242,7 @@ mod tests {
             ambient_mode: None,
             ambient_state: None,
             locked: Some(false),
+            delivery: None,
         }
     }
 

@@ -12,6 +12,7 @@
 // this program. If not, see <https://www.gnu.org/licenses/>.
 //
 
+pub(crate) mod deliver;
 #[cfg(feature = "hub")]
 mod hub;
 mod local;
@@ -239,11 +240,78 @@ enum Commands {
         /// `playlists_dir`. Refused while a song is playing.
         playlist_name: String,
     },
-    /// Gets the current status of the player from the gRPC server.
+    /// Says where the rig stands with its deliveries: the version it plays,
+    /// what was changed on it, what has arrived, and what a take would do.
+    /// After the player's playback status, when a player answers.
     Status {
-        /// The host and port of the gRPC server.
+        /// The host and port of a player's gRPC server, to ask it rather
+        /// than read a project.
         #[arg(short = 'H', long)]
         host_port: Option<String>,
+        /// Print the delivery as one JSON object, and nothing else.
+        #[arg(long)]
+        json: bool,
+        /// A project directory or its mtrack.yaml. The packaged player's
+        /// (MTRACK_PATH) if not given, else the current directory.
+        project: Option<String>,
+    },
+    /// Takes the version that has arrived in the project's arrivals folder:
+    /// now when no song is playing, or when the song playing ends.
+    Take {
+        /// Print the outcome as one JSON object.
+        #[arg(long)]
+        json: bool,
+        /// Call off a take that waits for a song to end.
+        #[arg(long, conflicts_with = "wait")]
+        cancel: bool,
+        /// Wait until a take that waits for a song is made or called off.
+        #[arg(long)]
+        wait: bool,
+        /// A project directory or its mtrack.yaml, as for `status`.
+        project: Option<String>,
+    },
+    /// Puts back what the last take replaced, with no network. A song
+    /// changed here since the take stays as it is.
+    Undo {
+        /// Print the outcome as one JSON object.
+        #[arg(long)]
+        json: bool,
+        /// A project directory or its mtrack.yaml, as for `status`.
+        project: Option<String>,
+    },
+    /// Says what has arrived in the project's arrivals folder. `open`
+    /// readies the folder to be copied into: the project's files are linked
+    /// into it, so a copy sends only what differs.
+    Arrivals {
+        /// Print it as one JSON object.
+        #[arg(long)]
+        json: bool,
+        /// `open`, then a project directory or its mtrack.yaml, as for
+        /// `status`; each may be left out.
+        #[arg(num_args = 0..=2, value_name = "[open] [PROJECT]")]
+        args: Vec<String>,
+    },
+    /// Puts the arrival's set-aside copy of a song (or file) in place, and
+    /// sets the rig's aside in its place.
+    UseSetAside {
+        /// The song's name, or the unit's path.
+        unit: String,
+        /// Print the outcome as one JSON object.
+        #[arg(long)]
+        json: bool,
+        /// A project directory or its mtrack.yaml, as for `status`.
+        project: Option<String>,
+    },
+    /// Puts the rig's own set-aside copy of a song (or file) back, and sets
+    /// the arrival's aside again.
+    UseRigs {
+        /// The song's name, or the unit's path.
+        unit: String,
+        /// Print the outcome as one JSON object.
+        #[arg(long)]
+        json: bool,
+        /// A project directory or its mtrack.yaml, as for `status`.
+        project: Option<String>,
     },
     /// Prints all active lighting effects from the gRPC server.
     ActiveEffects {
@@ -595,7 +663,59 @@ pub async fn run(tui_mode: bool) -> Result<(), Box<dyn Error>> {
             host_port,
             playlist_name,
         } => remote::switch_to_playlist(host_port, &playlist_name).await?,
-        Commands::Status { host_port } => remote::status(host_port).await?,
+        Commands::Status {
+            host_port,
+            json,
+            project,
+        } => {
+            if !json {
+                // The player's playback, when one answers; a project with
+                // none running still has a delivery to say.
+                match remote::status(host_port.clone()).await {
+                    Ok(()) => println!(),
+                    Err(e) if host_port.is_some() => return Err(e),
+                    Err(_) => {}
+                }
+            }
+            match host_port {
+                Some(host_port) => deliver::status_at(host_port, json).await,
+                None => deliver::status(project.as_deref(), json).await,
+            }
+        }
+        Commands::Take {
+            json,
+            cancel,
+            wait,
+            project,
+        } => deliver::take_command(project.as_deref(), json, cancel, wait).await,
+        Commands::Undo { json, project } => deliver::undo(project.as_deref(), json).await,
+        Commands::Arrivals { json, args } => deliver::arrivals(&args, json).await,
+        Commands::UseSetAside {
+            unit,
+            json,
+            project,
+        } => {
+            deliver::use_copy(
+                project.as_deref(),
+                &unit,
+                crate::deliver::take::Copy::Arrival,
+                json,
+            )
+            .await
+        }
+        Commands::UseRigs {
+            unit,
+            json,
+            project,
+        } => {
+            deliver::use_copy(
+                project.as_deref(),
+                &unit,
+                crate::deliver::take::Copy::Rig,
+                json,
+            )
+            .await
+        }
         Commands::ActiveEffects { host_port } => remote::active_effects(host_port).await?,
         Commands::Systemd { paths } => {
             let current_executable_path = env::current_exe()?;
@@ -1469,7 +1589,7 @@ mod tests {
         fn parse_status_command() {
             let cli = Cli::try_parse_from(["mtrack", "status"]).unwrap();
             match cli.command {
-                Commands::Status { host_port } => {
+                Commands::Status { host_port, .. } => {
                     assert!(host_port.is_none());
                 }
                 _ => panic!("expected Status command"),
@@ -1480,7 +1600,7 @@ mod tests {
         fn parse_status_with_host() {
             let cli = Cli::try_parse_from(["mtrack", "status", "-H", "localhost:9999"]).unwrap();
             match cli.command {
-                Commands::Status { host_port } => {
+                Commands::Status { host_port, .. } => {
                     assert_eq!(host_port.as_deref(), Some("localhost:9999"));
                 }
                 _ => panic!("expected Status command"),

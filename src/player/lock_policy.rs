@@ -185,6 +185,10 @@ pub const OPEN_WHILE_LOCKED: &[(Surface, &str)] = &[
     (Grpc, "BeginUpload"),
     (Grpc, "InspectMvr"),
     (Grpc, "ExportMvr"),
+    // Where the rig stands with its deliveries. A take, its cancel and
+    // undo, and a swap of a set-aside unit change what plays, and stay
+    // locked out.
+    (Grpc, "GetDelivery"),
 ];
 
 /// Whether `operation`, as `surface` names it, stays open while the player

@@ -1,0 +1,247 @@
+// Copyright (C) 2026 Michael Wilson <mike@mdwn.dev>
+//
+// This program is free software: you can redistribute it and/or modify it under
+// the terms of the GNU General Public License as published by the Free Software
+// Foundation, version 3.
+//
+// This program is distributed in the hope that it will be useful, but WITHOUT
+// ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+// FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with
+// this program. If not, see <https://www.gnu.org/licenses/>.
+//
+//! Each sentence and button of the rig's surfaces, from a status made by
+//! hand.
+
+use std::collections::BTreeMap;
+
+use super::*;
+use crate::deliver::take::{Arrived, ChangedHere, SetAside, UndoTo};
+
+/// A time today, at `hh:mm` where the rig is, as a status gives it.
+fn today_at(hh: i8, mm: i8) -> String {
+    let tz = jiff::tz::TimeZone::system();
+    jiff::Timestamp::now()
+        .to_zoned_datetime(tz)
+        .with()
+        .hour(hh)
+        .minute(mm)
+        .second(0)
+        .build()
+        .unwrap()
+        .timestamp()
+        .to_string()
+}
+
+/// The status of a rig that plays v14 and has Hold On and Neon.
+fn plays_v14() -> Status {
+    Status {
+        format: 1,
+        project_dir: "/var/lib/mtrack".into(),
+        plays: Some(14),
+        changed_here: Vec::new(),
+        arrived: None,
+        set_aside: Vec::new(),
+        would_set_aside: Vec::new(),
+        undo: None,
+        waits_for_song: false,
+        playing: None,
+        taken: None,
+        refused: None,
+        names: BTreeMap::from([
+            ("songs/Hold On".to_string(), "Hold On".to_string()),
+            ("songs/Neon".to_string(), "Neon".to_string()),
+        ]),
+    }
+}
+
+fn v15(whole: bool) -> Arrived {
+    Arrived {
+        version: 15,
+        source: "the hub".into(),
+        whole,
+        have_bytes: if whole { 240_000_000 } else { 130_000_000 },
+        total_bytes: 240_000_000,
+        sent: None,
+        by: Some("Alex".into()),
+        changes: vec!["songs/Hold On".into(), "songs/Neon".into()],
+    }
+}
+
+fn hold_on_changed_on_the_web_page() -> ChangedHere {
+    ChangedHere {
+        unit: "songs/Hold On".into(),
+        place: Where::Web,
+        device: None,
+        at: Some(today_at(16, 40)),
+    }
+}
+
+fn texts(lines: &[Line]) -> Vec<&str> {
+    lines.iter().map(|line| line.text.as_str()).collect()
+}
+
+fn labels(line: &Line) -> Vec<&str> {
+    line.actions.iter().map(|a| a.label.as_str()).collect()
+}
+
+#[test]
+fn plays() {
+    assert_eq!(texts(&lines(&plays_v14())), ["This rig plays v14."]);
+    let mut status = plays_v14();
+    status.plays = Some(15);
+    status.changed_here = vec![hold_on_changed_on_the_web_page()];
+    assert_eq!(
+        texts(&lines(&status)),
+        ["This rig plays v15, with Hold On as changed here on the web page at 16:40."]
+    );
+}
+
+#[test]
+fn arriving() {
+    let mut status = plays_v14();
+    status.arrived = Some(Arrived {
+        source: "files.example.org".into(),
+        ..v15(false)
+    });
+    assert_eq!(
+        texts(&lines(&status))[1],
+        "v15 is arriving from files.example.org: 130 of 240 MB. Nothing on this rig changes \
+         until someone takes it."
+    );
+}
+
+#[test]
+fn arrived() {
+    let mut status = plays_v14();
+    let mut arrived = v15(true);
+    arrived.sent = Some("2026-12-08T17:20:00Z".into());
+    status.arrived = Some(arrived);
+    let shown = lines(&status);
+    let sent = clock_of_day("2026-12-08T17:20:00Z");
+    assert_eq!(
+        texts(&shown)[1..],
+        [
+            format!(
+                "v15 has arrived. From the hub · sent {sent} by Alex · changes Hold On and Neon."
+            ),
+            "Nothing on this rig changes until someone takes it.".to_string(),
+        ]
+    );
+    assert_eq!(labels(&shown[1]), ["Take v15", "Not now"]);
+    assert_eq!(shown[1].actions[0].kind, ActionKind::Take);
+    assert_eq!(shown[1].actions[1].kind, ActionKind::NotNow);
+}
+
+/// "Tue 17:20", as the rig's clock says it.
+fn clock_of_day(at: &str) -> String {
+    at.parse::<jiff::Timestamp>()
+        .unwrap()
+        .to_zoned_datetime(jiff::tz::TimeZone::system())
+        .strftime("%a %H:%M")
+        .to_string()
+}
+
+#[test]
+fn both_changed_and_playing() {
+    let mut status = plays_v14();
+    status.changed_here = vec![hold_on_changed_on_the_web_page()];
+    status.arrived = Some(v15(true));
+    status.would_set_aside = vec!["songs/Hold On".into()];
+    status.playing = Some("Hold On".into());
+    let shown = lines(&status);
+    assert_eq!(
+        texts(&shown)[2..],
+        [
+            "Hold On was changed here at 16:40, on the web page. v15 changes Hold On too. \
+             Taking v15 keeps the rig's Hold On; v15's Hold On is set aside on the rig, and you \
+             can switch to it later.",
+            "Hold On is playing. A take waits until it ends.",
+            "Nothing on this rig changes until someone takes it.",
+        ]
+    );
+    assert_eq!(
+        labels(&shown[3]),
+        ["Take v15, keep the rig's Hold On", "Not now"]
+    );
+}
+
+#[test]
+fn waiting_and_cancelled() {
+    let mut status = plays_v14();
+    status.arrived = Some(v15(true));
+    status.waits_for_song = true;
+    status.playing = Some("Hold On".into());
+    let shown = lines(&status);
+    assert_eq!(
+        texts(&shown)[1..],
+        ["This rig takes v15 when Hold On ends. It keeps playing v14 until then."]
+    );
+    assert_eq!(labels(&shown[1]), ["Cancel"]);
+    assert_eq!(cancelled(Some(14)), "Cancelled. This rig stays on v14.");
+}
+
+#[test]
+fn taken_with_a_unit_kept_and_swapped() {
+    let mut status = plays_v14();
+    status.plays = Some(15);
+    status.undo = Some(UndoTo { back_to: Some(14) });
+    status.taken = Some(TakenAt {
+        at: today_at(18, 5),
+        place: Where::Phone,
+        device: Some("Moose's iPhone".into()),
+    });
+    let shown = lines(&status);
+    assert_eq!(
+        texts(&shown),
+        ["This rig plays v15. Taken at 18:05, from Moose's iPhone."]
+    );
+    assert_eq!(labels(&shown[0]), ["Undo the take (back to v14)"]);
+
+    status.changed_here = vec![hold_on_changed_on_the_web_page()];
+    status.set_aside = vec![SetAside {
+        unit: "songs/Hold On".into(),
+        from_version: 15,
+        path: ".mtrack/arrivals/set-aside/v15/songs/Hold On".into(),
+        copy: Copy::Arrival,
+    }];
+    let shown = lines(&status);
+    assert_eq!(
+        texts(&shown)[1],
+        "Set aside: v15's Hold On, in `.mtrack/arrivals/set-aside/v15/songs/Hold On/`."
+    );
+    assert_eq!(labels(&shown[1]), ["Use v15's Hold On instead"]);
+    assert_eq!(shown[1].actions[0].unit.as_deref(), Some("songs/Hold On"));
+
+    status.changed_here.clear();
+    status.set_aside[0].copy = Copy::Rig;
+    let shown = lines(&status);
+    assert_eq!(
+        texts(&shown)[1],
+        "Hold On is now v15's. The rig's Hold On is set aside."
+    );
+    assert_eq!(labels(&shown[1]), ["Use the rig's Hold On again"]);
+}
+
+#[test]
+fn refused() {
+    let mut status = plays_v14();
+    status.refused = Some("v15 can't be taken: it does not load. This rig still plays v14.".into());
+    assert_eq!(
+        texts(&lines(&status))[1],
+        "v15 can't be taken: it does not load. This rig still plays v14."
+    );
+}
+
+#[test]
+fn where_a_change_was_made_is_said() {
+    assert_eq!(place(Where::Web, None), "on the web page");
+    assert_eq!(
+        place(Where::Phone, Some("Moose's iPhone")),
+        "from Moose's iPhone"
+    );
+    assert_eq!(place(Where::Mcp, None), "through an assistant");
+    assert_eq!(place(Where::Terminal, Some("pi")), "in a terminal (pi)");
+    assert_eq!(place(Where::ByHand, None), "by hand");
+}

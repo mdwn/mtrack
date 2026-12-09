@@ -21,23 +21,23 @@
 //! A project is its files ([`mtrack_core::project::Manifest`]). The hub holds
 //! each file once, by its SHA-256, and a revision is a manifest. Uploading
 //! sends the files the hub lacks and then the manifest; pulling fetches the
-//! files this rig lacks and then puts them in place ([`apply`]), keeping what
-//! they replaced so the pull can be undone with no network.
+//! files this rig lacks and then puts them in place through the delivery's
+//! journaled moves ([`crate::deliver::apply`]), keeping what they replaced
+//! so the pull can be undone with no network, and recording the revision as
+//! the version taken (`.mtrack/delivered.json`).
 //!
 //! A pull is made so as not to leave the rig unable to play. The files are
 //! fetched beside the project and checked by hash; the project as it would
 //! be is loaded with the player's own loader; what could stop a move
 //! part-way is looked for first; and only then is anything in the project
 //! moved. The moves are journaled, so one cut short is finished by the next
-//! hub command, or by the player before it reads the project. What it does
-//! not survive is a move that keeps failing once the moves have begun: the
-//! project then stays part-way until the cause is dealt with ([`apply`]).
+//! mtrack command, or by the player before it reads the project.
 //!
-//! Not here yet: the running player is told nothing of a pull, and its lock
-//! is not asked. These work on a project's directory, with the player
-//! stopped.
+//! Not here yet: a pull replaces the whole project rather than arriving in
+//! `.mtrack/arrivals` to be taken ([`crate::deliver`]), and the running
+//! player is told nothing of it. It works on a project's directory, with the
+//! player stopped.
 
-pub mod apply;
 pub mod client;
 pub mod protocol;
 #[cfg(test)]

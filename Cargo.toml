@@ -174,6 +174,8 @@ serde_json.workspace = true
 tsify = { workspace = true, features = ["js"], optional = true }
 wasm-bindgen = { version = "0.2", optional = true }
 sha2.workspace = true
+# The times a delivery is said at, in the rig's own time zone.
+jiff = "1.0"
 # The hub client's HTTP (the `hub` feature).
 reqwest = { workspace = true, features = ["json", "stream"], optional = true }
 ratatui = "0.30"

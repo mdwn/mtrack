@@ -85,6 +85,9 @@ end:
   [When a venue does not load](../lighting/configuration.md#when-a-venue-does-not-load)).
 - **Test output is live** — a fixture test is sending to the lights, with the universe and
   addresses, a link to the fixture's page and **Stop** (see [Testing a fixture](../lighting/web-ui.md#testing-a-fixture)).
+- **A version has arrived** — the first line of the dashboard's Arrivals card (below) while
+  something has arrived, is arriving, or a take waits for the song to end; on any page but the
+  dashboard it links there.
 - **mtrack was updated** — the server now runs a newer web UI than this tab loaded, after an
   upgrade or restart. **Reload** loads it; the tab never reloads by itself, since you may be in
   the middle of an edit.
@@ -112,6 +115,12 @@ The dashboard is the landing page, providing an at-a-glance view of the player s
 
 ![Dashboard](../images/dashboard.png)
 
+- **Arrivals card** — shown once the rig has taken a version or one has arrived in its
+  arrivals folder ([Delivering a Show to a Rig](../deployment/delivering.md)): what the rig
+  plays and what was changed on it, what has arrived and what a take would keep, with **Take**,
+  **Not now** (puts the arrival away in this tab), **Cancel** while a take waits for the song to
+  end, **Undo the take**, and the swaps of a set-aside song. Its sentences are the player's own,
+  the same as the terminal UI's and `mtrack status`'s.
 - **Playback card** — Play/stop/next/prev with a progress bar showing elapsed and total time
   (for a song with no audio, the total is when its last lighting effect ends).
   While a song waits out its playlist entry's [auto play](../getting-started/playlists.md#auto-play)

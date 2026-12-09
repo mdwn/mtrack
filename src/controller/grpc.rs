@@ -16,6 +16,7 @@ mod asset;
 mod config_service;
 mod config_songs;
 mod config_uploads;
+pub(crate) mod delivery;
 mod lighting_convert;
 mod lighting_service;
 mod playlist_settings;
@@ -305,7 +306,8 @@ where
         self.inner.poll_ready(cx)
     }
 
-    fn call(&mut self, request: http::Request<B>) -> Self::Future {
+    fn call(&mut self, mut request: http::Request<B>) -> Self::Future {
+        use crate::player::lock_policy::{Surface, open_while_locked};
         use futures_util::FutureExt;
         // `/<service name>/<RPC>`: the RPC is what the lock policy names.
         let path = request.uri().path();
@@ -313,17 +315,49 @@ where
             .strip_prefix('/')
             .and_then(|path| path.strip_prefix(S::NAME))
             .and_then(|path| path.strip_prefix('/'))
-            .unwrap_or(path);
-        if let Err(e) = self
-            .player
-            .check_lock(crate::player::lock_policy::Surface::Grpc, rpc)
-        {
+            .unwrap_or(path)
+            .to_string();
+        if let Err(e) = self.player.check_lock(Surface::Grpc, &rpc) {
             let refused = Status::failed_precondition(e.to_string()).into_http();
             return futures_util::future::ready(Ok(refused)).boxed();
         }
-        self.inner.call(request).boxed()
+        // Who the request comes from, for the handler (a take is said to be
+        // theirs) and for what it writes.
+        let by = delivery::who(request.headers());
+        request.extensions_mut().insert(by.clone());
+        // An RPC the lock keeps out writes the project's files: what it
+        // changes is recorded as changed where the request came from. A
+        // delivery's own moves are not a change made on the rig.
+        let project = (!open_while_locked(Surface::Grpc, &rpc)
+            && !DELIVERY_MOVES.contains(&rpc.as_str()))
+        .then(|| self.player.config_store())
+        .flatten()
+        .map(|store| crate::util::project_dir_of(store.path()));
+        let call = self.inner.call(request);
+        async move {
+            let recorder = match project {
+                Some(project) => tokio::task::spawn_blocking(move || {
+                    crate::deliver::changes::Recorder::start(&project)
+                })
+                .await
+                .ok(),
+                None => None,
+            };
+            let response = crate::deliver::changes::ACTING
+                .scope(by.clone(), call)
+                .await;
+            if let Some(recorder) = recorder {
+                let _ = tokio::task::spawn_blocking(move || recorder.finish(&by)).await;
+            }
+            response
+        }
+        .boxed()
     }
 }
+
+/// The RPCs that move a project's files as a delivery: not edits made on
+/// the rig.
+const DELIVERY_MOVES: &[&str] = &["Take", "CancelTake", "Undo", "UseSetAside"];
 
 pub(crate) struct PlayerServer {
     player: Arc<Player>,
@@ -1334,6 +1368,53 @@ impl PlayerService for PlayerServer {
         _request: Request<GetNetworkInfoRequest>,
     ) -> Result<Response<GetNetworkInfoResponse>, Status> {
         Ok(Response::new(remote::network_info(&self.player)))
+    }
+
+    async fn get_delivery(
+        &self,
+        _request: Request<crate::proto::player::v1::GetDeliveryRequest>,
+    ) -> Result<Response<crate::proto::player::v1::Delivery>, Status> {
+        Ok(Response::new(delivery::get(&self.player).await?))
+    }
+
+    /// Takes what has arrived, as whoever sent it: the lock guard named
+    /// them on the request.
+    async fn take(
+        &self,
+        request: Request<crate::proto::player::v1::TakeRequest>,
+    ) -> Result<Response<crate::proto::player::v1::TakeResponse>, Status> {
+        let by = request
+            .extensions()
+            .get::<crate::deliver::record::By>()
+            .cloned()
+            .unwrap_or_else(|| {
+                crate::deliver::record::By::new(crate::deliver::record::Where::Phone)
+            });
+        Ok(Response::new(delivery::take(&self.player, by).await?))
+    }
+
+    async fn cancel_take(
+        &self,
+        _request: Request<crate::proto::player::v1::CancelTakeRequest>,
+    ) -> Result<Response<crate::proto::player::v1::CancelTakeResponse>, Status> {
+        Ok(Response::new(delivery::cancel(&self.player).await?))
+    }
+
+    async fn undo(
+        &self,
+        _request: Request<crate::proto::player::v1::UndoRequest>,
+    ) -> Result<Response<crate::proto::player::v1::UndoResponse>, Status> {
+        Ok(Response::new(delivery::undo(&self.player).await?))
+    }
+
+    async fn use_set_aside(
+        &self,
+        request: Request<crate::proto::player::v1::UseSetAsideRequest>,
+    ) -> Result<Response<crate::proto::player::v1::UseSetAsideResponse>, Status> {
+        let request = request.into_inner();
+        Ok(Response::new(
+            delivery::use_set_aside(&self.player, request.unit, request.rigs).await?,
+        ))
     }
 
     type GetLightingAssetStream = asset::AssetStream;

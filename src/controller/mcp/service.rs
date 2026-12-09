@@ -2831,8 +2831,30 @@ impl ServerHandler for McpServer {
         if let Some(refused) = self.refused_while_locked(&request.name) {
             return Ok(refused.into());
         }
+        // A tool the lock keeps out writes the project's files: what it
+        // changes is recorded as changed through an assistant.
+        let by = crate::deliver::record::By::new(crate::deliver::record::Where::Mcp);
+        let project = (self.tool_router.has_route(&request.name)
+            && !crate::player::lock_policy::open_while_locked(Surface::Mcp, &request.name))
+        .then(|| self.player.config_store())
+        .flatten()
+        .map(|store| crate::util::project_dir_of(store.path()));
+        let recorder = match project {
+            Some(project) => tokio::task::spawn_blocking(move || {
+                crate::deliver::changes::Recorder::start(&project)
+            })
+            .await
+            .ok(),
+            None => None,
+        };
         let tcc = rmcp::handler::server::tool::ToolCallContext::new(self, request, context);
-        self.tool_router.call(tcc).await
+        let result = crate::deliver::changes::ACTING
+            .scope(by.clone(), self.tool_router.call(tcc))
+            .await;
+        if let Some(recorder) = recorder {
+            let _ = tokio::task::spawn_blocking(move || recorder.finish(&by)).await;
+        }
+        result
     }
 
     fn get_info(&self) -> ServerConfig {

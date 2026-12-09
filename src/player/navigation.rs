@@ -243,7 +243,7 @@ impl Player {
         // A pause called off here, or an ending forgotten, which then no
         // longer runs a reload waiting for its fade: the reload looks again
         // now.
-        self.reload_deferred_hardware();
+        self.run_deferred();
         drop(join);
         self.load_song_samples(&song);
         Ok(Some(song))
@@ -297,7 +297,7 @@ impl Player {
         self.end_ending();
         // As for a navigation: a reload waiting on a pause or an ending
         // looks again.
-        self.reload_deferred_hardware();
+        self.run_deferred();
         // The switch is made: saving it to the config store need not hold
         // up playback.
         drop(join);

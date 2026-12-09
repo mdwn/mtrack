@@ -27,12 +27,14 @@ pub fn draw(frame: &mut Frame, app: &App) {
     let size = frame.area();
 
     // Main vertical split: top area (content) | bottom area (log + keys)
+    let delivery_rows = u16::from(app.delivery_line.is_some());
     let main_chunks = Layout::default()
         .direction(Direction::Vertical)
         .constraints([
-            Constraint::Min(10),   // Content area
-            Constraint::Length(8), // Log panel
-            Constraint::Length(1), // Key hints bar
+            Constraint::Min(10),               // Content area
+            Constraint::Length(8),             // Log panel
+            Constraint::Length(delivery_rows), // The delivery's line
+            Constraint::Length(1),             // Key hints bar
         ])
         .split(size);
 
@@ -45,7 +47,16 @@ pub fn draw(frame: &mut Frame, app: &App) {
     draw_playlist(frame, app, top_chunks[0]);
     draw_right_panel(frame, app, top_chunks[1]);
     draw_log(frame, app, main_chunks[1]);
-    draw_key_hints(frame, main_chunks[2]);
+    if let Some(line) = &app.delivery_line {
+        frame.render_widget(
+            Paragraph::new(Line::from(Span::styled(
+                format!(" {line}"),
+                Style::default().fg(Color::Cyan),
+            ))),
+            main_chunks[2],
+        );
+    }
+    draw_key_hints(frame, main_chunks[3]);
 }
 
 fn draw_playlist(frame: &mut Frame, app: &App, area: Rect) {

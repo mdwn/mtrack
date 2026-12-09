@@ -155,7 +155,7 @@ impl Player {
         let started = self.start_locked(start_time, join, resume).await;
         if join.is_none() {
             self.song_playing.store(false, Ordering::Relaxed);
-            self.reload_deferred_hardware();
+            self.run_deferred();
         }
         started
     }
@@ -394,7 +394,7 @@ impl Player {
                     if let Some(current) = playlist.current().filter(|_| settled) {
                         player.emit_song_change(&current);
                     }
-                    player.reload_deferred_hardware();
+                    player.run_deferred();
                     return;
                 }
 
@@ -465,11 +465,11 @@ impl Player {
                         // to. One that ended holds its look.
                         None if !succeeded => {
                             player.stopped_ambient(true);
-                            player.reload_deferred_hardware();
+                            player.run_deferred();
                         }
                         None => {
                             player.idle_ambient(true);
-                            player.reload_deferred_hardware();
+                            player.run_deferred();
                         }
                     }
                 }
@@ -485,7 +485,7 @@ impl Player {
                         if let Err(e) = rt.block_on(player.play_locked(&mut join)) {
                             *player.start_fade.lock() = None;
                             error!(err = %e, "Failed to auto-play next song after loop break");
-                            player.reload_deferred_hardware();
+                            player.run_deferred();
                         }
                     });
                 }
@@ -794,7 +794,7 @@ impl Player {
         // dark, rather than after the rest of its delay. With no ambient,
         // the stage goes dark rather than holding the stopped song.
         self.stopped_ambient(!ending);
-        self.reload_deferred_hardware();
+        self.run_deferred();
         song
     }
 
@@ -861,7 +861,7 @@ impl Player {
                 info!("The looping song has ended.");
                 // A hardware reload waited for the fade, which it would
                 // have cut short.
-                player.reload_deferred_hardware();
+                player.run_deferred();
             }
         });
     }
@@ -933,7 +933,7 @@ impl Player {
             }
             if let Err(e) = player.play_locked(&mut join).await {
                 error!(err = %e, "Auto play failed to start the song");
-                player.reload_deferred_hardware();
+                player.run_deferred();
             }
         });
     }
@@ -948,7 +948,7 @@ impl Player {
         // A hardware reload deferred for it can run now, unless a start is
         // what called it off: the reload then waits for that song in turn.
         if called_off {
-            self.reload_deferred_hardware();
+            self.run_deferred();
         }
         called_off
     }

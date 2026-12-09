@@ -34,6 +34,9 @@ pub(crate) const MAX_STATUS_LEN: usize = 512;
 /// The rest of a status is a handful of numbers, so it always does.
 pub(crate) fn encode_capped(status: &RemoteStatus) -> Vec<u8> {
     let mut status = status.clone();
+    // Where the rig stands with its deliveries would not fit: a phone here
+    // asks GetDelivery.
+    status.delivery = None;
     loop {
         let len = status.encoded_len();
         if len <= MAX_STATUS_LEN {
@@ -121,6 +124,7 @@ mod tests {
             ambient_mode: None,
             ambient_state: None,
             locked: Some(false),
+            delivery: None,
         }
     }
 
