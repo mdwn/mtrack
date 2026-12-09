@@ -76,6 +76,7 @@ fn arrive(state: &StateDir, changes: &[(&str, Option<&str>)]) -> Manifest {
             sent: None,
             by: Some("Alex".into()),
             files: None,
+            stopped: None,
         },
         false,
     )
@@ -240,6 +241,7 @@ fn nothing_arrived_whole_is_nothing_to_take() {
             sent: None,
             by: None,
             files: Some(files.files),
+            stopped: None,
         },
         false,
     )

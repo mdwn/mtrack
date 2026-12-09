@@ -24,7 +24,8 @@ use crate::deliver::words::{self, ActionKind};
 use crate::player::{Player, TakeReply};
 use crate::proto::player::v1::{
     CancelTakeResponse, Delivery, DeliveryAction, DeliveryArrived, DeliveryChange, DeliveryLine,
-    DeliverySetAside, DeliveryTaken, DeliveryUndo, TakeResponse, UndoResponse, UseSetAsideResponse,
+    DeliverySetAside, DeliveryStopped, DeliveryTaken, DeliveryUndo, TakeResponse, UndoResponse,
+    UseSetAsideResponse,
 };
 
 /// The metadata key a refusal names its kind by: "nothing", "refused",
@@ -102,6 +103,10 @@ pub(crate) fn to_proto(status: &take::Status) -> Delivery {
             sent: arrived.sent.clone(),
             by: arrived.by.clone(),
             changes: arrived.changes.clone(),
+            stopped: arrived.stopped.as_ref().map(|stopped| DeliveryStopped {
+                at: stopped.at.clone(),
+                cause: stopped.cause.clone(),
+            }),
         }),
         set_aside: status
             .set_aside
@@ -176,6 +181,12 @@ pub(crate) fn from_proto(delivery: Delivery) -> take::Status {
             sent: arrived.sent,
             by: arrived.by,
             changes: arrived.changes,
+            stopped: arrived
+                .stopped
+                .map(|stopped| crate::deliver::arrival::Stopped {
+                    at: stopped.at,
+                    cause: stopped.cause,
+                }),
         }),
         set_aside: delivery
             .set_aside

@@ -12,17 +12,20 @@
 // this program. If not, see <https://www.gnu.org/licenses/>.
 //
 //! The delivery's commands ([`crate::deliver`]): `status`, `take`, `undo`,
-//! `arrivals`, `use-set-aside` and `use-rigs`. Each works on a project:
+//! `arrivals`, `use-set-aside`, `use-rigs`, `pull` and `publish`. Each but
+//! `publish` (which is given its project) works on a project:
 //! the one given, else the packaged player's (`MTRACK_PATH`, from the
 //! environment or `/etc/default/mtrack`), else the current directory.
 //! With a player running on the project, a command asks it over gRPC, so
 //! the player makes the take and reloads; with none, the command works on
-//! the files itself.
+//! the files itself. `pull` only fills the arrivals folder, which the
+//! player does not read, so it works on the files either way.
 //!
 //! Each prints prose, or with `--json` one JSON object, and exits with the
 //! delivery's code for what happened ([`DeliverError::exit_code`]): 0 done,
 //! 3 nothing to do, 4 refused, 75 try again (another command held the
-//! project for 30 seconds), 1 anything else. Usage errors are clap's 2.
+//! project for 30 seconds, or a pull's source could not be reached or
+//! stopped part-way), 1 anything else. Usage errors are clap's 2.
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -35,10 +38,11 @@ use tonic::transport::Channel;
 use crate::controller::grpc::delivery::{CLIENT_NAME_KEY, DELIVERY_KEY, WHERE_KEY, from_proto};
 use crate::deliver::arrival;
 use crate::deliver::hashes::manifest_of;
-use crate::deliver::record::By;
+use crate::deliver::pull::{self, Pulled};
+use crate::deliver::record::{By, now};
 use crate::deliver::state::StateDir;
 use crate::deliver::take::{self, Copy, DeliverError, Status};
-use crate::deliver::words::{self, ActionKind};
+use crate::deliver::words::{self, ActionKind, Part};
 use crate::proto::player::v1::player_service_client::PlayerServiceClient;
 use crate::proto::player::v1::{
     CancelTakeRequest, GetDeliveryRequest, TakeRequest, UndoRequest, UseSetAsideRequest,
@@ -150,6 +154,24 @@ fn to_json<T: Serialize>(value: &T) -> serde_json::Value {
 }
 
 /// The running player on a project, as the command line reaches it.
+/// What has arrived, and what a take of it would do: the arrival's lines,
+/// with the command each button runs.
+fn arrival_prose(status: &Status) -> Vec<String> {
+    let mut prose = Vec::new();
+    for line in words::lines(status) {
+        if line.part != Part::Arrival {
+            continue;
+        }
+        prose.push(line.text);
+        for action in line.actions {
+            if let Some(command) = command_for(action.kind, action.unit.as_deref()) {
+                prose.push(format!("  {}: {command}", action.label));
+            }
+        }
+    }
+    prose
+}
+
 struct Running {
     client: PlayerServiceClient<Channel>,
 }
@@ -508,21 +530,8 @@ pub async fn arrivals(args: &[String], json: bool) -> ! {
             });
         }
         let status = status_of(&config).await?;
-        let lines = words::lines(&status);
-        // What has arrived, and what a take of it would do: the lines from
-        // the arrival's on.
-        let mut prose: Vec<String> = Vec::new();
-        if status.arrived.is_some() || status.refused.is_some() {
-            let first = words::plays(&status).map_or(0, |_| 1) + status.set_aside.len();
-            for line in lines.into_iter().skip(first) {
-                prose.push(line.text);
-                for action in line.actions {
-                    if let Some(command) = command_for(action.kind, action.unit.as_deref()) {
-                        prose.push(format!("  {}: {command}", action.label));
-                    }
-                }
-            }
-        } else {
+        let mut prose = arrival_prose(&status);
+        if prose.is_empty() {
             prose.push(take::NOTHING_ARRIVED.to_string());
         }
         Ok(Done {
@@ -536,5 +545,212 @@ pub async fn arrivals(args: &[String], json: bool) -> ! {
         })
     }
     .await;
+    finish(json, result)
+}
+
+/// The `.netrc` a pull reads credentials from: the user's own.
+fn netrc() -> Option<PathBuf> {
+    std::env::var_os("HOME")
+        .filter(|home| !home.is_empty())
+        .map(|home| PathBuf::from(home).join(".netrc"))
+}
+
+pub async fn pull(project: Option<&str>, from: &str, allow_older: bool, json: bool) -> ! {
+    let config = config_of(project);
+    let result = async {
+        // Not while a take waits for a song: it is of what has arrived, and
+        // a pull would put another version in its place.
+        if let Ok(Some(mut player)) = running(&config).await
+            && let Ok(status) = player.status().await
+            && status.waits_for_song
+        {
+            let version = status.arrived.as_ref().map_or(0, |arrived| arrived.version);
+            let ends = status.playing.as_deref().unwrap_or("the song");
+            return Err(DeliverError::Again(format!(
+                "This rig takes v{version} when {ends} ends, so nothing is pulled until then. \
+                 Run the same pull once it has."
+            )));
+        }
+        let state = StateDir::of_config(&config);
+        let options = pull::Options {
+            allow_older,
+            headers: std::env::var(pull::HEADERS_VAR).ok(),
+            netrc: netrc(),
+        };
+        let shown = !json && std::io::IsTerminal::is_terminal(&std::io::stderr());
+        let mut said = std::time::Instant::now();
+        let mut progress = |have: u64, total: u64| {
+            if shown && (said.elapsed() >= Duration::from_secs(1) || have == total) {
+                eprint!("\r{}   ", words::megabytes(have, total));
+                said = std::time::Instant::now();
+            }
+        };
+        let pulled = pull::pull(&state, from, &options, &mut progress).await;
+        if shown {
+            eprintln!();
+        }
+        let pulled: Pulled = pulled?;
+        let (prose, status) = match status_of(&config).await {
+            Ok(status) => (arrival_prose(&status), Some(status)),
+            Err(_) => (Vec::new(), None),
+        };
+        let prose = if prose.is_empty() {
+            vec![format!(
+                "v{} has arrived from {}.",
+                pulled.version, pulled.source
+            )]
+        } else {
+            prose
+        };
+        let mut json = json!({
+            "result": "arrived",
+            "version": pulled.version,
+            "source": pulled.source,
+            "fetched_files": pulled.fetched_files,
+            "fetched_bytes": pulled.fetched_bytes,
+            "from_project": pulled.from_project,
+        });
+        if let Some(status) = &status {
+            json = outcome(json, status);
+        }
+        Ok(Done { prose, json })
+    }
+    .await;
+    finish(json, result)
+}
+
+/// `path` with every link and `..` resolved, as far as it is there, and the
+/// rest as given.
+fn resolved(path: &Path) -> std::io::Result<PathBuf> {
+    let path = std::path::absolute(path)?;
+    let mut there = path.as_path();
+    let mut rest = Vec::new();
+    loop {
+        match there.canonicalize() {
+            Ok(found) => return Ok(rest.iter().rev().fold(found, |at, part| at.join(part))),
+            Err(_) => match (there.parent(), there.file_name()) {
+                (Some(parent), Some(name)) => {
+                    rest.push(name.to_os_string());
+                    there = parent;
+                }
+                _ => return Ok(path.clone()),
+            },
+        }
+    }
+}
+
+pub fn publish(
+    project: &str,
+    dir: &str,
+    version: Option<u64>,
+    prune_keep: Option<u64>,
+    json: bool,
+) -> ! {
+    use mtrack_core::project::layout::{self, PublishError, PublishOptions};
+    let config = super::migrate::resolve_config_path(project);
+    let result = (|| {
+        if !config.is_file() {
+            return Err(DeliverError::Refused(format!(
+                "{} is not there, so there is no project to publish.",
+                config.display()
+            )));
+        }
+        let report = mtrack_core::project::check(&config).map_err(|e| {
+            DeliverError::Refused(format!(
+                "{} does not load ({e}), so it was not published.",
+                config.display()
+            ))
+        })?;
+        let state = StateDir::of_config(&config);
+        // A folder inside the project would be one of its files, and be
+        // published into itself, once more each time.
+        if let Ok(within) = resolved(Path::new(dir))?.strip_prefix(resolved(state.project())?)
+            && !within
+                .components()
+                .any(|part| part.as_os_str().to_string_lossy().starts_with('.'))
+        {
+            return Err(DeliverError::Refused(format!(
+                "{dir} is inside the project, so it would be published with it. Publish to a \
+                 folder outside the project."
+            )));
+        }
+        let manifest = manifest_of(&state, state.project())
+            .map_err(|e| DeliverError::Refused(format!("The project can't be published: {e}.")))?;
+        let options = PublishOptions {
+            version,
+            prune_keep: prune_keep.map(|keep| keep as usize),
+            published: Some(now()),
+            by: By::terminal().device,
+        };
+        let done =
+            layout::publish(&manifest, state.project(), Path::new(dir), &options).map_err(|e| {
+                match e {
+                    PublishError::Nothing(message) => DeliverError::Nothing(message),
+                    PublishError::Refused(message) => DeliverError::Refused(message),
+                    PublishError::Io(path, e) => DeliverError::Io(std::io::Error::new(
+                        e.kind(),
+                        format!("{}: {e}", path.display()),
+                    )),
+                }
+            })?;
+        let mut prose = Vec::new();
+        if done.published {
+            prose.push(format!(
+                "Published v{} in {}: {} new {} ({:.1} MB). Copy project.json last when \
+                 copying it elsewhere.",
+                done.version,
+                dir,
+                done.blobs_written,
+                if done.blobs_written == 1 {
+                    "file"
+                } else {
+                    "files"
+                },
+                done.bytes_written as f64 / 1_000_000.0
+            ));
+        } else {
+            prose.push(format!(
+                "{dir} has this show already, as v{}.",
+                done.version
+            ));
+        }
+        if done.blobs_removed > 0 || done.manifests_removed > 0 {
+            prose.push(format!(
+                "Removed {} {} and {} older {} no kept version needs.",
+                done.blobs_removed,
+                if done.blobs_removed == 1 {
+                    "file"
+                } else {
+                    "files"
+                },
+                done.manifests_removed,
+                if done.manifests_removed == 1 {
+                    "manifest"
+                } else {
+                    "manifests"
+                },
+            ));
+        }
+        for (file, problem) in &report.problems {
+            prose.push(format!("  {} does not load: {problem}", file.display()));
+        }
+        Ok(Done {
+            prose,
+            json: json!({
+                "result": if done.published { "published" } else { "pruned" },
+                "version": done.version,
+                "dir": dir,
+                "blobs_written": done.blobs_written,
+                "bytes_written": done.bytes_written,
+                "blobs_removed": done.blobs_removed,
+                "manifests_removed": done.manifests_removed,
+                "problems": report
+                    .problems
+                    .iter()
+                    .map(|(file, problem)| json!({ "file": file.display().to_string(), "problem": problem }))
+                    .collect::<Vec<_>>(),
+            }),
+        })
+    })();
     finish(json, result)
 }

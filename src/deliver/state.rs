@@ -140,15 +140,36 @@ impl StateDir {
         self.hub().join("staging")
     }
 
+    /// Where a pull fetches each file to before it is put in `next/`.
+    pub fn pulling(&self) -> PathBuf {
+        self.arrivals().join("pulling")
+    }
+
+    /// The rig's own settings for the sources it pulls from: their headers.
+    pub fn sources(&self) -> PathBuf {
+        self.dir.join("sources.json")
+    }
+
     /// Takes the lock, waiting up to `wait` for another command to let it
     /// go; after that, the error says another one is working ([`LOCK_HELD`]).
     pub fn lock_waiting(&self, wait: Duration) -> std::io::Result<Lock> {
+        self.lock_named("lock", wait)
+    }
+
+    /// Takes the lock a pull holds while it fills `next/`, which is not the
+    /// project's: a take, an undo or a status goes on meanwhile. Waits as
+    /// [`Self::lock_waiting`] does.
+    pub fn pull_lock(&self, wait: Duration) -> std::io::Result<Lock> {
+        self.lock_named("pull.lock", wait)
+    }
+
+    fn lock_named(&self, name: &str, wait: Duration) -> std::io::Result<Lock> {
         std::fs::create_dir_all(&self.dir)?;
         let file = File::options()
             .create(true)
             .truncate(false)
             .write(true)
-            .open(self.dir.join("lock"))?;
+            .open(self.dir.join(name))?;
         let deadline = Instant::now() + wait;
         loop {
             match file.try_lock() {

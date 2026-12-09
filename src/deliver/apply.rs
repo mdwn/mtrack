@@ -138,11 +138,7 @@ pub struct Previous {
     pub after: Manifest,
 }
 
-/// The file a project path names under `root`.
-pub fn file_at(root: &Path, path: &str) -> PathBuf {
-    path.split('/')
-        .fold(root.to_path_buf(), |at, part| at.join(part))
-}
+pub use mtrack_core::project::file_at;
 
 /// The paths of `to` whose file `from` lacks or has otherwise.
 pub fn changed<'a>(from: &'a Manifest, to: &'a Manifest) -> impl Iterator<Item = &'a String> {

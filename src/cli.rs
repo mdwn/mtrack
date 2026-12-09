@@ -313,6 +313,44 @@ enum Commands {
         /// A project directory or its mtrack.yaml, as for `status`.
         project: Option<String>,
     },
+    /// Pulls a published show (a folder or https address `mtrack publish`
+    /// wrote, or any that follows its layout) into the project's arrivals
+    /// folder, to be taken there. Nothing that plays changes. Run it again
+    /// to carry on after it stops part-way.
+    Pull {
+        /// The show's https address, or its folder.
+        #[arg(long, value_name = "URL|DIR")]
+        from: String,
+        /// Print the outcome as one JSON object.
+        #[arg(long)]
+        json: bool,
+        /// Pull a version lower than the one this rig last took from the
+        /// same place.
+        #[arg(long)]
+        allow_older: bool,
+        /// A project directory or its mtrack.yaml, as for `status`.
+        project: Option<String>,
+    },
+    /// Publishes a project into a folder, as a show rigs pull with `mtrack
+    /// pull --from`: its files by hash, then the version's manifest, then
+    /// project.json. Serve the folder over https, or carry it on a disk.
+    Publish {
+        /// A project directory or its mtrack.yaml.
+        project: String,
+        /// The folder to publish into; made if it is not there.
+        dir: String,
+        /// Print the outcome as one JSON object.
+        #[arg(long)]
+        json: bool,
+        /// The version to publish it as: by default one more than the
+        /// folder's, or 1.
+        #[arg(long, value_parser = clap::value_parser!(u64).range(1..))]
+        version: Option<u64>,
+        /// Remove the files that none of the newest N versions has, and
+        /// the older versions' manifests. Without it nothing is removed.
+        #[arg(long, value_name = "N", value_parser = clap::value_parser!(u64).range(1..))]
+        prune_keep: Option<u64>,
+    },
     /// Prints all active lighting effects from the gRPC server.
     ActiveEffects {
         /// The host and port of the gRPC server.
@@ -716,6 +754,19 @@ pub async fn run(tui_mode: bool) -> Result<(), Box<dyn Error>> {
             )
             .await
         }
+        Commands::Pull {
+            from,
+            json,
+            allow_older,
+            project,
+        } => deliver::pull(project.as_deref(), &from, allow_older, json).await,
+        Commands::Publish {
+            project,
+            dir,
+            json,
+            version,
+            prune_keep,
+        } => deliver::publish(&project, &dir, version, prune_keep, json),
         Commands::ActiveEffects { host_port } => remote::active_effects(host_port).await?,
         Commands::Systemd { paths } => {
             let current_executable_path = env::current_exe()?;

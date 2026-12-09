@@ -126,14 +126,42 @@ pub fn place(place: Where, device: Option<&str>) -> String {
     }
 }
 
-/// Sizes as the arriving line says them: "130 of 240 MB".
-fn megabytes(have: u64, total: u64) -> String {
-    let mb = |bytes: u64| bytes as f64 / 1_000_000.0;
+/// A size as the arriving line says it, to the precision `total` is said
+/// to: "130", or "0.4" under 10 MB.
+fn mb(bytes: u64, total: u64) -> String {
+    let mb = bytes as f64 / 1_000_000.0;
     if total < 10_000_000 {
-        format!("{:.1} of {:.1} MB", mb(have), mb(total))
+        format!("{mb:.1}")
     } else {
-        format!("{:.0} of {:.0} MB", mb(have), mb(total))
+        format!("{mb:.0}")
     }
+}
+
+/// Sizes as the arriving line says them: "130 of 240 MB".
+pub fn megabytes(have: u64, total: u64) -> String {
+    format!("{} of {} MB", mb(have, total), mb(total, total))
+}
+
+/// "v15 stopped arriving at 130 of 240 MB: the connection dropped at 17:52.
+/// Nothing that plays was changed: this rig still plays v14. The 130 MB
+/// fetched are kept, to carry on. Run the same pull to carry on."
+pub fn stopped(version: u64, have: u64, total: u64, cause: &str, plays: Option<u64>) -> String {
+    let mut text = format!(
+        "v{version} stopped arriving at {}: {cause}. Nothing that plays was changed",
+        megabytes(have, total)
+    );
+    match plays {
+        Some(plays) => text.push_str(&format!(": this rig still plays v{plays}.")),
+        None => text.push('.'),
+    }
+    if have > 0 {
+        text.push_str(&format!(
+            " The {} MB fetched are kept, to carry on.",
+            mb(have, total)
+        ));
+    }
+    text.push_str(" Run the same pull to carry on.");
+    text
 }
 
 /// "This rig plays v14." / "…plays v15, with Hold On as changed here on the
@@ -256,12 +284,21 @@ pub fn lines(status: &Status) -> Vec<Line> {
         if status.refused.is_none() {
             lines.push(line(
                 Part::Arrival,
-                format!(
-                    "v{version} is arriving from {}: {}. Nothing on this rig changes until \
-                 someone takes it.",
-                    arrived.source,
-                    megabytes(arrived.have_bytes, arrived.total_bytes)
-                ),
+                match &arrived.stopped {
+                    Some(why) => stopped(
+                        version,
+                        arrived.have_bytes,
+                        arrived.total_bytes,
+                        &why.cause,
+                        status.plays,
+                    ),
+                    None => format!(
+                        "v{version} is arriving from {}: {}. Nothing on this rig changes until \
+                         someone takes it.",
+                        arrived.source,
+                        megabytes(arrived.have_bytes, arrived.total_bytes)
+                    ),
+                },
             ));
         }
         return lines;

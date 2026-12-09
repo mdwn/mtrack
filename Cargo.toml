@@ -81,7 +81,7 @@ tsify = ["dep:tsify", "dep:wasm-bindgen", "mtrack-core/tsify"]
 ble = ["dep:bluer"]
 # A rig's side of the mtrack hub (`src/hub.rs`): pairing, upload and pull. Not
 # a default feature, and with no UI: a released player has none of it.
-hub = ["dep:reqwest"]
+hub = []
 default = ["ble"]
 
 [package.metadata.deb]
@@ -176,8 +176,8 @@ wasm-bindgen = { version = "0.2", optional = true }
 sha2.workspace = true
 # The times a delivery is said at, in the rig's own time zone.
 jiff = "1.0"
-# The hub client's HTTP (the `hub` feature).
-reqwest = { workspace = true, features = ["json", "stream"], optional = true }
+# `mtrack pull --from`'s HTTPS, and the hub client's.
+reqwest = { workspace = true, features = ["json", "stream"] }
 ratatui = "0.30"
 crossterm = "0.29"
 
@@ -223,7 +223,6 @@ mtrack-core = { path = "crates/mtrack-core", features = ["test-util"] }
 criterion = "0.8"
 # Paused time, for the tests of what expires.
 tokio = { workspace = true, features = ["test-util"] }
-reqwest = { workspace = true, features = ["json", "stream"] }
 
 [build-dependencies]
 jiff = "1.0"

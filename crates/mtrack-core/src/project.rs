@@ -23,6 +23,7 @@
 //! interrupted write leaves beside a file ([`crate::util::is_write_leftover`]).
 
 pub mod changes;
+pub mod layout;
 pub mod protocol;
 
 use std::collections::BTreeMap;
@@ -169,6 +170,12 @@ pub fn valid_path(path: &str) -> Result<(), PathProblem> {
         }
     }
     Ok(())
+}
+
+/// The file a project path (components joined by `/`) names under `root`.
+pub fn file_at(root: &Path, path: &str) -> PathBuf {
+    path.split('/')
+        .fold(root.to_path_buf(), |at, part| at.join(part))
 }
 
 /// The SHA-256 (lowercase hex) and length of the file at `path`.

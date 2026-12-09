@@ -11,14 +11,14 @@
 // You should have received a copy of the GNU General Public License along with
 // this program. If not, see <https://www.gnu.org/licenses/>.
 //
-//! A rig against the stand-in hub ([`crate::hub::standin`]), end to end.
+//! A rig against the stand-in hub ([`crate::standin::hub`]), end to end.
 
 use std::path::{Path, PathBuf};
 
 use mtrack_core::project::{FileEntry, Manifest, hash_file};
 
 use super::*;
-use crate::hub::standin::{Corruption, StandIn};
+use crate::standin::hub::{Corruption, StandIn};
 
 fn write(dir: &Path, path: &str, contents: &str) {
     let file = file_at(dir, path);

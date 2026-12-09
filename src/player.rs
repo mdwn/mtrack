@@ -4262,6 +4262,49 @@ mod test {
         Ok(())
     }
 
+    /// A take that waits is of the version it was asked for: another
+    /// version arriving in its place before the stop is not taken by it.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_waiting_take_does_not_take_another_version_that_arrived_meanwhile()
+    -> Result<(), Box<dyn Error>> {
+        let player = make_test_player().await?;
+        let dir = delivery_project(&player)?;
+        to_a_long_song(&player).await?;
+        player.play().await?;
+        let by = crate::deliver::record::By::new(crate::deliver::record::Where::Web);
+        assert_eq!(player.take(by).await?, TakeReply::Waits { version: 15 });
+
+        let next = dir.path().join(".mtrack/arrivals/next");
+        fs::write(
+            next.join("songs/Neon/song.yaml"),
+            "kind: song\nname: Neon\n# v16\n",
+        )?;
+        fs::write(
+            next.join(".arrival.json"),
+            r#"{"format": 1, "version": 16}"#,
+        )?;
+        player.stop().await;
+        let mut status = player.delivery_status().await?;
+        for _ in 0..100 {
+            if status.refused.is_some() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            status = player.delivery_status().await?;
+        }
+        assert!(neon_of(dir.path()).contains("v14"));
+        assert_eq!(status.plays, Some(14));
+        assert!(
+            status
+                .refused
+                .as_deref()
+                .is_some_and(|why| why.starts_with("v15 was not taken: v16 has arrived")),
+            "{:?}",
+            status.refused
+        );
+        Ok(())
+    }
+
     /// A reload asked for during playback waits for the song to stop, rather
     /// than being refused while the config save that asked for it answers as
     /// saved and the rig keeps the old config.
