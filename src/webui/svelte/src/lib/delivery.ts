@@ -70,6 +70,12 @@ export async function runAction(action: DeliveryAction): Promise<string> {
         let version: bigint | null = null;
         delivery.subscribe((d) => (version = d?.arrived?.version ?? null))();
         dismissed.set(version);
+        // Said to the player too, which tells a hub the rig is paired with
+        // that the rig stays where it is. The card is put away whatever it
+        // answers: a player from before NotNow has nothing to tell.
+        if (version !== null) {
+          await playerClient.notNow({ version }).catch(() => undefined);
+        }
         return "";
       }
       case "take": {

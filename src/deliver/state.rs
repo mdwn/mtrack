@@ -19,6 +19,7 @@
 //! | --- | --- |
 //! | `arrivals/next/` | One version waiting to be taken, never read by the player. |
 //! | `arrivals/set-aside/v<n>/` | The copies of units a take or a swap did not put in place. |
+//! | `arrivals/not-now.json` | Not now, said of what has arrived ([`super::arrival::NotNow`]). |
 //! | `delivered.json` | The version last taken, file by file ([`super::record`]). |
 //! | `changes.json` | Which unit was changed on the rig, where and when ([`super::changes`]). |
 //! | `hashes.json` | The hashes of files already read, by what they are on disk. |
@@ -27,7 +28,7 @@
 //! | `journal.json` | A take's moves, while they are being made. |
 //! | `lock` | Held while a command works on the project. |
 //! | `player` | Held by a running player. |
-//! | `hub/` | The hub's pairing and its fetches (the `hub` feature). |
+//! | `hub/` | The hub's pairing (the `hub` feature). |
 
 use std::fs::File;
 use std::io::Write;
@@ -135,7 +136,9 @@ impl StateDir {
         self.dir.join("hub")
     }
 
-    /// Where a hub pull fetches files to before they are put in place.
+    /// Where a hub pull fetched files before they were put in place, as
+    /// mtrack did before the hub filled the arrivals folder: read only to
+    /// finish such a pull cut short.
     pub fn hub_staging(&self) -> PathBuf {
         self.hub().join("staging")
     }

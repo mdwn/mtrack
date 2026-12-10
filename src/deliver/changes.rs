@@ -49,6 +49,13 @@ pub struct Change {
     pub stamp: String,
 }
 
+impl Change {
+    /// Whether the change removed the unit: its files were none just after.
+    pub fn removed(&self) -> bool {
+        self.stamp == project::hex(&Sha256::digest([]))
+    }
+}
+
 #[derive(Debug, Default, Serialize, Deserialize)]
 struct ChangesFile {
     format: u32,
@@ -200,6 +207,25 @@ mod tests {
             changes[0].stamp,
             unit_stamp(&stamps, &units, "songs/Hold On")
         );
+    }
+
+    #[test]
+    fn an_edit_that_removes_a_unit_is_recorded_as_its_removal() {
+        let dir = tempfile::tempdir().unwrap();
+        let project = dir.path();
+        std::fs::create_dir_all(project.join("songs/Hold On")).unwrap();
+        std::fs::write(project.join("songs/Hold On/song.yaml"), "a").unwrap();
+        std::fs::write(project.join("mtrack.yaml"), "a").unwrap();
+        let recorder = Recorder::start(project);
+        std::fs::write(project.join("mtrack.yaml"), "b").unwrap();
+        std::fs::remove_dir_all(project.join("songs/Hold On")).unwrap();
+        recorder.finish(&By::new(Where::Web));
+        let changes = StateDir::of(project).changes_recorded().unwrap();
+        let removed: Vec<_> = changes
+            .iter()
+            .map(|c| (c.unit.as_str(), c.removed()))
+            .collect();
+        assert_eq!(removed, [("mtrack.yaml", false), ("songs/Hold On", true)]);
     }
 
     #[test]

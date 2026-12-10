@@ -41,6 +41,17 @@ pub mod words;
 
 use std::path::Path;
 
+/// Runs `work` on the blocking pool: every delivery step waits for locks,
+/// and reads and moves files, which must not hold up the async runtime a
+/// player runs on.
+pub async fn blocking<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, take::DeliverError> + Send + 'static,
+) -> Result<T, take::DeliverError> {
+    tokio::task::spawn_blocking(work)
+        .await
+        .map_err(|e| take::DeliverError::Io(std::io::Error::other(e.to_string())))?
+}
+
 /// Readies the project whose player config is at `config_path` for the
 /// player to read: a rig's state from before deliveries is moved into
 /// `.mtrack`, and a take cut short is finished, so the player does not start

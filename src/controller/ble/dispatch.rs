@@ -73,6 +73,7 @@ pub(crate) const ALLOWED: &[&str] = &[
     "GetDelivery",
     "Take",
     "CancelTake",
+    "NotNow",
     "Undo",
     "UseSetAside",
 ];
@@ -132,6 +133,7 @@ const LOCKED_WRITES: &[&str] = &[
     "UpdateSongSettings",
     "Take",
     "CancelTake",
+    "NotNow",
     "Undo",
     "UseSetAside",
 ];

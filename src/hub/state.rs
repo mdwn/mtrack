@@ -25,7 +25,7 @@ use crate::deliver::record::{By, Delivered, FORMAT};
 use crate::deliver::state::{StateDir, read_json, remove_dir, write_json};
 
 /// How the hub is named as a source.
-pub const SOURCE: &str = "the hub";
+pub const SOURCE: &str = crate::deliver::words::HUB;
 
 /// The hub this rig is paired with.
 #[derive(Clone, Serialize, Deserialize)]

@@ -80,6 +80,7 @@ fn arrive_as(state: &StateDir, version: u64, changes: &[(&str, Option<&str>)]) -
             source: Some("files.example.org".into()),
             sent: None,
             by: Some("Alex".into()),
+            source_id: None,
             files: None,
             stopped: None,
         },
@@ -245,6 +246,7 @@ fn nothing_arrived_whole_is_nothing_to_take() {
             source: None,
             sent: None,
             by: None,
+            source_id: None,
             files: Some(files.files),
             stopped: None,
         },
@@ -617,6 +619,62 @@ fn an_undo_of_a_first_take_puts_back_the_edit_by_hand_it_replaced() {
         Some(song("Mine", "the rig's own"))
     );
     assert_eq!(state.delivered_record().unwrap(), None);
+}
+
+#[test]
+fn a_song_removed_through_mtrack_before_a_first_take_stays_removed() {
+    let (dir, state) = rig_at_v14();
+    state.set_delivered(None).unwrap();
+    let recorder = crate::deliver::changes::Recorder::start(dir.path());
+    std::fs::remove_dir_all(dir.path().join("songs/Hold On")).unwrap();
+    recorder.finish(&By::new(Where::Mcp));
+    // Neon removed by hand: no record, so the arrival's copy comes back.
+    std::fs::remove_dir_all(dir.path().join("songs/Neon")).unwrap();
+    let arrival = arrive(
+        &state,
+        &[
+            ("songs/Hold On/song.yaml", Some(&song("Hold On", "v15"))),
+            ("songs/Neon/song.yaml", Some(&song("Neon", "v15"))),
+        ],
+    );
+
+    let st = status(&state).unwrap();
+    let changed: Vec<_> = st
+        .changed_here
+        .iter()
+        .map(|c| (c.unit.as_str(), c.place, c.at.is_some()))
+        .collect();
+    assert_eq!(changed, [("songs/Hold On", Where::Mcp, true)]);
+    assert_eq!(st.would_set_aside, ["songs/Hold On"]);
+
+    let taken = take_now(&state).unwrap();
+    assert_eq!(taken.kept, ["songs/Hold On"]);
+    assert!(
+        !dir.path().join("songs/Hold On").exists(),
+        "it stays removed"
+    );
+    assert_eq!(
+        read(&state.set_aside(15), "songs/Hold On/song.yaml"),
+        Some(song("Hold On", "v15")),
+        "the arrival's copy is set aside"
+    );
+    assert_eq!(
+        read(dir.path(), "songs/Neon/song.yaml"),
+        Some(song("Neon", "v15")),
+        "a removal by hand is replaced"
+    );
+    assert_took_v15(&state, &arrival);
+
+    // Once taken, the removal is a change here against v15, and the swap
+    // brings v15's copy back.
+    let st = status(&state).unwrap();
+    assert_eq!(st.changed_here.len(), 1);
+    assert_eq!(st.changed_here[0].place, Where::Mcp);
+    swap(&state, &config(&state), "Hold On", Copy::Arrival).unwrap();
+    assert_eq!(
+        read(dir.path(), "songs/Hold On/song.yaml"),
+        Some(song("Hold On", "v15"))
+    );
 }
 
 #[test]

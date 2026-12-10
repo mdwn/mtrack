@@ -117,9 +117,29 @@ fn stopped_arriving() {
          Run the same pull to carry on."
     );
     assert_eq!(
-        stopped(15, 0, 400_000, "files.example.org can't be reached", None),
+        stopped(
+            15,
+            0,
+            400_000,
+            "files.example.org can't be reached",
+            None,
+            "files.example.org"
+        ),
         "v15 stopped arriving at 0.0 of 0.4 MB: files.example.org can't be reached. Nothing \
          that plays was changed. Run the same pull to carry on."
+    );
+    assert_eq!(
+        stopped(
+            15,
+            130_000_000,
+            240_000_000,
+            "the connection dropped at 17:52",
+            Some(14),
+            HUB
+        ),
+        "v15 stopped arriving at 130 of 240 MB: the connection dropped at 17:52. Nothing that \
+         plays was changed: this rig still plays v14. The 130 MB fetched are kept, to carry on. \
+         It carries on by itself when it can."
     );
 }
 

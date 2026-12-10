@@ -21,6 +21,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   was made "from Moose's Pixel"; the player reads that name as UTF-8, where it dropped one that
   was not ASCII. The demo answers as a player with no project, and shows no strip.
 
+- **A paired rig follows the mtrack hub by itself, in released players**: the `hub` feature is a
+  default one. While the player runs on a project paired with a hub, it tells the hub where the
+  rig stands, asks which version the rig is to be on and which is newest, fetches the one it does
+  not have into the arrivals folder (carrying on from what is there, by file), and takes the one
+  it is to be on once it has it whole, waiting for the song playing to end, as any take does. It
+  does this on start, every five minutes, and at once after a take, an undo, a swap or Not now.
+  The newest version arrives and waits for a Take; it is never taken for being newest. A take
+  carried out for the hub keeps a song changed on the rig, as any take does, and is said to be
+  "because it was taken in the hub". An arrival from another source is left alone until it is
+  taken, and a version from another source taken at the rig is not replaced by the hub's target
+  until someone takes another version for the rig in the hub. The hub hears, with `PUT rig`, the
+  version the rig plays, what has arrived from it and how much, the songs kept as changed on the rig, the last take and where it was made, whether a
+  take waits and which song plays, and Not now; each field is optional both ways, and `GET
+  project`'s new `newest` is read as the target from a hub that does not send it. The messages
+  are mtrack-core's (`project::protocol`: `ProjectState::newest`, `Newest`, and `RigReport`'s
+  `arrived`, `kept`, `taken`, `waits_for_song`, `playing` and `declined`); the Nonchord hub, which
+  links mtrack-core, has to follow `ProjectState`'s new field where it builds one. See
+  [The hub](docs/src/deployment/delivering.md#the-hub).
+
+- **Not now is said to the player**: gRPC `NotNow` (also over Bluetooth) records Not now for the
+  version that has arrived, which the web page's Not now now calls, and cancelling a take that
+  waits counts as Not now. Nothing on the rig changes; a paired rig tells its hub that it stays
+  where it is, and does not take that version for the hub until the hub names another.
+  `.arrival.json` takes an optional `source_id`, the source's own name for the version, which a
+  take records and the hub is told.
+
 - **A show can be published as plain files, and pulled by any rig**: `mtrack publish <project>
   <dir>` writes a project into a folder as an open, static layout (`project.json`, the version's
   manifest, and each file once by its SHA-256), in an order that never shows a reader a version
@@ -50,8 +76,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   puts back what the last take replaced, with no network. The rig records where each song was
   changed (the web page, a phone, the MCP, a terminal, or by hand) in `.mtrack/changes.json`, and
   what it took in `.mtrack/delivered.json`. A rig's first take, when it knows no version's files
-  to compare with, keeps the songs mtrack recorded as edited on the rig and takes the arrival for
-  every other song: a change made by hand before it is replaced, and one Undo brings it back. New
+  to compare with, keeps the songs mtrack recorded as edited on the rig (and leaves removed the
+  ones it recorded as removed) and takes the arrival for every other song: a change made by hand
+  before it is replaced, and one Undo brings it back. New
   commands `mtrack take [--cancel] [--wait]`,
   `mtrack undo`, `mtrack arrivals [open]`, `mtrack use-set-aside` and `mtrack use-rigs`, each
   with `--json` and the exit codes 0, 3 (nothing to do), 4 (refused) and 75 (try again: another
@@ -596,6 +623,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **`mtrack hub pull` and `mtrack hub undo` go through the arrivals folder**: `hub pull` fetches
+  the version the rig is to be on into `.mtrack/arrivals/next/` and takes it as `mtrack take`
+  does, so a song changed on the rig is kept and the hub's copy set aside instead of the whole
+  pull stopping; `hub undo` is `mtrack undo`. `--discard-local-changes` is gone from both. With
+  no player running, `mtrack take`, `undo`, `use-set-aside` and `use-rigs` tell a paired rig's
+  hub where it stands afterwards. The `hub` feature was never in a release, so nothing released
+  changes.
+
 - **An arrival can say it stopped arriving**: `.arrival.json` takes an optional `stopped` (`at`,
   `cause`), which `mtrack pull` writes when it stops part-way; the rig's surfaces then say "v15
   stopped arriving at 130 of 240 MB: …" instead of that it is arriving, and `status --json` and
@@ -613,8 +648,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **A rig's hub state is in `.mtrack/`**: the `hub` feature's `.mtrack-hub/` is moved into
   `.mtrack/` by the first mtrack command or player start (the pairing to `.mtrack/hub/rig.json`,
-  the revision last pulled to `.mtrack/delivered.json`), and a hub pull puts its files in place
-  through the delivery's journal and record. A rig whose files match neither what it last pulled
+  the revision last pulled to `.mtrack/delivered.json`). A rig whose files match neither what it last pulled
   nor what that pull left counts no song as changed by hand, and its next take is a first take.
 
 - **A show's analysis, the comparison of two versions and the DSL reference are in mtrack-core**:

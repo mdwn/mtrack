@@ -24,8 +24,8 @@ use crate::deliver::words::{self, ActionKind};
 use crate::player::{Player, TakeReply};
 use crate::proto::player::v1::{
     CancelTakeResponse, Delivery, DeliveryAction, DeliveryArrived, DeliveryChange, DeliveryLine,
-    DeliverySetAside, DeliveryStopped, DeliveryTaken, DeliveryUndo, TakeResponse, UndoResponse,
-    UseSetAsideResponse,
+    DeliverySetAside, DeliveryStopped, DeliveryTaken, DeliveryUndo, NotNowResponse, TakeResponse,
+    UndoResponse, UseSetAsideResponse,
 };
 
 /// The metadata key a refusal names its kind by: "nothing", "refused",
@@ -273,8 +273,8 @@ pub(crate) async fn take(player: &std::sync::Arc<Player>, by: By) -> Result<Take
     })
 }
 
-pub(crate) async fn cancel(player: &Player) -> Result<CancelTakeResponse, Status> {
-    let cancelled = player.cancel_take();
+pub(crate) async fn cancel(player: &Player, by: By) -> Result<CancelTakeResponse, Status> {
+    let cancelled = player.cancel_take(by).await;
     let status = player.delivery_status().await.map_err(refusal)?;
     if cancelled.is_none() {
         return Err(refusal(DeliverError::Nothing(
@@ -284,6 +284,23 @@ pub(crate) async fn cancel(player: &Player) -> Result<CancelTakeResponse, Status
     Ok(CancelTakeResponse {
         cancelled: true,
         message: words::cancelled(status.plays),
+        delivery: Some(to_proto(&status)),
+    })
+}
+
+pub(crate) async fn not_now(
+    player: &Player,
+    by: By,
+    version: u64,
+) -> Result<NotNowResponse, Status> {
+    if !player.not_now(by, version).await.map_err(refusal)? {
+        return Err(refusal(DeliverError::Nothing(format!(
+            "v{version} is not what has arrived, so Not now changes nothing."
+        ))));
+    }
+    let status = player.delivery_status().await.map_err(refusal)?;
+    Ok(NotNowResponse {
+        message: words::plays(&status).unwrap_or_default(),
         delivery: Some(to_proto(&status)),
     })
 }

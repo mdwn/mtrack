@@ -16,7 +16,8 @@
 //! asked for while a song plays, is paused or fades out, or while an auto
 //! play waits, waits for the player to be idle, as a deferred hardware
 //! reload does, and can be cancelled until then. A take made, an undo or a
-//! swap reloads the songs, and the config when its files changed.
+//! swap reloads the songs, and the config when its files changed. Each
+//! move, and Not now, tells [`super::Player::delivery_changed`].
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -24,6 +25,7 @@ use std::time::Duration;
 
 use tracing::{info, warn};
 
+use crate::deliver::blocking;
 use crate::deliver::record::By;
 use crate::deliver::state::StateDir;
 use crate::deliver::take::{self, Copy, DeliverError, Status, Swapped, Taken};
@@ -47,16 +49,6 @@ pub enum TakeReply {
 /// How long a read of the delivery waits for a command working on the
 /// project before it says so.
 const STATUS_WAIT: Duration = Duration::from_secs(2);
-
-/// Runs `work` on the blocking pool: every delivery step reads and moves
-/// files.
-async fn blocking<T: Send + 'static>(
-    work: impl FnOnce() -> Result<T, DeliverError> + Send + 'static,
-) -> Result<T, DeliverError> {
-    tokio::task::spawn_blocking(work)
-        .await
-        .map_err(|e| DeliverError::Io(std::io::Error::other(e.to_string())))?
-}
 
 /// The project's lock, waited for on the blocking pool, with a take cut
 /// short finished under it.
@@ -121,10 +113,46 @@ impl super::Player {
         Ok(status)
     }
 
+    /// Told whenever the delivery moves: a take made, asked for, refused
+    /// or cancelled, an undo, a swap, or Not now.
+    pub fn delivery_changed(&self) -> Arc<tokio::sync::Notify> {
+        self.delivery_changed.clone()
+    }
+
     /// Takes what has arrived, as `by`: now, when the player is idle, or
     /// once it is. Whether it is whole and loads is checked first, so a
     /// take that waits is one that can be made.
     pub async fn take(self: &Arc<Self>, by: By) -> Result<TakeReply, DeliverError> {
+        self.take_of(by, None).await
+    }
+
+    /// [`Self::take`], of `version` alone: refused when another has arrived
+    /// in its place.
+    pub async fn take_version(
+        self: &Arc<Self>,
+        by: By,
+        version: u64,
+    ) -> Result<TakeReply, DeliverError> {
+        self.take_of(by, Some(version)).await
+    }
+
+    async fn take_of(
+        self: &Arc<Self>,
+        by: By,
+        version: Option<u64>,
+    ) -> Result<TakeReply, DeliverError> {
+        let reply = self.take_now_or_later(by, version).await;
+        if reply.is_ok() {
+            self.delivery_changed.notify_one();
+        }
+        reply
+    }
+
+    async fn take_now_or_later(
+        self: &Arc<Self>,
+        by: By,
+        version: Option<u64>,
+    ) -> Result<TakeReply, DeliverError> {
         let config = self.delivery_config()?;
         // The project's lock first, and the join lock only then: a play or
         // a stop waits on the join lock, and must not wait out another
@@ -136,6 +164,11 @@ impl super::Player {
             Ok((lock, plan))
         })
         .await?;
+        if let Some(version) = version
+            && plan.version != version
+        {
+            return Err(take::not_in_place(version, &plan));
+        }
         self.take_refused.lock().take();
         let join = self.join.lock().await;
         if self.busy(&join) {
@@ -151,9 +184,10 @@ impl super::Player {
                 version: plan.version,
             });
         }
+        let version = plan.version;
         let taken = blocking(move || {
             let _lock = lock;
-            take::take_locked(&StateDir::of_config(&config), &config, &by)
+            take::take_version_locked(&StateDir::of_config(&config), &config, &by, version)
         })
         .await;
         drop(join);
@@ -162,13 +196,53 @@ impl super::Player {
         Ok(TakeReply::Taken(taken))
     }
 
-    /// Cancels a waiting take: the version it waited to take, when one was
-    /// waiting.
-    pub fn cancel_take(&self) -> Option<u64> {
-        self.waiting_take
+    /// Cancels a waiting take, as `by`: the version it waited to take, when
+    /// one was waiting. Said at the rig, it counts as Not now for that
+    /// version.
+    pub async fn cancel_take(&self, by: By) -> Option<u64> {
+        let cancelled = self
+            .waiting_take
             .lock()
             .take()
-            .map(|waiting| waiting.version)
+            .map(|waiting| waiting.version);
+        if let Some(version) = cancelled {
+            self.say_not_now(by, version).await;
+        }
+        cancelled
+    }
+
+    /// Not now, said by `by` of `version`, which has arrived: the rig stays
+    /// on what it plays, and a source that moves rigs is told
+    /// ([`crate::deliver::arrival::NotNow`]). A take of it that waits for a
+    /// song is called off. Whether `version` is what has arrived.
+    pub async fn not_now(&self, by: By, version: u64) -> Result<bool, DeliverError> {
+        let config = self.delivery_config()?;
+        {
+            let mut waiting = self.waiting_take.lock();
+            if waiting.as_ref().is_some_and(|w| w.version == version) {
+                waiting.take();
+            }
+        }
+        let said = blocking(move || {
+            Ok(crate::deliver::arrival::set_not_now(
+                &StateDir::of_config(&config),
+                version,
+                &by,
+            )?)
+        })
+        .await?;
+        if said {
+            self.delivery_changed.notify_one();
+        }
+        Ok(said)
+    }
+
+    /// [`Self::not_now`] for a cancel, which has nothing to refuse with.
+    async fn say_not_now(&self, by: By, version: u64) {
+        if let Err(e) = self.not_now(by, version).await {
+            warn!("The cancel was not recorded as Not now: {e}");
+        }
+        self.delivery_changed.notify_one();
     }
 
     /// Makes a waiting take, if one waits, now that the player may be
@@ -224,6 +298,7 @@ impl super::Player {
                 Ok(_) => player.reload_after_delivery().await,
                 Err(e) => refused(e),
             }
+            player.delivery_changed.notify_one();
         });
     }
 
@@ -240,6 +315,7 @@ impl super::Player {
         drop(join);
         let back = back?;
         self.reload_after_delivery().await;
+        self.delivery_changed.notify_one();
         Ok(back)
     }
 
@@ -260,6 +336,7 @@ impl super::Player {
         drop(join);
         let swapped = swapped?;
         self.reload_after_delivery().await;
+        self.delivery_changed.notify_one();
         Ok(swapped)
     }
 

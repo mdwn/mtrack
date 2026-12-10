@@ -39,7 +39,7 @@ use sha2::{Digest, Sha256};
 use super::arrival::{MARKER, Marker, Stopped};
 use super::hashes::manifest_of;
 use super::record::now;
-use super::state::{LOCK_WAIT, Lock, StateDir, read_json, remove_dir, write_json};
+use super::state::{LOCK_WAIT, StateDir, read_json, remove_dir, write_json};
 use super::take::{self, DeliverError};
 use super::words;
 
@@ -85,7 +85,7 @@ pub struct Pulled {
 
 /// Why fetching one file did not work.
 #[derive(Debug)]
-enum Fail {
+pub(crate) enum Fail {
     /// The source has no such file: a 404, or no file in the folder.
     Missing,
     /// Try again later: the source can't be reached, stopped part-way, or
@@ -247,6 +247,38 @@ impl Source {
                 copy_into(&mut file, &from, entry, path, to)
             }
         }
+    }
+}
+
+/// What fetches a version's files by their hashes into `next/`: a
+/// published show ([`pull`]) or the hub (`crate::hub`). [`fill`] does the
+/// rest, for either.
+pub(crate) trait Blobs: Sync {
+    /// Where from, as the rig says it: "the hub", a host, a folder.
+    fn said(&self) -> String;
+
+    /// The file `entry` names, as `path`, fetched to `to`: there whole after
+    /// an `Ok`, and not to be used after an error.
+    fn blob<'a>(
+        &'a self,
+        entry: &'a FileEntry,
+        path: &'a str,
+        to: &'a Path,
+    ) -> futures_util::future::BoxFuture<'a, Result<(), Fail>>;
+}
+
+impl Blobs for Source {
+    fn said(&self) -> String {
+        Source::said(self)
+    }
+
+    fn blob<'a>(
+        &'a self,
+        entry: &'a FileEntry,
+        path: &'a str,
+        to: &'a Path,
+    ) -> futures_util::future::BoxFuture<'a, Result<(), Fail>> {
+        Box::pin(Source::blob(self, entry, path, to))
     }
 }
 
@@ -631,17 +663,6 @@ fn present(at: &Path, size: u64) -> bool {
     std::fs::symlink_metadata(at).is_ok_and(|m| m.is_file() && m.len() == size)
 }
 
-/// The project's lock, as a pull takes it for its few moments in the
-/// rig's own state: with a player running, the player has finished any
-/// take cut short already, and a pull leaves its journal alone.
-fn lock_state(state: &StateDir) -> Result<Lock, DeliverError> {
-    if state.player_running() {
-        Ok(state.lock()?)
-    } else {
-        take::lock(state)
-    }
-}
-
 /// Readies `next/` for `marker`'s version: every file there that is not
 /// one it names goes (they are the folder's, never the project's: a link
 /// to a project file is only unlinked), the files it names that are there
@@ -674,7 +695,7 @@ fn prepare(state: &StateDir, marker: &Marker) -> Result<(), DeliverError> {
 /// Says in the marker, if it is still this pull's, that the pull stopped
 /// and why: the rig then says so rather than that it is arriving.
 fn record_stop(state: &StateDir, marker: &Marker, cause: &str) {
-    let Ok(_lock) = lock_state(state) else {
+    let Ok(_lock) = take::lock_beside_player(state) else {
         return;
     };
     let at = state.next().join(MARKER);
@@ -723,7 +744,7 @@ pub async fn pull(
     state: &StateDir,
     from: &str,
     options: &Options,
-    progress: &mut dyn FnMut(u64, u64),
+    progress: &mut (dyn FnMut(u64, u64) + Send),
 ) -> Result<Pulled, DeliverError> {
     let source = Source::open(from, state, options)?;
     let said = source.said();
@@ -757,7 +778,7 @@ pub async fn pull(
     let version = published.version;
 
     let record = {
-        let _lock = lock_state(state)?;
+        let _lock = take::lock_beside_player(state)?;
         state.delivered_record()?
     };
     let taken_here = record
@@ -814,18 +835,49 @@ pub async fn pull(
         source: Some(said.clone()),
         sent: published.published.clone(),
         by: published.by.clone(),
-        files: Some(listed.files.clone()),
+        source_id: None,
+        files: Some(listed.files),
         stopped: None,
     };
+    fill(state, &source, marker, plays, progress).await
+}
+
+/// Fills `next/` with `marker`'s version, every file it names whole, from
+/// `blobs`: what is there already stays, a file the project has is linked or
+/// copied in, and the rest is fetched. A stop says why in the marker. The
+/// pull lock must be held; `plays` is the version the rig plays, for what a
+/// stop says.
+pub(crate) async fn fill(
+    state: &StateDir,
+    blobs: &dyn Blobs,
+    marker: Marker,
+    plays: Option<u64>,
+    progress: &mut (dyn FnMut(u64, u64) + Send),
+) -> Result<Pulled, DeliverError> {
+    let said = blobs.said();
+    let version = marker.version;
+    let listed = Manifest {
+        files: marker
+            .files
+            .clone()
+            .expect("a marker filled by a fetch names its files"),
+    };
+    // Off the async runtime: it waits for the lock, and reads the whole
+    // project the first time, which a player's following of the hub must
+    // not hold up the player for.
     let project = {
-        let _lock = lock_state(state)?;
-        prepare(state, &marker)?;
-        manifest_of(state, state.project())?
+        let (state, marker) = (state.clone(), marker.clone());
+        super::blocking(move || {
+            let _lock = take::lock_beside_player(&state)?;
+            prepare(&state, &marker)?;
+            Ok(manifest_of(&state, state.project())?)
+        })
+        .await?
     };
 
     let next = state.next();
     let pulling = state.pulling();
-    let total = listed.manifest().size();
+    let total = listed.size();
     let mut pulled = Pulled {
         version,
         source: said.clone(),
@@ -876,7 +928,7 @@ pub async fn pull(
         {
             // Another path of this version has the same bytes.
         } else {
-            let fetched = match source.blob(entry, path, &staged).await {
+            let fetched = match blobs.blob(entry, path, &staged).await {
                 Ok(()) => place(&staged, &to).map_err(|e| Fail::Again(local(&to, &e))),
                 Err(fail) => Err(fail),
             };
@@ -887,8 +939,15 @@ pub async fn pull(
                     Fail::Again(cause) => (cause, false),
                     Fail::Refused(cause) => (cause, true),
                 };
-                record_stop(state, &marker, &cause);
-                let said = words::stopped(version, have, total, &cause, plays);
+                {
+                    let (state, marker, cause) = (state.clone(), marker.clone(), cause.clone());
+                    let _ = super::blocking(move || {
+                        record_stop(&state, &marker, &cause);
+                        Ok(())
+                    })
+                    .await;
+                }
+                let said = words::stopped(version, have, total, &cause, plays, &said);
                 return Err(if refused {
                     DeliverError::Refused(said)
                 } else {

@@ -160,7 +160,7 @@ The calls a phone may make, and no others:
 `StopSamples`, `CancelAutoPlay`, `ListPlaylists`, `GetPlaylist`, `GetTrackGains`, `SetTrackGain`,
 `SetTrackMute`, `SetAmbientMode`, `SavePlaylist`, `DeletePlaylist`, `ListLightShows`, `ListSongs`,
 `GetSong`, `UpdateSongSettings`, `SetLock`, `GetNetworkInfo`, the delivery's `GetDelivery`,
-`Take`, `CancelTake`, `Undo` and `UseSetAside` ([Delivering a Show to a
+`Take`, `CancelTake`, `NotNow`, `Undo` and `UseSetAside` ([Delivering a Show to a
 Rig](../deployment/delivering.md)), and two streams, `WatchStage` and `GetLightingAsset` (see
 [Streams](#streams)). A change a phone makes over Bluetooth is recorded as made from a phone.
 

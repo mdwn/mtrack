@@ -18,7 +18,7 @@ use std::error::Error;
 
 use clap::Subcommand;
 
-use crate::hub::sync::{Pulled, Rig, Uploaded, pair};
+use crate::hub::sync::{Fetched, Rig, Uploaded, pair};
 
 #[derive(Subcommand)]
 pub enum HubCommand {
@@ -41,30 +41,23 @@ pub enum HubCommand {
         #[arg(default_value = ".")]
         path: String,
     },
-    /// Brings the project to the hub's current revision. Stop the player
-    /// first: a running one is not told, and a file it writes meanwhile stops
-    /// the pull.
+    /// Fetches the revision this rig is to be on into the arrivals folder,
+    /// and takes it as `mtrack take` does: a song changed here is kept, and
+    /// the hub's copy set aside.
     Pull {
         /// A project directory or its mtrack.yaml.
         #[arg(default_value = ".")]
         path: String,
-        /// Replace files changed here since the last pull or upload. They
-        /// are kept until the next pull, for `undo`.
-        #[arg(long)]
-        discard_local_changes: bool,
     },
-    /// Puts back what the last pull replaced. Needs no network.
+    /// Puts back what the last take replaced, as `mtrack undo` does. Needs
+    /// no network.
     Undo {
         /// A project directory or its mtrack.yaml.
         #[arg(default_value = ".")]
         path: String,
-        /// Undo although files here changed since the pull. Those the pull
-        /// had changed are replaced; those it had not stay as they are.
-        #[arg(long)]
-        discard_local_changes: bool,
     },
     /// Says what the project is paired to and where it stands. Finishes a
-    /// pull that was cut short.
+    /// take that was cut short.
     Status {
         /// A project directory or its mtrack.yaml.
         #[arg(default_value = ".")]
@@ -110,40 +103,28 @@ pub async fn run(command: HubCommand) -> Result<(), Box<dyn Error>> {
                 }
             }
         }
-        HubCommand::Pull {
-            path,
-            discard_local_changes,
-        } => {
-            let rig = Rig::open(&super::migrate::resolve_config_path(&path))?;
-            match rig.pull(discard_local_changes).await? {
-                Pulled::UpToDate(revision) => {
-                    println!("Already at revision {}.", revision.number)
-                }
-                Pulled::Updated {
-                    revision,
-                    fetched,
-                    report,
-                } => {
-                    println!(
-                        "Now at revision {} ({fetched} file(s) fetched): {} song(s), {} playlist(s).",
-                        revision.number, report.songs, report.playlists
-                    );
-                    for (file, problem) in &report.problems {
-                        println!("  {} does not load: {problem}", file.display());
+        HubCommand::Pull { path } => {
+            let config = super::migrate::resolve_config_path(&path);
+            let rig = Rig::open(&config)?;
+            let shown = std::io::IsTerminal::is_terminal(&std::io::stderr());
+            let revision = rig
+                .fetch_target(&mut |have, total| {
+                    if shown {
+                        eprint!("\r{}   ", crate::deliver::words::megabytes(have, total));
                     }
-                }
+                })
+                .await;
+            if shown {
+                eprintln!();
             }
-        }
-        HubCommand::Undo {
-            path,
-            discard_local_changes,
-        } => {
-            let rig = Rig::open(&super::migrate::resolve_config_path(&path))?;
-            match rig.undo(discard_local_changes).await? {
-                Some(revision) => println!("Back at revision {}.", revision.number),
-                None => println!("Back to the files from before the first pull."),
+            let (revision, fetched) = revision?;
+            if fetched == Fetched::Plays {
+                println!("This rig already plays v{}.", revision.number);
+                std::process::exit(3);
             }
+            super::deliver::take_command(Some(&path), false, false, false).await
         }
+        HubCommand::Undo { path } => super::deliver::undo(Some(&path), false).await,
         HubCommand::Status { path } => {
             let rig = Rig::open(&super::migrate::resolve_config_path(&path))?;
             let status = rig.status()?;
@@ -155,13 +136,13 @@ pub async fn run(command: HubCommand) -> Result<(), Box<dyn Error>> {
             );
             match status.revision {
                 Some(revision) => println!("At revision {}.", revision.number),
-                None => println!("Never pulled or uploaded."),
+                None => println!("Never taken from the hub, nor uploaded."),
             }
             if status.local_changes {
                 println!("Files here have changed since.");
             }
             if status.undoable {
-                println!("The last pull can be undone.");
+                println!("The last take can be undone.");
             }
         }
     }

@@ -61,7 +61,7 @@ The [command-line reference](../reference/cli.md) lists these alongside the othe
 
 ## RPCs
 
-The service has 50 RPCs. The "CLI" column names the `mtrack` subcommand that calls it; an
+The service has 51 RPCs. The "CLI" column names the `mtrack` subcommand that calls it; an
 empty cell means the RPC is available to gRPC clients only.
 
 | RPC | Purpose | CLI |
@@ -94,7 +94,8 @@ empty cell means the RPC is available to gRPC clients only.
 | `GetNetworkInfo` | Where the player is on the network: its `hostname`, its `addresses` (IPv4, then IPv6, without loopback or link-local ones) and `grpc_port`, the port the gRPC controller is listening on (absent when none is configured). A phone connected over Bluetooth asks it to learn where to find the player over Wi-Fi. Open while locked. | |
 | `GetDelivery` | Where the rig stands with its [deliveries](../deployment/delivering.md): `plays` (the version last taken), `changed_here` (each unit changed on the rig since, with `where`, `device` and `at`), `arrived` (what is in the arrivals folder), `set_aside`, `would_set_aside` (what a take would keep now), `undo`, `waits_for_song`, `playing`, `taken`, `refused` and `names`, the keys of `mtrack status --json`; and `lines`, what the rig's own surfaces say of it, each with its `part` and its buttons (`actions`: `kind`, `label`, `unit`). `UNAVAILABLE` while another command works on the project. Open while locked. | `status` |
 | `Take` | Takes what has arrived: at once when the player is idle, else when the song playing, paused or fading out ends (`waits_for_song`). Who asked is the request's: the web page by its gRPC-Web, the command line and the phone app by the `mtrack-where` (`terminal`, `phone`) and `mtrack-client-name` metadata (read as UTF-8, so a phone's name need not be ASCII). Nothing arrived whole, or the version the rig plays already, is `FAILED_PRECONDITION` with `mtrack-delivery: nothing`; an arrival that does not load or whose file is not the one named is `FAILED_PRECONDITION` with `refused`; another command working on the project is `UNAVAILABLE` with `again`. Each refusal says why in the rig's words. Refused while the player is locked. | `take` |
-| `CancelTake` | Calls off a take that waits for the song to end. None waiting is `FAILED_PRECONDITION` with `mtrack-delivery: nothing`. Refused while the player is locked. | `take --cancel` |
+| `CancelTake` | Calls off a take that waits for the song to end, which counts as `NotNow` for its version. None waiting is `FAILED_PRECONDITION` with `mtrack-delivery: nothing`. Refused while the player is locked. | `take --cancel` |
+| `NotNow` | Says Not now of `version`, which has arrived: nothing on the rig changes, and a hub the rig is paired with is told the rig stays on what it plays ([The hub](../deployment/delivering.md#the-hub)). A version that is not what has arrived is `FAILED_PRECONDITION` with `mtrack-delivery: nothing`. Refused while the player is locked. | |
 | `Undo` | Puts back what the last take replaced, with no network; a unit changed on the rig since stays as it is. Nothing to undo is `FAILED_PRECONDITION` with `mtrack-delivery: nothing`. Refused while the player is locked. | `undo` |
 | `UseSetAside` | Puts a unit's set-aside copy in place and sets the copy that was there aside in its place: the arrival's (`rigs` unset) or the rig's own (`rigs`). Neither the take's undo nor the version taken changes. Refused while the player is locked. | `use-set-aside`, `use-rigs` |
 | `GetCues` | Lists the cues in the current song's lighting timeline. | `cues` |
@@ -308,7 +309,7 @@ and `ConfigService`'s `UpdateSamples`, `UpdateMetronome`, `SaveProfileFile`,
 Unlock to make changes." The other RPCs work while locked. `SetTrackGain` is a performance
 control: a fader move still saves the track's gain to the active profile in `mtrack.yaml`,
 after a short pause, while locked. `SavePlaylist` and `DeletePlaylist` are playlist edits and are
-refused too, as are the delivery's `Take`, `CancelTake`, `Undo` and `UseSetAside`; `GetDelivery`
+refused too, as are the delivery's `Take`, `CancelTake`, `NotNow`, `Undo` and `UseSetAside`; `GetDelivery`
 is a read. `BeginUpload` is refused for every purpose but `MVR_INSPECT`, a read, which `InspectMvr` and
 `ExportMvr` are too. Unlock from the web UI, or with `SetLock`, which is open while locked. When the web UI cannot start, the
 player runs unlocked, since the web UI is how the lock is normally released.
