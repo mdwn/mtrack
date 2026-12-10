@@ -121,6 +121,11 @@ class Arrivals extends ChangeNotifier {
   /// would only say it twice, and later say what is no longer so.
   String? get said => _said;
 
+  /// True when the connected player is from before deliveries: it refused
+  /// `GetDelivery` as a method it does not have or allow. Forgotten on each
+  /// connection, until it is asked again.
+  bool get tooOld => _cannotSay;
+
   /// True while a button's request is out: the buttons wait for it.
   bool get busy => _busy;
 
@@ -157,7 +162,10 @@ class Arrivals extends ChangeNotifier {
     _schedule();
     if (ready) {
       // A player may have been updated while the link was down.
-      _cannotSay = false;
+      if (_cannotSay) {
+        _cannotSay = false;
+        _notify();
+      }
       unawaited(_ask(evenOverWifi: true));
     }
   }
@@ -195,16 +203,24 @@ class Arrivals extends ChangeNotifier {
     _notify();
   }
 
-  /// Does what [action] says: puts the arrival away (Not now), or asks the
-  /// rig to take, cancel, undo or swap, and shows what it answers.
+  /// Does what [action] says: asks the rig to take, cancel, undo or swap,
+  /// or says Not now, and shows what it answers.
+  ///
+  /// Not now puts the arrival away on the phone at once, whether or not the
+  /// rig can be told: the rig's lines go on offering the arrival, since the
+  /// rig's Not now changes nothing it plays. Told, the rig calls off a take
+  /// of that version that waits, and tells a hub it is paired with that it
+  /// stays where it is.
   Future<void> press(player.DeliveryAction action) async {
-    if (action.kind == 'not_now') {
+    final notNow = action.kind == 'not_now';
+    if (notNow) {
       final delivery = _delivery;
-      if (delivery != null && delivery.hasArrived()) {
-        _notNow = delivery.arrived.version;
-        _notify();
+      // A take that waits is offered Cancel, not Not now.
+      if (delivery == null || !delivery.hasArrived() || delivery.waitsForSong) {
+        return;
       }
-      return;
+      _notNow = delivery.arrived.version;
+      _notify();
     }
     final client = _client();
     if (client == null || !_isReady() || _busy) {
@@ -220,7 +236,9 @@ class Arrivals extends ChangeNotifier {
         return;
       }
       final shown = after?.lines.any((line) => line.text == message) ?? false;
-      _said = message.isEmpty || shown ? null : message;
+      // Not now's answer says what the rig plays, which its first line
+      // already says.
+      _said = message.isEmpty || shown || notNow ? null : message;
       if (after != null) {
         _passOver = before;
         _passOverUntil = _monotonic() + deliveryStaleWindow;
@@ -231,7 +249,14 @@ class Arrivals extends ChangeNotifier {
         return;
       }
       _lostIfUnanswered(client, e);
-      _said = describeFailure(e);
+      // A player from before NotNow has no one to tell: the arrival is put
+      // away all the same, and there is nothing to say.
+      _said =
+          notNow &&
+              e is PlayerException &&
+              (e.code == GrpcCode.unimplemented || e.isPermissionDenied)
+          ? null
+          : describeFailure(e);
     } finally {
       // Whichever link the answer came on: a request that went with a link
       // must not keep the buttons waiting on the next.
@@ -256,6 +281,9 @@ class Arrivals extends ChangeNotifier {
         return (reply.message, reply.hasDelivery() ? reply.delivery : null);
       case 'undo':
         final reply = await client.undo();
+        return (reply.message, reply.hasDelivery() ? reply.delivery : null);
+      case 'not_now':
+        final reply = await client.notNow(_notNow!);
         return (reply.message, reply.hasDelivery() ? reply.delivery : null);
       case 'use_set_aside':
       case 'use_rigs':
@@ -327,6 +355,7 @@ class Arrivals extends ChangeNotifier {
       if (e.code == GrpcCode.unimplemented || e.isPermissionDenied) {
         // A player from before deliveries (or the demo's): it never will.
         _cannotSay = true;
+        _notify();
         _accept(null);
       } else if (e.code == GrpcCode.failedPrecondition) {
         // A player with no project to deliver to.

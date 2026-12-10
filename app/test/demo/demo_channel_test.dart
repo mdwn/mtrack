@@ -16,6 +16,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:fake_async/fake_async.dart';
+import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mtrack_remote/gen/player/v1/player.pb.dart' as pp;
 import 'package:mtrack_remote/src/demo/demo_channel.dart';
@@ -189,6 +190,7 @@ void main() {
       client.getDelivery,
       client.take,
       client.cancelTake,
+      () => client.notNow(Int64(15)),
       client.undo,
       () => client.useSetAside('songs/Sundial'),
     ]) {
@@ -214,6 +216,7 @@ void main() {
       'GetDelivery',
       'Take',
       'CancelTake',
+      'NotNow',
       'Undo',
       'UseSetAside',
       'GetLightingAsset',

@@ -19,7 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the app's calls to the player it connected to now name the phone (`mtrack-client-name`, its
   name in Android's settings; iOS gives apps only "iPhone"), so the rig says a change or a take
   was made "from Moose's Pixel"; the player reads that name as UTF-8, where it dropped one that
-  was not ASCII. The demo answers as a player with no project, and shows no strip.
+  was not ASCII. The demo answers as a player with no project, and shows no strip. Against a
+  player from before deliveries, the settings sheet lists the show strip among what the player is
+  too old for.
 
 - **A paired rig follows the mtrack hub by itself, in released players**: the `hub` feature is a
   default one. While the player runs on a project paired with a hub, it tells the hub where the
@@ -41,8 +43,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   [The hub](docs/src/deployment/delivering.md#the-hub).
 
 - **Not now is said to the player**: gRPC `NotNow` (also over Bluetooth) records Not now for the
-  version that has arrived, which the web page's Not now now calls, and cancelling a take that
-  waits counts as Not now. Nothing on the rig changes; a paired rig tells its hub that it stays
+  version that has arrived, which the web page's and the phone app's Not now now call, and
+  cancelling a take that waits counts as Not now. In the phone app a refusal keeps the sheet open
+  with the rig's reason ("v15 is not what has arrived, so Not now changes nothing."). Nothing on the rig changes; a paired rig tells its hub that it stays
   where it is, and does not take that version for the hub until the hub names another.
   `.arrival.json` takes an optional `source_id`, the source's own name for the version, which a
   take records and the hub is told.

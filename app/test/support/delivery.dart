@@ -47,6 +47,10 @@ class RigDelivery {
   /// A take waits for the song playing to end.
   bool waits = false;
 
+  /// The version Not now was said of at the rig (`not-now.json`), which
+  /// changes none of its lines.
+  int? notNow;
+
   /// Where the last take was made from, as the rig says it; null when
   /// nothing has been taken here.
   String? takenFrom;
@@ -218,6 +222,7 @@ class RigDelivery {
     takenFrom = from;
     arrived = false;
     waits = false;
+    notNow = null;
     setAside = holdOnChanged ? 'arrival' : null;
   }
 }

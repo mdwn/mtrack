@@ -256,6 +256,88 @@ void main() {
       expect(of(h).stripLine, startsWith('v16 has arrived.'));
     }, delivery: RigDelivery()..arrived = true);
 
+    scenario('Not now tells the rig, for the version that has arrived', (h) {
+      h.connect();
+      press(h, 'not_now');
+      expect(h.count('NotNow'), 1);
+      expect(h.rig.delivery!.notNow, 15);
+      expect(of(h).said, isNull);
+      expect(of(h).busy, isFalse);
+    }, delivery: RigDelivery()..arrived = true);
+
+    scenario("Not now says the rig's refusal, and still puts it away", (h) {
+      h.connect();
+      h.rig.delivery!.next = 16;
+      press(h, 'not_now');
+      expect(
+        of(h).said,
+        'v15 is not what has arrived, so Not now changes nothing.',
+      );
+      // What the rig says now has v16, which is not put away.
+      h.elapse(deliveryAskInterval);
+      expect(of(h).stripLine, startsWith('v16 has arrived.'));
+    }, delivery: RigDelivery()..arrived = true);
+
+    scenario('Not now while the player is locked says so', (h) {
+      h.connect();
+      h.rig.locked = true;
+      press(h, 'not_now');
+      expect(of(h).said, 'Player is locked. Unlock to make changes.');
+      expect(texts(h), [plays14]);
+    }, delivery: RigDelivery()..arrived = true);
+
+    scenario('Not now to a player from before it puts it away, quietly', (h) {
+      h.player.handlers['NotNow'] = (_) =>
+          FakeReply.error(7, 'method is not allowed');
+      h.connect();
+      press(h, 'not_now');
+      expect(h.count('NotNow'), 1);
+      expect(of(h).said, isNull);
+      expect(texts(h), [plays14]);
+    }, delivery: RigDelivery()..arrived = true);
+
+    scenario('Not now with no link puts it away, and tells nobody', (h) {
+      h.connect();
+      h.player.disconnect();
+      h.settle();
+      press(h, 'not_now');
+      expect(h.count('NotNow'), 0);
+      expect(texts(h), [plays14]);
+    }, delivery: RigDelivery()..arrived = true);
+
+    scenario('Not now calls off a take of that version that waits', (h) {
+      h.rig.playing = true;
+      h.rig.publish();
+      h.connect();
+      expect(of(h).stripLine, startsWith('v15 has arrived.'));
+      // Taken elsewhere while the song plays; the phone has not asked since.
+      h.rig.delivery!.waits = true;
+      press(h, 'not_now');
+      expect(h.rig.delivery!.waits, isFalse);
+      expect(of(h).stripLine, plays14);
+      h.rig.playing = false;
+      h.rig.publish();
+      h.settle();
+      expect(h.rig.delivery!.plays, 14);
+      expect(of(h).stripLine, plays14);
+    }, delivery: RigDelivery()..arrived = true);
+
+    scenario(
+      'Not now over Wi-Fi tells the rig too',
+      (h) {
+        h.connect();
+        press(h, 'not_now');
+        expect(h.count('NotNow'), 1);
+        expect(texts(h), [plays14]);
+        // The rig's statuses still offer v15, which stays put away.
+        h.rig.publish();
+        h.settle();
+        expect(texts(h), [plays14]);
+      },
+      wifi: true,
+      delivery: RigDelivery()..arrived = true,
+    );
+
     scenario('Not now never puts away a take that waits', (h) {
       h.rig.playing = true;
       h.connect();
