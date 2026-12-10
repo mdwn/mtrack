@@ -38,7 +38,10 @@ pub(crate) const DELIVERY_KEY: &str = "mtrack-delivery";
 /// gRPC-Web, and any other client is taken for a phone.
 pub(crate) const WHERE_KEY: &str = "mtrack-where";
 
-/// The request header a client names its device or user by.
+/// The request header a client names its device or user by. Its value is
+/// read as UTF-8, which is how the phone app sends it: a phone's name is
+/// often not ASCII ("Moose’s iPhone"), and HTTP/2 carries the bytes as
+/// they are.
 pub(crate) const CLIENT_NAME_KEY: &str = "mtrack-client-name";
 
 /// Who a request comes from, by its headers.
@@ -46,7 +49,7 @@ pub(crate) fn who(headers: &http::HeaderMap) -> By {
     let header = |name: &str| {
         headers
             .get(name)
-            .and_then(|value| value.to_str().ok())
+            .and_then(|value| std::str::from_utf8(value.as_bytes()).ok())
             .map(str::trim)
             .filter(|value| !value.is_empty())
     };
@@ -348,6 +351,24 @@ mod tests {
         let long = "x".repeat(200);
         let named = who(&headers(&[(CLIENT_NAME_KEY, long.as_str())]));
         assert_eq!(named.device.map(|name| name.len()), Some(64));
+    }
+
+    #[test]
+    fn a_name_that_is_not_ascii_is_kept() {
+        // As the phone app sends it: the name's UTF-8 bytes, as they are.
+        let mut map = http::HeaderMap::new();
+        let name = "Zoë’s Pixel";
+        map.insert(
+            CLIENT_NAME_KEY,
+            http::HeaderValue::from_bytes(name.as_bytes()).unwrap(),
+        );
+        assert_eq!(who(&map).device.as_deref(), Some(name));
+        // Bytes that are not UTF-8 name nobody.
+        map.insert(
+            CLIENT_NAME_KEY,
+            http::HeaderValue::from_bytes(&[b'M', 0xff, b'M']).unwrap(),
+        );
+        assert_eq!(who(&map).device, None);
     }
 
     #[test]

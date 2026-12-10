@@ -11,10 +11,12 @@
 // You should have received a copy of the GNU General Public License along with
 // this program. If not, see <https://www.gnu.org/licenses/>.
 //
+import 'package:fixnum/fixnum.dart';
 import 'package:mtrack_remote/gen/player/v1/player.pb.dart' as pp;
 import 'package:protobuf/well_known_types/google/protobuf/duration.pb.dart'
     as pb;
 
+import 'delivery.dart';
 import 'fake_link.dart';
 import 'fake_player.dart';
 
@@ -335,6 +337,10 @@ class Rig {
   /// False when the ambient light has no show to play.
   bool ambientShow = true;
 
+  /// The player's deliveries; null for a player from before them, which
+  /// refuses `GetDelivery` over Bluetooth as a method it does not allow.
+  RigDelivery? delivery;
+
   /// The player's current song.
   RigSong get current => songs[index];
 
@@ -357,7 +363,11 @@ class Rig {
     gainsRevision: levelsAllowed ? gainsRevision : null,
     ambientMode: ambientMode,
     ambientState: ambientMode == null ? null : ambientState,
+    delivery: delivery?.toProto(playing: playingSong),
   );
+
+  /// The song playing, as a delivery says it.
+  String? get playingSong => playing && songs.isNotEmpty ? current.name : null;
 
   /// What a change by another surface (the web UI) does: moves a gain and
   /// bumps the revision.
@@ -482,14 +492,22 @@ class Rig {
     };
   }
 
-  /// Makes the status readable and tells the phone.
+  /// Makes the status readable and tells the phone. A take that waits is
+  /// made once nothing plays, as the player makes it. Bluetooth's status
+  /// has no delivery: it would not fit its characteristic.
   void publish() {
-    player.statusBytes = status.writeToBuffer();
+    final waiting = delivery;
+    if (waiting != null && waiting.waits && !playing) {
+      waiting.take();
+    }
+    final full = status;
+    final overBluetooth = full.deepCopy()..clearDelivery();
+    player.statusBytes = overBluetooth.writeToBuffer();
     if (player.hasStatusListener) {
-      player.emitStatus(status);
+      player.emitStatus(overBluetooth);
     }
     for (final watcher in List.of(watchers)) {
-      watcher(status);
+      watcher(full);
     }
   }
 
@@ -498,6 +516,105 @@ class Rig {
     FakeReply guard(FakeReply Function() body) => locked
         ? FakeReply.error(9, 'Player is locked. Unlock to make changes.')
         : body();
+    FakeReply delivered(FakeReply Function(RigDelivery d) body) {
+      final d = delivery;
+      return d == null ? FakeReply.error(7, 'method is not allowed') : body(d);
+    }
+
+    pp.Delivery now() => delivery!.toProto(playing: playingSong);
+    h['GetDelivery'] = (_) => delivered((_) => FakeReply.ok(now()));
+    h['Take'] = (_) => guard(
+      () => delivered((d) {
+        if (d.refused != null) {
+          return FakeReply.error(9, d.refused!);
+        }
+        if (!d.arrived || !d.whole) {
+          return FakeReply.error(
+            9,
+            'Nothing has arrived whole, so there is nothing to take.',
+          );
+        }
+        if (playing) {
+          d.waits = true;
+          final delivery = now();
+          publish();
+          return FakeReply.ok(
+            pp.TakeResponse(
+              waitsForSong: true,
+              version: Int64(d.next),
+              message: delivery.lines.last.text,
+              delivery: delivery,
+            ),
+          );
+        }
+        d.take();
+        final delivery = now();
+        publish();
+        return FakeReply.ok(
+          pp.TakeResponse(
+            version: Int64(d.next),
+            message: delivery.lines.first.text,
+            delivery: delivery,
+          ),
+        );
+      }),
+    );
+    h['CancelTake'] = (_) => guard(
+      () => delivered((d) {
+        if (!d.waits) {
+          return FakeReply.error(
+            9,
+            'No take is waiting, so there is nothing to cancel.',
+          );
+        }
+        d.waits = false;
+        publish();
+        return FakeReply.ok(
+          pp.CancelTakeResponse(
+            cancelled: true,
+            message: 'Cancelled. This rig stays on v${d.plays}.',
+            delivery: now(),
+          ),
+        );
+      }),
+    );
+    h['Undo'] = (_) => guard(
+      () => delivered((d) {
+        final back = d.undoTo;
+        if (back == null) {
+          return FakeReply.error(9, 'There is no take to undo.');
+        }
+        d
+          ..plays = back
+          ..undoTo = null
+          ..takenFrom = null
+          ..setAside = null;
+        publish();
+        return FakeReply.ok(
+          pp.UndoResponse(
+            backTo: Int64(back),
+            message: now().lines.first.text,
+            delivery: now(),
+          ),
+        );
+      }),
+    );
+    h['UseSetAside'] = (request) => guard(
+      () => delivered((d) {
+        final rigs = pp.UseSetAsideRequest.fromBuffer(request.payload).rigs;
+        d.setAside = rigs ? 'arrival' : 'rig';
+        publish();
+        final delivery = now();
+        return FakeReply.ok(
+          pp.UseSetAsideResponse(
+            message: delivery.lines
+                .firstWhere((line) => line.part == 'set_aside')
+                .text,
+            delivery: delivery,
+          ),
+        );
+      }),
+    );
     h['GetNetworkInfo'] = (_) {
       final info = networkInfo;
       return info == null

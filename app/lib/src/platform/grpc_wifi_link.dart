@@ -17,12 +17,22 @@ import '../protocol/player_channel.dart';
 
 /// Connects to players over the network with gRPC.
 class GrpcWifiLink implements WifiLink {
-  const GrpcWifiLink();
+  /// A link whose calls name the phone by what [clientName] gives.
+  const GrpcWifiLink({this.clientName});
+
+  /// The phone's name, sent with every call so the player can say where a
+  /// change was made; null, or a null answer, sends none.
+  final Future<String?> Function()? clientName;
 
   @override
   Future<PlayerChannel> connect(
     String host,
     int port, {
     Duration timeout = GrpcChannel.connectTimeout,
-  }) => GrpcChannel.connect(host, port, timeout: timeout);
+  }) async => GrpcChannel.connect(
+    host,
+    port,
+    timeout: timeout,
+    clientName: await clientName?.call(),
+  );
 }

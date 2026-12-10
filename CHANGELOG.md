@@ -9,6 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A show is taken from the phone app**: the Now tab has a strip with the rig's own line of its
+  deliveries (what has arrived, is arriving, waits for a song to end, or can't be taken; else the
+  version it plays), which opens the show: every line the web page's Arrivals card says, in its
+  words, with **Take**, **Not now**, **Cancel**, **Undo the take**, and the swaps of a song set
+  aside. It says a song is playing before Take is pressed, and that the take waits for it. Over
+  Wi-Fi the delivery comes with the status; over Bluetooth, whose status has no room for it, the
+  app asks every five seconds while it is on screen, and when a song starts or stops. Over Wi-Fi
+  the app's calls to the player it connected to now name the phone (`mtrack-client-name`, its
+  name in Android's settings; iOS gives apps only "iPhone"), so the rig says a change or a take
+  was made "from Moose's Pixel"; the player reads that name as UTF-8, where it dropped one that
+  was not ASCII. The demo answers as a player with no project, and shows no strip.
+
 - **A show can be published as plain files, and pulled by any rig**: `mtrack publish <project>
   <dir>` writes a project into a folder as an open, static layout (`project.json`, the version's
   manifest, and each file once by its SHA-256), in an order that never shows a reader a version

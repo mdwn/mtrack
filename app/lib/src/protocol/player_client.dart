@@ -379,6 +379,41 @@ class PlayerClient {
         onProgress: onProgress,
       );
 
+  /// Where the rig stands with its deliveries: what it plays, what has
+  /// arrived, and the lines its surfaces say of them. Over Bluetooth this is
+  /// the only way to learn it: the status there leaves it out.
+  Future<player.Delivery> getDelivery() => call(
+    'GetDelivery',
+    player.GetDeliveryRequest(),
+    player.Delivery.fromBuffer,
+  );
+
+  /// Takes what has arrived: at once, or when the song playing ends.
+  Future<player.TakeResponse> take() =>
+      call('Take', player.TakeRequest(), player.TakeResponse.fromBuffer);
+
+  /// Calls off a take that waits for the song to end.
+  Future<player.CancelTakeResponse> cancelTake() => call(
+    'CancelTake',
+    player.CancelTakeRequest(),
+    player.CancelTakeResponse.fromBuffer,
+  );
+
+  /// Puts back what the last take replaced.
+  Future<player.UndoResponse> undo() =>
+      call('Undo', player.UndoRequest(), player.UndoResponse.fromBuffer);
+
+  /// Swaps [unit] with its set-aside copy: the arrival's copy in place, or
+  /// with [rigs], the rig's own back.
+  Future<player.UseSetAsideResponse> useSetAside(
+    String unit, {
+    bool rigs = false,
+  }) => call(
+    'UseSetAside',
+    player.UseSetAsideRequest(unit: unit, rigs: rigs),
+    player.UseSetAsideResponse.fromBuffer,
+  );
+
   /// Where the player is on the network: its host name, addresses and the
   /// port its gRPC controller listens on.
   Future<player.GetNetworkInfoResponse> getNetworkInfo({

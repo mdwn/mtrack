@@ -84,6 +84,10 @@ class FakeGrpcPlayer extends Service {
   int stagesCancelled = 0;
   final List<pp.WatchStageRequest> stageRequests = [];
 
+  /// The request headers of each unary call and stream, in order, by
+  /// method.
+  final List<(String, Map<String, String>)> headers = [];
+
   /// Methods not served, so the call is `UNIMPLEMENTED`, as a player from
   /// before them would answer.
   final Set<String> unserved = {};
@@ -92,8 +96,10 @@ class FakeGrpcPlayer extends Service {
     $addMethod(
       ServiceMethod<List<int>, List<int>>(
         name,
-        (ServiceCall call, Future<List<int>> request) async =>
-            handler(await request),
+        (ServiceCall call, Future<List<int>> request) async {
+          headers.add((name, Map.of(call.clientMetadata ?? const {})));
+          return handler(await request);
+        },
         false,
         false,
         (bytes) => bytes,
@@ -107,6 +113,7 @@ class FakeGrpcPlayer extends Service {
       ServiceMethod<List<int>, List<int>>(
         name,
         (ServiceCall call, Future<List<int>> request) async* {
+          headers.add((name, Map.of(call.clientMetadata ?? const {})));
           yield* handler(await request);
         },
         false,
@@ -256,6 +263,60 @@ void main() {
       await channel.dispose();
     },
   );
+
+  test('every call says it is from a phone, and the calls to the player chosen '
+      'name the phone', () async {
+    // ASCII here: the Dart server reads a header as ASCII, where the
+    // player's reads the UTF-8 the client sends (its own test,
+    // `a_phones_name_reaches_its_change_as_sent`, sends one that is not).
+    channel = await GrpcChannel.connect(
+      '127.0.0.1',
+      server.port!,
+      clientName: "Moose's Pixel",
+    );
+    final client = PlayerClient(channel);
+    await client.play();
+    await client.getNetworkInfo();
+    final stream = client.watchStage().listen((_) {});
+    await waitFor(() => service.headers.any((h) => h.$1 == 'WatchStage'));
+    await stream.cancel();
+    final asked = {for (final (method, _) in service.headers) method};
+    expect(
+      asked,
+      containsAll(['WatchStatus', 'Play', 'GetNetworkInfo', 'WatchStage']),
+    );
+    for (final (method, sent) in service.headers) {
+      expect(sent['mtrack-where'], 'phone', reason: method);
+      // Not to a host before it is known to be the player chosen.
+      final named = method != 'WatchStatus' && method != 'GetNetworkInfo';
+      expect(
+        sent['mtrack-client-name'],
+        named ? "Moose's Pixel" : isNull,
+        reason: method,
+      );
+    }
+    await channel.dispose();
+  });
+
+  test('a channel with no name for the phone sends none', () async {
+    channel = await open();
+    await PlayerClient(channel).play();
+    final sent = service.headers.firstWhere((h) => h.$1 == 'Play').$2;
+    expect(sent['mtrack-where'], 'phone');
+    expect(sent.containsKey('mtrack-client-name'), isFalse);
+    await channel.dispose();
+  });
+
+  test('a phone name is sent without what would break a header', () {
+    expect(clientMetadata(null), {'mtrack-where': 'phone'});
+    expect(clientMetadata('  \t '), {'mtrack-where': 'phone'});
+    expect(
+      clientMetadata("Moose's\niPhone\u0085 ")['mtrack-client-name'],
+      "Moose'siPhone",
+    );
+    final long = clientMetadata('é' * 100)['mtrack-client-name']!;
+    expect(long.runes.length, 64);
+  });
 
   test('maps a status the player answers with onto the same codes', () async {
     channel = await open();

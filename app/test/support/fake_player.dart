@@ -31,6 +31,13 @@ class FakeReply {
       payload = message.writeToBuffer(),
       drop = false;
 
+  /// Answers with [payload] as it is: bytes that need not be a message.
+  FakeReply.raw(this.payload)
+    : code = 0,
+      text = '',
+      delay = Duration.zero,
+      drop = false;
+
   /// Answers with an empty payload.
   FakeReply.empty({this.delay = Duration.zero})
     : code = 0,
@@ -111,6 +118,11 @@ class FakePlayer implements PlayerTransport {
     'UpdateSongSettings',
     'SetLock',
     'GetNetworkInfo',
+    'GetDelivery',
+    'Take',
+    'CancelTake',
+    'Undo',
+    'UseSetAside',
   };
 
   /// The stream methods a phone may open. A test takes `GetLightingAsset`

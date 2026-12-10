@@ -3790,4 +3790,42 @@ mod test {
         assert!(stream.message().await?.is_none());
         Ok(())
     }
+
+    /// Over the wire: a phone's name, often not ASCII, is what its change
+    /// is recorded under, as the phone app sends it (UTF-8).
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_phones_name_reaches_its_change_as_sent() -> Result<(), Box<dyn Error>> {
+        use crate::deliver::record::Where;
+        use crate::proto::player::v1::SavePlaylistRequest;
+
+        let project = crate::testutil::player::playlist_project()
+            .await
+            .expect("a project");
+        let mut client = serve_grpc(project.player.clone()).await?;
+        let name = "Zoë’s Pixel";
+        let mut request = tonic::Request::new(SavePlaylistRequest {
+            name: "set".to_string(),
+            songs: vec!["Song 1".to_string()],
+            create: true,
+            ..Default::default()
+        });
+        request.metadata_mut().insert(
+            super::delivery::CLIENT_NAME_KEY,
+            tonic::metadata::MetadataValue::try_from(name.as_bytes())?,
+        );
+        client.save_playlist(request).await?;
+        let changes = crate::deliver::state::StateDir::of(project.dir.path()).changes_recorded()?;
+        let recorded: Vec<_> = changes
+            .iter()
+            .map(|change| {
+                (
+                    change.unit.as_str(),
+                    change.by.place,
+                    change.by.device.as_deref(),
+                )
+            })
+            .collect();
+        assert_eq!(recorded, [("playlists/set.yaml", Where::Phone, Some(name))]);
+        Ok(())
+    }
 }

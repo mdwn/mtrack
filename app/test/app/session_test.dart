@@ -68,11 +68,16 @@ void main() {
         'readStatus',
         'call:Status',
       ]);
-      // The rest go out together: the playlist, and (for the next time) where
-      // the player is on the network.
+      // The rest go out together: the playlist, where the rig stands with its
+      // deliveries (which Bluetooth's status leaves out), and (for the next
+      // time) where the player is on the network.
       expect(
         h.link.calls.skip(7),
-        unorderedEquals(['call:GetPlaylist', 'call:GetNetworkInfo']),
+        unorderedEquals([
+          'call:GetPlaylist',
+          'call:GetDelivery',
+          'call:GetNetworkInfo',
+        ]),
       );
       expect(h.session.phase, ConnectionPhase.ready);
     });
