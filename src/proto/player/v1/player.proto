@@ -1017,7 +1017,8 @@ message Delivery {
     string project_dir = 2;
     // Plays is the version the rig last took. Absent before its first.
     optional uint64 plays = 3;
-    // ChangedHere is each unit changed on the rig since that version.
+    // ChangedHere is each unit changed on the rig since that version, or,
+    // before a first take, each one mtrack recorded as edited on the rig.
     repeated DeliveryChange changed_here = 4;
     // Arrived is what is in the arrivals folder, whole or arriving. Absent
     // when nothing is, or when what is there is the version it plays.

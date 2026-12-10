@@ -125,8 +125,8 @@ pub struct Delivered {
     pub taken_at: Option<String>,
     #[serde(default)]
     pub taken: Option<By>,
-    /// Its files. None when they are not known: every unit on the rig then
-    /// counts as changed here.
+    /// Its files. None when they are not known: the next take is then a
+    /// first take ([`super::take`]).
     pub files: Option<BTreeMap<String, FileEntry>>,
 }
 

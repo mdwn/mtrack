@@ -37,7 +37,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   v15's Hold On instead" swaps it in and "Use the rig's Hold On again" swaps it back. One Undo
   puts back what the last take replaced, with no network. The rig records where each song was
   changed (the web page, a phone, the MCP, a terminal, or by hand) in `.mtrack/changes.json`, and
-  what it took in `.mtrack/delivered.json`. New commands `mtrack take [--cancel] [--wait]`,
+  what it took in `.mtrack/delivered.json`. A rig's first take, when it knows no version's files
+  to compare with, keeps the songs mtrack recorded as edited on the rig and takes the arrival for
+  every other song: a change made by hand before it is replaced, and one Undo brings it back. New
+  commands `mtrack take [--cancel] [--wait]`,
   `mtrack undo`, `mtrack arrivals [open]`, `mtrack use-set-aside` and `mtrack use-rigs`, each
   with `--json` and the exit codes 0, 3 (nothing to do), 4 (refused) and 75 (try again: another
   command held the project for 30 seconds); `arrivals open` links the project into the folder
@@ -599,8 +602,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A rig's hub state is in `.mtrack/`**: the `hub` feature's `.mtrack-hub/` is moved into
   `.mtrack/` by the first mtrack command or player start (the pairing to `.mtrack/hub/rig.json`,
   the revision last pulled to `.mtrack/delivered.json`), and a hub pull puts its files in place
-  through the delivery's journal and record. A rig whose files no longer match what it last
-  pulled counts its changed songs as changed by hand.
+  through the delivery's journal and record. A rig whose files match neither what it last pulled
+  nor what that pull left counts no song as changed by hand, and its next take is a first take.
 
 - **A show's analysis, the comparison of two versions and the DSL reference are in mtrack-core**:
   `lighting::analyze` (where the rig goes dark, each group's and layer's share), `lighting::diff`
