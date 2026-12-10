@@ -22,8 +22,9 @@
 //! - `state.json` (the revision last pulled or uploaded, and one digest of
 //!   the files then) to `delivered.json`. The files are known when the
 //!   project's, or what the last pull left it as, still have that digest.
-//!   Otherwise they are not, and every unit on the rig counts as changed by
-//!   hand.
+//!   Otherwise they are not, and no unit counts as changed here but one
+//!   mtrack recorded an edit to: the next take is a first take
+//!   ([`super::take`]).
 
 use std::path::Path;
 
@@ -272,7 +273,7 @@ mod tests {
     }
 
     #[test]
-    fn a_rig_whose_files_match_nothing_recorded_counts_every_unit_changed_by_hand() {
+    fn a_rig_whose_files_match_nothing_recorded_counts_no_unit_changed_and_takes_the_arrival() {
         let (dir, _) = old_rig();
         std::fs::remove_dir_all(dir.path().join(OLD_DIR).join("previous")).unwrap();
         write(dir.path(), "songs/Neon/song.yaml", "name: Neon, changed\n");
@@ -280,12 +281,32 @@ mod tests {
         migrate(&state).unwrap();
         let record = state.delivered_record().unwrap().unwrap();
         assert_eq!((record.version, record.files), (Some(14), None));
-        let status = status(&state).unwrap();
-        assert_eq!(status.changed_here.len(), 3);
-        for changed in &status.changed_here {
-            assert_eq!(changed.place, crate::deliver::record::Where::ByHand);
-            assert!(changed.at.is_some(), "at the file's last write");
-        }
+        let st = status(&state).unwrap();
+        assert_eq!(st.plays, Some(14));
+        assert!(st.changed_here.is_empty(), "{:?}", st.changed_here);
+
+        // v15 changes Neon: the take puts it in place over the change by hand.
+        let next = state.next();
+        write(&next, "mtrack.yaml", "songs: songs\n");
+        write(&next, "songs/Hold On/song.yaml", "name: Hold On\n");
+        write(&next, "songs/Neon/song.yaml", "name: Neon 15\n");
+        write(
+            &next,
+            crate::deliver::arrival::MARKER,
+            r#"{"format": 1, "version": 15}"#,
+        );
+        assert!(status(&state).unwrap().would_set_aside.is_empty());
+        let taken = crate::deliver::take::take(
+            &state,
+            &dir.path().join("mtrack.yaml"),
+            &crate::deliver::record::By::terminal(),
+        )
+        .unwrap();
+        assert!(taken.kept.is_empty());
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("songs/Neon/song.yaml")).unwrap(),
+            "name: Neon 15\n"
+        );
     }
 
     #[test]

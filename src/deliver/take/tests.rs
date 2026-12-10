@@ -57,6 +57,11 @@ fn rig_at_v14() -> (tempfile::TempDir, StateDir) {
 /// v15 arrives: v14's files with `changes` made (a `None` removes the
 /// file), its marker written last.
 fn arrive(state: &StateDir, changes: &[(&str, Option<&str>)]) -> Manifest {
+    arrive_as(state, 15, changes)
+}
+
+/// [`arrive`], as `version`.
+fn arrive_as(state: &StateDir, version: u64, changes: &[(&str, Option<&str>)]) -> Manifest {
     let next = state.next();
     write(&next, "mtrack.yaml", CONFIG);
     write(&next, "songs/Hold On/song.yaml", &song("Hold On", "v14"));
@@ -71,7 +76,7 @@ fn arrive(state: &StateDir, changes: &[(&str, Option<&str>)]) -> Manifest {
         &next.join(MARKER),
         &Marker {
             format: 1,
-            version: 15,
+            version,
             source: Some("files.example.org".into()),
             sent: None,
             by: Some("Alex".into()),
@@ -508,28 +513,164 @@ fn the_status_says_what_a_take_would_set_aside() {
     assert_eq!(arrived.by.as_deref(), Some("Alex"));
 }
 
-#[test]
-fn a_rig_never_taken_to_keeps_each_of_its_units_the_arrival_has_otherwise() {
+/// A rig that has taken nothing: v14's files, with Hold On edited on the
+/// web page, Neon edited by hand, and a song of its own, Mine. v15 changes
+/// all three of the arrival's units and adds New.
+fn first_take_arrives() -> (tempfile::TempDir, StateDir, Manifest) {
     let (dir, state) = rig_at_v14();
     state.set_delivered(None).unwrap();
+    let recorder = crate::deliver::changes::Recorder::start(dir.path());
+    write(
+        dir.path(),
+        "songs/Hold On/song.yaml",
+        &song("Hold On", "edited on the web page"),
+    );
+    recorder.finish(&By::new(Where::Web));
+    write(
+        dir.path(),
+        "songs/Neon/song.yaml",
+        &song("Neon", "edited by hand"),
+    );
+    write(
+        dir.path(),
+        "songs/Mine/song.yaml",
+        &song("Mine", "the rig's own"),
+    );
     let arrival = arrive(
         &state,
         &[
+            ("mtrack.yaml", Some("songs: songs\n# v15\n")),
             ("songs/Hold On/song.yaml", Some(&song("Hold On", "v15"))),
+            ("songs/Neon/song.yaml", Some(&song("Neon", "v15"))),
             ("songs/New/song.yaml", Some(&song("New", "v15"))),
         ],
     );
+    (dir, state, arrival)
+}
+
+#[test]
+fn a_first_take_keeps_a_recorded_edit_and_takes_the_arrival_for_the_rest() {
+    let (dir, state, arrival) = first_take_arrives();
+    let st = status(&state).unwrap();
+    let changed: Vec<_> = st
+        .changed_here
+        .iter()
+        .map(|c| (c.unit.as_str(), c.place))
+        .collect();
+    assert_eq!(changed, [("songs/Hold On", Where::Web)]);
+    assert_eq!(st.would_set_aside, ["songs/Hold On"]);
+
     let taken = take_now(&state).unwrap();
     assert_eq!(taken.kept, ["songs/Hold On"]);
     assert_eq!(
         read(dir.path(), "songs/Hold On/song.yaml"),
-        Some(song("Hold On", "v14"))
+        Some(song("Hold On", "edited on the web page"))
+    );
+    assert_eq!(
+        read(&state.set_aside(15), "songs/Hold On/song.yaml"),
+        Some(song("Hold On", "v15"))
+    );
+    assert_eq!(set_aside(&state).unwrap().files.len(), 1);
+    assert_eq!(
+        read(dir.path(), "songs/Neon/song.yaml"),
+        Some(song("Neon", "v15")),
+        "an edit by hand is replaced"
+    );
+    assert_eq!(
+        read(dir.path(), "mtrack.yaml").as_deref(),
+        Some("songs: songs\n# v15\n")
     );
     assert_eq!(
         read(dir.path(), "songs/New/song.yaml"),
         Some(song("New", "v15"))
     );
+    assert_eq!(
+        read(dir.path(), "songs/Mine/song.yaml"),
+        Some(song("Mine", "the rig's own")),
+        "a unit the arrival does not have is kept"
+    );
     assert_took_v15(&state, &arrival);
+    assert_eq!(status(&state).unwrap().undo.unwrap().back_to, None);
+}
+
+#[test]
+fn an_undo_of_a_first_take_puts_back_the_edit_by_hand_it_replaced() {
+    let (dir, state, _) = first_take_arrives();
+    take_now(&state).unwrap();
+    assert_eq!(
+        read(dir.path(), "songs/Neon/song.yaml"),
+        Some(song("Neon", "v15"))
+    );
+    assert_eq!(undo(&state).unwrap(), None);
+    assert_eq!(
+        read(dir.path(), "songs/Neon/song.yaml"),
+        Some(song("Neon", "edited by hand"))
+    );
+    assert_eq!(
+        read(dir.path(), "songs/Hold On/song.yaml"),
+        Some(song("Hold On", "edited on the web page"))
+    );
+    assert_eq!(read(dir.path(), "mtrack.yaml").as_deref(), Some(CONFIG));
+    assert!(!dir.path().join("songs/New").exists());
+    assert_eq!(
+        read(dir.path(), "songs/Mine/song.yaml"),
+        Some(song("Mine", "the rig's own"))
+    );
+    assert_eq!(state.delivered_record().unwrap(), None);
+}
+
+#[test]
+fn a_take_after_the_first_keeps_an_edit_by_hand() {
+    let (dir, state, _) = first_take_arrives();
+    take_now(&state).unwrap();
+    write(
+        dir.path(),
+        "songs/Neon/song.yaml",
+        &song("Neon", "edited by hand after v15"),
+    );
+    // v16 is v15 with Neon changed.
+    let arrival = arrive_as(
+        &state,
+        16,
+        &[
+            ("mtrack.yaml", Some("songs: songs\n# v15\n")),
+            ("songs/Hold On/song.yaml", Some(&song("Hold On", "v15"))),
+            ("songs/Neon/song.yaml", Some(&song("Neon", "v16"))),
+            ("songs/New/song.yaml", Some(&song("New", "v15"))),
+        ],
+    );
+    let st = status(&state).unwrap();
+    let changed: Vec<_> = st
+        .changed_here
+        .iter()
+        .map(|c| (c.unit.as_str(), c.place))
+        .collect();
+    assert_eq!(
+        changed,
+        [
+            ("songs/Hold On", Where::Web),
+            ("songs/Mine", Where::ByHand),
+            ("songs/Neon", Where::ByHand)
+        ]
+    );
+    let taken = take_now(&state).unwrap();
+    assert_eq!(taken.kept, ["songs/Neon"]);
+    assert_eq!(
+        read(dir.path(), "songs/Neon/song.yaml"),
+        Some(song("Neon", "edited by hand after v15"))
+    );
+    assert_eq!(
+        read(&state.set_aside(16), "songs/Neon/song.yaml"),
+        Some(song("Neon", "v16"))
+    );
+    assert_eq!(
+        read(dir.path(), "songs/Hold On/song.yaml"),
+        Some(song("Hold On", "edited on the web page")),
+        "kept by the first take, and v16 does not change it"
+    );
+    let record = state.delivered_record().unwrap().unwrap();
+    assert_eq!(record.version, Some(16));
+    assert_eq!(record.manifest().as_ref(), Some(&arrival));
 }
 
 #[cfg(unix)]

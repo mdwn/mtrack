@@ -25,10 +25,13 @@
 //! | added here, and absent from the arrival | keeps it |
 //! | deleted here, and changed in the arrival | stays deleted; the arrival's copy is set aside |
 //!
-//! A rig with no record of a take (one never delivered to, or migrated from
-//! a record that no longer fits its files) knows of no unit as unchanged:
-//! each of its units that the arrival has otherwise is kept, and the
-//! arrival's set aside.
+//! A rig with no record of a take's files (one never delivered to, or
+//! migrated from a record that no longer fits its files) can't tell what
+//! changed here from what the files are, so its first take goes by
+//! `changes.json`: a unit mtrack recorded an edit to is kept, and the
+//! arrival's copy set aside; every other unit the arrival has takes the
+//! arrival's copy. What that replaces is in `previous/`, so the take's undo
+//! puts a change made by hand back.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -38,7 +41,7 @@ use serde::Serialize;
 
 use super::apply::{self, Journal, Kind, Source, changed, file_at};
 use super::arrival;
-use super::changes::unit_stamp;
+use super::changes::{Change, unit_stamp};
 use super::hashes::manifest_of;
 use super::record::{By, Delivered, FORMAT, Where, now};
 use super::state::{Lock, StateDir, remove_dir};
@@ -148,10 +151,13 @@ pub struct Decision {
 }
 
 /// The take's table, unit by unit: `delivered` is what was taken last, if
-/// known; `rig` what the project holds; `arrival` what arrived.
+/// known; `edited` the units mtrack recorded an edit to, which count as
+/// changed here when `delivered` is not known; `rig` what the project
+/// holds; `arrival` what arrived.
 pub fn decide(
     units: &Units,
     delivered: Option<&Manifest>,
+    edited: &BTreeSet<String>,
     rig: &Manifest,
     arrival: &Manifest,
 ) -> Decision {
@@ -166,7 +172,9 @@ pub fn decide(
         let last = delivered.as_ref().map(|d| d.get(unit));
         let changed_here = match last {
             Some(last) => here != last,
-            None => here.is_some(),
+            // A unit the arrival does not have is kept: with nothing to
+            // compare it with, its absence is not a change the arrival makes.
+            None => here.is_some() && (there.is_none() || edited.contains(unit)),
         };
         let arrival_changes = match last {
             Some(last) => there != last,
@@ -191,6 +199,12 @@ pub fn decide(
         }
     }
     decision
+}
+
+/// The units `recorded` says mtrack edited, whether or not their files
+/// have moved on since.
+fn edited(recorded: &[Change]) -> BTreeSet<String> {
+    recorded.iter().map(|change| change.unit.clone()).collect()
 }
 
 /// Loads the project as it would be once `manifest` is in place, with the
@@ -314,7 +328,8 @@ pub fn plan(state: &StateDir, config_path: &Path) -> Result<Plan, DeliverError> 
     let mut all = vec![&rig, &incoming];
     all.extend(delivered.as_ref());
     let units = Units::of(&all);
-    let decision = decide(&units, delivered.as_ref(), &rig, &incoming);
+    let edited = edited(&state.changes_recorded()?);
+    let decision = decide(&units, delivered.as_ref(), &edited, &rig, &incoming);
     let from_next: BTreeSet<&String> = changed(&rig, &decision.target).collect();
     let report = check_as_it_would_be(state, config, &decision.target, &from_next, &state.next())
         .map_err(|e| refused(&format!("it does not load ({e})")))?;
@@ -697,6 +712,7 @@ pub fn status(state: &StateDir) -> Result<Status, DeliverError> {
     let mut names = BTreeMap::new();
 
     let recorded = state.changes_recorded()?;
+    let edited = edited(&recorded);
     let mut changed_here = Vec::new();
     let mut seen: BTreeSet<&String> = here.keys().collect();
     if let Some(last) = &last {
@@ -704,9 +720,11 @@ pub fn status(state: &StateDir) -> Result<Status, DeliverError> {
     }
     for unit in seen {
         let now_files = here.get(unit);
+        // With no version's files to compare with, only an edit mtrack
+        // recorded is a change here, as a take decides.
         let changed = match &last {
             Some(last) => now_files != last.get(unit),
-            None => now_files.is_some(),
+            None => now_files.is_some() && edited.contains(unit),
         };
         if !changed {
             continue;
@@ -750,7 +768,7 @@ pub fn status(state: &StateDir) -> Result<Status, DeliverError> {
                     changes.push(unit.clone());
                 }
             }
-            let decision = decide(&units, delivered.as_ref(), &rig, incoming);
+            let decision = decide(&units, delivered.as_ref(), &edited, &rig, incoming);
             for unit in decision.kept {
                 names.insert(unit.clone(), units::name(&units, &unit));
                 would_set_aside.push(unit);

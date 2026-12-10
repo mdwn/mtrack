@@ -4,8 +4,9 @@ A new version of a show reaches a rig without touching what plays. Whatever carr
 a USB stick, a script, `mtrack pull` from a [published show](publishing.md), the mtrack hub) only
 fills a landing folder beside the project, the **arrivals** folder. The rig says what has arrived, and nothing the player reads changes until
 someone **takes** it, from the rig's web page, its terminal, or the phone app. A take waits for
-the song playing to end, keeps any song that was changed on the rig, and can be undone with no
-network.
+the song playing to end, keeps any song that was changed on the rig (on a rig's
+[first take](#taking-a-version), any that mtrack recorded as edited there), and can be undone with
+no network.
 
 ## What the rig keeps
 
@@ -25,7 +26,8 @@ never one of the project's files.
 A rig set up by an mtrack from before this kept a hub's state in `.mtrack-hub/`. The first mtrack
 command, or the player's start, moves it into `.mtrack/`: the pairing to `.mtrack/hub/`, and the
 revision last pulled to `delivered.json`. When the project's files no longer match that revision,
-and what the last pull left does not match them either, every song counts as changed by hand.
+and what the last pull left does not match them either, the rig does not know that revision's
+files: no song counts as changed by hand, and its next take is a first take (below).
 
 ## The arrivals folder
 
@@ -88,9 +90,16 @@ compares the version last taken, what is on the rig, and what arrived:
 | changed here, and the arrival changes it too | keeps the rig's, and puts the arrival's copy in `set-aside/` |
 | added here, and absent from the arrival | keeps it |
 | deleted here, and changed in the arrival | stays deleted; the arrival's copy is set aside |
+| on a first take: edited here through mtrack, and the arrival has it otherwise | keeps the rig's, and puts the arrival's copy in `set-aside/` |
+| on a first take: any other, and the arrival has it otherwise | takes the arrival's copy |
 
-A rig that has never taken a version knows of no song as unchanged: each of its songs that the
-arrival has otherwise is kept, and the arrival's copy set aside.
+A **first take** is one on a rig that has never taken a version, or whose last version's files are
+not known (a migrated rig, above). With no version to compare with, the rig can't tell from its
+files which songs were changed on it, so it goes by `changes.json`: a song mtrack recorded as
+edited on this rig (on the web page, from the phone, through the MCP or in a terminal) is kept,
+and the arrival's copy set aside; every other song takes the arrival's copy. A change made by
+hand before the first take is replaced, but it is in `previous/`, and one Undo brings it back.
+A song the arrival does not have is kept. Every later take goes by the table's first five rows.
 
 **Undo the take** puts back what the last take replaced, needs no network, and holds until the
 next take; a song changed here since the take stays as it is. **Use v15's Hold On instead**
@@ -176,7 +185,7 @@ the exit code above.
 | `format` | 1. |
 | `project_dir` | The project's directory. Every other path is from it. |
 | `plays` | The version last taken, or `null` before the first. |
-| `changed_here` | Each unit changed on the rig since that version: `unit` (its path), `where` (above), `device` (the phone's name or the Unix user, else `null`) and `at` (RFC 3339: the edit's time, or for a change by hand its newest file's last write; `null` for a song removed by hand). |
+| `changed_here` | Each unit changed on the rig since that version (before a first take, each one mtrack recorded as edited here): `unit` (its path), `where` (above), `device` (the phone's name or the Unix user, else `null`) and `at` (RFC 3339: the edit's time, or for a change by hand its newest file's last write; `null` for a song removed by hand). |
 | `arrived` | What is in the arrivals folder, or `null`: `version`, `source`, `whole`, `have_bytes`, `total_bytes`, `sent` and `by` (as `.arrival.json` says them, else `null`), `changes` (each unit it changes from the version taken), and `stopped` (`at` and `cause`, as `.arrival.json` says them, while it is not whole; else `null`). `null` too when what is there is the version the rig plays. |
 | `set_aside` | Each unit of the version the rig plays with a copy set aside: `unit`, `from_version`, `path`, and `copy`, whose it is: `arrival` (the rig's is in place) or `rig` (the arrival's is). |
 | `would_set_aside` | Each unit a take would keep now, setting the arrival's copy aside. |
