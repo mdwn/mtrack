@@ -13,6 +13,7 @@
 //
 import 'package:fixnum/fixnum.dart';
 import 'package:mtrack_remote/gen/player/v1/player.pb.dart' as pp;
+import 'package:mtrack_remote/src/demo/demo_channel.dart' show noProjectMessage;
 import 'package:protobuf/well_known_types/google/protobuf/duration.pb.dart'
     as pb;
 
@@ -337,9 +338,14 @@ class Rig {
   /// False when the ambient light has no show to play.
   bool ambientShow = true;
 
-  /// The player's deliveries; null for a player from before them, which
-  /// refuses `GetDelivery` over Bluetooth as a method it does not allow.
+  /// The player's deliveries; null for a player with no project to deliver
+  /// to, which refuses the delivery calls as a failed precondition.
   RigDelivery? delivery;
+
+  /// True for a player from before deliveries: it refuses the delivery
+  /// calls as methods it does not allow. [songsTooOld], [settingsTooOld]
+  /// and [oldPlayer] imply it.
+  bool deliveriesTooOld = false;
 
   /// The player's current song.
   RigSong get current => songs[index];
@@ -517,8 +523,11 @@ class Rig {
         ? FakeReply.error(9, 'Player is locked. Unlock to make changes.')
         : body();
     FakeReply delivered(FakeReply Function(RigDelivery d) body) {
+      if (deliveriesTooOld || _noSongs) {
+        return FakeReply.error(7, 'method is not allowed');
+      }
       final d = delivery;
-      return d == null ? FakeReply.error(7, 'method is not allowed') : body(d);
+      return d == null ? FakeReply.error(9, noProjectMessage) : body(d);
     }
 
     pp.Delivery now() => delivery!.toProto(playing: playingSong);
@@ -574,6 +583,31 @@ class Rig {
             cancelled: true,
             message: 'Cancelled. This rig stays on v${d.plays}.',
             delivery: now(),
+          ),
+        );
+      }),
+    );
+    h['NotNow'] = (request) => guard(
+      () => delivered((d) {
+        final version = pp.NotNowRequest.fromBuffer(request.payload).version
+            .toInt();
+        if (!d.arrived || d.next != version) {
+          return FakeReply.error(
+            9,
+            'v$version is not what has arrived, so Not now changes nothing.',
+          );
+        }
+        d
+          ..notNow = version
+          ..waits = false;
+        publish();
+        final delivery = now();
+        return FakeReply.ok(
+          pp.NotNowResponse(
+            message: d.plays == null
+                ? ''
+                : delivery.lines.firstWhere((l) => l.part == 'plays').text,
+            delivery: delivery,
           ),
         );
       }),

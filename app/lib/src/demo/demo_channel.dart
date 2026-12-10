@@ -168,6 +168,7 @@ class DemoChannel implements PlayerChannel {
         'GetDelivery',
         'Take',
         'CancelTake',
+        'NotNow',
         'Undo',
         'UseSetAside',
       ])

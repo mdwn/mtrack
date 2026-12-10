@@ -11,9 +11,12 @@
 // You should have received a copy of the GNU General Public License along with
 // this program. If not, see <https://www.gnu.org/licenses/>.
 //
+import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mtrack_remote/gen/player/v1/player.pb.dart' as pp;
 import 'package:mtrack_remote/src/app/arrivals.dart';
+import 'package:mtrack_remote/src/ui/settings_sheet.dart';
 import 'package:mtrack_remote/src/ui/show_strip.dart';
 import 'package:mtrack_remote/src/ui/widgets.dart';
 
@@ -93,6 +96,13 @@ Future<void> press(AppHarness h, String label) async {
   await h.tester.pump(const Duration(milliseconds: 500));
 }
 
+Future<void> openSettings(AppHarness h) async {
+  appVersion = () async => '0.1.0 (1)';
+  await h.tester.tap(find.byTooltip('Settings'));
+  await h.settle();
+  await h.tester.pump(const Duration(milliseconds: 400));
+}
+
 /// Lets the app ask again, as it does every few seconds over Bluetooth.
 Future<void> askAgain(AppHarness h) => h.advance(deliveryAskInterval);
 
@@ -119,6 +129,28 @@ void main() {
         h.rig.player.received.where((r) => r.method == 'GetDelivery'),
         hasLength(1),
       );
+      // The settings say why.
+      await openSettings(h);
+      expect(
+        find.text(
+          'This player runs an older mtrack, so the show strip is not '
+          'shown. Update mtrack on the player to use it.',
+        ),
+        findsOneWidget,
+      );
+    }, setup: (rig) => rig.deliveriesTooOld = true);
+
+    appTest('is not there for a rig with no project, nor named in settings', (
+      h,
+    ) async {
+      expect(strip, findsNothing);
+      await askAgain(h);
+      expect(
+        h.rig.player.received.where((r) => r.method == 'GetDelivery'),
+        hasLength(2),
+      );
+      await openSettings(h);
+      expect(find.textContaining('older mtrack'), findsNothing);
     });
 
     appTest('is not there for a rig that has taken nothing and has nothing', (
@@ -262,20 +294,65 @@ void main() {
       expect(h.rig.delivery!.plays, 14);
     }, setup: arrived);
 
-    appTest('is put away by Not now, and the rig is told nothing', (h) async {
+    appTest('is put away by Not now, which the rig is told', (h) async {
       await openShow(h);
       await press(h, 'Not now');
       expect(find.byType(BottomSheet), findsNothing);
       expect(onStrip(plays14), findsOneWidget);
-      await askAgain(h);
-      expect(onStrip(plays14), findsOneWidget);
+      final asked = h.rig.player.received.where((r) => r.method == 'NotNow');
+      expect(asked, hasLength(1));
+      expect(
+        pp.NotNowRequest.fromBuffer(asked.single.payload).version,
+        Int64(15),
+      );
+      expect(h.rig.delivery!.notNow, 15);
       expect(
         h.rig.player.received.map((r) => r.method),
         isNot(anyOf(contains('Take'), contains('CancelTake'))),
       );
+      // The rig still offers v15; the phone keeps it put away.
+      await askAgain(h);
+      expect(onStrip(plays14), findsOneWidget);
       await openShow(h);
       expect(sheetTexts(h.tester), ['Show', plays14]);
     }, setup: arrived);
+
+    appTest("says the rig's refusal of Not now, and stays open", (h) async {
+      await openShow(h);
+      // Another version arrived after the sheet was shown.
+      h.rig.delivery!.next = 16;
+      await press(h, 'Not now');
+      expect(find.byType(BottomSheet), findsOneWidget);
+      expect(
+        inSheet('v15 is not what has arrived, so Not now changes nothing.'),
+        findsOneWidget,
+      );
+      expect(h.rig.delivery!.notNow, isNull);
+    }, setup: arrived);
+
+    appTest(
+      'calls off a take that waits, by Not now from a sheet shown before it',
+      (h) async {
+        h.rig.playing = true;
+        h.rig.publish();
+        await h.settle();
+        await openShow(h);
+        expect(button('Not now'), findsOneWidget);
+        // Another surface takes v15 while the song plays.
+        h.rig.delivery!.waits = true;
+        await press(h, 'Not now');
+        expect(find.byType(BottomSheet), findsNothing);
+        expect(h.rig.delivery!.waits, isFalse);
+        expect(onStrip(plays14), findsOneWidget);
+        // The song ends, and nothing is taken.
+        h.rig.playing = false;
+        h.rig.publish();
+        await askAgain(h);
+        expect(h.rig.delivery!.plays, 14);
+        expect(onStrip(plays14), findsOneWidget);
+      },
+      setup: arrived,
+    );
   });
 
   group('a song changed on the rig', () {

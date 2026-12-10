@@ -121,6 +121,7 @@ class FakePlayer implements PlayerTransport {
     'GetDelivery',
     'Take',
     'CancelTake',
+    'NotNow',
     'Undo',
     'UseSetAside',
   };

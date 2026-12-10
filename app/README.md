@@ -139,12 +139,18 @@ the set-aside copy's path on the rig's disk. `lib/src/app/arrivals.dart` (`Arriv
   no room for it, so the app asks `GetDelivery` on connecting, every five seconds while the app is
   on screen, at once when a song starts or stops (a take that waits is made then), and after each
   button. A player from before deliveries (`PERMISSION_DENIED` or
-  `UNIMPLEMENTED`) is asked once each time the app connects, and one with no project
-  (`FAILED_PRECONDITION`) shows nothing.
+  `UNIMPLEMENTED`) is asked once each time the app connects, and the settings sheet lists the
+  show strip among what it is too old for; one with no project (`FAILED_PRECONDITION`) shows
+  nothing.
 - The buttons: **Take** (`Take`), **Cancel** (`CancelTake`), **Undo the take** (`Undo`), **Use
   v15's Hold On instead** and **Use the rig's Hold On again** (`UseSetAside`), one request at a
-  time. **Not now** tells the rig nothing: the app puts that version's arrival lines away until
-  another version arrives, and never puts away a take that waits. Each answer shows the delivery
+  time. **Not now** (`NotNow`, for the version that has arrived) puts that version's arrival
+  lines away on the phone at once, until another version arrives, whatever the rig answers: the
+  rig's lines go on offering it, since its Not now changes nothing it plays. The rig records it,
+  calls off a take of that version that waits, and tells a hub it is paired with. A refusal
+  ("v15 is not what has arrived, so Not now changes nothing.", the lock) keeps the sheet open to
+  say why; a player from before `NotNow` says nothing, and with no link the rig is not told.
+  The app never puts away a take that waits, which offers Cancel instead. Each answer shows the delivery
   it carries at once; the rig's words for it are shown under the lines unless a line already says
   them, and are forgotten when the sheet closes. A refusal says why, in the player's words ("Nothing
   has arrived whole, so there is nothing to take.", the lock).
@@ -448,8 +454,9 @@ say has not run on a device:
   the local network one already shown.
 - The Show strip against a real player (`lib/src/app/arrivals.dart` and the sheet are tested against
   a fake rig whose lines are written as the player's are): Take while a song plays showing Waiting
-  and then Taken, on a phone, over either radio; `GetDelivery` every five seconds over Bluetooth
-  alongside the status and a stream; and the sheet on a phone's screen.
+  and then Taken, on a phone, over either radio; Not now reaching the rig (`NotNow`, and through
+  it a paired hub) from a phone; `GetDelivery` every five seconds over Bluetooth alongside the
+  status and a stream; and the sheet on a phone's screen.
 - The phone's name (`lib/src/platform/device_name.dart`, `device_info_plus`): what Android's
   `DEVICE_NAME` holds on the phones in use, and that iOS gives "iPhone"; and that a name that is
   not ASCII reaches the player over Wi-Fi from the phone (the player's own test sends one over

@@ -14,6 +14,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:fixnum/fixnum.dart';
 import 'package:protobuf/protobuf.dart';
 import 'package:protobuf/well_known_types/google/protobuf/duration.pb.dart'
     as pb;
@@ -397,6 +398,15 @@ class PlayerClient {
     'CancelTake',
     player.CancelTakeRequest(),
     player.CancelTakeResponse.fromBuffer,
+  );
+
+  /// Says Not now of [version], which has arrived: the rig stays on what it
+  /// plays, calls off a take of it that waits, and tells a hub it is paired
+  /// with. A version that is not what has arrived is refused.
+  Future<player.NotNowResponse> notNow(Int64 version) => call(
+    'NotNow',
+    player.NotNowRequest(version: version),
+    player.NotNowResponse.fromBuffer,
   );
 
   /// Puts back what the last take replaced.

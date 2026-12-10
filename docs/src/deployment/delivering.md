@@ -110,10 +110,11 @@ hand before the first take is replaced, but it is in `previous/`, and one Undo b
 A song the arrival does not have is kept. Every later take goes by the table's first five rows.
 
 **Not now** puts the arrival's card away on the surface it was pressed on, and changes nothing
-on the rig. Pressed on the web page, it is said to the rig (gRPC `NotNow`), which keeps it in
-`not-now.json` until the version is taken or another arrives, so that a hub the rig is paired
-with is told the rig stays where it is (below); the phone app's Not now only puts its card away.
-Cancelling a take that waits for a song counts as Not now for its version, from any surface.
+on the rig. Pressed on the web page or in the phone app, it is said to the rig (gRPC `NotNow`),
+which keeps it in `not-now.json` until the version is taken or another arrives, so that a hub
+the rig is paired with is told the rig stays where it is (below), and calls off a take of that
+version that waits for a song. Cancelling a take that waits for a song counts as Not now for its
+version, from any surface.
 
 **Undo the take** puts back what the last take replaced, needs no network, and holds until the
 next take; a song changed here since the take stays as it is. **Use v15's Hold On instead**
@@ -130,7 +131,8 @@ the show: every line the web page's Arrivals card has, in the same words, with t
 **Use the rig's Hold On again**). The phone says "Hold On is playing. A take waits until it
 ends." before Take is pressed, and leaves out where a set-aside copy is on the rig's disk. It
 works over Bluetooth and Wi-Fi alike, and the player's lock refuses its buttons as it refuses the
-web page's.
+web page's. Not now puts the arrival away on the phone even when the rig refuses it, and the
+sheet stays open to say why ("v15 is not what has arrived, so Not now changes nothing.").
 
 ## Where a change was made
 

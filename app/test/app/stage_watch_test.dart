@@ -499,11 +499,13 @@ void main() {
   group('an older player', () {
     scenario('with no stream characteristic connects and is called as '
         'ever, and is asked for no stream', (h, _) {
+      // From before deliveries too, so it is not asked for them again.
       h.player.hasStreams = false;
+      h.rig.deliveriesTooOld = true;
       h.connect();
       expect(h.session.phase, ConnectionPhase.ready);
       expect(h.session.stageMissingFromPlayer, isTrue);
-      expect(h.session.missingFromPlayer, ['the light view']);
+      expect(h.session.missingFromPlayer, ['the light view', 'the show strip']);
       expect(h.run(h.session.next), isNull);
       expect(h.count('Next'), 1);
 

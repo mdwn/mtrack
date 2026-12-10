@@ -233,7 +233,7 @@ class Session extends ChangeNotifier {
       isReady: () => isReady,
       lostIfUnanswered: _lostIfUnanswered,
       monotonic: _monotonic,
-    );
+    )..addListener(_arrivalsChanged);
   }
 
   final PlayerLink _link;
@@ -265,6 +265,7 @@ class Session extends ChangeNotifier {
 
   /// Where the rig stands with its deliveries, for the Show strip.
   late final Arrivals arrivals;
+  bool _arrivalsTooOld = false;
   bool _libraryTooOld = false;
 
   late final StageWatch _stage;
@@ -408,7 +409,18 @@ class Session extends ChangeNotifier {
       if (!_stage.missing && lightingAssets.tooOld) 'the 3D light view',
       // Known once the Songs side has asked for them.
       if (songLibrary.tooOld) 'the song library',
+      // Known once the Show strip has asked.
+      if (arrivals.tooOld) 'the show strip',
     ];
+  }
+
+  /// The settings sheet names a player too old for deliveries, so it hears
+  /// when that is learned or forgotten.
+  void _arrivalsChanged() {
+    if (arrivals.tooOld != _arrivalsTooOld) {
+      _arrivalsTooOld = arrivals.tooOld;
+      _notify();
+    }
   }
 
   /// The settings sheet names a player too old for the song library, so it
@@ -2043,7 +2055,9 @@ class Session extends ChangeNotifier {
     songLibrary
       ..removeListener(_libraryChanged)
       ..dispose();
-    arrivals.dispose();
+    arrivals
+      ..removeListener(_arrivalsChanged)
+      ..dispose();
     _edit?.dispose();
     _edit = null;
     unawaited(_notices.close());

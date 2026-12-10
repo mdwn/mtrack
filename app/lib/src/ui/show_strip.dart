@@ -163,7 +163,8 @@ class _ActionButton extends StatelessWidget {
     final colors = context.colors;
     final notNow = action.kind == 'not_now';
     final primary = action.kind == 'take' || action.kind == 'cancel';
-    final enabled = notNow || (session.isReady && !arrivals.busy);
+    // Not now puts the arrival away even with no link to tell the rig.
+    final enabled = !arrivals.busy && (notNow || session.isReady);
     return ChunkyButton(
       height: 48,
       fontSize: 16,
@@ -175,7 +176,8 @@ class _ActionButton extends StatelessWidget {
           ? () async {
               final navigator = Navigator.of(context);
               await arrivals.press(action);
-              if (notNow && navigator.mounted) {
+              // A Not now the rig refused stays open to say why.
+              if (notNow && arrivals.said == null && navigator.mounted) {
                 navigator.pop();
               }
             }

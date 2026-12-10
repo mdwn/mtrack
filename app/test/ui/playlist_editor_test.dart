@@ -155,8 +155,9 @@ void main() {
       await openSettings(h);
       expect(
         find.text(
-          'This player runs an older mtrack, so playlist editing and the '
-          'lock are not shown. Update mtrack on the player to use them.',
+          'This player runs an older mtrack, so playlist editing, the lock '
+          'and the show strip are not shown. Update mtrack on the player to '
+          'use them.',
         ),
         findsOneWidget,
       );
