@@ -355,9 +355,19 @@ where
     }
 }
 
-/// The RPCs that move a project's files as a delivery: not edits made on
-/// the rig.
-const DELIVERY_MOVES: &[&str] = &["Take", "CancelTake", "Undo", "UseSetAside"];
+/// Who a request comes from, as the lock guard named them on it; a phone
+/// when nothing did.
+fn sender<T>(request: &Request<T>) -> crate::deliver::record::By {
+    request
+        .extensions()
+        .get::<crate::deliver::record::By>()
+        .cloned()
+        .unwrap_or_else(|| crate::deliver::record::By::new(crate::deliver::record::Where::Phone))
+}
+
+/// The RPCs that move a project's files as a delivery, or say Not now to
+/// one: not edits made on the rig.
+const DELIVERY_MOVES: &[&str] = &["Take", "CancelTake", "NotNow", "Undo", "UseSetAside"];
 
 pub(crate) struct PlayerServer {
     player: Arc<Player>,
@@ -1383,21 +1393,27 @@ impl PlayerService for PlayerServer {
         &self,
         request: Request<crate::proto::player::v1::TakeRequest>,
     ) -> Result<Response<crate::proto::player::v1::TakeResponse>, Status> {
-        let by = request
-            .extensions()
-            .get::<crate::deliver::record::By>()
-            .cloned()
-            .unwrap_or_else(|| {
-                crate::deliver::record::By::new(crate::deliver::record::Where::Phone)
-            });
+        let by = sender(&request);
         Ok(Response::new(delivery::take(&self.player, by).await?))
     }
 
     async fn cancel_take(
         &self,
-        _request: Request<crate::proto::player::v1::CancelTakeRequest>,
+        request: Request<crate::proto::player::v1::CancelTakeRequest>,
     ) -> Result<Response<crate::proto::player::v1::CancelTakeResponse>, Status> {
-        Ok(Response::new(delivery::cancel(&self.player).await?))
+        let by = sender(&request);
+        Ok(Response::new(delivery::cancel(&self.player, by).await?))
+    }
+
+    async fn not_now(
+        &self,
+        request: Request<crate::proto::player::v1::NotNowRequest>,
+    ) -> Result<Response<crate::proto::player::v1::NotNowResponse>, Status> {
+        let by = sender(&request);
+        let version = request.into_inner().version;
+        Ok(Response::new(
+            delivery::not_now(&self.player, by, version).await?,
+        ))
     }
 
     async fn undo(

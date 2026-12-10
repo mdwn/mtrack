@@ -359,6 +359,10 @@ pub struct Player {
     /// Why the last waiting take could not be made, until another is asked
     /// for.
     take_refused: Arc<parking_lot::Mutex<Option<String>>>,
+    /// Told whenever the delivery moves: a take made or asked for, cancelled,
+    /// undone or swapped, or Not now said. A source that reports where the
+    /// rig stands (the hub) waits on it.
+    delivery_changed: Arc<tokio::sync::Notify>,
     /// Broadcast channel sender, stored so async init can wire DMX engine.
     broadcast_tx: Arc<
         parking_lot::Mutex<
@@ -761,6 +765,7 @@ impl Player {
             hardware_reload_pending: Arc::new(AtomicBool::new(false)),
             waiting_take: Arc::new(parking_lot::Mutex::new(None)),
             take_refused: Arc::new(parking_lot::Mutex::new(None)),
+            delivery_changed: Arc::default(),
             deferred_reloads: Arc::default(),
             broadcast_tx: Arc::new(parking_lot::Mutex::new(Some(watch_hub.sender()))),
             watch_hub,
@@ -4240,8 +4245,13 @@ mod test {
         player.play().await?;
         let by = crate::deliver::record::By::new(crate::deliver::record::Where::Web);
         assert_eq!(player.take(by).await?, TakeReply::Waits { version: 15 });
-        assert_eq!(player.cancel_take(), Some(15));
-        assert_eq!(player.cancel_take(), None, "nothing waits now");
+        let web = crate::deliver::record::By::new(crate::deliver::record::Where::Web);
+        assert_eq!(player.cancel_take(web.clone()).await, Some(15));
+        assert_eq!(player.cancel_take(web).await, None, "nothing waits now");
+        let said =
+            crate::deliver::arrival::not_now(&crate::deliver::state::StateDir::of(dir.path()))?
+                .expect("a cancel counts as Not now");
+        assert_eq!(said.version, 15);
 
         player.stop().await;
         tokio::time::sleep(Duration::from_millis(300)).await;
@@ -4259,6 +4269,34 @@ mod test {
         let by = crate::deliver::record::By::new(crate::deliver::record::Where::Web);
         assert!(matches!(player.take(by).await?, TakeReply::Taken(_)));
         assert!(neon_of(dir.path()).contains("v15"));
+        Ok(())
+    }
+
+    /// Not now of what has arrived is kept for a hub to hear, and calls off
+    /// a take of it that waits; of another version it does nothing.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn not_now_is_kept_and_calls_off_a_waiting_take() -> Result<(), Box<dyn Error>> {
+        use crate::deliver::record::{By, Where};
+        let player = make_test_player().await?;
+        let dir = delivery_project(&player)?;
+        to_a_long_song(&player).await?;
+        player.play().await?;
+        assert_eq!(
+            player.take(By::new(Where::Web)).await?,
+            TakeReply::Waits { version: 15 }
+        );
+        assert!(!player.not_now(By::new(Where::Phone), 16).await?);
+        assert!(player.delivery_status().await?.waits_for_song);
+        assert!(player.not_now(By::new(Where::Phone), 15).await?);
+        assert!(!player.delivery_status().await?.waits_for_song);
+        let said =
+            crate::deliver::arrival::not_now(&crate::deliver::state::StateDir::of(dir.path()))?
+                .expect("kept");
+        assert_eq!((said.version, said.by.place), (15, Where::Phone));
+
+        player.stop().await;
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        assert!(neon_of(dir.path()).contains("v14"), "nothing was taken");
         Ok(())
     }
 

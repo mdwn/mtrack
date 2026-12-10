@@ -452,6 +452,12 @@ pub async fn start(
     // server starts or a gRPC controller is configured.
     let _hub_tasks = player.watch_hub().start(player.clone());
 
+    // A project paired with the mtrack hub follows it: what the hub sends
+    // arrives, and the version the rig is to be on is taken once nothing
+    // plays.
+    #[cfg(feature = "hub")]
+    let _following = crate::hub::follow::start(player.clone(), player_path.to_path_buf());
+
     // Told to the gRPC controller's mDNS advert before the web server starts
     // (controllers may start any time now), and taken back if it does not.
     // Not for a web UI on loopback, which nothing else could reach.

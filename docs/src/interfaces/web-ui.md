@@ -118,7 +118,7 @@ The dashboard is the landing page, providing an at-a-glance view of the player s
 - **Arrivals card** — shown once the rig has taken a version or one has arrived in its
   arrivals folder ([Delivering a Show to a Rig](../deployment/delivering.md)): what the rig
   plays and what was changed on it, what has arrived and what a take would keep, with **Take**,
-  **Not now** (puts the arrival away in this tab), **Cancel** while a take waits for the song to
+  **Not now** (puts the arrival away in this tab, and tells a paired rig's hub the rig stays where it is), **Cancel** while a take waits for the song to
   end, **Undo the take**, and the swaps of a set-aside song. Its sentences are the player's own,
   the same as the terminal UI's and `mtrack status`'s.
 - **Playback card** — Play/stop/next/prev with a progress bar showing elapsed and total time

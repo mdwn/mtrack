@@ -20,13 +20,13 @@
 //! | --- | --- |
 //! | `POST pairings` | Starts a pairing: a code for a person to enter in the hub. |
 //! | `POST pairings/token` | Asks whether the code was entered; the rig's token once it was. |
-//! | `GET project` | The project this rig is paired to and its current revision. |
+//! | `GET project` | The project this rig is paired to, the revision it is to be on, and the newest. |
 //! | `GET revisions/{id}/manifest` | A revision's files. |
 //! | `POST blobs/missing` | Which of these files the hub lacks, and where to send each. |
 //! | `PUT` (the URL given) | One file's bytes. |
 //! | `POST revisions` | A new revision: a manifest whose files the hub now has. |
 //! | `GET blobs/{sha256}` | One file's bytes. |
-//! | `PUT rig` | Which revision this rig is on, and which host it picks its hardware profile by. |
+//! | `PUT rig` | Where this rig stands: the revision it plays, what has arrived, what it kept, its last take. |
 //!
 //! Pairing is the OAuth device authorization grant (RFC 8628) in shape: the
 //! rig polls while a person approves.
@@ -120,8 +120,72 @@ pub struct Revision {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ProjectState {
     pub project: Named,
-    /// None for a project nothing has been uploaded to.
+    /// The revision this rig is to be on, its target: the one whoever
+    /// decides for the rig last took for it. A rig takes it by itself once
+    /// it has it whole and nothing plays. None for a project nothing has
+    /// been uploaded to.
     pub revision: Option<Revision>,
+    /// The project's newest revision, which a rig fetches into its
+    /// arrivals as soon as it can and never takes for being newest. Absent
+    /// from a hub that predates it; a rig then reads it as `revision`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub newest: Option<Newest>,
+}
+
+/// `GET project`'s newest revision, with who sent it and when, for the rig
+/// to say.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Newest {
+    pub id: String,
+    pub number: u64,
+    /// RFC 3339.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sent_at: Option<String>,
+    /// A person's name, as the hub shows it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sent_by: Option<String>,
+}
+
+impl Newest {
+    pub fn revision(&self) -> Revision {
+        Revision {
+            id: self.id.clone(),
+            number: self.number,
+        }
+    }
+}
+
+impl From<&Revision> for Newest {
+    /// A revision with nothing said of who sent it.
+    fn from(revision: &Revision) -> Newest {
+        Newest {
+            id: revision.id.clone(),
+            number: revision.number,
+            sent_at: None,
+            sent_by: None,
+        }
+    }
+}
+
+impl ProjectState {
+    /// The newest revision, as the hub names it or, from a hub that does
+    /// not, the target.
+    pub fn newest(&self) -> Option<Newest> {
+        self.newest
+            .clone()
+            .or_else(|| self.revision.as_ref().map(Newest::from))
+    }
+
+    /// The target, with who sent it and when if it is the newest.
+    pub fn target(&self) -> Option<Newest> {
+        let target = self.revision.as_ref()?;
+        Some(
+            self.newest
+                .clone()
+                .filter(|newest| newest.id == target.id)
+                .unwrap_or_else(|| Newest::from(target)),
+        )
+    }
 }
 
 /// `POST blobs/missing`: the hashes of files a rig is about to name in a
@@ -157,9 +221,19 @@ pub struct NewRevision {
     pub manifest: Manifest,
 }
 
-/// `PUT rig`.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+/// `PUT rig`: where the rig stands, sent after every fetch, take, undo and
+/// swap, and when it asks `GET project`.
+///
+/// Every field but `revision` is optional both ways: a hub that predates
+/// one ignores it, and a rig that predates it sends none. A rig that sends
+/// `waits_for_song` sends a whole report, so from such a rig an absent
+/// `arrived`, `taken`, `playing` or `declined` means there is none, and an
+/// empty `kept` that nothing is kept.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RigReport {
+    /// The revision whose files the rig plays, as it took them. None when
+    /// what it plays is not one of the hub's (nothing taken, or taken from
+    /// another source).
     pub revision: Option<String>,
     /// The host this rig's player picks its hardware profile by
     /// ([`crate::config::resolve_hostname`]: `MTRACK_HOSTNAME`, else the
@@ -168,6 +242,93 @@ pub struct RigReport {
     /// Absent from a rig that predates it; a hub that predates it ignores it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hostname: Option<String>,
+    /// The hub's revision in the rig's arrivals folder, as far as it has
+    /// arrived. Absent when nothing from the hub is there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub arrived: Option<ArrivedReport>,
+    /// The units the rig plays as changed on the rig, rather than as the
+    /// revision it took has them: kept by a take, or changed since.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kept: Option<Vec<KeptReport>>,
+    /// When and where the revision the rig plays was taken.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub taken: Option<TakenReport>,
+    /// Whether a take waits for the song playing to end.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub waits_for_song: Option<bool>,
+    /// The song playing, paused or fading out, by its name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub playing: Option<String>,
+    /// "Not now" pressed at the rig for the revision in its arrivals, or a
+    /// take of it that waited for a song cancelled there: the rig's own
+    /// move, which keeps it on `revision`. Sent until the rig is told
+    /// another target, or takes something.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub declined: Option<DeclinedReport>,
+}
+
+/// `PUT rig`'s `arrived`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ArrivedReport {
+    /// The revision's id.
+    pub revision: String,
+    /// Whether every file is there at its length. Its hashes are checked
+    /// when it is taken.
+    pub whole: bool,
+    pub have_bytes: u64,
+    pub total_bytes: u64,
+}
+
+/// Where something was done on the rig, as `PUT rig` says it: `where` is
+/// one of [`WHERE`], and `device` the name of the phone it came from (as
+/// the app says it) or the Unix user of a terminal, when there is one.
+pub const WHERE: &[&str] = &["web", "phone", "terminal", "mcp", "by_hand", "hub"];
+
+/// `PUT rig`'s `kept`: a unit changed on the rig.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct KeptReport {
+    /// The unit's path: a song's folder, or a file of its own.
+    pub unit: String,
+    /// How a person names it: a song by its folder's name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// One of [`WHERE`] but `hub`.
+    #[serde(rename = "where")]
+    pub place: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub device: Option<String>,
+    /// When (RFC 3339). Absent for a unit removed by hand.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at: Option<String>,
+}
+
+/// `PUT rig`'s `taken`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TakenReport {
+    /// The revision taken; None for a version taken from another source.
+    pub revision: Option<String>,
+    /// RFC 3339, by the rig's clock.
+    pub at: String,
+    /// One of [`WHERE`] but `by_hand`: `hub` when the rig carried out the
+    /// target it was given, else where at the rig Take was pressed.
+    #[serde(rename = "where")]
+    pub place: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub device: Option<String>,
+}
+
+/// `PUT rig`'s `declined`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DeclinedReport {
+    /// The revision declined.
+    pub revision: String,
+    /// RFC 3339.
+    pub at: String,
+    /// One of [`WHERE`] but `by_hand` and `hub`.
+    #[serde(rename = "where")]
+    pub place: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub device: Option<String>,
 }
 
 #[cfg(test)]
@@ -186,6 +347,57 @@ mod tests {
     }
 
     #[test]
+    fn a_whole_report_reads_as_it_was_sent() {
+        let sent = serde_json::json!({
+            "revision": "r15",
+            "hostname": "club-rig",
+            "arrived": { "revision": "r16", "whole": false, "have_bytes": 130, "total_bytes": 240 },
+            "kept": [{
+                "unit": "songs/Hold On",
+                "name": "Hold On",
+                "where": "phone",
+                "device": "Moose's iPhone",
+                "at": "2026-12-09T16:40:00Z"
+            }],
+            "taken": { "revision": "r15", "at": "2026-12-09T18:02:00Z", "where": "hub" },
+            "waits_for_song": true,
+            "playing": "Hold On",
+            "declined": { "revision": "r16", "at": "2026-12-09T18:10:00Z", "where": "web" }
+        });
+        let report: RigReport = serde_json::from_value(sent.clone()).unwrap();
+        assert_eq!(report.kept.as_ref().unwrap()[0].place, "phone");
+        assert_eq!(report.taken.as_ref().unwrap().place, "hub");
+        assert_eq!(serde_json::to_value(&report).unwrap(), sent);
+    }
+
+    #[test]
+    fn a_hub_that_names_no_newest_has_its_target_as_the_newest() {
+        let before: ProjectState = serde_json::from_value(serde_json::json!({
+            "project": { "id": "p", "name": "The Lanterns" },
+            "revision": { "id": "r15", "number": 15 }
+        }))
+        .unwrap();
+        assert_eq!(before.newest, None);
+        let newest = before.newest().unwrap();
+        assert_eq!((newest.id.as_str(), newest.number), ("r15", 15));
+
+        let after: ProjectState = serde_json::from_value(serde_json::json!({
+            "project": { "id": "p", "name": "The Lanterns" },
+            "revision": { "id": "r15", "number": 15 },
+            "newest": { "id": "r16", "number": 16, "sent_at": "2026-12-08T17:20:00Z", "sent_by": "Alex" }
+        }))
+        .unwrap();
+        let newest = after.newest().unwrap();
+        assert_eq!(newest.revision().number, 16);
+        assert_eq!(newest.sent_by.as_deref(), Some("Alex"));
+        // The target is said with who sent it only when it is the newest.
+        assert_eq!(after.target().unwrap().sent_by, None);
+        let mut taken = after.clone();
+        taken.revision = Some(newest.revision());
+        assert_eq!(taken.target(), Some(newest));
+    }
+
+    #[test]
     fn a_hub_that_knows_only_the_revision_reads_a_report_with_a_hostname() {
         /// `RigReport` as a hub built before the hostname has it.
         #[derive(Deserialize)]
@@ -195,6 +407,7 @@ mod tests {
         let sent = serde_json::to_string(&RigReport {
             revision: Some("r1".to_string()),
             hostname: Some("stage-left".to_string()),
+            ..RigReport::default()
         })
         .unwrap();
         assert_eq!(

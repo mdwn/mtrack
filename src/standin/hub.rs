@@ -14,6 +14,12 @@
 //! A hub for tests: the rig's protocol ([`crate::hub::protocol`]) answered from
 //! memory, on a port of this machine. It keeps files by project and hash and
 //! revisions in order, as the hub does, and counts what it is asked for.
+//!
+//! Each rig's target is the newest revision until a test sets one
+//! ([`StandIn::set_target`]). A report moves it as the hub is to: to the
+//! revision a rig took at the rig (`taken.where` other than `hub`), to the
+//! revision a rig stays on when it declines its target, and to the one a
+//! rig that was on its target reports going to (an undo).
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
@@ -30,7 +36,7 @@ use sha2::{Digest, Sha256};
 
 use crate::hub::protocol::{
     API, AUTHORIZATION_PENDING, ApiError, INVALID_PROJECT, MissingRequest, MissingResponse,
-    NOT_CURRENT, Named, NewRevision, Paired, PairingRequest, PairingStarted, ProjectState,
+    NOT_CURRENT, Named, NewRevision, Newest, Paired, PairingRequest, PairingStarted, ProjectState,
     Revision, RigReport, TokenRequest, Upload,
 };
 
@@ -57,6 +63,21 @@ struct Inner {
     projects: BTreeMap<String, Project>,
     /// What each rig last reported.
     reports: HashMap<String, RigReport>,
+    /// Every report, by rig, in order.
+    report_log: Vec<(String, RigReport)>,
+    /// The revision each rig is to be on, by rig, once one is set.
+    targets: HashMap<String, String>,
+    /// Who sent each revision, by its id.
+    senders: HashMap<String, String>,
+    /// Whether `GET project` leaves `newest` out, as a hub from before it.
+    without_newest: bool,
+    /// Whether reports leave targets alone, as a hub from before rigs said
+    /// why they moved.
+    targets_stay: bool,
+    /// Whether every request fails, as a hub that is down.
+    down: bool,
+    /// Hashes not served for now.
+    withheld: std::collections::HashSet<String>,
     downloads: Vec<String>,
     uploads: Vec<String>,
     /// Hashes served with the wrong bytes, and how.
@@ -189,27 +210,57 @@ async fn pairing_token(State(inner): Shared, Json(request): Json<TokenRequest>) 
     .into_response()
 }
 
+fn down() -> Response {
+    refuse(StatusCode::SERVICE_UNAVAILABLE, "unavailable", None)
+}
+
 async fn project(State(inner): Shared, headers: HeaderMap) -> Response {
     let inner = inner.lock();
-    let Some((_, id)) = rig_of(&inner, &headers) else {
+    if inner.down {
+        return down();
+    }
+    let Some((rig, id)) = rig_of(&inner, &headers) else {
         return unauthorized();
     };
     let project = &inner.projects[&id];
+    let newest = project
+        .revisions
+        .last()
+        .map(|(revision, _)| revision.clone());
+    let target = match inner.targets.get(&rig.id) {
+        Some(target) => project
+            .revisions
+            .iter()
+            .find(|(revision, _)| &revision.id == target)
+            .map(|(revision, _)| revision.clone()),
+        None => newest.clone(),
+    };
     Json(ProjectState {
         project: Named {
             id: id.clone(),
             name: project.name.clone(),
         },
-        revision: project
-            .revisions
-            .last()
-            .map(|(revision, _)| revision.clone()),
+        revision: target,
+        newest: newest
+            .filter(|_| !inner.without_newest)
+            .map(|newest| Newest {
+                sent_at: Some(SENT_AT.to_string()),
+                sent_by: inner.senders.get(&newest.id).cloned(),
+                id: newest.id,
+                number: newest.number,
+            }),
     })
     .into_response()
 }
 
+/// When the stand-in says every revision was sent.
+pub const SENT_AT: &str = "2026-12-08T17:20:00Z";
+
 async fn manifest(State(inner): Shared, headers: HeaderMap, Path(id): Path<String>) -> Response {
     let inner = inner.lock();
+    if inner.down {
+        return down();
+    }
     let Some((_, project)) = rig_of(&inner, &headers) else {
         return unauthorized();
     };
@@ -286,6 +337,9 @@ async fn get_blob(
     let Some((_, project)) = rig_of(&inner, &headers) else {
         return unauthorized();
     };
+    if inner.down || inner.withheld.contains(&sha256) {
+        return down();
+    }
     let Some(bytes) = inner.projects[&project].blobs.get(&sha256).cloned() else {
         return refuse(StatusCode::NOT_FOUND, "not_found", None);
     };
@@ -309,7 +363,7 @@ async fn create_revision(
     Json(request): Json<NewRevision>,
 ) -> Response {
     let mut inner = inner.lock();
-    let Some((_, id)) = rig_of(&inner, &headers) else {
+    let Some((rig, id)) = rig_of(&inner, &headers) else {
         return unauthorized();
     };
     if let Some(message) = inner.refuse_next.take() {
@@ -356,6 +410,11 @@ async fn create_revision(
         .expect("a paired project")
         .revisions
         .push((revision.clone(), request.manifest));
+    inner.senders.insert(revision.id.clone(), rig.name);
+    // A rig that uploads is on what it sent.
+    if let Some(target) = inner.targets.get_mut(&rig.id) {
+        *target = revision.id.clone();
+    }
     (StatusCode::CREATED, Json(revision)).into_response()
 }
 
@@ -368,9 +427,32 @@ async fn report(
     let Some((rig, _)) = rig_of(&inner, &headers) else {
         return unauthorized();
     };
+    if inner.down {
+        return down();
+    }
     if inner.reports_fail {
         return refuse(StatusCode::INTERNAL_SERVER_ERROR, "unavailable", None);
     }
+    if !inner.targets_stay
+        && let Some(target) = inner.targets.get(&rig.id).cloned()
+    {
+        let before = inner.reports.get(&rig.id);
+        let took_here = report.taken.as_ref().is_some_and(|taken| {
+            taken.place != "hub" && before.and_then(|b| b.taken.as_ref()) != Some(taken)
+        });
+        let declined = report
+            .declined
+            .as_ref()
+            .is_some_and(|declined| declined.revision == target);
+        let moved_off = before.is_some_and(|b| b.revision.as_ref() == Some(&target))
+            && report.revision.as_ref() != Some(&target);
+        if (took_here || declined || moved_off)
+            && let Some(revision) = &report.revision
+        {
+            inner.targets.insert(rig.id.clone(), revision.clone());
+        }
+    }
+    inner.report_log.push((rig.id.clone(), report.clone()));
     inner.reports.insert(rig.id, report);
     StatusCode::NO_CONTENT.into_response()
 }
@@ -542,6 +624,84 @@ impl StandIn {
             .find(|(named, _)| named.name == rig)
             .map(|(named, _)| named.id.clone())?;
         inner.reports.get(&id).cloned()
+    }
+
+    fn rig_id(&self, rig: &str) -> String {
+        self.inner
+            .lock()
+            .tokens
+            .values()
+            .find(|(named, _)| named.name == rig)
+            .map(|(named, _)| named.id.clone())
+            .expect("a paired rig")
+    }
+
+    /// A person takes revision `number` for the rig named `rig`: it is the
+    /// rig's target from now on, until the rig moves itself.
+    pub fn set_target(&self, rig: &str, number: u64) {
+        let id = self.rig_id(rig);
+        let mut inner = self.inner.lock();
+        let revision = inner.projects["project-1"].revisions[number as usize - 1]
+            .0
+            .id
+            .clone();
+        inner.targets.insert(id, revision);
+    }
+
+    /// The number of the revision the rig named `rig` is to be on.
+    pub fn target(&self, rig: &str) -> Option<u64> {
+        let id = self.rig_id(rig);
+        let inner = self.inner.lock();
+        let target = inner.targets.get(&id)?;
+        inner.projects["project-1"]
+            .revisions
+            .iter()
+            .find(|(revision, _)| &revision.id == target)
+            .map(|(revision, _)| revision.number)
+    }
+
+    /// The id of revision `number`.
+    pub fn revision_id(&self, number: u64) -> String {
+        self.inner.lock().projects["project-1"].revisions[number as usize - 1]
+            .0
+            .id
+            .clone()
+    }
+
+    /// `GET project` leaves `newest` out from now on, as a hub from before it.
+    pub fn without_newest(&self) {
+        self.inner.lock().without_newest = true;
+    }
+
+    /// Reports leave targets alone from now on.
+    pub fn targets_stay(&self) {
+        self.inner.lock().targets_stay = true;
+    }
+
+    /// Every request but pairing fails, or works again.
+    pub fn set_down(&self, down: bool) {
+        self.inner.lock().down = down;
+    }
+
+    /// The file of this hash is not served until [`Self::release`].
+    pub fn withhold(&self, sha256: &str) {
+        self.inner.lock().withheld.insert(sha256.to_string());
+    }
+
+    pub fn release(&self, sha256: &str) {
+        self.inner.lock().withheld.remove(sha256);
+    }
+
+    /// Every report the rig named `rig` made, in order.
+    pub fn reports(&self, rig: &str) -> Vec<RigReport> {
+        let id = self.rig_id(rig);
+        self.inner
+            .lock()
+            .report_log
+            .iter()
+            .filter(|(by, _)| *by == id)
+            .map(|(_, report)| report.clone())
+            .collect()
     }
 
     /// Serves the file of this hash other than whole from now on.

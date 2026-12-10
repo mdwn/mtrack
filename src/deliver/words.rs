@@ -146,7 +146,14 @@ pub fn megabytes(have: u64, total: u64) -> String {
 /// "v15 stopped arriving at 130 of 240 MB: the connection dropped at 17:52.
 /// Nothing that plays was changed: this rig still plays v14. The 130 MB
 /// fetched are kept, to carry on. Run the same pull to carry on."
-pub fn stopped(version: u64, have: u64, total: u64, cause: &str, plays: Option<u64>) -> String {
+pub fn stopped(
+    version: u64,
+    have: u64,
+    total: u64,
+    cause: &str,
+    plays: Option<u64>,
+    source: &str,
+) -> String {
     let mut text = format!(
         "v{version} stopped arriving at {}: {cause}. Nothing that plays was changed",
         megabytes(have, total)
@@ -161,9 +168,17 @@ pub fn stopped(version: u64, have: u64, total: u64, cause: &str, plays: Option<u
             mb(have, total)
         ));
     }
-    text.push_str(" Run the same pull to carry on.");
+    text.push_str(if source == HUB {
+        " It carries on by itself when it can."
+    } else {
+        " Run the same pull to carry on."
+    });
     text
 }
+
+/// How the hub is named as a source. A paired rig fetches from it by
+/// itself, so what stops carries on without anyone running anything.
+pub const HUB: &str = "the hub";
 
 /// "This rig plays v14." / "…plays v15, with Hold On as changed here on the
 /// web page at 16:40."
@@ -292,6 +307,7 @@ pub fn lines(status: &Status) -> Vec<Line> {
                         arrived.total_bytes,
                         &why.cause,
                         status.plays,
+                        &arrived.source,
                     ),
                     None => format!(
                         "v{version} is arriving from {}: {}. Nothing on this rig changes until \

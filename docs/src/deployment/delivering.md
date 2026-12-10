@@ -18,10 +18,12 @@ never one of the project's files.
 | `.mtrack/arrivals/next/` | One version waiting to be taken. The player never reads it. |
 | `.mtrack/arrivals/next/.arrival.json` | Written last, by whatever filled the folder: which version it is, and that it is all there. |
 | `.mtrack/arrivals/set-aside/v<n>/<path>` | A copy of a song that a take or a swap did not put in place. |
+| `.mtrack/arrivals/not-now.json` | Not now, said at the rig of what has arrived, until a take or another version arriving. |
 | `.mtrack/delivered.json` | The version last taken, file by file. |
 | `.mtrack/changes.json` | Which song was changed on the rig, where, and when. |
 | `.mtrack/previous/` | What the last take replaced, for its undo. |
 | `.mtrack/sources.json` | Headers to send to the sources `mtrack pull` pulls from ([Access](publishing.md#access)). Written by hand. |
+| `.mtrack/hub/` | The pairing with the mtrack hub, on a paired rig ([The hub](#the-hub)). |
 
 A rig set up by an mtrack from before this kept a hub's state in `.mtrack-hub/`. The first mtrack
 command, or the player's start, moves it into `.mtrack/`: the pairing to `.mtrack/hub/`, and the
@@ -41,6 +43,8 @@ write `.arrival.json` in it **last**:
 - `format` (1) and `version` (a whole number) are required.
 - `source`, `sent` (RFC 3339) and `by` are optional, and only said: "v15 has arrived. From
   files.example.org · sent Tue 17:20 by Alex".
+- `source_id` is optional: the source's own name for the version (the hub's revision id). Once the
+  version is taken, the rig tells it back to that source as what it plays.
 - `files` is optional: the version's manifest, each path with its `sha256` (64 lower-case hex
   characters) and `size` in bytes, as `"songs/Hold On/click.flac": { "sha256": "41aa…07", "size":
   30211874 }`. With it, the arrival is whole once every file it names is in the folder at its size,
@@ -51,7 +55,9 @@ write `.arrival.json` in it **last**:
 - `stopped` is optional: `{ "at": "<RFC 3339>", "cause": "the connection dropped at 17:52" }`,
   written by whatever fills the folder when it stops before every file is there. The rig then says
   "v15 stopped arriving at 130 of 240 MB: the connection dropped at 17:52. …" rather than that it
-  is arriving. Write the marker again without it to carry on.
+  is arriving. Write the marker again without it to carry on. When the source is `the hub`, the
+  sentence ends "It carries on by itself when it can."; otherwise "Run the same pull to carry
+  on."
 
 Until `.arrival.json` is there, nothing has arrived. A marker with `files` may be written first,
 before the files: the arrival is not whole until every file it names is there at its length, and
@@ -91,15 +97,23 @@ compares the version last taken, what is on the rig, and what arrived:
 | added here, and absent from the arrival | keeps it |
 | deleted here, and changed in the arrival | stays deleted; the arrival's copy is set aside |
 | on a first take: edited here through mtrack, and the arrival has it otherwise | keeps the rig's, and puts the arrival's copy in `set-aside/` |
+| on a first take: removed here through mtrack, and the arrival has it | stays removed; the arrival's copy is set aside |
 | on a first take: any other, and the arrival has it otherwise | takes the arrival's copy |
 
 A **first take** is one on a rig that has never taken a version, or whose last version's files are
 not known (a migrated rig, above). With no version to compare with, the rig can't tell from its
 files which songs were changed on it, so it goes by `changes.json`: a song mtrack recorded as
 edited on this rig (on the web page, from the phone, through the MCP or in a terminal) is kept,
-and the arrival's copy set aside; every other song takes the arrival's copy. A change made by
+and the arrival's copy set aside, and one mtrack recorded as removed stays removed; every other
+song takes the arrival's copy. A change made by
 hand before the first take is replaced, but it is in `previous/`, and one Undo brings it back.
 A song the arrival does not have is kept. Every later take goes by the table's first five rows.
+
+**Not now** puts the arrival's card away on the surface it was pressed on, and changes nothing
+on the rig. Pressed on the web page, it is said to the rig (gRPC `NotNow`), which keeps it in
+`not-now.json` until the version is taken or another arrives, so that a hub the rig is paired
+with is told the rig stays where it is (below); the phone app's Not now only puts its card away.
+Cancelling a take that waits for a song counts as Not now for its version, from any surface.
 
 **Undo the take** puts back what the last take replaced, needs no network, and holds until the
 next take; a song changed here since the take stays as it is. **Use v15's Hold On instead**
@@ -196,7 +210,7 @@ the exit code above.
 | `format` | 1. |
 | `project_dir` | The project's directory. Every other path is from it. |
 | `plays` | The version last taken, or `null` before the first. |
-| `changed_here` | Each unit changed on the rig since that version (before a first take, each one mtrack recorded as edited here): `unit` (its path), `where` (above), `device` (the phone's name or the Unix user, else `null`) and `at` (RFC 3339: the edit's time, or for a change by hand its newest file's last write; `null` for a song removed by hand). |
+| `changed_here` | Each unit changed on the rig since that version (before a first take, each one mtrack recorded as edited or removed here): `unit` (its path), `where` (above), `device` (the phone's name or the Unix user, else `null`) and `at` (RFC 3339: the edit's time, or for a change by hand its newest file's last write; `null` for a song removed by hand). |
 | `arrived` | What is in the arrivals folder, or `null`: `version`, `source`, `whole`, `have_bytes`, `total_bytes`, `sent` and `by` (as `.arrival.json` says them, else `null`), `changes` (each unit it changes from the version taken), and `stopped` (`at` and `cause`, as `.arrival.json` says them, while it is not whole; else `null`). `null` too when what is there is the version the rig plays. |
 | `set_aside` | Each unit of the version the rig plays with a copy set aside: `unit`, `from_version`, `path`, and `copy`, whose it is: `arrival` (the rig's is in place) or `rig` (the arrival's is). |
 | `would_set_aside` | Each unit a take would keep now, setting the arrival's copy aside. |
@@ -208,6 +222,33 @@ the exit code above.
 | `names` | How each unit named above is said: a song by its folder's name. |
 
 The rig's web page, its terminal UI and the gRPC `GetDelivery` say the same, in the same words.
+
+## The hub
+
+A rig paired with the mtrack hub (`mtrack hub pair`) is one more source. While its player runs,
+on start, every five minutes, and whenever a take, an undo, a swap or Not now moves it, the rig:
+
+1. tells the hub where it stands: the version it plays, what has arrived from the hub and how
+   much of it, the songs it plays as changed here, its last take and from where, whether a take
+   waits for a song and which song plays, and Not now;
+2. asks the hub which version it is to be on (its **target**, which whoever decides for the rig
+   moves in the hub) and which is newest;
+3. fetches into the arrivals folder the target, when the rig does not play it, and otherwise the
+   newest, from whatever of it is there already; a fetch cut short carries on by itself;
+4. takes the target once it has it whole, as any take is made: waiting for the song playing to
+   end, keeping a song changed on the rig, and with one Undo. Its `where` is `hub`.
+
+The newest is never taken for being newest: only a Take, at the rig or in the hub, takes it. A
+Take, an Undo or Not now at the rig is the rig's own move, and the hub's target follows it; until
+the hub names another target, the rig does not carry out the one it said Not now to, nor, after a
+version from another source was taken at the rig (which the hub can't name), the target the hub
+named then. Nothing is
+fetched or taken in a round whose report the hub did not take. The hub does not replace an
+arrival that came from somewhere else: it waits until that one is taken or cleared.
+
+`mtrack hub pull` fetches the target and takes it as `mtrack take` does; `mtrack hub undo` is
+`mtrack undo`. Run with no player on the project, each tells the hub where the rig stands
+afterwards, as `mtrack take`, `mtrack undo`, `mtrack use-set-aside` and `mtrack use-rigs` do.
 
 ## Copying a version in with rsync
 

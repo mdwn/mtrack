@@ -79,10 +79,11 @@ tsify = ["dep:tsify", "dep:wasm-bindgen", "mtrack-core/tsify"]
 # dependency, so on any other target this feature adds nothing and the
 # controller reports that the build has no Bluetooth support.
 ble = ["dep:bluer"]
-# A rig's side of the mtrack hub (`src/hub.rs`): pairing, upload and pull. Not
-# a default feature, and with no UI: a released player has none of it.
+# A rig's side of the mtrack hub (`src/hub.rs`): pairing, upload, and a paired
+# rig following its hub into the arrivals folder. A default feature, with no
+# dependencies of its own; a build without it can't pair with a hub.
 hub = []
-default = ["ble"]
+default = ["ble", "hub"]
 
 [package.metadata.deb]
 # Depends are hand-written, NOT `$auto`. dpkg-shlibdeps emits *versioned*

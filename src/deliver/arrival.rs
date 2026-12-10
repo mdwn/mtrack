@@ -19,7 +19,8 @@
 //! folder; a take does ([`super::take`]).
 //!
 //! `.arrival.json` holds `format` (1) and `version`, and may hold `source`,
-//! `sent` and `by`, which are only said, and `files`: the version's
+//! `sent` and `by`, which are only said, `source_id`, the source's own name
+//! for the version, and `files`: the version's
 //! manifest, by path, as `mtrack-core`'s `project::Manifest` has it. With
 //! `files`, the arrival is whole once every file named is there at its
 //! length, and each must have its hash to be taken; files the folder holds
@@ -33,7 +34,8 @@ use mtrack_core::project::{FileEntry, Manifest};
 use serde::{Deserialize, Serialize};
 
 use super::apply::file_at;
-use super::state::{StateDir, read_json, remove_file};
+use super::record::By;
+use super::state::{StateDir, read_json, remove_file, write_json};
 
 /// The file that says an arrival is there, in `next/`.
 pub const MARKER: &str = ".arrival.json";
@@ -55,6 +57,10 @@ pub struct Marker {
     /// Who sent it.
     #[serde(default)]
     pub by: Option<String>,
+    /// The source's own name for the version, when it has one (the hub's
+    /// revision id): what the rig reports it plays once it is taken.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_id: Option<String>,
     /// Its files, when the source says them.
     #[serde(default)]
     pub files: Option<BTreeMap<String, FileEntry>>,
@@ -100,6 +106,63 @@ impl StateDir {
     fn marker(&self) -> std::path::PathBuf {
         self.next().join(MARKER)
     }
+
+    fn not_now_record(&self) -> std::path::PathBuf {
+        self.arrivals().join("not-now.json")
+    }
+}
+
+/// "Not now", said at the rig of the version in `next/`, or a take of it
+/// that waited for a song cancelled there: the rig's own choice to stay on
+/// what it plays, which a source that moves rigs (the hub) is told. It
+/// holds for that arrival alone: a take ends it, and so does another
+/// version arriving.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NotNow {
+    pub version: u64,
+    /// The arrival's [`Marker::source_id`].
+    #[serde(default)]
+    pub source_id: Option<String>,
+    /// RFC 3339.
+    pub at: String,
+    #[serde(flatten)]
+    pub by: By,
+}
+
+/// Records Not now for `version`, when it is what has arrived. Whether it
+/// was.
+pub fn set_not_now(state: &StateDir, version: u64, by: &By) -> std::io::Result<bool> {
+    let marker: Option<Marker> = read_json(&state.marker()).ok().flatten();
+    let Some(marker) = marker.filter(|marker| marker.version == version) else {
+        return Ok(false);
+    };
+    write_json(
+        &state.not_now_record(),
+        &NotNow {
+            version,
+            source_id: marker.source_id,
+            at: super::record::now(),
+            by: by.clone(),
+        },
+        false,
+    )?;
+    Ok(true)
+}
+
+/// The Not now said of what has arrived, if one was and it is still there.
+pub fn not_now(state: &StateDir) -> std::io::Result<Option<NotNow>> {
+    let Some(said) = read_json::<NotNow>(&state.not_now_record())? else {
+        return Ok(None);
+    };
+    let marker: Option<Marker> = read_json(&state.marker()).ok().flatten();
+    Ok(marker
+        .is_some_and(|marker| marker.version == said.version && marker.source_id == said.source_id)
+        .then_some(said))
+}
+
+/// Forgets a Not now.
+pub fn clear_not_now(state: &StateDir) -> std::io::Result<()> {
+    remove_file(&state.not_now_record())
 }
 
 /// The arrival in `state`'s `next/`, if a marker says there is one. A
@@ -246,7 +309,6 @@ pub fn open(state: &StateDir, project: &Manifest) -> std::io::Result<Opened> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::deliver::state::write_json;
 
     fn write(root: &std::path::Path, path: &str, contents: &str) {
         let file = file_at(root, path);
@@ -261,6 +323,7 @@ mod tests {
             source: None,
             sent: None,
             by: None,
+            source_id: None,
             files: files.map(|m| m.files.clone()),
             stopped: None,
         }
@@ -321,6 +384,35 @@ mod tests {
         );
         write_json(&state.next().join(MARKER), &marker(15, Some(&files)), false).unwrap();
         assert!(read(&state).unwrap_err().contains("names a file wrongly"));
+    }
+
+    #[test]
+    fn not_now_holds_for_the_arrival_it_was_said_of() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = StateDir::of(dir.path());
+        let by = By::new(super::super::record::Where::Web);
+        assert!(
+            !set_not_now(&state, 15, &by).unwrap(),
+            "nothing has arrived"
+        );
+        let mut v15 = marker(15, None);
+        v15.source_id = Some("rev-15".into());
+        write_json(&state.next().join(MARKER), &v15, false).unwrap();
+        assert!(!set_not_now(&state, 16, &by).unwrap(), "not what arrived");
+        assert!(set_not_now(&state, 15, &by).unwrap());
+        let said = not_now(&state).unwrap().unwrap();
+        assert_eq!(
+            (said.version, said.source_id.as_deref()),
+            (15, Some("rev-15"))
+        );
+
+        let mut v16 = marker(16, None);
+        v16.source_id = Some("rev-16".into());
+        write_json(&state.next().join(MARKER), &v16, false).unwrap();
+        assert_eq!(not_now(&state).unwrap(), None, "another version arrived");
+        write_json(&state.next().join(MARKER), &v15, false).unwrap();
+        clear_not_now(&state).unwrap();
+        assert_eq!(not_now(&state).unwrap(), None);
     }
 
     #[test]

@@ -12,8 +12,8 @@
 // this program. If not, see <https://www.gnu.org/licenses/>.
 //
 //! Putting files in place, so that it is done whole or can be finished:
-//! the one step of a take, an undo, a hub pull or a swap of a set-aside
-//! unit that changes the project.
+//! the one step of a take, an undo or a swap of a set-aside unit that
+//! changes the project.
 //!
 //! Before this runs, every file the new manifest needs and the project lacks
 //! is in a source directory ([`Source`]), by its path, checked against its
@@ -54,7 +54,9 @@ use super::units::Units;
 pub enum Source {
     /// `arrivals/next`: a take of an arrival.
     Next,
-    /// `hub/staging/files`: a hub pull.
+    /// `hub/staging/files`: a hub pull put in place whole, as mtrack did
+    /// before the hub filled the arrivals folder; read only to finish one
+    /// cut short.
     HubStaging,
     /// `previous/files`: an undo.
     Previous,
@@ -66,8 +68,8 @@ pub enum Source {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Kind {
-    /// A version put in place (a take, or a hub pull): what it replaced is
-    /// kept for the undo, and the version recorded.
+    /// A version put in place: what it replaced is kept for the undo, and
+    /// the version recorded.
     Take,
     /// The last take undone: what it replaced back, and the record before it.
     Undo,
@@ -488,8 +490,8 @@ fn finish(state: &StateDir, mut journal: Journal) -> std::io::Result<()> {
             state.set_delivered(journal.record.as_ref())?;
         }
     }
-    // An arrival is the take's, and gone with it; so is what a hub pull
-    // fetched.
+    // An arrival is the take's, and gone with it; so is what an earlier
+    // mtrack's hub pull fetched.
     match journal.source {
         Source::Next => remove_dir(&state.next())?,
         Source::HubStaging => remove_dir(&state.hub_staging())?,

@@ -219,7 +219,8 @@ impl Client {
         }
     }
 
-    /// The project this rig is paired to, and its current revision.
+    /// The project this rig is paired to, the revision it is to be on, and
+    /// the newest.
     pub async fn project(&self) -> Result<ProjectState, HubError> {
         self.json(self.request(reqwest::Method::GET, "project"))
             .await
@@ -351,19 +352,11 @@ impl Client {
         whole
     }
 
-    /// Tells the hub which revision this rig is on, and the host it picks
-    /// its hardware profile by.
-    pub async fn report(
-        &self,
-        revision: Option<&Revision>,
-        hostname: &str,
-    ) -> Result<(), HubError> {
+    /// Tells the hub where this rig stands.
+    pub async fn send_report(&self, report: &RigReport) -> Result<(), HubError> {
         Self::accepted(
             self.request(reqwest::Method::PUT, "rig")
-                .json(&RigReport {
-                    revision: revision.map(|revision| revision.id.clone()),
-                    hostname: Some(hostname.to_string()),
-                })
+                .json(report)
                 .send()
                 .await?,
         )

@@ -1125,8 +1125,8 @@ message DeliveryLine {
 
 // DeliveryAction is a button.
 message DeliveryAction {
-    // Kind is what it does: "take" (Take), "not_now" (nothing on the rig:
-    // the surface puts the card away), "cancel" (CancelTake), "undo"
+    // Kind is what it does: "take" (Take), "not_now" (NotNow, and the
+    // surface puts the card away), "cancel" (CancelTake), "undo"
     // (Undo), "use_set_aside" (UseSetAside) or "use_rigs" (UseSetAside
     // with rigs set).
     string kind = 1;
@@ -1163,6 +1163,19 @@ message CancelTakeResponse {
     // Message is what the rig's surfaces say of it.
     string message = 2;
     Delivery delivery = 3;
+}
+
+// NotNowRequest says Not now of what has arrived.
+message NotNowRequest {
+    // Version is the version Not now was pressed for, as the arrival's
+    // line named it.
+    uint64 version = 1;
+}
+
+message NotNowResponse {
+    // Message is what the rig's surfaces say of where it stays.
+    string message = 1;
+    Delivery delivery = 2;
 }
 
 // UndoRequest undoes the last take. It has no fields.
@@ -2021,9 +2034,16 @@ service PlayerService {
     // Each says why in the words the rig's surfaces use.
     rpc Take(TakeRequest) returns (TakeResponse);
 
-    // CancelTake calls off a take that waits for the song to end. Refused
-    // while the player is locked.
+    // CancelTake calls off a take that waits for the song to end, which
+    // counts as NotNow for its version. Refused while the player is locked.
     rpc CancelTake(CancelTakeRequest) returns (CancelTakeResponse);
+
+    // NotNow says Not now of the version that has arrived: nothing on the
+    // rig changes, and a hub the rig is paired with is told that the rig
+    // stays on what it plays. A version that is not what has arrived is
+    // FAILED_PRECONDITION with mtrack-delivery "nothing". Refused while the
+    // player is locked.
+    rpc NotNow(NotNowRequest) returns (NotNowResponse);
 
     // Undo puts back what the last take replaced, with no network, but
     // for a unit changed on the rig since, which stays. Refused while the

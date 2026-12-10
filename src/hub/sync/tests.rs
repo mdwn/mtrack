@@ -18,6 +18,9 @@ use std::path::{Path, PathBuf};
 use mtrack_core::project::{FileEntry, Manifest, hash_file};
 
 use super::*;
+use crate::deliver::apply::{Journal, Kind, Source};
+use crate::deliver::record::By;
+use crate::deliver::take::{DeliverError, Taken};
 use crate::standin::hub::{Corruption, StandIn};
 
 fn write(dir: &Path, path: &str, contents: &str) {
@@ -73,6 +76,27 @@ async fn paired(hub: &StandIn, dir: &tempfile::TempDir, name: &str) -> Rig {
     Rig::open(&config(dir)).unwrap()
 }
 
+/// What `mtrack hub pull` does with no player running: the target fetched
+/// into the arrivals folder, taken as `mtrack take` takes, and the hub told.
+async fn pull(rig: &Rig) -> Result<Taken, SyncError> {
+    rig.fetch_target(&mut |_, _| {}).await?;
+    let taken = take::take(&rig.state, &rig.config_path, &By::terminal())?;
+    rig.tell().await;
+    Ok(taken)
+}
+
+/// What `mtrack hub undo` does with no player running.
+async fn undo(rig: &Rig) -> Result<Option<u64>, SyncError> {
+    let back = take::undo(&rig.state)?;
+    rig.tell().await;
+    Ok(back)
+}
+
+/// The files fetched into `rig`'s arrivals folder so far.
+fn arrived(rig: &Rig, path: &str) -> PathBuf {
+    file_at(&rig.state.next(), path)
+}
+
 /// A hub, a rig that has uploaded [`a_project`] to it, and a second rig
 /// that has pulled it into an empty directory.
 async fn two_rigs() -> (StandIn, tempfile::TempDir, Rig, tempfile::TempDir, Rig) {
@@ -82,7 +106,7 @@ async fn two_rigs() -> (StandIn, tempfile::TempDir, Rig, tempfile::TempDir, Rig)
     first.upload().await.unwrap();
     let second_dir = tempfile::tempdir().unwrap();
     let second = paired(&hub, &second_dir, "second").await;
-    second.pull(false).await.unwrap();
+    pull(&second).await.unwrap();
     (hub, first_dir, first, second_dir, second)
 }
 
@@ -111,25 +135,22 @@ async fn a_project_goes_from_one_rig_to_another() {
 
     let second_dir = tempfile::tempdir().unwrap();
     let second = paired(&hub, &second_dir, "second").await;
-    let pulled = second.pull(false).await.unwrap();
-    let Pulled::Updated {
-        revision: at,
-        fetched,
-        report,
-    } = pulled
-    else {
-        panic!("{pulled:?}");
-    };
+    let (at, fetched) = second.fetch_target(&mut |_, _| {}).await.unwrap();
     assert_eq!(at, revision);
-    assert_eq!(fetched, 4);
-    assert_eq!((report.songs, report.playlists), (1, 1), "{report:?}");
-    assert!(report.problems.is_empty(), "{report:?}");
+    assert!(
+        matches!(&fetched, Fetched::Arrived(pulled) if pulled.fetched_files == 4),
+        "{fetched:?}"
+    );
+    assert!(files(&second_dir).files.is_empty(), "nothing taken yet");
+    let taken = take::take(&second.state, &second.config_path, &By::terminal()).unwrap();
+    assert!(taken.problems.is_empty(), "{taken:?}");
+    second.tell().await;
     assert_eq!(files(&second_dir), files(&first_dir));
     assert_eq!(hub.reported("second"), Some(revision.id.clone()));
     // The second rig's copy plays: it loads as the player loads it.
     let loaded = mtrack_core::project::check(&config(&second_dir)).unwrap();
     assert_eq!(loaded.songs, 1);
-    // And nothing is left over from the pull.
+    // And nothing is left over from the fetch.
     let status = second.status().unwrap();
     assert!(!status.local_changes);
     assert_eq!(status.revision, Some(revision));
@@ -142,10 +163,10 @@ async fn only_what_changed_is_sent_and_fetched() {
         let revision = first.status().unwrap().revision.unwrap();
         Uploaded::UpToDate(revision)
     });
-    assert!(matches!(
-        second.pull(false).await.unwrap(),
-        Pulled::UpToDate(_)
-    ));
+    assert_eq!(
+        second.fetch_target(&mut |_, _| {}).await.unwrap().1,
+        Fetched::Plays
+    );
     let (sent_before, fetched_before) = (hub.uploads().len(), hub.downloads().len());
 
     write(
@@ -171,12 +192,16 @@ async fn only_what_changed_is_sent_and_fetched() {
     ));
     assert_eq!(hub.uploads().len(), sent_before + 1);
 
-    let pulled = second.pull(false).await.unwrap();
+    let (at, fetched) = second.fetch_target(&mut |_, _| {}).await.unwrap();
+    assert_eq!(at.number, 3);
+    // The new playlist has the bytes of one the rig holds: it is copied
+    // from there, and only the changed one is fetched.
     assert!(
-        matches!(pulled, Pulled::Updated { ref revision, fetched: 2, .. } if revision.number == 3),
-        "{pulled:?}"
+        matches!(&fetched, Fetched::Arrived(pulled) if pulled.fetched_files == 1),
+        "{fetched:?}"
     );
-    assert_eq!(hub.downloads().len(), fetched_before + 2);
+    assert_eq!(hub.downloads().len(), fetched_before + 1);
+    take::take(&second.state, &second.config_path, &By::terminal()).unwrap();
     assert_eq!(files(&second_dir), files(&first_dir));
 }
 
@@ -187,22 +212,32 @@ async fn a_pull_is_undone_with_no_hub() {
     std::fs::remove_file(first_dir.path().join("playlists/set.yaml")).unwrap();
     write(first_dir.path(), "songs/one/notes.txt", "louder");
     first.upload().await.unwrap();
-    second.pull(false).await.unwrap();
+    pull(&second).await.unwrap();
     assert_eq!(files(&second_dir), files(&first_dir));
     assert!(!second_dir.path().join("playlists").exists());
     assert!(second.status().unwrap().undoable);
 
     drop(hub);
-    let back = second.undo(false).await.unwrap();
-    assert_eq!(back.map(|revision| revision.number), Some(1));
+    let back = undo(&second).await.unwrap();
+    assert_eq!(back, Some(1));
     assert_eq!(files(&second_dir), before);
     assert!(!second.status().unwrap().local_changes);
 }
 
 #[tokio::test]
-async fn files_changed_here_stop_a_pull_until_they_are_given_up() {
-    let (_hub, first_dir, first, second_dir, second) = two_rigs().await;
+async fn a_song_changed_here_is_kept_and_the_hubs_set_aside() {
+    let (hub, first_dir, first, second_dir, second) = two_rigs().await;
     write(first_dir.path(), "songs/one/notes.txt", "from the first");
+    write(
+        first_dir.path(),
+        "songs/one/song.yaml",
+        "kind: song\nname: One\ntracks:\n  - name: click\n    file: click.wav\n# v2\n",
+    );
+    write(
+        first_dir.path(),
+        "playlists/set.yaml",
+        "kind: playlist\nsongs: []\n",
+    );
     first.upload().await.unwrap();
 
     write(
@@ -210,21 +245,38 @@ async fn files_changed_here_stop_a_pull_until_they_are_given_up() {
         "songs/one/song.yaml",
         "kind: song\nname: Mine\n",
     );
-    let before = files(&second_dir);
-    assert!(matches!(
-        second.pull(false).await,
-        Err(SyncError::LocalChanges)
-    ));
-    assert_eq!(files(&second_dir), before, "nothing was touched");
-
-    second.pull(true).await.unwrap();
-    assert_eq!(files(&second_dir), files(&first_dir));
-    // What was given up is kept for one undo.
-    let kept = second.state.previous().join("files");
+    let taken = pull(&second).await.unwrap();
+    assert_eq!(taken.kept, ["songs/one"]);
     assert_eq!(
-        std::fs::read_to_string(file_at(&kept, "songs/one/song.yaml")).unwrap(),
-        "kind: song\nname: Mine\n"
+        std::fs::read_to_string(second_dir.path().join("songs/one/song.yaml")).unwrap(),
+        "kind: song\nname: Mine\n",
+        "the rig's song is kept"
     );
+    assert!(!second_dir.path().join("songs/one/notes.txt").exists());
+    assert_eq!(
+        std::fs::read_to_string(second_dir.path().join("playlists/set.yaml")).unwrap(),
+        "kind: playlist\nsongs: []\n",
+        "the rest is the hub's"
+    );
+    let aside = second.state.set_aside(2);
+    assert_eq!(
+        std::fs::read_to_string(file_at(&aside, "songs/one/notes.txt")).unwrap(),
+        "from the first"
+    );
+    // The hub hears which song the rig kept, and that it plays revision 2.
+    let report = hub.reports("second").pop().unwrap();
+    assert_eq!(report.revision, Some(hub.revision_id(2)));
+    let kept = report.kept.unwrap();
+    assert_eq!(kept.len(), 1);
+    assert_eq!(
+        (
+            kept[0].unit.as_str(),
+            kept[0].name.as_deref(),
+            kept[0].place.as_str()
+        ),
+        ("songs/one", Some("one"), "by_hand")
+    );
+    assert_eq!(report.taken.unwrap().place, "terminal");
 }
 
 #[tokio::test]
@@ -242,22 +294,24 @@ async fn a_file_that_does_not_arrive_whole_leaves_the_project_as_it_was() {
         let bad = hash_file(&first_dir.path().join("songs/one/notes.txt")).unwrap();
         hub.corrupt(&bad.sha256, how);
 
-        let failed = second.pull(false).await.unwrap_err();
+        let failed = pull(&second).await.unwrap_err();
         assert!(
-            matches!(&failed, SyncError::Hub(HubError::Corrupt(path)) if path == "songs/one/notes.txt"),
+            matches!(&failed, SyncError::Deliver(DeliverError::Refused(why) | DeliverError::Again(why))
+                if why.contains("v2 stopped arriving")),
             "{how:?}: {failed}"
         );
         assert_eq!(files(&second_dir), before, "{how:?}");
         assert!(!second.state.journal().exists());
         assert!(
-            !file_at(
-                &second.state.hub_staging().join("files"),
-                "songs/one/notes.txt"
-            )
-            .exists(),
+            !arrived(&second, "songs/one/notes.txt").exists(),
             "{how:?}: what arrived is not kept"
         );
         assert_eq!(second.status().unwrap().revision.unwrap().number, 1);
+        let status = take::status(&second.state).unwrap();
+        assert!(
+            status.arrived.unwrap().stopped.is_some(),
+            "{how:?}: the arrival says it stopped"
+        );
     }
 }
 
@@ -275,25 +329,20 @@ async fn a_pull_picks_up_where_one_left_off() {
         .unwrap()
         .sha256;
     hub.corrupt(&bad, Corruption::OtherBytes);
-    assert!(second.pull(false).await.is_err());
-    // The playlist arrived before the bad file stopped the pull.
+    assert!(pull(&second).await.is_err());
+    // The playlist arrived before the bad file stopped the fetch.
     let fetched_before = hub.downloads().len();
-    assert!(
-        file_at(
-            &second.state.hub_staging().join("files"),
-            "playlists/set.yaml"
-        )
-        .is_file()
-    );
+    assert!(arrived(&second, "playlists/set.yaml").is_file());
 
     // The hub serving it right now, only the file that failed is fetched.
     drop(first);
     hub.uncorrupt(&bad);
-    let pulled = second.pull(false).await.unwrap();
+    let (_, fetched) = second.fetch_target(&mut |_, _| {}).await.unwrap();
     assert!(
-        matches!(pulled, Pulled::Updated { fetched: 1, .. }),
-        "{pulled:?}"
+        matches!(&fetched, Fetched::Arrived(pulled) if pulled.fetched_files == 1),
+        "{fetched:?}"
     );
+    take::take(&second.state, &second.config_path, &By::terminal()).unwrap();
     assert_eq!(hub.downloads().len(), fetched_before + 1);
     assert_eq!(files(&second_dir), files(&first_dir));
 }
@@ -321,7 +370,7 @@ async fn a_revision_that_names_a_path_outside_the_project_is_refused_whole() {
         manifest.files.insert(path.to_string(), entry(b"gotcha"));
         hub.force_revision(manifest, &[b"gotcha"]);
         assert!(
-            matches!(second.pull(false).await, Err(SyncError::BadRevision(_))),
+            matches!(pull(&second).await, Err(SyncError::BadRevision(_))),
             "{path}"
         );
         assert_eq!(files(&second_dir), before, "{path}");
@@ -347,20 +396,22 @@ async fn a_revision_that_does_not_load_is_not_put_in_place() {
         .files
         .insert("mtrack.yaml".to_string(), entry(b"songs: [not, a, path]\n"));
     hub.force_revision(broken, &[b"songs: [not, a, path]\n"]);
-    assert!(matches!(
-        second.pull(false).await,
-        Err(SyncError::RevisionDoesNotLoad(_))
-    ));
+    let refused = pull(&second).await.unwrap_err();
+    assert!(
+        matches!(&refused, SyncError::Deliver(DeliverError::Refused(why)) if why.contains("does not load")),
+        "{refused}"
+    );
     assert_eq!(files(&second_dir), before);
     assert!(!second.state.journal().exists());
 
     let mut no_config = before.clone();
     no_config.files.remove("mtrack.yaml");
     hub.force_revision(no_config, &[]);
-    assert!(matches!(
-        second.pull(false).await,
-        Err(SyncError::BadRevision(_))
-    ));
+    let refused = pull(&second).await.unwrap_err();
+    assert!(
+        matches!(&refused, SyncError::Deliver(DeliverError::Refused(why)) if why.contains("no player config")),
+        "{refused}"
+    );
     assert_eq!(files(&second_dir), before);
 }
 
@@ -419,7 +470,7 @@ async fn there_is_nothing_to_pull_from_an_empty_project() {
     let dir = tempfile::tempdir().unwrap();
     let rig = paired(&hub, &dir, "first").await;
     assert!(matches!(
-        rig.pull(false).await,
+        rig.fetch_target(&mut |_, _| {}).await,
         Err(SyncError::NothingToPull)
     ));
 }
@@ -479,63 +530,34 @@ async fn a_hub_that_is_not_https_is_not_given_a_token() {
 }
 
 #[tokio::test]
-async fn files_given_up_to_a_pull_and_put_back_by_an_undo_are_still_changed_here() {
-    let (_hub, first_dir, first, second_dir, second) = two_rigs().await;
-    write(first_dir.path(), "songs/one/notes.txt", "from the first");
-    first.upload().await.unwrap();
-
-    write(
-        second_dir.path(),
-        "songs/one/song.yaml",
-        "kind: song\nname: Mine\n",
-    );
-    let mine = files(&second_dir);
-    second.pull(true).await.unwrap();
-    second.undo(false).await.unwrap();
-    assert_eq!(files(&second_dir), mine);
-
-    let status = second.status().unwrap();
-    assert!(status.local_changes, "they were never uploaded");
-    assert_eq!(status.revision.unwrap().number, 1);
-    // So the next pull asks again before it replaces them.
-    assert!(matches!(
-        second.pull(false).await,
-        Err(SyncError::LocalChanges)
-    ));
-    assert_eq!(files(&second_dir), mine);
-}
-
-#[tokio::test]
-async fn what_a_failed_pull_fetched_does_not_poison_the_next() {
+async fn what_a_failed_take_fetched_does_not_poison_the_next() {
     let (hub, _first_dir, _first, second_dir, second) = two_rigs().await;
     let good = files(&second_dir);
 
-    // A revision whose config does not load: fetched, refused, left staged.
+    // A revision whose config does not load: fetched, refused, left there.
     let mut broken = good.clone();
     broken
         .files
         .insert("mtrack.yaml".to_string(), entry(b"songs: [not, a, path]\n"));
     hub.force_revision(broken, &[b"songs: [not, a, path]\n"]);
     assert!(matches!(
-        second.pull(false).await,
-        Err(SyncError::RevisionDoesNotLoad(_))
+        pull(&second).await,
+        Err(SyncError::Deliver(DeliverError::Refused(_)))
     ));
 
-    // The next revision puts the config back and adds a file. The staged
-    // broken config is not this pull's, and must not be what is checked.
+    // The next revision puts the config back and adds a file. The broken
+    // config that arrived is not this revision's, and must not be what is
+    // checked.
     let mut fixed = good.clone();
     fixed
         .files
         .insert("songs/one/notes.txt".to_string(), entry(b"fixed"));
     hub.force_revision(fixed.clone(), &[b"fixed"]);
-    let pulled = second.pull(false).await.unwrap();
-    assert!(
-        matches!(pulled, Pulled::Updated { fetched: 1, .. }),
-        "{pulled:?}"
-    );
+    pull(&second).await.unwrap();
     assert_eq!(files(&second_dir), fixed);
 
-    // A staged file where a later revision has a folder is no obstacle.
+    // A file that arrived where a later revision has a folder is no
+    // obstacle.
     let mut as_file = fixed.clone();
     as_file.files.insert("extra".to_string(), entry(b"a file"));
     as_file.files.insert(
@@ -543,46 +565,40 @@ async fn what_a_failed_pull_fetched_does_not_poison_the_next() {
         entry(b"songs: [still, broken]\n"),
     );
     hub.force_revision(as_file, &[b"a file", b"songs: [still, broken]\n"]);
-    assert!(matches!(
-        second.pull(false).await,
-        Err(SyncError::RevisionDoesNotLoad(_))
-    ));
-    assert!(file_at(&second.state.hub_staging().join("files"), "extra").is_file());
+    assert!(pull(&second).await.is_err());
+    assert!(arrived(&second, "extra").is_file());
     let mut as_folder = fixed.clone();
     as_folder
         .files
         .insert("extra/inside.txt".to_string(), entry(b"in a folder"));
     hub.force_revision(as_folder.clone(), &[b"in a folder"]);
-    second.pull(false).await.unwrap();
+    pull(&second).await.unwrap();
     assert_eq!(files(&second_dir), as_folder);
 }
 
 #[tokio::test]
-async fn a_file_written_while_a_pull_is_fetching_stops_it() {
+async fn a_file_written_while_the_hub_is_fetched_from_is_kept_by_the_take() {
     let (hub, first_dir, first, second_dir, second) = two_rigs().await;
     write(first_dir.path(), "songs/one/notes.txt", "from the first");
+    write(
+        first_dir.path(),
+        "playlists/set.yaml",
+        "kind: playlist\nsongs:\n  - One\n# v2\n",
+    );
     first.upload().await.unwrap();
-    // The player, say, saving a song while the pull fetches.
+    // The player, say, saving a playlist while the fetch goes on.
     hub.write_on_download(
         second_dir.path().join("playlists/set.yaml"),
         "kind: playlist\nsongs: []\n",
     );
-    assert!(matches!(
-        second.pull(false).await,
-        Err(SyncError::ChangedMeanwhile)
-    ));
-    assert!(!second_dir.path().join("songs/one/notes.txt").exists());
+    let taken = pull(&second).await.unwrap();
+    assert_eq!(taken.kept, ["playlists/set.yaml"]);
     assert_eq!(
         std::fs::read_to_string(second_dir.path().join("playlists/set.yaml")).unwrap(),
         "kind: playlist\nsongs: []\n",
         "what was written is still there"
     );
-    assert!(!second.state.journal().exists());
-    // And is now a change here, which the next pull asks about.
-    assert!(matches!(
-        second.pull(false).await,
-        Err(SyncError::LocalChanges)
-    ));
+    assert!(second_dir.path().join("songs/one/notes.txt").is_file());
 }
 
 #[tokio::test]
@@ -594,10 +610,7 @@ async fn a_pull_that_happened_is_not_a_failure_because_the_hub_was_not_told() {
         first.upload().await.unwrap(),
         Uploaded::Saved { .. }
     ));
-    assert!(matches!(
-        second.pull(false).await.unwrap(),
-        Pulled::Updated { .. }
-    ));
+    pull(&second).await.unwrap();
     assert_eq!(files(&second_dir), files(&first_dir));
 }
 
@@ -636,22 +649,26 @@ async fn a_project_paired_anew_with_another_starts_afresh() {
 }
 
 #[tokio::test]
-async fn a_folder_that_is_not_a_project_is_not_replaced_even_when_told_to() {
-    let (hub, _first_dir, _first, _second_dir, _second) = two_rigs().await;
+async fn a_folders_own_files_stay_through_its_first_take() {
+    let (hub, first_dir, _first, _second_dir, _second) = two_rigs().await;
     let home = tempfile::tempdir().unwrap();
     write(home.path(), "notes/todo.txt", "mine");
     let rig = paired(&hub, &home, "third").await;
-    assert!(matches!(
-        rig.pull(false).await,
-        Err(SyncError::LocalChanges)
-    ));
-    assert!(matches!(
-        rig.pull(true).await,
-        Err(SyncError::NotAProject(_))
-    ));
+    pull(&rig).await.unwrap();
     assert_eq!(
         std::fs::read_to_string(home.path().join("notes/todo.txt")).unwrap(),
         "mine"
+    );
+    let mut expected = files(&first_dir);
+    expected
+        .files
+        .insert("notes/todo.txt".into(), entry(b"mine"));
+    assert_eq!(files(&home), expected);
+    // Undone, it is the folder it was.
+    undo(&rig).await.unwrap();
+    assert_eq!(
+        files(&home).files.keys().collect::<Vec<_>>(),
+        ["notes/todo.txt"]
     );
 }
 
@@ -721,7 +738,7 @@ async fn a_pairing_refused_in_the_hub_is_said_plainly() {
 }
 
 #[tokio::test]
-async fn a_pull_cut_short_is_finished_before_the_player_reads_the_project() {
+async fn a_take_cut_short_is_finished_before_the_player_reads_the_project() {
     // Not paired, never pulled: nothing is done, and nothing is made.
     let plain = a_project();
     assert!(!crate::deliver::ready(&config(&plain)).unwrap());
@@ -730,11 +747,11 @@ async fn a_pull_cut_short_is_finished_before_the_player_reads_the_project() {
     let (_hub, first_dir, first, second_dir, second) = two_rigs().await;
     write(first_dir.path(), "songs/one/notes.txt", "from the first");
     first.upload().await.unwrap();
-    second.pull(false).await.unwrap();
-    // The pull undone, and then an undo of that set down and cut short
+    pull(&second).await.unwrap();
+    // The take undone, and then an undo of that set down and cut short
     // before any of its moves: the project is at revision 1 with a journal
     // that takes it to revision 2.
-    second.undo(false).await.unwrap();
+    undo(&second).await.unwrap();
     let previous = apply::undoable(&second.state).unwrap().unwrap();
     let journal = Journal::new(
         Kind::Undo,
@@ -757,19 +774,19 @@ async fn a_pull_cut_short_is_finished_before_the_player_reads_the_project() {
 }
 
 #[tokio::test]
-async fn an_upload_leaves_no_older_pull_to_undo() {
+async fn an_upload_leaves_no_older_take_to_undo() {
     let (_hub, first_dir, first, second_dir, second) = two_rigs().await;
     write(first_dir.path(), "songs/one/notes.txt", "from the first");
     first.upload().await.unwrap();
-    second.pull(false).await.unwrap();
+    pull(&second).await.unwrap();
     assert!(second.status().unwrap().undoable);
 
     write(second_dir.path(), "songs/one/notes.txt", "from the second");
     second.upload().await.unwrap();
     let status = second.status().unwrap();
-    assert!(!status.undoable, "the project has moved on from that pull");
+    assert!(!status.undoable, "the project has moved on from that take");
     assert_eq!(status.revision.unwrap().number, 3);
-    assert!(second.undo(false).await.is_err());
+    assert!(undo(&second).await.is_err());
 }
 
 #[tokio::test]
@@ -781,12 +798,9 @@ async fn a_fetched_song_that_does_not_load_is_named_where_it_now_is() {
         .files
         .insert("songs/broken/song.yaml".to_string(), entry(broken));
     hub.force_revision(manifest, &[broken]);
-    let pulled = second.pull(false).await.unwrap();
-    let Pulled::Updated { report, .. } = pulled else {
-        panic!("{pulled:?}");
-    };
-    assert_eq!(report.problems.len(), 1, "{report:?}");
-    let named = &report.problems[0].0;
+    let taken = pull(&second).await.unwrap();
+    assert_eq!(taken.problems.len(), 1, "{taken:?}");
+    let named = &taken.problems[0].0;
     assert!(named.is_file(), "{}", named.display());
     assert!(
         named.ends_with("songs/broken/song.yaml")
@@ -815,7 +829,7 @@ async fn a_pull_that_cannot_reach_the_hub_says_the_rig_stays_on_its_revision() {
     let before = files(&second_dir);
     let (offline, gone) = hub_gone(&second_dir, &second).await;
 
-    let failed = offline.pull(false).await.unwrap_err();
+    let failed = offline.fetch_target(&mut |_, _| {}).await.unwrap_err();
     assert!(
         matches!(&failed, SyncError::Unreachable { hub, on: Some(on), changed_here: false, .. }
             if *hub == gone && on.number == 1),
@@ -838,7 +852,11 @@ async fn a_pull_that_cannot_reach_the_hub_says_the_rig_stays_on_its_revision() {
 
     // Changed here since, it says so.
     write(second_dir.path(), "songs/one/notes.txt", "mine");
-    let said = offline.pull(false).await.unwrap_err().to_string();
+    let said = offline
+        .fetch_target(&mut |_, _| {})
+        .await
+        .unwrap_err()
+        .to_string();
     assert!(
         said.contains("still on revision 1, with the changes made here since,"),
         "{said}"
@@ -851,7 +869,11 @@ async fn a_first_pull_that_cannot_reach_the_hub_says_there_is_no_revision_yet() 
     let dir = tempfile::tempdir().unwrap();
     let rig = paired(&hub, &dir, "new").await;
     let (offline, _) = hub_gone(&dir, &rig).await;
-    let said = offline.pull(false).await.unwrap_err().to_string();
+    let said = offline
+        .fetch_target(&mut |_, _| {})
+        .await
+        .unwrap_err()
+        .to_string();
     assert!(
         said.contains("Nothing here was changed: this rig has no revision from the hub yet."),
         "{said}"

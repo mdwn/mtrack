@@ -216,6 +216,18 @@ async fn running(config_path: &Path) -> Result<Option<Running>, DeliverError> {
     }
 }
 
+/// Tells the hub the project is paired with, if it is, where the rig
+/// stands after a command moved it with no player running: a running
+/// player tells it itself.
+async fn tell_hub(config_path: &Path) {
+    #[cfg(feature = "hub")]
+    if let Ok(Some(rig)) = crate::hub::sync::Rig::paired(config_path) {
+        rig.tell().await;
+    }
+    #[cfg(not(feature = "hub"))]
+    let _ = config_path;
+}
+
 /// A request as this command line makes it: from a terminal, as its user.
 fn request<T>(message: T) -> Request<T> {
     let mut request = Request::new(message);
@@ -323,6 +335,7 @@ pub async fn take_command(project: Option<&str>, json: bool, cancel: bool, wait:
                 let _lock = take::lock(&state)?;
                 take::status(&state)?
             };
+            tell_hub(&config).await;
             let mut prose = vec![
                 words::lines(&status)
                     .first()
@@ -422,8 +435,12 @@ pub async fn undo(project: Option<&str>, json: bool) -> ! {
             None => {
                 let state = StateDir::of_config(&config);
                 let back_to = take::undo(&state)?;
-                let _lock = take::lock(&state)?;
-                (back_to, take::status(&state)?)
+                let status = {
+                    let _lock = take::lock(&state)?;
+                    take::status(&state)?
+                };
+                tell_hub(&config).await;
+                (back_to, status)
             }
         };
         Ok(Done {
@@ -457,8 +474,12 @@ pub async fn use_copy(project: Option<&str>, unit: &str, to: Copy, json: bool) -
             None => {
                 let state = StateDir::of_config(&config);
                 take::swap(&state, &config, unit, to)?;
-                let _lock = take::lock(&state)?;
-                take::status(&state)?
+                let status = {
+                    let _lock = take::lock(&state)?;
+                    take::status(&state)?
+                };
+                tell_hub(&config).await;
+                status
             }
         };
         Ok(Done {

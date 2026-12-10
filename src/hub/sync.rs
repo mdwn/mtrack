@@ -11,22 +11,30 @@
 // You should have received a copy of the GNU General Public License along with
 // this program. If not, see <https://www.gnu.org/licenses/>.
 //
-//! Upload and pull: a rig's project against the hub's.
+//! Upload and fetch: a rig's project against the hub's. A fetch fills the
+//! arrivals folder ([`crate::deliver`]), from where a take puts it in place;
+//! what the hub is told of the rig is made from the rig's own status
+//! ([`Rig::report_of`]).
 
-use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use mtrack_core::project::{self, Manifest, Report, hash_file};
+use mtrack_core::project::{self, FileEntry, Manifest, Report, hash_file};
 
 use super::client::{Client, HubError, Poll};
-use super::protocol::{ACCESS_DENIED, EXPIRED_TOKEN, PairingStarted, Revision};
+use super::protocol::{
+    ACCESS_DENIED, ArrivedReport, DeclinedReport, EXPIRED_TOKEN, KeptReport, Newest,
+    PairingStarted, Revision, RigReport, TakenReport,
+};
 use super::state::{self as hub_state, Credentials};
-use crate::deliver::apply::{self, Journal, Kind, Source, changed, file_at};
-use crate::deliver::record::{By, Delivered};
-use crate::deliver::state::{StateDir, remove_dir};
+use crate::deliver::apply::{self, file_at};
+use crate::deliver::arrival::{self, Marker};
+use crate::deliver::pull::{self, Fail};
+use crate::deliver::record::Delivered;
+use crate::deliver::state::{LOCK_WAIT, StateDir, remove_dir};
+use crate::deliver::take;
 
-/// What went wrong with an upload or a pull.
+/// What went wrong with an upload or a fetch.
 #[derive(Debug, thiserror::Error)]
 pub enum SyncError {
     #[error("this project is not paired with a hub")]
@@ -45,39 +53,20 @@ pub enum SyncError {
     NotUploadable(String),
     #[error("{0}")]
     Deliver(#[from] crate::deliver::take::DeliverError),
-    /// The hub's revision is not a project: nothing of it was put in place.
+    /// The hub's revision is not a project: nothing of it was fetched.
     #[error("the hub's revision is not one this rig can take: {0}")]
     BadRevision(String),
-    /// The hub's revision does not load with this player: nothing of it was
-    /// put in place.
-    #[error("the hub's revision does not load, so the project was left as it was: {0}")]
-    RevisionDoesNotLoad(String),
-    /// Files here were changed since they were last the hub's, and what was
-    /// asked would replace them.
+    /// Files here were written while the upload was sending them.
     #[error(
-        "files in this project were changed since it was last pulled or uploaded. Upload \
-         them, or run this again with --discard-local-changes (what that replaces is kept \
-         until the next pull, for `undo`)"
-    )]
-    LocalChanges,
-    /// Files here were written while the pull was fetching.
-    #[error(
-        "files in this project were written while the pull was fetching, so nothing was put \
-         in place. Stop what is writing them and pull again"
+        "files in this project were written while they were being sent, so no revision was \
+         saved. Stop what is writing them and upload again"
     )]
     ChangedMeanwhile,
-    /// The directory holds files and no player config: not a project to
-    /// replace.
-    #[error(
-        "{0} holds files and no player config, so it does not look like a project. Nothing \
-         was pulled into it"
-    )]
-    NotAProject(String),
-    /// The hub has nothing to pull.
+    /// The hub has nothing to fetch.
     #[error("nothing has been uploaded to this project yet")]
     NothingToPull,
-    /// A pull could not reach the hub, so nothing here was changed: the rig
-    /// is still on `on`, the revision it has whole and plays.
+    /// A fetch could not reach the hub, so nothing here was changed: the
+    /// rig is still on `on`, the revision it plays.
     #[error(
         "the hub at {hub} can't be reached: {cause}. Nothing here was changed: {}. Pull again \
          once the hub can be reached",
@@ -94,7 +83,7 @@ pub enum SyncError {
     NotPairedInTime(&'static str),
 }
 
-/// What a rig that could not pull is left on.
+/// What a rig that could not fetch is left on.
 fn still_on(on: Option<&Revision>, changed_here: bool) -> String {
     match (on, changed_here) {
         (Some(on), false) => format!(
@@ -137,20 +126,6 @@ pub enum Uploaded {
     },
 }
 
-/// What a pull did.
-#[derive(Debug, PartialEq, Eq)]
-pub enum Pulled {
-    /// The project's files were already the hub's current revision.
-    UpToDate(Revision),
-    /// The project is now at `revision`; `fetched` files had to be fetched.
-    /// `report` is what loading it found before it was put in place.
-    Updated {
-        revision: Revision,
-        fetched: usize,
-        report: Report,
-    },
-}
-
 /// Where a project stands, for `mtrack hub status`.
 #[derive(Debug)]
 pub struct Status {
@@ -181,32 +156,44 @@ impl Rig {
         let state = StateDir::of_config(config_path);
         // A rig from before deliveries keeps its pairing in `.mtrack-hub`
         // until it is moved.
-        drop(crate::deliver::take::lock(&state)?);
-        let credentials = hub_state::credentials(&state)?.ok_or(SyncError::NotPaired)?;
+        drop(take::lock_beside_player(&state)?);
+        Rig::paired(config_path)?.ok_or(SyncError::NotPaired)
+    }
+
+    /// The paired project whose player config is at `config_path`, as a
+    /// running player reads it: without the lock, which would finish a take
+    /// cut short under a song. None when it is not paired.
+    pub fn paired(config_path: &Path) -> Result<Option<Rig>, SyncError> {
+        let state = StateDir::of_config(config_path);
+        let Some(credentials) = hub_state::credentials(&state)? else {
+            return Ok(None);
+        };
         let client = Client::new(&credentials.hub, Some(credentials.token.clone()))?;
-        Ok(Rig {
+        Ok(Some(Rig {
             config_path: config_path.to_path_buf(),
             state,
             credentials,
             client,
             hostname: mtrack_core::config::resolve_hostname(),
-        })
+        }))
+    }
+
+    pub fn state(&self) -> &StateDir {
+        &self.state
+    }
+
+    pub fn client(&self) -> &Client {
+        &self.client
     }
 
     fn project(&self) -> &Path {
         self.state.project()
     }
 
-    fn config_name(&self) -> &str {
-        self.config_path
-            .file_name()
-            .and_then(|name| name.to_str())
-            .unwrap_or("mtrack.yaml")
-    }
-
-    /// The lock, a cut-short take or pull finished under it.
+    /// The lock, a take cut short finished under it unless a player runs,
+    /// whose start finished it and which may be playing.
     fn lock(&self) -> Result<crate::deliver::state::Lock, SyncError> {
-        Ok(crate::deliver::take::lock(&self.state)?)
+        Ok(take::lock_beside_player(&self.state)?)
     }
 
     /// The project's files as they are.
@@ -232,12 +219,27 @@ impl Rig {
             .and_then(hub_state::revision))
     }
 
-    /// Tells the hub which revision this rig is on, and the host it picks
-    /// its hardware profile by. The rig is on it whether or not the hub
-    /// hears, so a hub that cannot be told is only logged.
-    async fn report(&self, revision: Option<&Revision>) {
-        if let Err(e) = self.client.report(revision, &self.hostname).await {
-            tracing::warn!("The hub was not told which revision this rig is on: {e}");
+    /// Tells the hub where the rig stands, read from its files, the lock
+    /// held. With a player running, which alone knows what plays and what
+    /// waits, only the revision is said, as a report that leaves the rest
+    /// as the player last said it. The rig is where it is whether or not
+    /// the hub hears, so a hub that cannot be told is only logged.
+    async fn report_locked(&self) {
+        let told = async {
+            if self.state.player_running() {
+                let report = RigReport {
+                    revision: self.state.delivered_record()?.and_then(|r| r.source_id),
+                    hostname: Some(self.hostname.clone()),
+                    ..RigReport::default()
+                };
+                return Ok(self.client.send_report(&report).await?);
+            }
+            let status = take::status(&self.state)?;
+            self.report_status(&status).await
+        }
+        .await;
+        if let Err(e) = told {
+            tracing::warn!("The hub was not told where this rig stands: {e}");
         }
     }
 
@@ -256,7 +258,8 @@ impl Rig {
     }
 
     /// Sends this rig's project to the hub as its next revision: the files
-    /// the hub lacks, then the manifest. After it there is no pull to undo. Not sent: a project whose config
+    /// the hub lacks, then the manifest. After it there is no take to undo.
+    /// Not sent: a project whose config
     /// does not load here, and one a copy made from the hub could not be
     /// the same as (a file a song uses from outside the project, two names
     /// that differ only by case).
@@ -283,7 +286,7 @@ impl Rig {
         {
             self.state
                 .set_delivered(Some(&hub_state::record(current, &local, None)))?;
-            self.report(Some(current)).await;
+            self.report_locked().await;
             return Ok(Uploaded::UpToDate(current.clone()));
         }
 
@@ -319,7 +322,7 @@ impl Rig {
         // The project has moved on from the pull an undo would take back:
         // undoing it now would put old files under a revision made since.
         remove_dir(&self.state.previous())?;
-        self.report(Some(&revision)).await;
+        self.report_locked().await;
         Ok(Uploaded::Saved {
             revision,
             sent,
@@ -327,179 +330,220 @@ impl Rig {
         })
     }
 
-    /// Brings the project to the hub's current revision. Files changed here
-    /// since the last pull or upload stop it unless `discard_local_changes`;
-    /// a revision that is not a project, or whose config does not load with
-    /// this player, stops it with nothing in the project touched, as does a
-    /// hub that cannot be reached ([`SyncError::Unreachable`]).
-    pub async fn pull(&self, discard_local_changes: bool) -> Result<Pulled, SyncError> {
-        let _lock = self.lock()?;
-        // Taken before the files are read and again before any is moved. The
-        // same both times, no file was added, removed, or written in a way
-        // that shows in its length or time: what a player saving a song
-        // does, which is what this is for.
-        let stamps = project::stamps(self.project())?;
-        let local = Manifest::of_dir(self.project())?;
-        let recorded = self.state.delivered_record()?;
-        // What the rig is left on if the hub cannot be reached.
-        let on = recorded.as_ref().and_then(hub_state::revision);
-        let changed_here = Self::changed_since(recorded.as_ref(), &local);
+    /// Fetches `want` into the arrivals folder, to be taken there
+    /// ([`crate::deliver`]), resuming from whatever of it is there already.
+    /// Nothing the player reads is touched. An arrival from another source
+    /// is replaced only when `replace_other`: one carried in by hand or
+    /// pulled from elsewhere is the rig's people's, and the hub's fetches
+    /// wait until it is taken or cleared.
+    pub async fn fetch(
+        &self,
+        want: &Newest,
+        replace_other: bool,
+        progress: &mut (dyn FnMut(u64, u64) + Send),
+    ) -> Result<Fetched, SyncError> {
+        let record = self.state.delivered_record()?;
+        if record.as_ref().and_then(|r| r.source_id.as_ref()) == Some(&want.id) {
+            return Ok(Fetched::Plays);
+        }
+        let _pulling = {
+            let state = self.state.clone();
+            crate::deliver::blocking(move || Ok(state.pull_lock(LOCK_WAIT)?)).await?
+        };
+        match arrival::read(&self.state) {
+            Ok(Some(there)) if there.marker.source_id.as_ref() == Some(&want.id) && there.whole => {
+                return Ok(Fetched::There);
+            }
+            Ok(Some(there))
+                if !replace_other && there.marker.source.as_deref() != Some(hub_state::SOURCE) =>
+            {
+                return Ok(Fetched::OtherWaits(there.source()));
+            }
+            _ => {}
+        }
+        let revision = want.revision();
+        let manifest = self.client.manifest(&revision).await?;
+        manifest
+            .validate()
+            .map_err(|e| SyncError::BadRevision(e.to_string()))?;
+        let marker = Marker {
+            format: crate::deliver::arrival::FORMAT,
+            version: revision.number,
+            source: Some(hub_state::SOURCE.to_string()),
+            sent: want.sent_at.clone(),
+            by: want.sent_by.clone(),
+            source_id: Some(revision.id),
+            files: Some(manifest.files),
+            stopped: None,
+        };
+        let plays = record.and_then(|record| record.version);
+        let blobs = HubBlobs {
+            client: &self.client,
+        };
+        Ok(Fetched::Arrived(
+            pull::fill(&self.state, &blobs, marker, plays, progress).await?,
+        ))
+    }
 
-        let pulled = async {
+    /// Fetches the revision this rig is to be on into the arrivals folder,
+    /// replacing whatever is there, for `mtrack hub pull` to take: the
+    /// revision, and what the fetch found.
+    pub async fn fetch_target(
+        &self,
+        progress: &mut (dyn FnMut(u64, u64) + Send),
+    ) -> Result<(Revision, Fetched), SyncError> {
+        let fetched = async {
             let remote = self.client.project().await?;
-            let revision = remote.revision.ok_or(SyncError::NothingToPull)?;
-            let manifest = self.client.manifest(&revision).await?;
-            manifest
-                .validate()
-                .map_err(|e| SyncError::BadRevision(e.to_string()))?;
-            let config_name = self.config_name();
-            if !manifest.files.contains_key(config_name) {
-                return Err(SyncError::BadRevision(format!(
-                    "it has no player config named {config_name}"
-                )));
-            }
-            if manifest == local {
-                self.state.set_delivered(Some(&hub_state::record(
-                    &revision,
-                    &local,
-                    Some(By::terminal()),
-                )))?;
-                self.report(Some(&revision)).await;
-                return Ok(Pulled::UpToDate(revision));
-            }
-            if changed_here {
-                if !discard_local_changes {
-                    return Err(SyncError::LocalChanges);
-                }
-                // Files that were never the hub's and are not a project's: not
-                // something to replace on anyone's say-so.
-                if recorded.is_none() && !local.files.contains_key(config_name) {
-                    return Err(SyncError::NotAProject(self.project().display().to_string()));
-                }
-            }
-            apply::preflight(&self.state, &local, &manifest)?;
-
-            // Fetch what differs. A file staged by a pull that did not finish is
-            // kept when it is one this pull wants, so a pull picks up where one
-            // left off; anything else staged is not this pull's and goes.
-            let staged = apply::source_dir(&self.state, Source::HubStaging);
-            let wanted: BTreeSet<&String> = changed(&local, &manifest).collect();
-            if staged.is_dir() {
-                // Whatever else is there is not looked at, only cleared.
-                let keep = self.state.hub_staging().join("keep");
-                remove_dir(&keep)?;
-                for path in &wanted {
-                    let left = file_at(&staged, path);
-                    let whole = std::fs::symlink_metadata(&left).is_ok_and(|m| m.is_file())
-                        && hash_file(&left).ok().as_ref() == manifest.files.get(*path);
-                    if whole {
-                        let to = file_at(&keep, path);
-                        if let Some(parent) = to.parent() {
-                            std::fs::create_dir_all(parent)?;
-                        }
-                        std::fs::rename(&left, &to)?;
-                    }
-                }
-                remove_dir(&staged)?;
-                if keep.is_dir() {
-                    std::fs::rename(&keep, &staged)?;
-                }
-            }
-            let mut fetched = 0;
-            for path in &wanted {
-                let entry = &manifest.files[*path];
-                let to = file_at(&staged, path);
-                if to.is_file() {
-                    continue;
-                }
-                tracing::info!(path = path.as_str(), size = entry.size, "Fetching");
-                self.client
-                    .download(entry, &to)
-                    .await
-                    .map_err(|e| match e {
-                        HubError::Corrupt(_) => HubError::Corrupt((*path).clone()),
-                        other => other,
-                    })?;
-                fetched += 1;
-            }
-
-            let report = self.check_as_it_would_be(&manifest, &wanted, &staged)?;
-
-            if project::stamps(self.project())? != stamps {
-                return Err(SyncError::ChangedMeanwhile);
-            }
-            let record = hub_state::record(&revision, &manifest, Some(By::terminal()));
-            apply::apply(
-                &self.state,
-                &Journal::new(
-                    Kind::Take,
-                    Source::HubStaging,
-                    local,
-                    manifest,
-                    recorded,
-                    Some(record),
-                ),
-            )?;
-            self.report(Some(&revision)).await;
-            Ok::<_, SyncError>(Pulled::Updated {
-                revision,
-                fetched,
-                report,
-            })
+            let target = remote.target().ok_or(SyncError::NothingToPull)?;
+            let fetched = self.fetch(&target, true, progress).await?;
+            Ok::<_, SyncError>((target.revision(), fetched))
         }
         .await;
-        // Nothing is put in place until every file has arrived, so a hub
-        // that cannot be reached, at any point, left the project as it was.
-        pulled.map_err(|e| match &e {
-            SyncError::Hub(hub) => match hub.unreachable() {
-                Some(cause) => SyncError::Unreachable {
-                    hub: self.credentials.hub.clone(),
-                    cause,
-                    on,
-                    changed_here,
-                },
-                None => e,
-            },
-            _ => e,
+        fetched.map_err(|e| self.unreachable(e))
+    }
+
+    /// `e`, said as the hub being out of reach when that is what it was:
+    /// nothing that plays was changed.
+    fn unreachable(&self, e: SyncError) -> SyncError {
+        let SyncError::Hub(hub) = &e else {
+            return e;
+        };
+        let Some(cause) = hub.unreachable() else {
+            return e;
+        };
+        let recorded = self.state.delivered_record().ok().flatten();
+        let changed_here = self
+            .local()
+            .is_ok_and(|local| Self::changed_since(recorded.as_ref(), &local));
+        SyncError::Unreachable {
+            hub: self.credentials.hub.clone(),
+            cause,
+            on: recorded.as_ref().and_then(hub_state::revision),
+            changed_here,
+        }
+    }
+
+    /// What the hub is told of where the rig stands, from `status`, the
+    /// rig's own words for it ([`crate::deliver::take::status`]).
+    pub fn report_of(&self, status: &take::Status) -> Result<RigReport, SyncError> {
+        let record = self.state.delivered_record()?;
+        let revision = record.as_ref().and_then(|record| record.source_id.clone());
+        let arrived = match (&status.arrived, arrival::read(&self.state)) {
+            (Some(arrived), Ok(Some(there))) if there.marker.version == arrived.version => {
+                there.marker.source_id.map(|revision| ArrivedReport {
+                    revision,
+                    whole: arrived.whole,
+                    have_bytes: arrived.have_bytes,
+                    total_bytes: arrived.total_bytes,
+                })
+            }
+            _ => None,
+        };
+        let kept = status
+            .changed_here
+            .iter()
+            .map(|changed| KeptReport {
+                unit: changed.unit.clone(),
+                name: status.names.get(&changed.unit).cloned(),
+                place: changed.place.as_str().to_string(),
+                device: changed.device.clone(),
+                at: changed.at.clone(),
+            })
+            .collect();
+        let taken = status.taken.as_ref().map(|taken| TakenReport {
+            revision: revision.clone(),
+            at: taken.at.clone(),
+            place: taken.place.as_str().to_string(),
+            device: taken.device.clone(),
+        });
+        let declined = arrival::not_now(&self.state)?.and_then(|said| {
+            Some(DeclinedReport {
+                revision: said.source_id?,
+                at: said.at,
+                place: said.by.place.as_str().to_string(),
+                device: said.by.device,
+            })
+        });
+        Ok(RigReport {
+            revision,
+            hostname: Some(self.hostname.clone()),
+            arrived,
+            kept: Some(kept),
+            taken,
+            waits_for_song: Some(status.waits_for_song),
+            playing: status.playing.clone(),
+            declined,
         })
     }
 
-    /// Loads the project as it would be once `manifest` is in place, with
-    /// the player's own loader, before anything is
-    /// ([`crate::deliver::take::check_as_it_would_be`]).
-    fn check_as_it_would_be(
-        &self,
-        manifest: &Manifest,
-        wanted: &BTreeSet<&String>,
-        staged: &Path,
-    ) -> Result<Report, SyncError> {
-        crate::deliver::take::check_as_it_would_be(
-            &self.state,
-            self.config_name(),
-            manifest,
-            wanted,
-            staged,
-        )
-        .map_err(SyncError::RevisionDoesNotLoad)
+    /// Tells the hub where the rig stands, as `status` says.
+    pub async fn report_status(&self, status: &take::Status) -> Result<(), SyncError> {
+        Ok(self.client.send_report(&self.report_of(status)?).await?)
     }
 
-    /// Puts back what the last pull replaced, with no network: the files it
-    /// changed or removed as they were, and the files it added gone. Files
-    /// changed here since the pull stop it unless `discard_local_changes`;
-    /// with it, those the pull had touched are replaced, and those it had
-    /// not (a file made here since, say) stay as they are.
-    pub async fn undo(&self, discard_local_changes: bool) -> Result<Option<Revision>, SyncError> {
-        let _lock = self.lock()?;
-        let local = self.local()?;
-        let recorded = self.state.delivered_record()?;
-        if Self::changed_since(recorded.as_ref(), &local) && !discard_local_changes {
-            return Err(SyncError::LocalChanges);
+    /// Tells the hub where the rig stands, read from its files, with no
+    /// player running: after a command moved the rig. The rig is where it
+    /// is whether or not the hub hears, so a hub that cannot be told is
+    /// only logged.
+    pub async fn tell(&self) {
+        match self.lock() {
+            Ok(_lock) => self.report_locked().await,
+            Err(e) => tracing::warn!("The hub was not told where this rig stands: {e}"),
         }
-        let back = apply::undo(&self.state, recorded, &local, false)?
-            .as_ref()
-            .and_then(hub_state::revision);
-        self.report(back.as_ref()).await;
-        Ok(back)
+    }
+}
+
+/// What [`Rig::fetch`] found or did.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Fetched {
+    /// The rig plays it already.
+    Plays,
+    /// It is in the arrivals folder whole already.
+    There,
+    /// Another source's arrival, named as it is said, waits there.
+    OtherWaits(String),
+    /// It arrived.
+    Arrived(crate::deliver::pull::Pulled),
+}
+
+/// The hub's files, fetched for [`pull::fill`].
+struct HubBlobs<'a> {
+    client: &'a Client,
+}
+
+impl pull::Blobs for HubBlobs<'_> {
+    fn said(&self) -> String {
+        hub_state::SOURCE.to_string()
+    }
+
+    fn blob<'a>(
+        &'a self,
+        entry: &'a FileEntry,
+        path: &'a str,
+        to: &'a Path,
+    ) -> futures_util::future::BoxFuture<'a, Result<(), Fail>> {
+        Box::pin(async move {
+            self.client.download(entry, to).await.map_err(|e| match e {
+                HubError::Corrupt(_) => Fail::Refused(format!(
+                    "{path} is not the file its manifest names (its hash differs)"
+                )),
+                HubError::Refused { status: 404, .. } => Fail::Missing,
+                HubError::Refused {
+                    status: status @ (408 | 429 | 500..=599),
+                    ..
+                } => Fail::Again(format!("the hub answered {status} for {path}")),
+                HubError::Refused { .. } => Fail::Refused(e.to_string()),
+                other => match other.unreachable() {
+                    Some(_) if matches!(&other, HubError::Http(http) if http.is_connect()) => {
+                        Fail::Again(other.to_string())
+                    }
+                    _ => Fail::Again(format!(
+                        "the connection dropped at {}",
+                        crate::deliver::words::clock(&crate::deliver::record::now())
+                    )),
+                },
+            })
+        })
     }
 }
 

@@ -104,6 +104,12 @@ test("Not now puts the arrival away and keeps what the rig plays", async ({
   await expect(card).toContainText("This rig plays v14.");
   await expect(card).not.toContainText(ARRIVED);
   expect(rpc.calls(PlayerService.method.take)).toHaveLength(0);
+  await expect
+    .poll(() => rpc.calls(PlayerService.method.notNow).length)
+    .toBe(1);
+  expect(rpc.calls(PlayerService.method.notNow)[0]).toMatchObject({
+    version: 15n,
+  });
 });
 
 test("the line above another page says what arrived and leads to the card", async ({

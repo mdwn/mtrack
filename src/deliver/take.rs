@@ -29,9 +29,9 @@
 //! migrated from a record that no longer fits its files) can't tell what
 //! changed here from what the files are, so its first take goes by
 //! `changes.json`: a unit mtrack recorded an edit to is kept, and the
-//! arrival's copy set aside; every other unit the arrival has takes the
-//! arrival's copy. What that replaces is in `previous/`, so the take's undo
-//! puts a change made by hand back.
+//! arrival's copy set aside (one the edit removed stays removed); every
+//! other unit the arrival has takes the arrival's copy. What that replaces
+//! is in `previous/`, so the take's undo puts a change made by hand back.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -110,6 +110,17 @@ pub fn lock(state: &StateDir) -> Result<Lock, DeliverError> {
     lock_waiting(state, super::state::LOCK_WAIT)
 }
 
+/// The lock, as a command takes it beside a player that may be playing:
+/// with a player running, which finished any take cut short when it
+/// started, the journal is left alone; with none, as [`lock`].
+pub fn lock_beside_player(state: &StateDir) -> Result<Lock, DeliverError> {
+    if state.player_running() {
+        Ok(state.lock()?)
+    } else {
+        lock(state)
+    }
+}
+
 /// [`lock`], waiting `wait` at most.
 pub fn lock_waiting(state: &StateDir, wait: std::time::Duration) -> Result<Lock, DeliverError> {
     let lock = state.lock_waiting(wait)?;
@@ -150,6 +161,39 @@ pub struct Decision {
     pub kept: Vec<String>,
 }
 
+/// The units mtrack recorded an edit to, whether or not their files have
+/// moved on since: what counts as changed here before a first take.
+#[derive(Clone, Debug, Default)]
+pub struct Edited {
+    /// Units the rig has, edited.
+    pub units: BTreeSet<String>,
+    /// Units an edit removed.
+    pub removed: BTreeSet<String>,
+}
+
+impl Edited {
+    fn of(recorded: &[Change]) -> Edited {
+        let mut edited = Edited::default();
+        for change in recorded {
+            if change.removed() {
+                edited.removed.insert(change.unit.clone());
+            } else {
+                edited.units.insert(change.unit.clone());
+            }
+        }
+        edited
+    }
+
+    /// Whether `unit`, as the rig has it (`here`), counts as changed here
+    /// when there is no version to compare it with.
+    fn changed(&self, unit: &str, here: Option<&Files>) -> bool {
+        match here {
+            Some(_) => self.units.contains(unit),
+            None => self.removed.contains(unit),
+        }
+    }
+}
+
 /// The take's table, unit by unit: `delivered` is what was taken last, if
 /// known; `edited` the units mtrack recorded an edit to, which count as
 /// changed here when `delivered` is not known; `rig` what the project
@@ -157,7 +201,7 @@ pub struct Decision {
 pub fn decide(
     units: &Units,
     delivered: Option<&Manifest>,
-    edited: &BTreeSet<String>,
+    edited: &Edited,
     rig: &Manifest,
     arrival: &Manifest,
 ) -> Decision {
@@ -174,7 +218,8 @@ pub fn decide(
             Some(last) => here != last,
             // A unit the arrival does not have is kept: with nothing to
             // compare it with, its absence is not a change the arrival makes.
-            None => here.is_some() && (there.is_none() || edited.contains(unit)),
+            // One an edit removed stays removed.
+            None => (here.is_some() && there.is_none()) || edited.changed(unit, here),
         };
         let arrival_changes = match last {
             Some(last) => there != last,
@@ -199,12 +244,6 @@ pub fn decide(
         }
     }
     decision
-}
-
-/// The units `recorded` says mtrack edited, whether or not their files
-/// have moved on since.
-fn edited(recorded: &[Change]) -> BTreeSet<String> {
-    recorded.iter().map(|change| change.unit.clone()).collect()
 }
 
 /// Loads the project as it would be once `manifest` is in place, with the
@@ -283,6 +322,8 @@ fn config_name(config_path: &Path) -> &str {
 pub struct Plan {
     pub version: u64,
     pub source: String,
+    /// The source's own name for the version ([`arrival::Marker::source_id`]).
+    pub source_id: Option<String>,
     pub plays: Option<u64>,
     pub rig: Manifest,
     pub incoming: Manifest,
@@ -328,7 +369,7 @@ pub fn plan(state: &StateDir, config_path: &Path) -> Result<Plan, DeliverError> 
     let mut all = vec![&rig, &incoming];
     all.extend(delivered.as_ref());
     let units = Units::of(&all);
-    let edited = edited(&state.changes_recorded()?);
+    let edited = Edited::of(&state.changes_recorded()?);
     let decision = decide(&units, delivered.as_ref(), &edited, &rig, &incoming);
     let from_next: BTreeSet<&String> = changed(&rig, &decision.target).collect();
     let report = check_as_it_would_be(state, config, &decision.target, &from_next, &state.next())
@@ -337,6 +378,7 @@ pub fn plan(state: &StateDir, config_path: &Path) -> Result<Plan, DeliverError> 
     Ok(Plan {
         version,
         source: arrival.source(),
+        source_id: arrival.marker.source_id.clone(),
         plays,
         rig,
         incoming,
@@ -374,13 +416,19 @@ pub fn take_version_locked(
 ) -> Result<Taken, DeliverError> {
     let plan = plan(state, config_path)?;
     if plan.version != version {
-        return Err(DeliverError::Refused(format!(
-            "v{version} was not taken: v{} has arrived in its place.{}",
-            plan.version,
-            still_plays(plan.plays)
-        )));
+        return Err(not_in_place(version, &plan));
     }
     take_planned(state, plan, by)
+}
+
+/// Why a take of `version` was refused when `plan`'s version arrived in
+/// its place.
+pub fn not_in_place(version: u64, plan: &Plan) -> DeliverError {
+    DeliverError::Refused(format!(
+        "v{version} was not taken: v{} has arrived in its place.{}",
+        plan.version,
+        still_plays(plan.plays)
+    ))
 }
 
 fn take_planned(state: &StateDir, plan: Plan, by: &By) -> Result<Taken, DeliverError> {
@@ -403,7 +451,7 @@ fn take_planned(state: &StateDir, plan: Plan, by: &By) -> Result<Taken, DeliverE
             format: FORMAT,
             version: Some(plan.version),
             source: Some(plan.source.clone()),
-            source_id: None,
+            source_id: plan.source_id.clone(),
             taken_at: Some(now()),
             taken: Some(by.clone()),
             files: Some(plan.incoming.files.clone()),
@@ -412,6 +460,7 @@ fn take_planned(state: &StateDir, plan: Plan, by: &By) -> Result<Taken, DeliverE
     journal.set_aside = plan.decision.set_aside.clone();
     journal.set_aside_as = Some(plan.version);
     apply::apply(state, &journal)?;
+    arrival::clear_not_now(state)?;
     Ok(Taken {
         version: plan.version,
         kept: plan.decision.kept,
@@ -712,11 +761,12 @@ pub fn status(state: &StateDir) -> Result<Status, DeliverError> {
     let mut names = BTreeMap::new();
 
     let recorded = state.changes_recorded()?;
-    let edited = edited(&recorded);
+    let edited = Edited::of(&recorded);
     let mut changed_here = Vec::new();
     let mut seen: BTreeSet<&String> = here.keys().collect();
-    if let Some(last) = &last {
-        seen.extend(last.keys());
+    match &last {
+        Some(last) => seen.extend(last.keys()),
+        None => seen.extend(&edited.removed),
     }
     for unit in seen {
         let now_files = here.get(unit);
@@ -724,7 +774,7 @@ pub fn status(state: &StateDir) -> Result<Status, DeliverError> {
         // recorded is a change here, as a take decides.
         let changed = match &last {
             Some(last) => now_files != last.get(unit),
-            None => now_files.is_some() && edited.contains(unit),
+            None => edited.changed(unit, now_files),
         };
         if !changed {
             continue;
