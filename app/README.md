@@ -5,7 +5,7 @@ Wi-Fi when the player answers there (see [Wi-Fi](#wi-fi)). The protocol it speak
 and the design in [`design/bluetooth_remote_design.md`](../design/bluetooth_remote_design.md).
 
 The app is not released: it is not in any store. It has five tabs: **Now** (the song, its time and
-the transport), **Library** (a **Playlist | Songs** switch at the top: the playlist, with a way to
+the transport, under the [Show strip](#the-show-strip)), **Library** (a **Playlist | Songs** switch at the top: the playlist, with a way to
 switch playlist and an editor for the playlists: songs and their order, each song's fades, auto
 play and ambient light, and the playlist's ambient light; or **Songs**, the song library, below),
 **Sections** (tap a section
@@ -44,6 +44,13 @@ the same `PlayerException` with the same gRPC codes either way.
   waiting for its own). A player from before `WatchStatus` / `GetNetworkInfo` answers
   `UNIMPLEMENTED` and simply stays on Bluetooth, with nothing said and no more tries.
 - Over Wi-Fi the stage asks for the player's own frame rate, where Bluetooth asks for 10 a second.
+- Every call over Wi-Fi carries `mtrack-where: phone` and, when the phone has a name and the call
+  is not one made before the host is known to be the player chosen (`WatchStatus` on connecting,
+  `GetNetworkInfo`, which a scan asks any host that answers), `mtrack-client-name` (`lib/src/platform/device_name.dart`: Android's device name from its
+  settings, else the model; iOS gives an app only "iPhone"), as UTF-8 with control characters
+  removed and cut to 64 characters, so the player records a change or a take as made "from
+  Moose's Pixel". Bluetooth frames carry no headers: the player records those as from a phone,
+  unnamed.
 - The top bar shows a small Wi-Fi or Bluetooth mark beside the player's name, and the settings sheet
   says "Connected over Wi-Fi" or "Connected over Bluetooth".
 
@@ -114,6 +121,39 @@ with a test (`test/app/network_scan_test.dart`, `test/ui/network_scan_test.dart`
   network." when it found none; no dialog is ever shown.
 - No new permission or plugin: `dart:io` sockets are not subject to `network_security_config.xml`
   (which covers the platform's HTTP stack), as a typed IP address already shows.
+
+## The Show strip
+
+A strip on the Now tab, under the player's name, says where the rig stands with its deliveries
+(see the docs' [Delivering a Show to a Rig](../docs/src/deployment/delivering.md)): what has
+arrived, is arriving, waits for a song to end or can't be taken, else the version it plays. A tap
+opens the show sheet, with every line and the buttons under them. The sentences and the buttons'
+labels are the rig's own (`deliver::words` in the player), sent with the delivery as `lines`, so
+the phone says what the web page and the terminal say; the app adds none, and leaves out only
+the set-aside copy's path on the rig's disk. `lib/src/app/arrivals.dart` (`Arrivals`, owned by
+`Session`) holds it; `lib/src/ui/show_strip.dart` draws it.
+
+- Where it comes from: over Wi-Fi, the app asks `GetDelivery` once on connecting (a new status
+  stream's first statuses come before the player has read it), and then the `WatchStatus`
+  statuses carry it; one without it changes nothing. Over Bluetooth the status characteristic has
+  no room for it, so the app asks `GetDelivery` on connecting, every five seconds while the app is
+  on screen, at once when a song starts or stops (a take that waits is made then), and after each
+  button. A player from before deliveries (`PERMISSION_DENIED` or
+  `UNIMPLEMENTED`) is asked once each time the app connects, and one with no project
+  (`FAILED_PRECONDITION`) shows nothing.
+- The buttons: **Take** (`Take`), **Cancel** (`CancelTake`), **Undo the take** (`Undo`), **Use
+  v15's Hold On instead** and **Use the rig's Hold On again** (`UseSetAside`), one request at a
+  time. **Not now** tells the rig nothing: the app puts that version's arrival lines away until
+  another version arrives, and never puts away a take that waits. Each answer shows the delivery
+  it carries at once; the rig's words for it are shown under the lines unless a line already says
+  them, and are forgotten when the sheet closes. A refusal says why, in the player's words ("Nothing
+  has arrived whole, so there is nothing to take.", the lock).
+- Over Wi-Fi, the player puts in the status the delivery it read up to three seconds before, and
+  sends a status every second while a song plays, so for a moment after a Take the status can
+  still say what had arrived. For four seconds after an answer, a status whose delivery is still
+  the one from before the press is passed over.
+- The rig is "this rig" in its sentences, as on its own surfaces: the phone is connected to one
+  rig, named in the bar above.
 
 ## Songs
 
@@ -226,8 +266,9 @@ permission, and the button is there with Bluetooth off, refused or missing.
 - The demo is never remembered. A player remembered before it is left alone, and is connected to
   again when the demo is left; the app never starts in the demo; and while it is on nothing
   reconnects, retries, scans or uses Wi-Fi.
-- What it cannot show: audio (there is none), 3D models, and anything that depends on a real
-  player's hardware. The simulation is the app's tests' friend too: `Session.startDemo` takes a
+- What it cannot show: audio (there is none), 3D models, a show's deliveries (it answers as a
+  player run without a project does, so the Now tab has no Show strip), and anything that depends
+  on a real player's hardware. The simulation is the app's tests' friend too: `Session.startDemo` takes a
   channel factory, so a test gives the demo its own clock.
 
 ## Layout
@@ -262,6 +303,7 @@ permission, and the button is there with Bluetooth off, refused or missing.
     over real sockets.
   - `lighting_assets.dart` fetches the player's lighting assets for the 3D view, one at a time, and
     `asset_cache.dart` keeps them on the phone.
+  - `arrivals.dart` is the Show strip's state: the rig's delivery and its lines, and its buttons.
 - `lib/src/demo/` is the simulated player of the demo (see [The demo](#the-demo)): `demo_player.dart`
   is the player's state and behaviour on an injected clock, `demo_content.dart` its invented songs,
   playlists and tracks, `demo_stage.dart` the rig and look of the Lights tab, and `demo_channel.dart`
@@ -272,12 +314,13 @@ permission, and the button is there with Bluetooth off, refused or missing.
   `lib/src/platform/grpc_wifi_link.dart` opens `GrpcChannel`s for the session.
 - `lib/src/ble/` (`ble_transport.dart`, `ble_link.dart`) is the only code that touches the Bluetooth
   plugin. `lib/src/platform/` holds the other plugin adapters: `shared_preferences`, `wakelock_plus`,
-  `bonsoir` (`bonsoir_player_browser.dart`, browsing for players),
+  `bonsoir` (`bonsoir_player_browser.dart`, browsing for players), `device_info_plus`
+  (`device_name.dart`, the phone's name),
   and `webview_stage.dart`, the web view the Lights tab shows the stage page in (`webview_flutter`)
   with the reading of the bundled page from the app's assets. None of these can be tested without a
   phone, so each is kept to translating calls.
-- `lib/src/ui/` is widgets only: the theme (`theme.dart`), the screens, and the press-and-hold Stop
-  button (`hold_to_stop.dart`). No protocol logic. `stage_surface.dart` is the seam the Lights tab
+- `lib/src/ui/` is widgets only: the theme (`theme.dart`), the screens, the Show strip and its
+  sheet (`show_strip.dart`), and the press-and-hold Stop button (`hold_to_stop.dart`). No protocol logic. `stage_surface.dart` is the seam the Lights tab
   (`lights_screen.dart`) sees the web view through: `StageSurface` (load, run JavaScript, the page's
   messages, errors, a widget) and `StageHost` (where the page is, and a new surface).
 - `lib/main.dart` wires the real radio, store, wake lock and web view, and puts the lighting asset
@@ -287,7 +330,8 @@ permission, and the button is there with Bluetooth off, refused or missing.
   `OFL.txt` is beside its font and shown on the app's licence page). They are bundled so the app needs
   no network.
 - `assets/stage/` is where the stage page goes (see [The stage bundle](#the-stage-bundle)).
-- `test/` holds the tests. `test/support/fake_stage.dart` is the fake `StageHost` and `StageSurface`
+- `test/` holds the tests. `test/support/delivery.dart` is a rig's deliveries with the lines the
+  player's `deliver::words` writes for each state, word for word. `test/support/fake_stage.dart` is the fake `StageHost` and `StageSurface`
   the widget tests run the Lights tab against. `test/support/fake_player.dart` is an in-memory player behind
   `PlayerTransport`; `fake_link.dart` is the fake `PlayerLink`; `rig.dart` is a player with songs and
   playlists that answers like the real one and sends the status. The frame tests read the golden vectors
@@ -402,6 +446,14 @@ say has not run on a device:
   found on this network."); Wi-Fi off and mobile data only (the not-scannable line); a network that is
   a /16, where only the phone's /24 is seen; and, on iOS, that the sweep needs no prompt beyond
   the local network one already shown.
+- The Show strip against a real player (`lib/src/app/arrivals.dart` and the sheet are tested against
+  a fake rig whose lines are written as the player's are): Take while a song plays showing Waiting
+  and then Taken, on a phone, over either radio; `GetDelivery` every five seconds over Bluetooth
+  alongside the status and a stream; and the sheet on a phone's screen.
+- The phone's name (`lib/src/platform/device_name.dart`, `device_info_plus`): what Android's
+  `DEVICE_NAME` holds on the phones in use, and that iOS gives "iPhone"; and that a name that is
+  not ASCII reaches the player over Wi-Fi from the phone (the player's own test sends one over
+  HTTP/2, and the app's test only an ASCII one, since its test server reads headers as ASCII).
 - Keeping the screen on while connected (`wakelock_plus`), and releasing it in the background.
 - Haptics on Play and Stop, and the feel of the 600 ms hold under a real finger.
 - The bundled variable fonts' weights on a real device (the tests load the files but cannot show
@@ -442,7 +494,9 @@ pulls in, BSD-3-Clause or Apache-2.0), `wakelock_plus` (keeping the screen on), 
 its per-platform packages, `bonsoir_android`, `bonsoir_darwin`, `bonsoir_linux`, `bonsoir_windows` and
 `bonsoir_platform_interface`; the app uses the first two, and `PlayerBrowser` is all the rest of the app
 depends on, so it can be replaced by rewriting `lib/src/platform/bonsoir_player_browser.dart`), `package_info_plus` (the version
-on the settings sheet, and already a dependency of `wakelock_plus`) and `webview_flutter` (the Lights
+on the settings sheet, and already a dependency of `wakelock_plus`), `device_info_plus` (the phone's
+name, sent over Wi-Fi; it reads `Settings.Global.DEVICE_NAME` on Android and `UIDevice.name` on
+iOS, with no permission; its Windows backend brings `win32_registry`, which the app does not use) and `webview_flutter` (the Lights
 tab's web view), all BSD-3-Clause. There is no
 state-management package: `Session` is a plain `ChangeNotifier`.
 

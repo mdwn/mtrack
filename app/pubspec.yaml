@@ -21,6 +21,7 @@ dependencies:
   grpc: ^5.2.0
   bonsoir: ^7.1.6
   material_ui: ^1.11.1
+  device_info_plus: ^13.3.0
 
 dev_dependencies:
   flutter_test:

@@ -28,6 +28,11 @@ import 'demo_stage.dart';
 /// what a stream that asks for the player's own rate gets.
 const int demoStageRate = 15;
 
+/// What a player run without a project directory says to a delivery call:
+/// the demo's answer to each.
+const String noProjectMessage =
+    'This player runs without a project directory, so it takes nothing.';
+
 /// A [PlayerChannel] to a [DemoPlayer] inside the app: the third carrier,
 /// beside Bluetooth and Wi-Fi. It decodes each call's method and request
 /// bytes, has the demo player answer, and encodes the answer, so everything
@@ -157,6 +162,19 @@ class DemoChannel implements PlayerChannel {
         player.GetNetworkInfoRequest.fromBuffer,
         (_) => _player.networkInfo(),
       ),
+      // The demo has no project for a show to be delivered to, and answers
+      // as a player run without one does.
+      for (final method in const [
+        'GetDelivery',
+        'Take',
+        'CancelTake',
+        'Undo',
+        'UseSetAside',
+      ])
+        method: (_) => throw const PlayerException(
+          GrpcCode.failedPrecondition,
+          noProjectMessage,
+        ),
     };
     _streams = {
       'WatchStage': _watchStage,

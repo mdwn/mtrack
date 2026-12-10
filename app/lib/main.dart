@@ -18,6 +18,7 @@ import 'src/app/asset_cache.dart';
 import 'src/app/session.dart';
 import 'src/ble/ble_link.dart';
 import 'src/platform/bonsoir_player_browser.dart';
+import 'src/platform/device_name.dart';
 import 'src/platform/grpc_wifi_link.dart';
 import 'src/platform/io_network_probe.dart';
 import 'src/platform/preferences_store.dart';
@@ -33,7 +34,7 @@ void main() {
     link: BlePlayerLink(),
     store: PreferencesPlayerStore(),
     wake: const WakelockScreenWake(),
-    wifi: const GrpcWifiLink(),
+    wifi: const GrpcWifiLink(clientName: deviceName),
     browser: const BonsoirPlayerBrowser(),
     probe: const IoNetworkProbe(),
     assetCache: LightingAssetCache(getApplicationCacheDirectory),

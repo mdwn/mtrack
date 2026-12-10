@@ -107,6 +107,17 @@ next take; a song changed here since the take stays as it is. **Use v15's Hold O
 place, and **Use the rig's Hold On again** (`mtrack use-rigs "Hold On"`) swaps it back. Neither
 swap is the take's undo, and neither touches it.
 
+### From the phone
+
+The phone app's **Now** tab has a strip under the player's name with the rig's line: what has
+arrived (or is arriving, waits, or can't be taken), else the version it plays. Tapping it opens
+the show: every line the web page's Arrivals card has, in the same words, with the same buttons
+(**Take v15**, **Not now**, **Cancel**, **Undo the take**, **Use v15's Hold On instead** and
+**Use the rig's Hold On again**). The phone says "Hold On is playing. A take waits until it
+ends." before Take is pressed, and leaves out where a set-aside copy is on the rig's disk. It
+works over Bluetooth and Wi-Fi alike, and the player's lock refuses its buttons as it refuses the
+web page's.
+
 ## Where a change was made
 
 mtrack has no user accounts ([Service Hardening](security.md)), so the rig records **where** a
@@ -115,7 +126,7 @@ change to a song was made, and names a device or a Unix user only where there is
 | `where` | Made | Said as |
 |---|---|---|
 | `web` | on the web page | "on the web page" |
-| `phone` | from the phone app, over Bluetooth or Wi-Fi, with the name the app sends | "from Moose's iPhone" |
+| `phone` | from the phone app: over Wi-Fi with the phone's name, which the app sends; over Bluetooth with none | "from Moose's iPhone", "from a phone" |
 | `mcp` | through mtrack's MCP | "through an assistant" |
 | `terminal` | from the command line, with the Unix user | "in a terminal (pi)" |
 | `by_hand` | a file changed any other way, seen by its hash; at its last write | "by hand" |

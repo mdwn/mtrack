@@ -22,6 +22,7 @@ import 'format.dart';
 import 'hold_to_stop.dart';
 import 'player_bar.dart';
 import 'session_scope.dart';
+import 'show_strip.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -69,6 +70,7 @@ class _NowScreenState extends State<NowScreen> {
       children: [
         PlayerBar(trailing: status?.playlistName),
         const ReconnectBanner(),
+        const ShowStrip(),
         Expanded(
           child: Opacity(
             opacity: live ? 1 : 0.55,

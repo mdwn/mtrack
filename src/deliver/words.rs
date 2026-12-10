@@ -14,7 +14,8 @@
 //! What a rig's own surfaces (its web page, its TUI and the command line's
 //! prose) say of a delivery, from its [`Status`]: each sentence once, here,
 //! so every surface says the same. The phone app is told these lines with
-//! the status, and says them as they are.
+//! the status, and says them as they are, but that it leaves out the
+//! set-aside copy's path: the one part of a line in backquotes.
 //!
 //! On the rig's own surfaces the rig is "this rig", and a change made on it
 //! is "changed here".

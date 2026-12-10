@@ -24,6 +24,7 @@ import '../protocol/player_channel.dart';
 import '../protocol/player_client.dart';
 import '../protocol/player_exception.dart';
 import '../protocol/transport.dart';
+import 'arrivals.dart';
 import 'asset_cache.dart';
 import 'failure.dart';
 import 'levels.dart';
@@ -227,6 +228,12 @@ class Session extends ChangeNotifier {
       isReady: () => isReady,
       lostIfUnanswered: _lostIfUnanswered,
     )..addListener(_libraryChanged);
+    arrivals = Arrivals(
+      client: () => _client,
+      isReady: () => isReady,
+      lostIfUnanswered: _lostIfUnanswered,
+      monotonic: _monotonic,
+    );
   }
 
   final PlayerLink _link;
@@ -255,6 +262,9 @@ class Session extends ChangeNotifier {
 
   /// The player's songs, for the Library tab's Songs side.
   late final SongLibrary songLibrary;
+
+  /// Where the rig stands with its deliveries, for the Show strip.
+  late final Arrivals arrivals;
   bool _libraryTooOld = false;
 
   late final StageWatch _stage;
@@ -867,6 +877,7 @@ class Session extends ChangeNotifier {
     _stage.clear();
     lightingAssets.clear();
     songLibrary.clear();
+    arrivals.clear();
   }
 
   Future<void> _connect(RememberedPlayer target) async {
@@ -1384,6 +1395,7 @@ class Session extends ChangeNotifier {
     clock.update(status);
     _edit?.noteStatus();
     _notify();
+    arrivals.onStatus(status);
     levels.onStatus(status.hasGainsRevision() ? status.gainsRevision : null);
     if (_needsFetch(status)) {
       unawaited(_sync());
@@ -1930,6 +1942,7 @@ class Session extends ChangeNotifier {
   void setForeground(bool foreground) {
     _foreground = foreground;
     _updateWake();
+    arrivals.setForeground(foreground);
     _browseInForeground(foreground);
   }
 
@@ -1968,6 +1981,7 @@ class Session extends ChangeNotifier {
     _updateWake();
     _stage.linkChanged(ready: phase == ConnectionPhase.ready);
     lightingAssets.linkChanged(ready: phase == ConnectionPhase.ready);
+    arrivals.linkChanged(ready: phase == ConnectionPhase.ready);
     _notify();
     levels.check();
   }
@@ -2029,6 +2043,7 @@ class Session extends ChangeNotifier {
     songLibrary
       ..removeListener(_libraryChanged)
       ..dispose();
+    arrivals.dispose();
     _edit?.dispose();
     _edit = null;
     unawaited(_notices.close());

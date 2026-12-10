@@ -43,6 +43,8 @@ class GrpcChannel implements PlayerChannel {
     this.port,
     this._beat,
     this._beatTimeout,
+    this._metadata,
+    this._anonymous,
   );
 
   /// The service's path in gRPC.
@@ -70,6 +72,14 @@ class GrpcChannel implements PlayerChannel {
   /// [timeout] (`UNAVAILABLE`), or when the player answers with an error: an
   /// older player without `WatchStatus` says `UNIMPLEMENTED`.
   ///
+  /// Every call says it is from a phone, and names the phone by
+  /// [clientName] when there is one: the player records where each change
+  /// was made, and says it ("from Moose's Pixel"). The two calls made to a
+  /// host before it is known to be the player chosen, `WatchStatus` on
+  /// connecting and `GetNetworkInfo` (the heartbeat, and a scan asking a host
+  /// its name), carry no name: a scan connects to whatever answers on the
+  /// port, and the phone's name is its owner's.
+  ///
   /// [beat] and [beatTimeout] are for tests: how fast a dead link is found.
   static Future<GrpcChannel> connect(
     String host,
@@ -77,6 +87,7 @@ class GrpcChannel implements PlayerChannel {
     Duration timeout = connectTimeout,
     Duration beat = heartbeatInterval,
     Duration beatTimeout = heartbeatTimeout,
+    String? clientName,
   }) async {
     final made = ClientChannel(
       host,
@@ -88,7 +99,15 @@ class GrpcChannel implements PlayerChannel {
         idleTimeout: null,
       ),
     );
-    final result = GrpcChannel._(made, host, port, beat, beatTimeout);
+    final result = GrpcChannel._(
+      made,
+      host,
+      port,
+      beat,
+      beatTimeout,
+      clientMetadata(clientName),
+      clientMetadata(null),
+    );
     try {
       await result._start(timeout);
     } on Object {
@@ -102,6 +121,16 @@ class GrpcChannel implements PlayerChannel {
   final String host;
 
   final int port;
+
+  /// The request headers of a call (see [clientMetadata]), and of the calls
+  /// that do not name the phone (see [connect]).
+  final Map<String, String> _metadata;
+  final Map<String, String> _anonymous;
+
+  Map<String, String> _headers(String method) =>
+      method == 'WatchStatus' || method == 'GetNetworkInfo'
+      ? _anonymous
+      : _metadata;
 
   final ClientChannel _channel;
   final Duration _beat;
@@ -161,7 +190,7 @@ class GrpcChannel implements PlayerChannel {
     final call = _channel.createCall<List<int>, List<int>>(
       _method('WatchStatus'),
       Stream.value(player.WatchStatusRequest().writeToBuffer()),
-      CallOptions(),
+      CallOptions(metadata: _headers('WatchStatus')),
     );
     _statusSubscription = call.response.listen(
       (bytes) {
@@ -312,7 +341,7 @@ class GrpcChannel implements PlayerChannel {
         _channel.createCall<List<int>, List<int>>(
           _method(method),
           Stream.value(request),
-          CallOptions(timeout: timeout),
+          CallOptions(metadata: _headers(method), timeout: timeout),
         ),
       );
       return response is Uint8List ? response : Uint8List.fromList(response);
@@ -341,7 +370,7 @@ class GrpcChannel implements PlayerChannel {
         call = _channel.createCall<List<int>, List<int>>(
           _method(method),
           Stream.value(request),
-          CallOptions(),
+          CallOptions(metadata: _headers(method)),
         );
         subscription = call!.response.listen(
           (bytes) => controller.add(
@@ -389,4 +418,21 @@ class GrpcChannel implements PlayerChannel {
     await _stateController.close();
     await _statusController.close();
   }
+}
+
+/// The request headers that say a call is from a phone, named [clientName]
+/// when it is not blank: `mtrack-where` and `mtrack-client-name`, which the
+/// player reads to record where a change was made. The name goes as UTF-8,
+/// which the player reads, without control characters (a line break would
+/// end the header) and cut to the 64 characters the player keeps.
+Map<String, String> clientMetadata(String? clientName) {
+  final name = String.fromCharCodes(
+    (clientName ?? '').runes
+        .where((c) => c >= 0x20 && (c < 0x7f || c > 0x9f))
+        .take(64),
+  ).trim();
+  return {
+    'mtrack-where': 'phone',
+    if (name.isNotEmpty) 'mtrack-client-name': name,
+  };
 }

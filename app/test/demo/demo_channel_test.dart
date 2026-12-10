@@ -183,6 +183,17 @@ void main() {
     await client.deletePlaylist('Walk');
     await client.updateSongSettings('Sundial', looping: pp.SongLooping());
     await client.switchToPlaylist('Short set');
+    // The demo has no project to deliver a show to, and says so as a
+    // player run without one does.
+    for (final call in [
+      client.getDelivery,
+      client.take,
+      client.cancelTake,
+      client.undo,
+      () => client.useSetAside('songs/Sundial'),
+    ]) {
+      await expectLater(call(), failsWith(GrpcCode.failedPrecondition));
+    }
 
     final stage = await client.watchStage().first;
     expect(pp.StageUpdate.fromBuffer(stage).hasLayout(), isTrue);
@@ -194,13 +205,21 @@ void main() {
     );
 
     // Every one of those worked: the demo refused none of them but the
-    // asset it does not have.
+    // asset it does not have and the deliveries.
     final refused = {
       for (final entry in channel.answers.entries)
         if (entry.value.any((code) => code != 0)) entry.key: entry.value,
     };
-    expect(refused.keys, ['GetLightingAsset']);
+    expect(refused.keys, [
+      'GetDelivery',
+      'Take',
+      'CancelTake',
+      'Undo',
+      'UseSetAside',
+      'GetLightingAsset',
+    ]);
     expect(refused['GetLightingAsset'], {GrpcCode.notFound});
+    expect(refused['Take'], {GrpcCode.failedPrecondition});
 
     // And every call the client has is among those walked.
     final named = methodsOfTheClient();
