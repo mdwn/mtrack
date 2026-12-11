@@ -19,10 +19,24 @@ The image ships **no default username or password**. pi-gen leaves the account
 locked and runs the setup wizard on first boot, so an image that leaks onto the
 internet is not a device anyone can log into.
 
-The headless path is Raspberry Pi Imager's customisation dialog, which writes
-the username, password, wifi credentials, wifi country and ssh keys onto the
-boot partition before the card is ever booted. **Flash it with Imager and fill
-that in**, or the first boot will want a keyboard and a monitor.
+The headless path is Raspberry Pi Imager's customisation, which writes the
+username, password, wifi credentials, wifi country and ssh keys onto the boot
+partition as cloud-init files before the card is ever booted, and pi-gen's
+cloud-init stage (`ENABLE_CLOUD_INIT`) applies them on first boot. **Flash it
+with Imager and fill that in**, or the first boot will want a keyboard and a
+monitor.
+
+Imager 2 offers that customisation only for an image listed in a manifest whose
+entry names the image's `init_format`; an image file picked with **Use custom**
+gets none. So every release also carries
+`mtrack-raspberrypi-arm64.rpi-imager-manifest`, written by
+`imager-manifest.sh`: the image's URL, sizes and checksums, the 64-bit boards it
+boots on, `init_format: cloudinit-rpi`, and `user_required` (Imager 2.1 then
+insists on an account). It has the same name in every release, so
+`https://github.com/mdwn/mtrack/releases/latest/download/mtrack-raspberrypi-arm64.rpi-imager-manifest`
+is always the newest, from the moment the release's image job finishes.
+Opened in Imager (double-clicked, or set as the content repository), it lists
+mtrack with customisation on.
 
 ## Why the stage enables things the package does not
 
@@ -137,8 +151,9 @@ sides of the time_t rename — verified on both.
 `tests/pi-image/test.sh` mounts an image's root filesystem and checks what the
 stage should have left there — the binary and its architecture, the generated
 unit and its sandbox, **the enable symlink**, the service account and its group,
-the project directory's ownership, avahi, the hostname, and olad's SysV link. CI
-runs it on every image it builds; by hand:
+the project directory's ownership, avahi, the hostname, olad's SysV link, and
+cloud-init with Raspberry Pi OS's module (what the manifest's `cloudinit-rpi`
+promises Imager). CI runs it on every image it builds; by hand:
 
 ```
 $ make test-pi-image IMAGE=mtrack-0.16.0-raspberrypi-arm64.img.xz
@@ -160,11 +175,16 @@ $ make test-pi-image-boot IMAGE=mtrack-0.16.0-raspberrypi-arm64.img.xz
 ```
 
 The container runs on the host's kernel. The image's own kernel, firmware, boot
-partition and device tree, Raspberry Pi Imager's first-boot customisation, wifi,
+partition and device tree, whether Imager's cloud-init files are applied, wifi,
 Bluetooth, audio and DMX are not exercised by either check: those need a card in a Pi. For
 Bluetooth the checks prove the unblock unit is installed, enabled, does not touch wifi, and
 loads without failing (nothing starts it in a container, which has no adapter); they cannot
 prove that a radio comes up unblocked.
+
+`tests/pi-image/manifest.sh` checks a manifest against Imager's own JSON schema,
+and that it turns customisation on, so a manifest Imager would refuse fails the
+image's build rather than a user's flash. CI runs it on every manifest it
+writes; it needs `jsonschema` for python3.
 
 ## An image of something unreleased
 
@@ -179,6 +199,17 @@ $ gh workflow run pi-image.yaml -f from_source=true -f ref=main
 It builds the package at that ref, builds and checks the image as above, and
 attaches it to the run (`mtrack-src-<commit>-raspberrypi-arm64.img.xz`). It is
 never uploaded to a release: a published image always carries a released binary.
+
+To flash it with Imager's customisation, write a manifest that points at your
+downloaded copy:
+
+```
+$ packaging/pi-gen/imager-manifest.sh mtrack-src-<commit>-raspberrypi-arm64.img.xz \
+    "file://$PWD/mtrack-src-<commit>-raspberrypi-arm64.img.xz" src-<commit> \
+    > mtrack.rpi-imager-manifest
+```
+
+and double-click `mtrack.rpi-imager-manifest`.
 
 The enable symlink is the reason this exists. The package's `postinst` declines
 to enable the service in a chroot, so the stage does it; if that step is ever

@@ -32,11 +32,12 @@ $ cargo binstall mtrack
 For a Raspberry Pi, the least work is a pre-built image: Raspberry Pi OS Lite
 with mtrack installed, running on boot, and reachable at
 `http://mtrack.local:8080`, with `avahi` for that name and `olad` for DMX.
-Download `mtrack-<version>-raspberrypi-arm64.img.xz` from the
-[latest release](https://github.com/mdwn/mtrack/releases/latest) and flash it
-with Raspberry Pi Imager, filling in Imager's customisation dialog: the image
-ships no default username or password, so that dialog is what makes the Pi
-reachable without a keyboard and a monitor.
+Flash it with Raspberry Pi Imager from the
+`mtrack-raspberrypi-arm64.rpi-imager-manifest` each
+[release](https://github.com/mdwn/mtrack/releases/latest) carries, and fill in
+Imager's customisation: the image ships no default username or password, so
+that is what makes the Pi reachable without a keyboard and a monitor, and
+Imager offers it only for an image opened from the manifest.
 
 [Raspberry Pi Image](raspberry-pi.md) walks through the flash, the first boot,
 finding the Pi on the network, loading songs by upload, patching `olad`, and

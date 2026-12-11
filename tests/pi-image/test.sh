@@ -192,6 +192,16 @@ grep_file "hostname answers as mtrack" etc/hostname '^mtrack$'
 have_link "olad enabled (SysV)" etc/rc2.d/S01olad olad
 
 echo
+echo "== first-boot customisation =="
+# The Imager manifest declares init_format cloudinit-rpi, which tells Imager to
+# write the user, wifi and ssh settings as cloud-init files. They are applied
+# only if the image runs cloud-init with Raspberry Pi OS's module; without it
+# Imager reports success and the first boot ignores every setting.
+have "cloud-init installed" usr/bin/cloud-init
+have "cloud-init has the Raspberry Pi module" usr/lib/python3/dist-packages/cloudinit/config/cc_raspberry_pi.py
+have "Raspberry Pi OS's cloud-init config is installed" etc/cloud/cloud.cfg.d/99_raspberry-pi.cfg
+
+echo
 echo "== bluetooth =="
 have "rfkill installed" usr/sbin/rfkill
 have "the unblock unit is installed" etc/systemd/system/mtrack-unblock-bluetooth.service
