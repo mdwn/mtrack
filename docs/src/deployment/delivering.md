@@ -265,25 +265,32 @@ On the rig, from a USB stick or any folder it can read:
 mtrack arrivals open "$PROJECT"
 rsync -a --delete "$SHOW/" "$PROJECT/.mtrack/arrivals/next/"
 printf '{"format": 1, "version": %s}\n' "$VERSION" > "$PROJECT/.mtrack/arrivals/next/.arrival.json.new"
+sync
 mv "$PROJECT/.mtrack/arrivals/next/.arrival.json.new" "$PROJECT/.mtrack/arrivals/next/.arrival.json"
 mtrack take "$PROJECT"
 ```
 
-From another machine, with `RIG` the rig's ssh address (`pi@club-rig.local`):
+From another machine, with `RIG` the rig's ssh address (`pi@club-rig.local`). On a packaged
+player the project belongs to the `mtrack` user, not the one you ssh in as: give rsync
+`--rsync-path="sudo -u mtrack rsync"`, put `sudo -u mtrack` before the `mtrack` and `mv` commands
+sent over ssh, and write the marker with `sudo -u mtrack tee '…/.arrival.json.new' > /dev/null`
+in place of `cat >`, whose redirect the ssh user's own shell would make.
 
 <!-- tested: delivering-from-another-machine -->
 ```sh
 ssh "$RIG" mtrack arrivals open "$PROJECT"
 rsync -a --delete "$SHOW/" "$RIG:$PROJECT/.mtrack/arrivals/next/"
-printf '{"format": 1, "version": %s}\n' "$VERSION" | ssh "$RIG" "cat > '$PROJECT/.mtrack/arrivals/next/.arrival.json.new' && mv '$PROJECT/.mtrack/arrivals/next/.arrival.json.new' '$PROJECT/.mtrack/arrivals/next/.arrival.json'"
+printf '{"format": 1, "version": %s}\n' "$VERSION" | ssh "$RIG" "cat > '$PROJECT/.mtrack/arrivals/next/.arrival.json.new' && sync && mv '$PROJECT/.mtrack/arrivals/next/.arrival.json.new' '$PROJECT/.mtrack/arrivals/next/.arrival.json'"
 ssh "$RIG" mtrack take "$PROJECT"
 ```
 
 `--delete` takes out of the folder what the new version does not have, `.arrival.json` from a
 version before included; the project itself is not touched by it. The marker is written beside
-its name and renamed, so the rig never reads half of it. Leave out the last command to take the
-version later, from the web page or the phone; until then the rig says it has arrived, and plays
-what it played.
+its name and renamed, so the rig never reads half of it, and `sync` puts the version and the
+marker on the disk before the rename: without it, the power going within seconds of a delivery can
+leave an empty marker, an arrival the rig refuses until the marker is written again. Leave out the
+last command to take the version later, from the web page or the phone; until then the rig says
+it has arrived, and plays what it played.
 
 rsync passes over a file whose length and last write match the one already in the folder.
 A file changed without either changing (rare: a fix of the same length, saved within the same

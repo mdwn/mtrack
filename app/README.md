@@ -452,13 +452,18 @@ say has not run on a device:
   found on this network."); Wi-Fi off and mobile data only (the not-scannable line); a network that is
   a /16, where only the phone's /24 is seen; and, on iOS, that the sweep needs no prompt beyond
   the local network one already shown.
-- The Show strip against a real player (`lib/src/app/arrivals.dart` and the sheet are tested against
-  a fake rig whose lines are written as the player's are): Take while a song plays showing Waiting
-  and then Taken, on a phone, over either radio; Not now reaching the rig (`NotNow`, and through
-  it a paired hub) from a phone; `GetDelivery` every five seconds over Bluetooth alongside the
-  status and a stream; and the sheet on a phone's screen.
+- The Show strip against a real player over Bluetooth (`lib/src/app/arrivals.dart` and the sheet
+  are tested against a fake rig whose lines are written as the player's are): Take, Waiting and
+  Taken; `GetDelivery` every five seconds alongside the status and a stream. Not now reaching
+  the rig (`NotNow`, and through it a paired hub) from a phone has not run either. Over Wi-Fi it
+  has run, on 2026-12-10, on a Pixel 10 Pro Fold (Android) against a Raspberry Pi 4 running
+  `5dbb21a9`: Take while a song played showed the rig's Waiting line, then Taken when the song
+  ended, the rig saying "Taken at 22:48, from Pixel 10 Pro Fold" (Android's `DEVICE_NAME`);
+  Cancel while it waited left the rig as it was; and after a setlist edit from the phone, a take
+  kept the rig's copy, with "Use v5's … instead" and "Use the rig's … again" swapping it each way.
 - The phone's name (`lib/src/platform/device_name.dart`, `device_info_plus`): what Android's
-  `DEVICE_NAME` holds on the phones in use, and that iOS gives "iPhone"; and that a name that is
+  `DEVICE_NAME` holds on phones other than the Pixel above (on it, "Pixel 10 Pro Fold", which
+  reached the rig), and that iOS gives "iPhone"; and that a name that is
   not ASCII reaches the player over Wi-Fi from the phone (the player's own test sends one over
   HTTP/2, and the app's test only an ASCII one, since its test server reads headers as ASCII).
 - Keeping the screen on while connected (`wakelock_plus`), and releasing it in the background.
