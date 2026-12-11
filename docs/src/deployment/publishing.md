@@ -74,7 +74,9 @@ sent Tue 17:20 by Alex". Take it from the web page, the phone app, or `mtrack ta
 
 A pull cut short (the connection drops, the source answers 503) keeps each file it finished, says
 "v15 stopped arriving at 130 of 240 MB: the connection dropped at 17:52", and exits 75. Run the
-same pull to carry on: it fetches only the rest. A file part-fetched is fetched again whole.
+same pull to carry on: it fetches only the rest, and a file it was part-way through from where it
+stopped, from a source that answers a `Range` request (most do); from one that does not, that file
+is fetched again whole.
 
 The version the rig plays, with the same files, exits 3: "This rig already plays v15." Otherwise a
 rig takes versions from one source forward. Pulled from the same address or folder the version it

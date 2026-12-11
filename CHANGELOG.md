@@ -26,20 +26,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A paired rig follows the mtrack hub by itself, in released players**: the `hub` feature is a
   default one. While the player runs on a project paired with a hub, it tells the hub where the
   rig stands, asks which version the rig is to be on and which is newest, fetches the one it does
-  not have into the arrivals folder (carrying on from what is there, by file), and takes the one
-  it is to be on once it has it whole, waiting for the song playing to end, as any take does. It
-  does this on start, every five minutes, and at once after a take, an undo, a swap or Not now.
+  not have into the arrivals folder (carrying on from what is there, by file, and a file cut
+  part-way from where it stopped), and takes the one it is to be on once it has it whole, waiting
+  for the song playing to end, as any take does. It does this on start, every five minutes, and at
+  once after a take, an undo, a swap or Not now; after a round that fails (the hub out of reach, a
+  fetch cut short) the next comes after 30 seconds, then a minute, two, four, and five from then
+  on. The rig's status counts the part of a file fetched so far as arrived.
   The newest version arrives and waits for a Take; it is never taken for being newest. A take
   carried out for the hub keeps a song changed on the rig, as any take does, and is said to be
   "because it was taken in the hub". An arrival from another source is left alone until it is
-  taken, and a version from another source taken at the rig is not replaced by the hub's target
-  until someone takes another version for the rig in the hub. The hub hears, with `PUT rig`, the
+  taken, and a version from another source taken at the rig, or undone back to, is not replaced
+  by the hub's target until someone takes another version for the rig in the hub. A take the hub
+  decides is made on a locked player too: the lock keeps out what is done at the rig. The hub hears, with `PUT rig`, the
   version the rig plays, what has arrived from it and how much, the songs kept as changed on the rig, the last take and where it was made, whether a
   take waits and which song plays, and Not now; each field is optional both ways, and `GET
   project`'s new `newest` is read as the target from a hub that does not send it. The messages
   are mtrack-core's (`project::protocol`: `ProjectState::newest`, `Newest`, and `RigReport`'s
   `arrived`, `kept`, `taken`, `waits_for_song`, `playing` and `declined`); the Nonchord hub, which
-  links mtrack-core, has to follow `ProjectState`'s new field where it builds one. See
+  links mtrack-core, has to follow `ProjectState`'s new field where it builds one, and answer a
+  `Range` request for `GET blobs/<sha256>` with a 206 for a file cut part-way to carry on (a hub
+  that does not sends the whole file, which is fetched again). See
   [The hub](docs/src/deployment/delivering.md#the-hub).
 
 - **Not now is said to the player**: gRPC `NotNow` (also over Bluetooth) records Not now for the
@@ -58,7 +64,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the version into the rig's arrivals folder, where it is taken as anything that arrives is:
   nothing that plays changes. A pull checks every file's hash, links in the files the project has
   already, keeps what it fetched when it stops part-way ("v15 stopped arriving at 130 of 240 MB:
-  the connection dropped at 17:52", exit 75), and fetches only the rest when run again. It takes
+  the connection dropped at 17:52", exit 75), and fetches only the rest when run again, a file it
+  was part-way through from where it stopped when the host answers a `Range` request. It takes
   versions from a source forward (an older one needs `--allow-older`), refuses another format, a
   bad manifest or a file with other bytes (exit 4), and makes only three kinds of `GET`. Access is
   whatever the address allows: credentials in the URL, `~/.netrc`, or headers from
@@ -72,8 +79,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   hub later) fills `.mtrack/arrivals/next/` beside the project and writes `.arrival.json` last;
   nothing the player reads changes until someone takes it. A take checks that every file is there
   at its hash and size and that the project loads with the player's own loader, waits for the song
-  playing to end (Cancel stops the wait), and is journaled, so one cut short is finished by the
-  next command or the player's start. It works song by song: a song changed on the rig is kept,
+  playing to end (Cancel stops the wait), and is journaled, the journal and each move synced to
+  the disk, so one cut short, by the power going too, is finished by the next command or the
+  player's start. Each source numbers its own versions: when two versions the rig names share a
+  number and not a source, it names each by its source ("This rig takes v4 from the hub when Long
+  Haul ends. It keeps playing v4 from .mtrack/arrivals/next until then."), and `GetDelivery`
+  carries `plays_source` and the undo's `source` for it. A Take refused by the player's lock says
+  what it would take ("Player is locked. Unlock it to take v15."), and a read of the delivery
+  while a command works on the project for longer than it waits (a take checking a large
+  arrival) says what it last read rather than that another command is working. It works song by song: a song changed on the rig is kept,
   and the arrival's copy is set aside in `.mtrack/arrivals/set-aside/v<n>/`, from where "Use
   v15's Hold On instead" swaps it in and "Use the rig's Hold On again" swaps it back. One Undo
   puts back what the last take replaced, with no network. The rig records where each song was

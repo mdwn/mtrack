@@ -29,6 +29,7 @@
 //! name starts with a dot, so it is never one of the project's files.
 
 use std::collections::BTreeMap;
+use std::path::Path;
 
 use mtrack_core::project::{FileEntry, Manifest};
 use serde::{Deserialize, Serialize};
@@ -192,18 +193,26 @@ pub fn read(state: &StateDir) -> Result<Option<Arrival>, String> {
             .map_err(|e| format!("its {MARKER} names a file wrongly: {e}"))?;
             let mut have = 0;
             let mut whole = true;
-            for (path, entry) in files {
-                let len = std::fs::symlink_metadata(file_at(&next, path))
+            let len_of = |at: &Path| {
+                std::fs::symlink_metadata(at)
                     .ok()
                     .filter(|m| m.is_file())
-                    .map(|m| m.len());
-                match len {
+                    .map(|m| m.len())
+            };
+            // A file being fetched, or cut short, is in `pulling/` by its
+            // hash until it is whole: what it holds so far counts once.
+            let mut partly = std::collections::BTreeSet::new();
+            for (path, entry) in files {
+                match len_of(&file_at(&next, path)) {
                     Some(len) if len == entry.size => have += len,
-                    Some(len) => {
-                        have += len.min(entry.size);
+                    len => {
                         whole = false;
+                        let fetching = partly
+                            .insert(entry.sha256.as_str())
+                            .then(|| len_of(&state.pulling().join(&entry.sha256)))
+                            .flatten();
+                        have += len.max(fetching).unwrap_or(0).min(entry.size);
                     }
-                    None => whole = false,
                 }
             }
             (whole, have, files.values().map(|e| e.size).sum())

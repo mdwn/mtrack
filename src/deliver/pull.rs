@@ -120,6 +120,27 @@ impl<'a> Incoming<'a> {
         })
     }
 
+    /// Carries on writing the file cut short at `at`, `from` being what
+    /// [`partial`] found in it.
+    fn resume(
+        at: &Path,
+        entry: &'a FileEntry,
+        path: &'a str,
+        from: Partial,
+    ) -> Result<Incoming<'a>, Fail> {
+        let file = std::fs::OpenOptions::new()
+            .append(true)
+            .open(at)
+            .map_err(|e| Fail::Again(local(at, &e)))?;
+        Ok(Incoming {
+            file,
+            hasher: from.hasher,
+            size: from.size,
+            entry,
+            path,
+        })
+    }
+
     fn push(&mut self, bytes: &[u8], at: &Path) -> Result<(), Fail> {
         self.size += bytes.len() as u64;
         if self.size > self.entry.size {
@@ -148,6 +169,54 @@ impl<'a> Incoming<'a> {
         }
         self.file.sync_all().map_err(|e| Fail::Again(local(at, &e)))
     }
+}
+
+/// What a fetch cut short left of a file: its length, and its bytes
+/// hashed, to carry on from rather than start again.
+pub(crate) struct Partial {
+    pub size: u64,
+    pub hasher: Sha256,
+}
+
+/// What is at `at` to carry on from, for the file `entry` names: nothing
+/// when there is no file there, an empty one, or one as long as the file
+/// or longer (whole, or not the file: fetched again either way).
+pub(crate) fn partial(at: &Path, entry: &FileEntry) -> Option<Partial> {
+    let size = std::fs::symlink_metadata(at)
+        .ok()
+        .filter(|m| m.is_file())?
+        .len();
+    if size == 0 || size >= entry.size {
+        return None;
+    }
+    let mut file = std::fs::File::open(at).ok()?;
+    let mut hasher = Sha256::new();
+    let mut buffer = vec![0u8; 1 << 16];
+    loop {
+        match file.read(&mut buffer).ok()? {
+            0 => break,
+            read => hasher.update(&buffer[..read]),
+        }
+    }
+    Some(Partial { size, hasher })
+}
+
+/// The `Range` asked for to carry on from `size` bytes in.
+pub(crate) fn range_from(size: u64) -> String {
+    format!("bytes={size}-")
+}
+
+/// Whether `response`, to a request for what follows `size` bytes in, sends
+/// just that: a 206 whose `Content-Range` starts there. Anything else (a
+/// 200 with the whole file, from a source that does not do ranges) is
+/// written from the start.
+pub(crate) fn carries_on(response: &reqwest::Response, size: u64) -> bool {
+    response.status() == reqwest::StatusCode::PARTIAL_CONTENT
+        && response
+            .headers()
+            .get(reqwest::header::CONTENT_RANGE)
+            .and_then(|range| range.to_str().ok())
+            .is_some_and(|range| range.starts_with(&format!("bytes {size}-")))
 }
 
 fn local(path: &Path, e: &std::io::Error) -> String {
@@ -258,7 +327,8 @@ pub(crate) trait Blobs: Sync {
     fn said(&self) -> String;
 
     /// The file `entry` names, as `path`, fetched to `to`: there whole after
-    /// an `Ok`, and not to be used after an error.
+    /// an `Ok`, and not to be used after an error. What a fetch cut short
+    /// left at `to` is carried on from ([`partial`]) where the source can.
     fn blob<'a>(
         &'a self,
         entry: &'a FileEntry,
@@ -455,7 +525,7 @@ impl Http {
 
     /// The answer to a `GET` of `path`, from the root, once no redirect is
     /// left to follow.
-    async fn get(&self, path: &str) -> Result<reqwest::Response, Fail> {
+    async fn get(&self, path: &str, from: Option<u64>) -> Result<reqwest::Response, Fail> {
         let dropped = || {
             Fail::Again(format!(
                 "the connection dropped at {}",
@@ -474,6 +544,9 @@ impl Http {
                 )));
             }
             let mut request = self.client.get(url.clone());
+            if let Some(size) = from {
+                request = request.header(reqwest::header::RANGE, range_from(size));
+            }
             if url.origin() == self.root.origin() {
                 if let Some((user, password)) = &self.basic {
                     request = request.basic_auth(user, Some(password));
@@ -556,7 +629,7 @@ impl Http {
     }
 
     async fn small(&self, path: &str, most: u64) -> Result<Vec<u8>, Fail> {
-        let mut response = self.get(path).await?;
+        let mut response = self.get(path, None).await?;
         let mut bytes = Vec::new();
         while let Some(chunk) = self.chunk(&mut response).await? {
             bytes.extend_from_slice(&chunk);
@@ -568,8 +641,14 @@ impl Http {
     }
 
     async fn blob(&self, name: &str, entry: &FileEntry, path: &str, to: &Path) -> Result<(), Fail> {
-        let mut response = self.get(name).await?;
-        let mut incoming = Incoming::create(to, entry, path)?;
+        let partial = partial(to, entry);
+        let mut response = self.get(name, partial.as_ref().map(|p| p.size)).await?;
+        let mut incoming = match partial {
+            Some(partial) if carries_on(&response, partial.size) => {
+                Incoming::resume(to, entry, path, partial)?
+            }
+            _ => Incoming::create(to, entry, path)?,
+        };
         while let Some(chunk) = self.chunk(&mut response).await? {
             incoming.push(&chunk, to)?;
         }
@@ -687,8 +766,32 @@ fn prepare(state: &StateDir, marker: &Marker) -> Result<(), DeliverError> {
             super::state::remove_file(&file_at(&next, path))?;
         }
     }
-    remove_dir(&state.pulling())?;
+    keep_partials(&state.pulling(), files)?;
     write_json(&next.join(MARKER), marker, false)?;
+    Ok(())
+}
+
+/// Empties `pulling` but for the files cut short of a hash `files` lists,
+/// which a fetch carries on from.
+fn keep_partials(pulling: &Path, files: &BTreeMap<String, FileEntry>) -> Result<(), DeliverError> {
+    let Ok(entries) = std::fs::read_dir(pulling) else {
+        return Ok(());
+    };
+    for entry in entries.flatten() {
+        let listed = entry.file_type().is_ok_and(|kind| kind.is_file())
+            && entry
+                .file_name()
+                .to_str()
+                .is_some_and(|name| files.values().any(|file| file.sha256 == name));
+        if !listed {
+            let at = entry.path();
+            if at.is_dir() {
+                remove_dir(&at)?;
+            } else {
+                super::state::remove_file(&at)?;
+            }
+        }
+    }
     Ok(())
 }
 
@@ -839,19 +942,21 @@ pub async fn pull(
         files: Some(listed.files),
         stopped: None,
     };
-    fill(state, &source, marker, plays, progress).await
+    let plays_source = record.and_then(|record| record.source);
+    fill(state, &source, marker, plays, plays_source, progress).await
 }
 
 /// Fills `next/` with `marker`'s version, every file it names whole, from
 /// `blobs`: what is there already stays, a file the project has is linked or
 /// copied in, and the rest is fetched. A stop says why in the marker. The
-/// pull lock must be held; `plays` is the version the rig plays, for what a
-/// stop says.
+/// pull lock must be held; `plays` is the version the rig plays and
+/// `plays_source` where from, for what a stop says.
 pub(crate) async fn fill(
     state: &StateDir,
     blobs: &dyn Blobs,
     marker: Marker,
     plays: Option<u64>,
+    plays_source: Option<String>,
     progress: &mut (dyn FnMut(u64, u64) + Send),
 ) -> Result<Pulled, DeliverError> {
     let said = blobs.said();
@@ -933,7 +1038,11 @@ pub(crate) async fn fill(
                 Err(fail) => Err(fail),
             };
             if let Err(fail) = fetched {
-                let _ = std::fs::remove_file(&staged);
+                // A file cut short is kept, for the next fetch to carry on
+                // from; one that can't be the file is not.
+                if !matches!(fail, Fail::Again(_)) {
+                    let _ = std::fs::remove_file(&staged);
+                }
                 let (cause, refused) = match fail {
                     Fail::Missing => (format!("{said} has no file for {path} yet"), false),
                     Fail::Again(cause) => (cause, false),
@@ -947,7 +1056,15 @@ pub(crate) async fn fill(
                     })
                     .await;
                 }
-                let said = words::stopped(version, have, total, &cause, plays, &said);
+                let said = words::stopped(
+                    version,
+                    have,
+                    total,
+                    &cause,
+                    plays,
+                    plays_source.as_deref(),
+                    &said,
+                );
                 return Err(if refused {
                     DeliverError::Refused(said)
                 } else {

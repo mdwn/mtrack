@@ -87,6 +87,7 @@ pub(crate) fn to_proto(status: &take::Status) -> Delivery {
         format: status.format,
         project_dir: status.project_dir.clone(),
         plays: status.plays,
+        plays_source: status.plays_source.clone(),
         changed_here: status
             .changed_here
             .iter()
@@ -128,6 +129,7 @@ pub(crate) fn to_proto(status: &take::Status) -> Delivery {
         would_set_aside: status.would_set_aside.clone(),
         undo: status.undo.as_ref().map(|undo| DeliveryUndo {
             back_to: undo.back_to,
+            source: undo.source.clone(),
         }),
         waits_for_song: status.waits_for_song,
         playing: status.playing.clone(),
@@ -165,6 +167,7 @@ pub(crate) fn from_proto(delivery: Delivery) -> take::Status {
         format: delivery.format,
         project_dir: delivery.project_dir,
         plays: delivery.plays,
+        plays_source: delivery.plays_source,
         changed_here: delivery
             .changed_here
             .into_iter()
@@ -208,6 +211,7 @@ pub(crate) fn from_proto(delivery: Delivery) -> take::Status {
         would_set_aside: delivery.would_set_aside,
         undo: delivery.undo.map(|undo| take::UndoTo {
             back_to: undo.back_to,
+            source: undo.source,
         }),
         waits_for_song: delivery.waits_for_song,
         playing: delivery.playing,

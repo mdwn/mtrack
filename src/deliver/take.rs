@@ -681,6 +681,8 @@ pub struct SetAside {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct UndoTo {
     pub back_to: Option<u64>,
+    /// Where that version came from, as it is said.
+    pub source: Option<String>,
 }
 
 /// When and where the version the rig plays was taken.
@@ -699,6 +701,8 @@ pub struct Status {
     pub format: u32,
     pub project_dir: String,
     pub plays: Option<u64>,
+    /// Where the version it plays came from, as it is said.
+    pub plays_source: Option<String>,
     pub changed_here: Vec<ChangedHere>,
     pub arrived: Option<Arrived>,
     pub set_aside: Vec<SetAside>,
@@ -858,7 +862,8 @@ pub fn status(state: &StateDir) -> Result<Status, DeliverError> {
     }
 
     let undo = apply::undoable(state)?.map(|previous| UndoTo {
-        back_to: previous.record.and_then(|record| record.version),
+        back_to: previous.record.as_ref().and_then(|record| record.version),
+        source: previous.record.and_then(|record| record.source),
     });
     let taken = record.as_ref().and_then(|record| {
         Some(TakenAt {
@@ -872,6 +877,7 @@ pub fn status(state: &StateDir) -> Result<Status, DeliverError> {
         format: FORMAT,
         project_dir: state.project().display().to_string(),
         plays,
+        plays_source: record.as_ref().and_then(|record| record.source.clone()),
         changed_here,
         arrived,
         set_aside,

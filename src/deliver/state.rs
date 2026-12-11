@@ -242,8 +242,21 @@ pub fn read_json<T: DeserializeOwned>(path: &Path) -> std::io::Result<Option<T>>
     })
 }
 
+/// Puts `dir`'s entries on the disk: the renames into and out of it, which
+/// syncing a file does not. Without it the power going can undo a rename
+/// that was made, though the file's contents were synced. Windows has no
+/// way to sync a directory, and nothing to do.
+pub fn sync_dir(dir: &Path) -> std::io::Result<()> {
+    #[cfg(unix)]
+    File::open(dir)?.sync_all()?;
+    #[cfg(not(unix))]
+    let _ = dir;
+    Ok(())
+}
+
 /// Writes `value` to `path` whole or not at all: to a file beside it, synced
-/// and renamed over it. `private` makes it readable by its owner alone.
+/// and renamed over it, and the rename synced. `private` makes it readable
+/// by its owner alone.
 pub fn write_json<T: Serialize>(path: &Path, value: &T, private: bool) -> std::io::Result<()> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
@@ -263,7 +276,11 @@ pub fn write_json<T: Serialize>(path: &Path, value: &T, private: bool) -> std::i
     file.write_all(&text)?;
     file.sync_all()?;
     drop(file);
-    std::fs::rename(&staged, path)
+    std::fs::rename(&staged, path)?;
+    match path.parent() {
+        Some(parent) if !parent.as_os_str().is_empty() => sync_dir(parent),
+        _ => sync_dir(Path::new(".")),
+    }
 }
 
 /// Removes the file at `path`; one that is not there is no error.

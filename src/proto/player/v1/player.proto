@@ -1043,6 +1043,8 @@ message Delivery {
     map<string, string> names = 13;
     // Lines is what the rig's own surfaces say, in order.
     repeated DeliveryLine lines = 14;
+    // PlaysSource is where the version it plays came from, as it is said.
+    optional string plays_source = 15;
 }
 
 // DeliveryChange is a unit changed on the rig.
@@ -1100,6 +1102,8 @@ message DeliveryUndo {
     // BackTo is the version. Absent for the files from before the first
     // take.
     optional uint64 back_to = 1;
+    // Source is where that version came from, as it is said.
+    optional string source = 2;
 }
 
 // DeliveryTaken is when and where a version was taken.

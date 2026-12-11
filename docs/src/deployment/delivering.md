@@ -42,7 +42,10 @@ write `.arrival.json` in it **last**:
 
 - `format` (1) and `version` (a whole number) are required.
 - `source`, `sent` (RFC 3339) and `by` are optional, and only said: "v15 has arrived. From
-  files.example.org · sent Tue 17:20 by Alex".
+  files.example.org · sent Tue 17:20 by Alex". Each source numbers its own versions, so a rig
+  that plays a v4 copied in by rsync can see the hub's v4 arrive. When two versions the rig names
+  share a number and not a source, it names each by its source: "This rig plays v4 from
+  .mtrack/arrivals/next." and "v4 from the hub has arrived".
 - `source_id` is optional: the source's own name for the version (the hub's revision id). Once the
   version is taken, the rig tells it back to that source as what it plays.
 - `files` is optional: the version's manifest, each path with its `sha256` (64 lower-case hex
@@ -83,7 +86,8 @@ A take applies the arrival when it is whole (every file there, at its hash and s
 project as it would be loads with the player's own loader, and when no song is playing. A song
 playing, paused or fading out, or one waiting to start by itself, makes the take wait for the
 player to be idle; Cancel stops the wait. Each file move is journaled, so a take cut short (the
-power goes) is finished by the next mtrack command or by the player before it reads the project.
+power goes) is finished by the next mtrack command or by the player before it reads the project:
+the journal is on the disk before the first move, and the moves before it says they were made.
 
 The take works on **units**: a song's folder (a folder holding a `song.yaml` or `song.yml`) with
 everything in it, and each other file on its own (`mtrack.yaml`, a playlist). For each unit it
@@ -131,7 +135,9 @@ the show: every line the web page's Arrivals card has, in the same words, with t
 **Use the rig's Hold On again**). The phone says "Hold On is playing. A take waits until it
 ends." before Take is pressed, and leaves out where a set-aside copy is on the rig's disk. It
 works over Bluetooth and Wi-Fi alike, and the player's lock refuses its buttons as it refuses the
-web page's. Not now puts the arrival away on the phone even when the rig refuses it, and the
+web page's: a Take is told what it would take ("Player is locked. Unlock it to take v15."). A
+take the hub decides (below) is made on a locked player all the same: the lock keeps out what is
+done at the rig, and the hub's target is the band's decision. Not now puts the arrival away on the phone even when the rig refuses it, and the
 sheet stays open to say why ("v15 is not what has arrived, so Not now changes nothing.").
 
 ## Where a change was made
@@ -228,7 +234,9 @@ The rig's web page, its terminal UI and the gRPC `GetDelivery` say the same, in 
 ## The hub
 
 A rig paired with the mtrack hub (`mtrack hub pair`) is one more source. While its player runs,
-on start, every five minutes, and whenever a take, an undo, a swap or Not now moves it, the rig:
+on start, every five minutes, and whenever a take, an undo, a swap or Not now moves it, the rig
+(after a round that fails, such as one whose fetch was cut short or that could not reach the hub,
+the next comes after 30 seconds, then a minute, two, four, and five minutes from then on):
 
 1. tells the hub where it stands: the version it plays, what has arrived from the hub and how
    much of it, the songs it plays as changed here, its last take and from where, whether a take
@@ -236,15 +244,16 @@ on start, every five minutes, and whenever a take, an undo, a swap or Not now mo
 2. asks the hub which version it is to be on (its **target**, which whoever decides for the rig
    moves in the hub) and which is newest;
 3. fetches into the arrivals folder the target, when the rig does not play it, and otherwise the
-   newest, from whatever of it is there already; a fetch cut short carries on by itself;
+   newest, from whatever of it is there already, a file cut part-way from where it stopped; a
+   fetch cut short carries on by itself;
 4. takes the target once it has it whole, as any take is made: waiting for the song playing to
    end, keeping a song changed on the rig, and with one Undo. Its `where` is `hub`.
 
 The newest is never taken for being newest: only a Take, at the rig or in the hub, takes it. A
 Take, an Undo or Not now at the rig is the rig's own move, and the hub's target follows it; until
 the hub names another target, the rig does not carry out the one it said Not now to, nor, after a
-version from another source was taken at the rig (which the hub can't name), the target the hub
-named then. Nothing is
+version from another source was taken at the rig (which the hub can't name), or after the
+target was undone back to one, the target the hub named then. Nothing is
 fetched or taken in a round whose report the hub did not take. The hub does not replace an
 arrival that came from somewhere else: it waits until that one is taken or cleared.
 

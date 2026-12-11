@@ -927,3 +927,77 @@ async fn a_report_names_the_host_mtrack_hostname_names() {
         "the machine is not called what the variable says"
     );
 }
+
+#[tokio::test]
+async fn a_file_cut_part_way_is_carried_on_from_where_it_stopped() {
+    let (hub, first_dir, first, second_dir, second) = two_rigs().await;
+    let long = "a backing track\n".repeat(4096);
+    write(first_dir.path(), "songs/one/backing.txt", &long);
+    first.upload().await.unwrap();
+    let cut = hash_file(&first_dir.path().join("songs/one/backing.txt"))
+        .unwrap()
+        .sha256;
+    hub.corrupt(&cut, Corruption::Cut);
+
+    let failed = pull(&second).await.unwrap_err();
+    assert!(
+        matches!(&failed, SyncError::Deliver(DeliverError::Again(why))
+            if why.contains("v2 stopped arriving")),
+        "{failed}"
+    );
+    // Half of it is kept, and counted as arrived.
+    let half = (long.len() / 2) as u64;
+    let kept = second.state.pulling().join(&cut);
+    assert_eq!(std::fs::metadata(&kept).unwrap().len(), half);
+    let arrived_bytes = take::status(&second.state)
+        .unwrap()
+        .arrived
+        .unwrap()
+        .have_bytes;
+    assert!(arrived_bytes >= half, "{arrived_bytes}");
+
+    // The next fetch asks only for the rest.
+    drop(first);
+    hub.uncorrupt(&cut);
+    second.fetch_target(&mut |_, _| {}).await.unwrap();
+    assert_eq!(hub.ranges(), vec![(cut, half)]);
+    take::take(&second.state, &second.config_path, &By::terminal()).unwrap();
+    assert_eq!(files(&second_dir), files(&first_dir));
+}
+
+#[tokio::test]
+async fn a_kept_part_that_is_not_the_files_goes_and_the_file_is_fetched_again() {
+    let (hub, first_dir, first, second_dir, second) = two_rigs().await;
+    write(first_dir.path(), "songs/one/notes.txt", "a new file");
+    first.upload().await.unwrap();
+    let file = hash_file(&first_dir.path().join("songs/one/notes.txt")).unwrap();
+    // Other bytes than the file's, as a part of it: carried on from, it
+    // does not hash as the file, so it goes and the next fetch starts again.
+    let kept = second.state.pulling().join(&file.sha256);
+    std::fs::create_dir_all(kept.parent().unwrap()).unwrap();
+    std::fs::write(&kept, "XXXXX").unwrap();
+    drop(first);
+    assert!(pull(&second).await.is_err());
+    assert!(!kept.exists());
+    pull(&second).await.unwrap();
+    assert_eq!(files(&second_dir), files(&first_dir));
+    let _ = hub;
+}
+
+#[tokio::test]
+async fn a_file_cut_short_is_fetched_whole_from_a_hub_that_sends_it_all() {
+    let (hub, first_dir, first, second_dir, second) = two_rigs().await;
+    let long = "a backing track\n".repeat(4096);
+    write(first_dir.path(), "songs/one/backing.txt", &long);
+    first.upload().await.unwrap();
+    let cut = hash_file(&first_dir.path().join("songs/one/backing.txt"))
+        .unwrap()
+        .sha256;
+    hub.corrupt(&cut, Corruption::Cut);
+    assert!(pull(&second).await.is_err());
+    drop(first);
+    hub.uncorrupt(&cut);
+    hub.set_ranges(false);
+    pull(&second).await.unwrap();
+    assert_eq!(files(&second_dir), files(&first_dir));
+}

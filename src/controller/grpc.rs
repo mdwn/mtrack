@@ -318,6 +318,18 @@ where
             .unwrap_or(path)
             .to_string();
         if let Err(e) = self.player.check_lock(Surface::Grpc, &rpc) {
+            if rpc == "Take" {
+                // Said with what it would take.
+                let player = self.player.clone();
+                return async move {
+                    let said = match player.delivery_status().await {
+                        Ok(status) => crate::deliver::words::locked_take(&status),
+                        Err(_) => e.to_string(),
+                    };
+                    Ok(Status::failed_precondition(said).into_http())
+                }
+                .boxed();
+            }
             let refused = Status::failed_precondition(e.to_string()).into_http();
             return futures_util::future::ready(Ok(refused)).boxed();
         }

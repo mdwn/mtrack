@@ -41,6 +41,22 @@ use crate::player::{Player, TakeReply};
 /// How often a paired rig asks its hub, when nothing else makes it.
 pub const EVERY: Duration = Duration::from_secs(5 * 60);
 
+/// How long after a round that failed (the hub out of reach, a fetch cut
+/// short) the next is tried: the first wait, doubled after each failure
+/// in a row up to [`EVERY`]. A network back within a minute is used within
+/// a minute, not at the next five-minute round.
+const RETRY_FIRST: Duration = Duration::from_secs(30);
+
+/// The wait before the next round, after `failed` failed rounds in a row.
+fn wait_after(failed: u32) -> Duration {
+    if failed == 0 {
+        return EVERY;
+    }
+    RETRY_FIRST
+        .saturating_mul(1 << (failed - 1).min(16))
+        .min(EVERY)
+}
+
 /// How often the hub is told how far a fetch has come.
 const PROGRESS_EVERY: Duration = Duration::from_secs(30);
 
@@ -61,6 +77,7 @@ pub fn start(player: Arc<Player>, config: PathBuf) -> tokio::task::JoinHandle<()
     tokio::spawn(async move {
         let changed = player.delivery_changed();
         let mut said: Option<String> = None;
+        let mut failed = 0u32;
         loop {
             let outcome = match Rig::paired(&config) {
                 Ok(Some(rig)) => round(&rig, &player).await.map(Some),
@@ -70,16 +87,20 @@ pub fn start(player: Arc<Player>, config: PathBuf) -> tokio::task::JoinHandle<()
             // A hub out of reach says so once, not every round.
             match outcome {
                 Err(e) => {
+                    failed = failed.saturating_add(1);
                     let e = e.to_string();
                     if said.as_ref() != Some(&e) {
                         tracing::warn!("Following the hub: {e}");
                     }
                     said = Some(e);
                 }
-                Ok(_) => said = None,
+                Ok(_) => {
+                    said = None;
+                    failed = 0;
+                }
             }
             tokio::select! {
-                () = tokio::time::sleep(EVERY) => {}
+                () = tokio::time::sleep(wait_after(failed)) => {}
                 () = changed.notified() => {}
             }
         }
@@ -112,15 +133,15 @@ struct Between {
     #[serde(default)]
     asked_at: Option<String>,
     /// A target the rig does not carry out: the one the hub named when the
-    /// rig's people took a version from another source at the rig, which
-    /// the hub can't name and so can't follow. Held until the hub names
+    /// rig's people took a version from another source at the rig, or undid
+    /// the target back to one, which the hub can't name and so can't follow. Held until the hub names
     /// another.
     #[serde(default)]
     held: Option<String>,
 }
 
 /// The target the rig holds back from for a version its people took from
-/// another source, as [`Between::held`] says, kept up to date with what
+/// another source, or undid back to, as [`Between::held`] says, kept up to date with what
 /// the hub names now, `target`.
 fn held_back(
     state: &StateDir,
@@ -144,7 +165,26 @@ fn held_back(
                 .is_some_and(|by| by.place != Where::Hub)
             && record.taken_at.as_ref().is_some_and(since)
     });
-    if taken_here_from_elsewhere {
+    // An undo puts back the earlier record whole, its time included, so an
+    // undo off the target back to a version from elsewhere shows instead as
+    // the target being what the next undo would go back to.
+    let undid_target = || -> std::io::Result<bool> {
+        let elsewhere = record.is_some_and(|record| {
+            record.source.as_deref() != Some(super::state::SOURCE)
+                && record
+                    .taken
+                    .as_ref()
+                    .is_some_and(|by| by.place != Where::Hub)
+        });
+        Ok(elsewhere
+            && target.is_some()
+            && crate::deliver::apply::undoable(state)?
+                .and_then(|previous| previous.record)
+                .and_then(|record| record.source_id)
+                .as_ref()
+                == target)
+    };
+    if taken_here_from_elsewhere || undid_target()? {
         between.held = target.cloned();
     } else if between.held.as_ref() != target {
         between.held = None;

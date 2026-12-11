@@ -40,6 +40,7 @@ fn plays_v14() -> Status {
         format: 1,
         project_dir: "/var/lib/mtrack".into(),
         plays: Some(14),
+        plays_source: Some("the hub".into()),
         changed_here: Vec::new(),
         arrived: None,
         set_aside: Vec::new(),
@@ -123,6 +124,7 @@ fn stopped_arriving() {
             400_000,
             "files.example.org can't be reached",
             None,
+            None,
             "files.example.org"
         ),
         "v15 stopped arriving at 0.0 of 0.4 MB: files.example.org can't be reached. Nothing \
@@ -135,6 +137,7 @@ fn stopped_arriving() {
             240_000_000,
             "the connection dropped at 17:52",
             Some(14),
+            Some(HUB),
             HUB
         ),
         "v15 stopped arriving at 130 of 240 MB: the connection dropped at 17:52. Nothing that \
@@ -231,7 +234,10 @@ fn waiting_and_cancelled() {
 fn taken_with_a_unit_kept_and_swapped() {
     let mut status = plays_v14();
     status.plays = Some(15);
-    status.undo = Some(UndoTo { back_to: Some(14) });
+    status.undo = Some(UndoTo {
+        back_to: Some(14),
+        source: Some("the hub".into()),
+    });
     status.taken = Some(TakenAt {
         at: today_at(18, 5),
         place: Where::Phone,
@@ -289,4 +295,113 @@ fn where_a_change_was_made_is_said() {
     assert_eq!(place(Where::Mcp, None), "through an assistant");
     assert_eq!(place(Where::Terminal, Some("pi")), "in a terminal (pi)");
     assert_eq!(place(Where::ByHand, None), "by hand");
+}
+
+/// A rig that plays a v4 copied in by rsync while the hub's v4 arrives.
+fn two_v4s() -> Status {
+    let mut status = plays_v14();
+    status.plays = Some(4);
+    status.plays_source = Some(".mtrack/arrivals/next".into());
+    status.arrived = Some(Arrived {
+        version: 4,
+        ..v15(true)
+    });
+    status
+}
+
+#[test]
+fn two_versions_of_one_number_are_named_by_their_sources() {
+    let mut status = two_v4s();
+    let shown = lines(&status);
+    assert_eq!(
+        texts(&shown)[..2],
+        [
+            "This rig plays v4 from .mtrack/arrivals/next.",
+            "v4 from the hub has arrived · sent by Alex · changes Hold On and Neon."
+        ]
+    );
+    assert_eq!(labels(&shown[1])[0], "Take v4 from the hub");
+
+    status.playing = Some("Long Haul".into());
+    status.waits_for_song = true;
+    assert_eq!(
+        texts(&lines(&status))[1],
+        "This rig takes v4 from the hub when Long Haul ends. It keeps playing v4 from \
+         .mtrack/arrivals/next until then."
+    );
+
+    let mut arriving = two_v4s();
+    arriving.arrived = Some(Arrived {
+        version: 4,
+        ..v15(false)
+    });
+    assert_eq!(
+        texts(&lines(&arriving))[1],
+        "v4 from the hub is arriving: 130 of 240 MB. Nothing on this rig changes until someone \
+         takes it."
+    );
+    assert_eq!(
+        stopped(
+            4,
+            130_000_000,
+            240_000_000,
+            "the connection dropped at 17:35",
+            Some(4),
+            Some(".mtrack/arrivals/next"),
+            HUB
+        ),
+        "v4 from the hub stopped arriving at 130 of 240 MB: the connection dropped at 17:35. \
+         Nothing that plays was changed: this rig still plays v4 from .mtrack/arrivals/next. \
+         The 130 MB fetched are kept, to carry on. It carries on by itself when it can."
+    );
+}
+
+#[test]
+fn an_undo_back_to_another_sources_version_of_the_same_number_names_both() {
+    let mut status = plays_v14();
+    status.plays = Some(4);
+    status.undo = Some(UndoTo {
+        back_to: Some(4),
+        source: Some(".mtrack/arrivals/next".into()),
+    });
+    status.taken = Some(TakenAt {
+        at: today_at(22, 48),
+        place: Where::Phone,
+        device: Some("Pixel 10 Pro Fold".into()),
+    });
+    let shown = lines(&status);
+    assert_eq!(
+        texts(&shown),
+        ["This rig plays v4 from the hub. Taken at 22:48, from Pixel 10 Pro Fold."]
+    );
+    assert_eq!(
+        labels(&shown[0]),
+        ["Undo the take (back to v4 from .mtrack/arrivals/next)"]
+    );
+}
+
+#[test]
+fn versions_of_one_number_from_one_source_are_named_as_ever() {
+    let mut status = two_v4s();
+    status.plays_source = Some("the hub".into());
+    status.arrived.as_mut().unwrap().whole = false;
+    assert!(texts(&lines(&status))[1].starts_with("v4 is arriving from the hub:"));
+}
+
+#[test]
+fn a_take_refused_by_the_lock_says_what_it_would_take() {
+    let mut status = plays_v14();
+    assert_eq!(
+        locked_take(&status),
+        "Player is locked. Unlock to make changes."
+    );
+    status.arrived = Some(v15(true));
+    assert_eq!(
+        locked_take(&status),
+        "Player is locked. Unlock it to take v15."
+    );
+    assert_eq!(
+        locked_take(&two_v4s()),
+        "Player is locked. Unlock it to take v4 from the hub."
+    );
 }

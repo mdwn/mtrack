@@ -99,12 +99,28 @@ impl super::Player {
         let config = self.delivery_config()?;
         // A read only: it finishes no take cut short, which is the next
         // command's or the next start's to do, never a read's under a song.
-        let mut status = blocking(move || {
+        // None when a command holds the project longer than a read waits (a
+        // take checking a large arrival): what was last read stands until
+        // it lets go.
+        let read = blocking(move || {
             let state = StateDir::of_config(&config);
-            let _lock = state.lock_waiting(STATUS_WAIT)?;
-            take::status(&state)
+            match state.lock_waiting(STATUS_WAIT) {
+                Ok(_lock) => take::status(&state).map(Some),
+                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => Ok(None),
+                Err(e) => Err(e.into()),
+            }
         })
         .await?;
+        let mut status =
+            match read {
+                Some(status) => {
+                    *self.last_delivery.lock() = Some(status.clone());
+                    status
+                }
+                None => self.last_delivery.lock().clone().ok_or_else(|| {
+                    DeliverError::Again(crate::deliver::state::LOCK_HELD.to_string())
+                })?,
+            };
         status.waits_for_song = self.waiting_take.lock().is_some();
         status.playing = self.playing_song().await;
         if status.refused.is_none() {

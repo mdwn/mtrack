@@ -23,7 +23,10 @@
 //! or for a swap to `swap`), each source file moves to its place, and each
 //! file a take sets aside moves from the arrival to `arrivals/set-aside`.
 //! Each move is a rename inside the project's directory, the only one a
-//! packaged player may write to. When all are made the journal says so;
+//! packaged player may write to. The journal is on the disk before the
+//! first move, and the moves before the journal says they were made, so
+//! the power going leaves nothing [`recover`] can't see. When all are made
+//! the journal says so;
 //! then what was moved out becomes `previous` (what [`undo`] puts back), or
 //! for a swap the set-aside copy, the record is written and the journal
 //! goes.
@@ -45,7 +48,7 @@ use mtrack_core::project::Manifest;
 use serde::{Deserialize, Serialize};
 
 use super::record::Delivered;
-use super::state::{StateDir, read_json, remove_dir, write_json};
+use super::state::{StateDir, read_json, remove_dir, sync_dir, write_json};
 use super::units::Units;
 
 /// Where a journal's incoming files are.
@@ -162,6 +165,24 @@ fn rename(from: &Path, to: &Path) -> std::io::Result<()> {
         std::fs::create_dir_all(parent)?;
     }
     std::fs::rename(from, to)
+}
+
+/// [`rename`], noting both folders in `touched` to be synced
+/// ([`sync_dirs`]) before the journal says the moves were made.
+fn rename_noted(from: &Path, to: &Path, touched: &mut BTreeSet<PathBuf>) -> std::io::Result<()> {
+    rename(from, to)?;
+    touched.extend(from.parent().map(Path::to_path_buf));
+    touched.extend(to.parent().map(Path::to_path_buf));
+    Ok(())
+}
+
+/// Syncs each folder in `dirs` that is still there (one a move emptied may
+/// have been pruned since).
+fn sync_dirs(dirs: &BTreeSet<PathBuf>) -> std::io::Result<()> {
+    for dir in dirs.iter().filter(|dir| dir.is_dir()) {
+        sync_dir(dir)?;
+    }
+    Ok(())
 }
 
 /// Files a folder may hold and still count as empty: mtrack's own song
@@ -408,12 +429,13 @@ fn finish(state: &StateDir, mut journal: Journal) -> std::io::Result<()> {
     let out = moved_out(state, journal.kind);
     if !journal.moved {
         let displaced = out.join("files");
+        let mut touched = BTreeSet::new();
         for path in removed(&journal.before, &journal.manifest) {
             let live = file_at(project, path);
             let kept = file_at(&displaced, path);
             // Kept already: a file there now was made since, and is not ours.
             if live.is_file() && !kept.exists() {
-                rename(&live, &kept)?;
+                rename_noted(&live, &kept, &mut touched)?;
             }
         }
         // The folders that emptied go before any file comes in: one may be
@@ -438,12 +460,12 @@ fn finish(state: &StateDir, mut journal: Journal) -> std::io::Result<()> {
                     // short; this one was made since. Kept beside it.
                     let mut beside = kept.into_os_string();
                     beside.push(".made-since");
-                    rename(&live, Path::new(&beside))?;
+                    rename_noted(&live, Path::new(&beside), &mut touched)?;
                 } else {
-                    rename(&live, &kept)?;
+                    rename_noted(&live, &kept, &mut touched)?;
                 }
             }
-            rename(&incoming, &live)?;
+            rename_noted(&incoming, &live, &mut touched)?;
         }
         if let Some(version) = journal.set_aside_as {
             let aside = state.set_aside(version);
@@ -451,10 +473,13 @@ fn finish(state: &StateDir, mut journal: Journal) -> std::io::Result<()> {
                 let incoming = file_at(&source, path);
                 let to = file_at(&aside, path);
                 if incoming.is_file() && !to.exists() {
-                    rename(&incoming, &to)?;
+                    rename_noted(&incoming, &to, &mut touched)?;
                 }
             }
         }
+        // The moves are on the disk before the journal says they were made:
+        // else the power going could leave it saying so of a move undone.
+        sync_dirs(&touched)?;
         // From here no move is made again, whatever the source then holds.
         journal.moved = true;
         write_json(&state.journal(), &journal, false)?;
