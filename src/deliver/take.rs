@@ -124,7 +124,6 @@ pub fn lock_beside_player(state: &StateDir) -> Result<Lock, DeliverError> {
 /// [`lock`], waiting `wait` at most.
 pub fn lock_waiting(state: &StateDir, wait: std::time::Duration) -> Result<Lock, DeliverError> {
     let lock = state.lock_waiting(wait)?;
-    super::migrate::migrate(state)?;
     if apply::recover(state)? {
         tracing::info!("Finished a take that was cut short");
     }

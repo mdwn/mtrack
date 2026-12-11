@@ -25,12 +25,6 @@ never one of the project's files.
 | `.mtrack/sources.json` | Headers to send to the sources `mtrack pull` pulls from ([Access](publishing.md#access)). Written by hand. |
 | `.mtrack/hub/` | The pairing with the mtrack hub, on a paired rig ([The hub](#the-hub)). |
 
-A rig set up by an mtrack from before this kept a hub's state in `.mtrack-hub/`. The first mtrack
-command, or the player's start, moves it into `.mtrack/`: the pairing to `.mtrack/hub/`, and the
-revision last pulled to `delivered.json`. When the project's files no longer match that revision,
-and what the last pull left does not match them either, the rig does not know that revision's
-files: no song counts as changed by hand, and its next take is a first take (below).
-
 ## The arrivals folder
 
 Fill `.mtrack/arrivals/next/` with the version's files, laid out as the project holds them, then

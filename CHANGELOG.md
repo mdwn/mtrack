@@ -663,11 +663,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   arrived. It now takes a project (the packaged player's `MTRACK_PATH` when left out) and
   `--json`, and says the delivery with no player running too.
 
-- **A rig's hub state is in `.mtrack/`**: the `hub` feature's `.mtrack-hub/` is moved into
-  `.mtrack/` by the first mtrack command or player start (the pairing to `.mtrack/hub/rig.json`,
-  the revision last pulled to `.mtrack/delivered.json`). A rig whose files match neither what it last pulled
-  nor what that pull left counts no song as changed by hand, and its next take is a first take.
-
 - **A show's analysis, the comparison of two versions and the DSL reference are in mtrack-core**:
   `lighting::analyze` (where the rig goes dark, each group's and layer's share), `lighting::diff`
   (two versions compared by resolved time) and `lighting::dsl_reference` (the `.light` format's
