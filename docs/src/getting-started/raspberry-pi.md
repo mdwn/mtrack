@@ -12,28 +12,41 @@ image: Raspberry Pi OS Lite with mtrack installed and running on boot, reachable
 - A microSD card, 8 GB or larger, and a way to write it from your computer.
 - A network the Pi and your computer share: wifi, or an Ethernet cable to the same router.
 - A USB audio interface. For lights, a USB DMX interface that `olad` supports.
-- [Raspberry Pi Imager](https://www.raspberrypi.com/software/) on your computer.
-- `mtrack-<version>-raspberrypi-arm64.img.xz` from the
-  [latest release](https://github.com/mdwn/mtrack/releases/latest). Imager reads the `.xz`
-  directly; do not unpack it.
+- [Raspberry Pi Imager](https://www.raspberrypi.com/software/) 2.0 or later on your computer.
 
 ## 1. Flash the card
 
-1. Start Imager. Choose your Pi model, then for the operating system scroll to **Use custom**
-   and pick the downloaded `.img.xz`. Choose the card.
-2. When Imager asks whether to apply **OS customisation**, choose to edit the settings. The
-   image ships **no default username or password**; this dialog is where the Pi gets them.
-   Fill in:
-   - a **username and password** — your login over ssh, and nothing else on the Pi;
-   - **wifi** network, password and country, unless the Pi will be on Ethernet;
-   - under services, **enable ssh** (password or your public key).
-   - A **hostname** is optional. The image's own is `mtrack`, which is what makes
-     `mtrack.local` work; if you set one, the address becomes `http://<hostname>.local:8080`.
-3. Save, confirm, and let Imager write and verify the card.
+Imager sets the Pi's login and wifi only for an image it has a description of, so it is given
+mtrack's instead of the image file. Each release carries one,
+`mtrack-raspberrypi-arm64.rpi-imager-manifest`, and Imager downloads the image itself.
 
-If you skip the customisation, the first boot runs Raspberry Pi OS's setup wizard on the Pi's
-own console and waits there, so the Pi is not reachable until someone with a keyboard and a
-monitor finishes it.
+1. Open the manifest in Imager, either way:
+   - download
+     [`mtrack-raspberrypi-arm64.rpi-imager-manifest`](https://github.com/mdwn/mtrack/releases/latest/download/mtrack-raspberrypi-arm64.rpi-imager-manifest)
+     and double-click it; or
+   - in Imager, open **App Options**, then **Content Repository**, **Edit**, choose **Use custom
+     URL**, paste
+     `https://github.com/mdwn/mtrack/releases/latest/download/mtrack-raspberrypi-arm64.rpi-imager-manifest`,
+     and click **Apply & Restart**.
+2. Choose your Pi model, then **mtrack** as the operating system, then the card.
+3. Imager now walks through customising the Pi. Don't skip it: the image ships **no default
+   username or password**, and this is where the Pi gets them.
+   - **Hostname**: `mtrack`. That name is what makes `mtrack.local` work; another name makes
+     the address `http://<hostname>.local:8080`.
+   - **Localisation**: your nearest capital city. This also sets the wifi country, without
+     which the Pi's wifi stays off.
+   - **Username and password**: your login over ssh, and nothing else on the Pi.
+   - **Wi-Fi**: the network and its password, unless the Pi will be on Ethernet.
+   - **SSH**: enable it, with the password or your public key.
+4. Let Imager write and verify the card.
+
+Choosing the downloaded `.img.xz` with **Use custom** also writes a working card, but Imager then
+has no way to know how the image takes its settings and offers none. The first boot runs
+Raspberry Pi OS's setup wizard on the Pi's own console and waits there, so the Pi is not
+reachable until someone with a keyboard and a monitor finishes it.
+
+To go back to Raspberry Pi's own list of operating systems afterwards, set **Content Repository**
+back to **Raspberry Pi (default)**.
 
 ## 2. First boot
 
@@ -51,7 +64,7 @@ Pi's IP address instead — your router's list of connected devices usually show
 name `mtrack` — and use `http://<ip>:8080`. The address always works, with or without the name.
 
 If nothing answers on either, the Pi is probably not on the network: check the wifi password
-and country in Imager, or try an Ethernet cable.
+and the capital city in Imager, or try an Ethernet cable.
 
 Bluetooth is a separate matter from wifi. Raspberry Pi OS keeps every radio blocked until a wifi
 country is set, but the image unblocks Bluetooth the first time it boots, so the

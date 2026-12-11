@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Raspberry Pi Imager offers its customisation for the mtrack image**: every release
+  carries `mtrack-raspberrypi-arm64.rpi-imager-manifest`, and opening it in Imager (double-click
+  it, or set
+  `https://github.com/mdwn/mtrack/releases/latest/download/mtrack-raspberrypi-arm64.rpi-imager-manifest`
+  as Imager's content repository) lists mtrack with the username, password, wifi and ssh settings
+  on. Imager 2 greys those out for an image file picked with **Use custom**, which left a card
+  that wanted a keyboard and a monitor on first boot. The
+  [Raspberry Pi guide](docs/src/getting-started/raspberry-pi.md) flashes this way now.
+
 - **A show is taken from the phone app**: the Now tab has a strip with the rig's own line of its
   deliveries (what has arrived, is arriving, waits for a song to end, or can't be taken; else the
   version it plays), which opens the show: every line the web page's Arrivals card says, in its

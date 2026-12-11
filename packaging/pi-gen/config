@@ -49,9 +49,17 @@ ENABLE_SSH=1
 # pi-gen then leaves the account locked and runs the setup wizard on first
 # boot, so this image ships with no default credentials for anyone to guess.
 # The headless path is Raspberry Pi Imager's customisation, which writes the
-# username, password, wifi and ssh keys onto the boot partition before the card
-# is ever booted; the README says so, because a reader who does not know that
-# will conclude the image is broken.
+# username, password, wifi and ssh keys onto the boot partition as cloud-init
+# files before the card is ever booted. Imager offers it only for an image
+# listed in a manifest that says so, which is why each release carries one
+# (imager-manifest.sh); the README says how to use it, because a reader who
+# picks the image file directly gets no customisation and will conclude the
+# image is broken.
+
+# What reads those files on first boot. pi-gen's default is already 1; it is
+# set here because the Imager manifest declares cloudinit-rpi and is wrong
+# without it, and tests/pi-image/test.sh checks cloud-init is in the image.
+ENABLE_CLOUD_INIT=1
 
 # Likewise no WPA_COUNTRY: wifi stays rfkill'd until a country is set, and
 # Imager sets it. Hardcoding one here would be wrong everywhere but there.

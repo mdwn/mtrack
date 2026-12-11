@@ -260,12 +260,14 @@ jobs:
           # here rather than sudo-ing each of the steps that follow, which also
           # lets upload-artifact read it.
           sudo chown -R "$(id -u):$(id -g)" pi-gen/deploy
-          built="$(ls pi-gen/deploy/*.img.xz | head -1)"
+          images=(pi-gen/deploy/*.img.xz)
+          built="${images[0]}"
           out="mtrack-${VERSION}-raspberrypi-arm64.img.xz"
           mv "$built" "$out"
           sha256sum "$out" > "$out.sha256"
           ls -lh "$out"
           echo "image=$out" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Inspect the image
         # Between "the build succeeded" and "the card works" sits an image that
@@ -275,6 +277,30 @@ jobs:
         # checks what the stage was supposed to leave there. It proves nothing
         # about booting; that still needs a Pi.
         run: ./mtrack/tests/pi-image/test.sh "${{ steps.artifact.outputs.image }}"
+
+      - name: Write the Imager manifest
+        # Raspberry Pi Imager offers its customisation (user, wifi, ssh) only
+        # for an image listed in a manifest that says how the image takes it; a
+        # file picked with "Use custom" gets none. Every release carries one
+        # under the same name, so .../releases/latest/download/<name> is always
+        # the newest. A source build has nowhere to download the image from, so
+        # its manifest is written and checked, not attached.
+        id: manifest
+        env:
+          IMAGE: ${{ steps.artifact.outputs.image }}
+          VERSION: ${{ steps.artifact.outputs.version }}
+        run: |
+          set -euo pipefail
+          if [ "${SOURCE_BUILD}" = "true" ]; then
+            url="file://$PWD/$IMAGE"
+          else
+            url="https://github.com/${{ github.repository }}/releases/download/${RELEASE_TAG}/${IMAGE}"
+          fi
+          out="mtrack-raspberrypi-arm64.rpi-imager-manifest"
+          ./mtrack/packaging/pi-gen/imager-manifest.sh "$IMAGE" "$url" "$VERSION" > "$out"
+          sudo apt-get install -y python3-jsonschema
+          ./mtrack/tests/pi-image/manifest.sh "$out"
+          echo "manifest=$out" >> "$GITHUB_OUTPUT"
 
       - name: Boot the image
         # The inspection reads what the stage left behind; this starts it. The
@@ -312,4 +338,5 @@ jobs:
           gh release upload "$RELEASE_TAG" \
             --repo "${{ github.repository }}" \
             "${{ steps.artifact.outputs.image }}" \
-            "${{ steps.artifact.outputs.image }}.sha256" --clobber
+            "${{ steps.artifact.outputs.image }}.sha256" \
+            "${{ steps.manifest.outputs.manifest }}" --clobber
