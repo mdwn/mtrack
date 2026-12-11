@@ -31,7 +31,6 @@ pub mod apply;
 pub mod arrival;
 pub mod changes;
 pub mod hashes;
-pub mod migrate;
 pub mod pull;
 pub mod record;
 pub mod state;
@@ -53,18 +52,16 @@ pub async fn blocking<T: Send + 'static>(
 }
 
 /// Readies the project whose player config is at `config_path` for the
-/// player to read: a rig's state from before deliveries is moved into
-/// `.mtrack`, and a take cut short is finished, so the player does not start
-/// on a project part-way between two versions when that can be helped. True
-/// when a take was finished. An error is one still unfinished; the caller
-/// decides whether to start anyway. Nothing is made for a project that has
-/// neither.
+/// player to read: a take cut short is finished, so the player does not
+/// start on a project part-way between two versions when that can be
+/// helped. True when a take was finished. An error is one still unfinished;
+/// the caller decides whether to start anyway. Nothing is made for a project
+/// with no take cut short.
 pub fn ready(config_path: &Path) -> Result<bool, take::DeliverError> {
     let state = state::StateDir::of_config(config_path);
-    if !apply::pending(&state) && !state.project().join(migrate::OLD_DIR).is_dir() {
+    if !apply::pending(&state) {
         return Ok(false);
     }
-    let pending = apply::pending(&state);
     drop(take::lock(&state)?);
-    Ok(pending)
+    Ok(true)
 }

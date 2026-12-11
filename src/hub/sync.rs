@@ -154,8 +154,7 @@ impl Rig {
     /// The paired project whose player config is at `config_path`.
     pub fn open(config_path: &Path) -> Result<Rig, SyncError> {
         let state = StateDir::of_config(config_path);
-        // A rig from before deliveries keeps its pairing in `.mtrack-hub`
-        // until it is moved.
+        // Finishes a take cut short first.
         drop(take::lock_beside_player(&state)?);
         Rig::paired(config_path)?.ok_or(SyncError::NotPaired)
     }
