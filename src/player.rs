@@ -359,6 +359,9 @@ pub struct Player {
     /// Why the last waiting take could not be made, until another is asked
     /// for.
     take_refused: Arc<parking_lot::Mutex<Option<String>>>,
+    /// The delivery as last read, answered when a read finds a command
+    /// working on the project rather than refusing.
+    last_delivery: Arc<parking_lot::Mutex<Option<crate::deliver::take::Status>>>,
     /// Told whenever the delivery moves: a take made or asked for, cancelled,
     /// undone or swapped, or Not now said. A source that reports where the
     /// rig stands (the hub) waits on it.
@@ -765,6 +768,7 @@ impl Player {
             hardware_reload_pending: Arc::new(AtomicBool::new(false)),
             waiting_take: Arc::new(parking_lot::Mutex::new(None)),
             take_refused: Arc::new(parking_lot::Mutex::new(None)),
+            last_delivery: Arc::new(parking_lot::Mutex::new(None)),
             delivery_changed: Arc::default(),
             deferred_reloads: Arc::default(),
             broadcast_tx: Arc::new(parking_lot::Mutex::new(Some(watch_hub.sender()))),

@@ -79,6 +79,11 @@ struct Inner {
     /// Hashes not served for now.
     withheld: std::collections::HashSet<String>,
     downloads: Vec<String>,
+    /// For each fetch asked to carry on part-way, its hash and from where.
+    ranges: Vec<(String, u64)>,
+    /// Whether a fetch asked to carry on is sent the whole file, as by a
+    /// hub that does not do ranges.
+    no_ranges: bool,
     uploads: Vec<String>,
     /// Hashes served with the wrong bytes, and how.
     corrupt: HashMap<String, Corruption>,
@@ -114,6 +119,8 @@ pub enum Corruption {
     Short,
     /// With more after its end.
     Long,
+    /// Half of it sent, then the connection dropped.
+    Cut,
 }
 
 /// A running stand-in hub. It stops when dropped.
@@ -347,14 +354,59 @@ async fn get_blob(
     if let Some((path, contents)) = inner.write_on_download.take() {
         std::fs::write(path, contents).unwrap();
     }
+    // A range as a rig asks for one: `bytes=N-`, the rest from N.
+    let from = headers
+        .get(axum::http::header::RANGE)
+        .and_then(|range| range.to_str().ok())
+        .and_then(|range| range.strip_prefix("bytes="))
+        .and_then(|range| range.strip_suffix('-'))
+        .and_then(|from| from.parse::<usize>().ok())
+        .filter(|from| *from < bytes.len() && !inner.no_ranges);
+    if let Some(from) = from {
+        inner.ranges.push((sha256.clone(), from as u64));
+    }
     let mut bytes = bytes;
+    let total = bytes.len();
     match inner.corrupt.get(&sha256) {
         Some(Corruption::OtherBytes) => bytes.iter_mut().for_each(|byte| *byte ^= 0xff),
         Some(Corruption::Short) => bytes.truncate(bytes.len() / 2),
         Some(Corruption::Long) => bytes.push(b'!'),
+        Some(Corruption::Cut) => {
+            // The length of the whole, then half of it, then an error that
+            // ends the connection mid-body.
+            let start = from.unwrap_or(0).min(total / 2);
+            let half = Bytes::from(bytes[start..total / 2].to_vec());
+            let length = total - start;
+            // The cut comes after the half has gone out, as a network's does.
+            use futures_util::StreamExt;
+            let body = axum::body::Body::from_stream(
+                futures_util::stream::iter([Ok::<_, std::io::Error>(half)]).chain(
+                    futures_util::stream::once(async {
+                        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+                        Err(std::io::Error::other("cut"))
+                    }),
+                ),
+            );
+            return (
+                [(axum::http::header::CONTENT_LENGTH, length.to_string())],
+                body,
+            )
+                .into_response();
+        }
         None => {}
     }
-    bytes.into_response()
+    match from {
+        Some(from) => (
+            StatusCode::PARTIAL_CONTENT,
+            [(
+                axum::http::header::CONTENT_RANGE,
+                format!("bytes {from}-{}/{total}", total - 1),
+            )],
+            bytes[from..].to_vec(),
+        )
+            .into_response(),
+        None => bytes.into_response(),
+    }
 }
 
 async fn create_revision(
@@ -594,6 +646,18 @@ impl StandIn {
     /// The hashes of the files fetched from it, in order.
     pub fn downloads(&self) -> Vec<String> {
         self.inner.lock().downloads.clone()
+    }
+
+    /// Whether a fetch asked to carry on part-way is (or, false, as by a hub
+    /// that does not do ranges, is not) sent only the rest.
+    pub fn set_ranges(&self, on: bool) {
+        self.inner.lock().no_ranges = !on;
+    }
+
+    /// Each fetch asked to carry on part-way, by its hash and from where,
+    /// in order.
+    pub fn ranges(&self) -> Vec<(String, u64)> {
+        self.inner.lock().ranges.clone()
     }
 
     /// The hashes of the files sent to it, in order.

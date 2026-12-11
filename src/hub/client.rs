@@ -17,6 +17,8 @@ use std::path::Path;
 use std::time::Duration;
 
 use mtrack_core::project::{FileEntry, Manifest, hex};
+
+use crate::deliver::pull::{carries_on, partial, range_from};
 use serde::{Serialize, de::DeserializeOwned};
 use sha2::{Digest, Sha256};
 use tokio::io::AsyncWriteExt;
@@ -296,28 +298,32 @@ impl Client {
 
     /// Fetches the file `entry` names into `to`. The bytes are hashed as
     /// they come, and a file of another hash or length is removed: after an
-    /// `Ok`, `to` is the file whole. After an error it is not to be used,
-    /// and is gone unless removing it failed too. It may take as long as
-    /// bytes keep arriving, and ends when none has for [`PATIENCE`].
+    /// `Ok`, `to` is the file whole. After an error it is not to be used; a
+    /// file cut short is kept, and the next fetch asks only for the rest
+    /// ([`partial`]), starting again if the hub sends the whole file. It may
+    /// take as long as bytes keep arriving, and ends when none has for
+    /// [`PATIENCE`].
     pub async fn download(&self, entry: &FileEntry, to: &Path) -> Result<(), HubError> {
-        match tokio::fs::remove_file(to).await {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
-            _ => {}
+        let partial = partial(to, entry);
+        // No bound on the whole of it: see the loop below.
+        let mut request = self
+            .request(reqwest::Method::GET, &format!("blobs/{}", entry.sha256))
+            .timeout(Duration::from_secs(u64::from(u32::MAX)));
+        if let Some(partial) = &partial {
+            request = request.header(reqwest::header::RANGE, range_from(partial.size));
         }
-        let mut response = Self::accepted(
-            // No bound on the whole of it: see the loop below.
-            self.request(reqwest::Method::GET, &format!("blobs/{}", entry.sha256))
-                .timeout(Duration::from_secs(u64::from(u32::MAX)))
-                .send()
-                .await?,
-        )
-        .await?;
+        let mut response = Self::accepted(request.send().await?).await?;
         if let Some(parent) = to.parent() {
             tokio::fs::create_dir_all(parent).await?;
         }
-        let mut file = tokio::fs::File::create(to).await?;
-        let mut hasher = Sha256::new();
-        let mut size = 0u64;
+        let (mut file, mut hasher, mut size) = match partial {
+            Some(partial) if carries_on(&response, partial.size) => (
+                tokio::fs::OpenOptions::new().append(true).open(to).await?,
+                partial.hasher,
+                partial.size,
+            ),
+            _ => (tokio::fs::File::create(to).await?, Sha256::new(), 0u64),
+        };
         let fetched: Result<(), HubError> = async {
             loop {
                 let Ok(next) = tokio::time::timeout(PATIENCE, response.chunk()).await else {
@@ -338,18 +344,18 @@ impl Client {
             Ok(())
         }
         .await;
-        drop(file);
-        let whole = fetched.and_then(|()| {
-            if size == entry.size && hex(&hasher.finalize()) == entry.sha256 {
-                Ok(())
-            } else {
-                Err(HubError::Corrupt(entry.sha256.clone()))
-            }
-        });
-        if whole.is_err() {
-            let _ = tokio::fs::remove_file(to).await;
+        // Cut short: kept, for the next fetch to carry on from.
+        if let Err(e) = fetched {
+            let _ = file.sync_all().await;
+            return Err(e);
         }
-        whole
+        drop(file);
+        if size == entry.size && hex(&hasher.finalize()) == entry.sha256 {
+            Ok(())
+        } else {
+            let _ = tokio::fs::remove_file(to).await;
+            Err(HubError::Corrupt(entry.sha256.clone()))
+        }
     }
 
     /// Tells the hub where this rig stands.

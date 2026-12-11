@@ -143,6 +143,29 @@ pub fn megabytes(have: u64, total: u64) -> String {
     format!("{} of {} MB", mb(have, total), mb(total, total))
 }
 
+/// How a version is named: "v15", or "v15 from the hub" when `clashes`,
+/// another version the same lines name having its number and another
+/// source (a rig that plays a v4 copied in by rsync while the hub's v4
+/// arrives). Each source numbers its own versions, so only the source
+/// tells two such apart.
+fn said(version: u64, source: Option<&str>, clashes: bool) -> String {
+    match source {
+        Some(source) if clashes => format!("v{version} from {source}"),
+        _ => format!("v{version}"),
+    }
+}
+
+/// Whether `version` from `source` and the version the rig plays,
+/// `plays` from `plays_source`, share a number and not a source.
+fn clash(
+    version: Option<u64>,
+    source: Option<&str>,
+    plays: Option<u64>,
+    plays_source: Option<&str>,
+) -> bool {
+    version.is_some() && version == plays && source != plays_source
+}
+
 /// "v15 stopped arriving at 130 of 240 MB: the connection dropped at 17:52.
 /// Nothing that plays was changed: this rig still plays v14. The 130 MB
 /// fetched are kept, to carry on. Run the same pull to carry on."
@@ -152,14 +175,20 @@ pub fn stopped(
     total: u64,
     cause: &str,
     plays: Option<u64>,
+    plays_source: Option<&str>,
     source: &str,
 ) -> String {
+    let clashes = clash(Some(version), Some(source), plays, plays_source);
     let mut text = format!(
-        "v{version} stopped arriving at {}: {cause}. Nothing that plays was changed",
+        "{} stopped arriving at {}: {cause}. Nothing that plays was changed",
+        said(version, Some(source), clashes),
         megabytes(have, total)
     );
     match plays {
-        Some(plays) => text.push_str(&format!(": this rig still plays v{plays}.")),
+        Some(plays) => text.push_str(&format!(
+            ": this rig still plays {}.",
+            said(plays, plays_source, clashes)
+        )),
         None => text.push('.'),
     }
     if have > 0 {
@@ -180,12 +209,42 @@ pub fn stopped(
 /// itself, so what stops carries on without anyone running anything.
 pub const HUB: &str = "the hub";
 
+/// Whether the version the rig plays shares its number, and not its
+/// source, with what has arrived or with what an undo goes back to: the
+/// lines then name each by its source too.
+fn plays_clashes(status: &Status) -> (bool, bool) {
+    let plays_source = status.plays_source.as_deref();
+    let arrival = status.arrived.as_ref().is_some_and(|arrived| {
+        clash(
+            Some(arrived.version),
+            Some(&arrived.source),
+            status.plays,
+            plays_source,
+        )
+    });
+    let undo = status.undo.as_ref().is_some_and(|undo| {
+        clash(
+            undo.back_to,
+            undo.source.as_deref(),
+            status.plays,
+            plays_source,
+        )
+    });
+    (arrival, undo)
+}
+
 /// "This rig plays v14." / "…plays v15, with Hold On as changed here on the
-/// web page at 16:40."
+/// web page at 16:40." / "This rig plays v4 from .mtrack/arrivals/next."
+/// when the hub's v4 has arrived.
 pub fn plays(status: &Status) -> Option<String> {
-    let version = status.plays?;
+    let (arrival, undo) = plays_clashes(status);
+    let version = said(
+        status.plays?,
+        status.plays_source.as_deref(),
+        arrival || undo,
+    );
     if status.changed_here.is_empty() {
-        return Some(format!("This rig plays v{version}."));
+        return Some(format!("This rig plays {version}."));
     }
     let clauses: Vec<String> = status
         .changed_here
@@ -204,7 +263,7 @@ pub fn plays(status: &Status) -> Option<String> {
         })
         .collect();
     Some(format!(
-        "This rig plays v{version}, with {}.",
+        "This rig plays {version}, with {}.",
         listed(&clauses)
     ))
 }
@@ -230,9 +289,11 @@ fn change<'a>(status: &'a Status, unit: &str) -> Option<&'a ChangedHere> {
 /// What a rig's surfaces say of `status`, line by line, with their buttons.
 pub fn lines(status: &Status) -> Vec<Line> {
     let mut lines = Vec::new();
-    let stays = status
-        .plays
-        .map_or("what it has".to_string(), |v| format!("v{v}"));
+    let (arrival_clashes, undo_clashes) = plays_clashes(status);
+    let plays_source = status.plays_source.as_deref();
+    let stays = status.plays.map_or("what it has".to_string(), |v| {
+        said(v, plays_source, arrival_clashes)
+    });
 
     if let Some(plays_line) = plays(status) {
         let mut first = line(Part::Plays, plays_line);
@@ -241,7 +302,10 @@ pub fn lines(status: &Status) -> Vec<Line> {
             first.actions.push(action(
                 ActionKind::Undo,
                 match undo.back_to {
-                    Some(back) => format!("Undo the take (back to v{back})"),
+                    Some(back) => format!(
+                        "Undo the take (back to {})",
+                        said(back, undo.source.as_deref(), undo_clashes)
+                    ),
                     None => "Undo the take".to_string(),
                 },
                 None,
@@ -284,12 +348,13 @@ pub fn lines(status: &Status) -> Vec<Line> {
         return lines;
     };
     let version = arrived.version;
+    let arriving = said(version, Some(&arrived.source), arrival_clashes);
     if status.waits_for_song {
         let ends = status.playing.as_deref().unwrap_or("the song");
         lines.push(Line {
             part: Part::Arrival,
             text: format!(
-                "This rig takes v{version} when {ends} ends. It keeps playing {stays} until \
+                "This rig takes {arriving} when {ends} ends. It keeps playing {stays} until \
                  then."
             ),
             actions: vec![action(ActionKind::Cancel, "Cancel".to_string(), None)],
@@ -307,12 +372,18 @@ pub fn lines(status: &Status) -> Vec<Line> {
                         arrived.total_bytes,
                         &why.cause,
                         status.plays,
+                        plays_source,
                         &arrived.source,
                     ),
                     None => format!(
-                        "v{version} is arriving from {}: {}. Nothing on this rig changes until \
+                        "{arriving} is arriving{}: {}. Nothing on this rig changes until \
                          someone takes it.",
-                        arrived.source,
+                        // Said already when it clashes.
+                        if arrival_clashes {
+                            String::new()
+                        } else {
+                            format!(" from {}", arrived.source)
+                        },
                         megabytes(arrived.have_bytes, arrived.total_bytes)
                     ),
                 },
@@ -321,7 +392,11 @@ pub fn lines(status: &Status) -> Vec<Line> {
         return lines;
     }
 
-    let mut text = format!("v{version} has arrived. From {}", arrived.source);
+    let mut text = if arrival_clashes {
+        format!("{arriving} has arrived")
+    } else {
+        format!("v{version} has arrived. From {}", arrived.source)
+    };
     match (&arrived.sent, &arrived.by) {
         (Some(sent), Some(by)) => text.push_str(&format!(" · sent {} by {by}", day_clock(sent))),
         (Some(sent), None) => text.push_str(&format!(" · sent {}", day_clock(sent))),
@@ -355,8 +430,8 @@ pub fn lines(status: &Status) -> Vec<Line> {
         lines.push(line(
             Part::Arrival,
             format!(
-                "{name} was changed here{at}, {by}. v{version} changes {name} too. Taking \
-             v{version} keeps the rig's {name}; v{version}'s {name} is set aside on the rig, \
+                "{name} was changed here{at}, {by}. {arriving} changes {name} too. Taking \
+             {arriving} keeps the rig's {name}; v{version}'s {name} is set aside on the rig, \
              and you can switch to it later."
             ),
         ));
@@ -373,9 +448,9 @@ pub fn lines(status: &Status) -> Vec<Line> {
         .map(|unit| name(status, unit).to_string())
         .collect();
     let take = if kept.is_empty() {
-        format!("Take v{version}")
+        format!("Take {arriving}")
     } else {
-        format!("Take v{version}, keep the rig's {}", listed(&kept))
+        format!("Take {arriving}, keep the rig's {}", listed(&kept))
     };
     // The buttons go under the last sentence that says what a take does,
     // and the rule under them.
@@ -401,6 +476,24 @@ pub fn one_line(status: &Status) -> Option<String> {
         .find(|line| line.part == Part::Arrival)
         .or_else(|| lines.first())
         .map(|line| line.text.clone())
+}
+
+/// What a take asked for on a locked player is told: the lock's own words,
+/// and what it would take ("Player is locked. Unlock it to take v15.").
+/// A take the hub decides is not refused: the lock keeps out what is done
+/// at the rig, and the hub's target is the band's decision.
+pub fn locked_take(status: &Status) -> String {
+    let locked = crate::player::LockedError.to_string();
+    match &status.arrived {
+        Some(arrived) if arrived.whole => {
+            let (clashes, _) = plays_clashes(status);
+            format!(
+                "Player is locked. Unlock it to take {}.",
+                said(arrived.version, Some(&arrived.source), clashes)
+            )
+        }
+        _ => locked,
+    }
 }
 
 /// What a Cancel says.

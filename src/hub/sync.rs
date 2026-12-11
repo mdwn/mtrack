@@ -376,12 +376,13 @@ impl Rig {
             files: Some(manifest.files),
             stopped: None,
         };
-        let plays = record.and_then(|record| record.version);
+        let plays = record.as_ref().and_then(|record| record.version);
+        let plays_source = record.and_then(|record| record.source);
         let blobs = HubBlobs {
             client: &self.client,
         };
         Ok(Fetched::Arrived(
-            pull::fill(&self.state, &blobs, marker, plays, progress).await?,
+            pull::fill(&self.state, &blobs, marker, plays, plays_source, progress).await?,
         ))
     }
 

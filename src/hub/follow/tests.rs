@@ -527,3 +527,68 @@ async fn a_version_taken_at_the_rig_from_elsewhere_holds_the_target_back_until_t
     assert!(show.neon().contains("v2"));
     Ok(())
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_undo_at_the_rig_back_to_a_version_from_elsewhere_holds_the_target_back() -> Fallible {
+    let show = Show::start().await?;
+    let v2 = show
+        .send(&[("songs/Neon/song.yaml", song("Neon", "v2"))])
+        .await;
+    let next = show.state().next();
+    v1(&next);
+    write(
+        &next,
+        "songs/Neon/song.yaml",
+        &song("Neon", "from a USB stick"),
+    );
+    write(
+        &next,
+        ".arrival.json",
+        r#"{"format": 1, "version": 40, "source": "/media/usb"}"#,
+    );
+    show.player.take(By::new(Where::Web)).await?;
+    show.round().await;
+
+    // Taken in the hub, and carried out; then undone at the rig, back to
+    // the version the hub can't name, so the hub's target stays.
+    show.hub.set_target("club", v2);
+    assert_eq!(show.round().await.took, Some((v2, false)));
+    show.player.undo_take().await?;
+    assert!(show.neon().contains("from a USB stick"));
+
+    for _ in 0..2 {
+        assert_eq!(show.round().await.took, None, "the undo was carried back");
+    }
+    assert!(show.neon().contains("from a USB stick"));
+    assert_eq!(show.hub.target("club"), Some(v2));
+
+    // Once someone takes a version for it in the hub again, the rig follows.
+    let v3 = show
+        .send(&[("songs/Neon/song.yaml", song("Neon", "v3"))])
+        .await;
+    show.hub.set_target("club", v3);
+    assert_eq!(show.round().await.took, Some((v3, false)));
+    Ok(())
+}
+
+#[test]
+fn a_failed_round_is_tried_again_soon_and_then_less_often() {
+    let waits: Vec<u64> = (0..6).map(|failed| wait_after(failed).as_secs()).collect();
+    assert_eq!(waits, [300, 30, 60, 120, 240, 300]);
+    assert_eq!(wait_after(u32::MAX), EVERY);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_status_read_while_a_command_holds_the_project_says_what_was_last_read() -> Fallible {
+    let show = Show::start().await?;
+    let before = show.player.delivery_status().await?;
+    // A take checking a large arrival holds the project longer than a read
+    // waits.
+    let state = show.state();
+    let held = tokio::task::spawn_blocking(move || state.lock()).await??;
+    let during = show.player.delivery_status().await?;
+    assert_eq!(during.taken, before.taken);
+    assert_eq!(during.arrived, before.arrived);
+    drop(held);
+    Ok(())
+}
