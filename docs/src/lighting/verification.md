@@ -31,13 +31,24 @@ tempo section".
 and `.venue`) are parsed when the player loads them, and `mtrack import-gdtf` and
 `mtrack import-mvr --write` verify what they write.
 
+## The ambient light
+
+`verify-light-show` is given one file. The ambient light is named in settings -- the profile's, a
+playlist's, a playlist entry's -- so `mtrack verify mtrack.yaml` loads every show they name, as the
+player does when it goes idle, against the lighting config of each profile it would play under
+(`--hostname` picks the profiles, as for track mappings). A missing or unreadable file, a show that
+does not parse, an empty file and a group the profile does not define are each an error naming the
+file, the setting that named it and the reason, and `verify` exits 1. `--check ambient` runs only
+this. (A timing that is not a duration is refused before any check runs, as the config is read.)
+
 ## In the web UI
 
 - The **Validate** button on a song's lighting editor checks the show's syntax with the song's
   tempo map, before you save ([Timeline Editor](../interfaces/web-ui.md#timeline-editor)).
 - The Lighting **Overview** page answers whether the rig is ready — fixture types, the current
   venue, universes patched in olad, groups that resolve — and lists, for every song with a
-  show, the lint findings: cues that would do nothing on this venue, and why. See
+  show, the lint findings: cues that would do nothing on this venue, and why. An ambient light
+  that does not load is listed there too, with the reason. See
   [Lighting in the web UI](web-ui.md) and the [lint codes](configuration.md#lint-warnings).
 
 Over [MCP](../interfaces/mcp.md), `validate_lighting` runs the same lint against the current

@@ -269,6 +269,13 @@ function what(w: FindingWhat): MessageInitShape<typeof ReadinessWhatSchema> {
       return {
         kind: { case: "showError", value: { song: w.song, detail: w.detail } },
       };
+    case "ambientFailed":
+      return {
+        kind: {
+          case: "ambientFailed",
+          value: { show: w.show, reason: w.reason },
+        },
+      };
     case "lint":
     case "patch":
       return { kind: { case: w.kind, value: { detail: w.detail } } };
@@ -374,6 +381,9 @@ export function readinessReply(
       unconfigured: r.output.unconfigured,
       olad: r.output.olad ?? undefined,
     },
+    ambient: r.ambient
+      ? { show: r.ambient.show, error: r.ambient.error ?? undefined }
+      : undefined,
     checks: r.checks.map(check),
   };
 }

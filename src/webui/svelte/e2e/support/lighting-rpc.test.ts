@@ -181,6 +181,7 @@ describe("answers made from the page's own shapes", () => {
         unconfigured: [4],
         olad: { reachable: false, unpatched: [1] },
       },
+      ambient: { show: "lighting/ambient.light", error: "no such file" },
       checks: [
         {
           key: "fixtures",
@@ -207,6 +208,12 @@ describe("answers made from the page's own shapes", () => {
               what: { kind: "showError", song: "B", detail: "no duration" },
               fix: { kind: "song", song: "B" },
               song: "B",
+            },
+            {
+              severity: "attention",
+              what: { kind: "ambientFailed", show: "a.light", reason: "r" },
+              fix: { kind: "config" },
+              song: null,
             },
             {
               severity: "attention",
@@ -287,6 +294,16 @@ describe("answers made from the page's own shapes", () => {
           ],
         },
       ],
+    };
+    expect(
+      mapReadiness(create(LightingReadinessSchema, readinessReply(report))),
+    ).toEqual(report);
+  });
+
+  it("an ambient light that plays reads back with no error", () => {
+    const report = {
+      ...structuredClone(READINESS),
+      ambient: { show: "a.light", error: null },
     };
     expect(
       mapReadiness(create(LightingReadinessSchema, readinessReply(report))),

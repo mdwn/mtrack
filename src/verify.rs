@@ -13,8 +13,12 @@
 //
 
 use std::collections::{BTreeMap, HashMap};
+use std::path::Path;
 
 use mtrack_core::audio::routing::is_routed;
+
+use crate::config::{self, Lighting, ambient::PlaylistAmbient};
+use crate::lighting::ambient;
 
 use crate::songs::{Song, Songs};
 
@@ -39,6 +43,9 @@ pub enum Check {
     Loads,
     /// Every song track is sent to an output channel by the track mappings.
     TrackMappings,
+    /// Every ambient light show a profile, a playlist or a playlist entry
+    /// names loads, and its timings read: one that does not never plays.
+    Ambient,
 }
 
 impl std::fmt::Display for Check {
@@ -56,7 +63,9 @@ impl std::fmt::Display for Check {
 pub struct Issue {
     pub severity: Severity,
     pub category: Check,
-    pub song_name: String,
+    /// What the issue is about: a song, or for a check that is not of one,
+    /// what it is of (`ambient light`).
+    pub subject: String,
     pub message: String,
 }
 
@@ -90,7 +99,7 @@ pub fn check_loads(songs: &Songs) -> VerificationReport {
             .map(|failure| Issue {
                 severity: Severity::Error,
                 category: Check::Loads,
-                song_name: failure.name().to_string(),
+                subject: failure.name().to_string(),
                 message: format!("does not load, so the player skips it: {}", failure.error()),
             })
             .collect(),
@@ -107,7 +116,7 @@ pub fn check_track_mappings(song: &Song, track_mappings: &HashMap<String, Vec<u1
         .map(|track| Issue {
             severity: Severity::Warning,
             category: Check::TrackMappings,
-            song_name: song.name().to_string(),
+            subject: song.name().to_string(),
             message: if track_mappings.contains_key(track.name()) {
                 format!(
                     "track \"{}\" is mapped to no channels in track_mappings",
@@ -134,6 +143,75 @@ pub fn check_all_track_mappings(
     report
 }
 
+/// What `check_ambient` is told of a playlist: the file's name and what it
+/// says of ambient light, the playlist's own and each entry's.
+pub struct AmbientPlaylist {
+    pub name: String,
+    pub ambient: Option<PlaylistAmbient>,
+    /// Each entry's `ambient` as written, with the song it is before, in the
+    /// playlist's order.
+    pub entries: Vec<(String, Option<PlaylistAmbient>)>,
+}
+
+/// An error for each ambient light show that the player would try to play
+/// under `lighting` (the profile `profile` names) and could not: the
+/// profile's own, each playlist's and each playlist entry's, as the player
+/// loads them ([`mtrack_core::lighting::ambient::load`]). `base` is the
+/// project's directory, which a show's path is relative to.
+pub fn check_ambient(
+    base: &Path,
+    lighting: Option<&Lighting>,
+    profile: &str,
+    playlists: &[AmbientPlaylist],
+) -> VerificationReport {
+    let layers = mtrack_core::config::lighting::layer_set(lighting);
+    let mut report = VerificationReport::default();
+    let mut check = |setting: String, playlist: Option<&PlaylistAmbient>| {
+        let Err(error) = ambient::load(Some(base), &layers, lighting, playlist) else {
+            return;
+        };
+        let message = match &error.path {
+            None => format!(
+                "{setting}: ambient light is misconfigured: {}",
+                error.reason
+            ),
+            Some(path) => format!(
+                "{setting}: ambient show {} does not load: {}",
+                path.display(),
+                error.reason
+            ),
+        };
+        report.issues.push(Issue {
+            severity: Severity::Error,
+            category: Check::Ambient,
+            subject: AMBIENT_SUBJECT.to_string(),
+            message,
+        });
+    };
+    check(format!("{profile}'s lighting settings"), None);
+    for playlist in playlists {
+        if playlist.ambient.is_some() {
+            check(
+                format!("{profile}, playlist {}", playlist.name),
+                playlist.ambient.as_ref(),
+            );
+        }
+        for (song, own) in &playlist.entries {
+            if own.is_some() {
+                let layered = config::ambient::layer(playlist.ambient.as_ref(), own.as_ref());
+                check(
+                    format!("{profile}, playlist {} entry \"{song}\"", playlist.name),
+                    layered.as_ref(),
+                );
+            }
+        }
+    }
+    report
+}
+
+/// The subject [`check_ambient`]'s issues are filed under.
+pub const AMBIENT_SUBJECT: &str = "ambient light";
+
 /// Logs warnings for any tracks in the song that are missing from the track mappings.
 /// Intended to be called right before playback starts.
 pub fn warn_unmapped_tracks(song: &Song, track_mappings: &HashMap<String, Vec<u16>>) {
@@ -157,13 +235,17 @@ pub fn warn_unmapped_tracks(song: &Song, track_mappings: &HashMap<String, Vec<u1
 /// Prints a verification report grouped by song name.
 pub fn print_report(report: &VerificationReport, songs: &Songs) {
     if report.is_clean() {
-        println!("\u{2705} All {} song(s) passed verification.", songs.len());
+        if songs.is_empty() {
+            println!("\u{2705} Verification passed.");
+        } else {
+            println!("\u{2705} All {} song(s) passed verification.", songs.len());
+        }
         return;
     }
 
     let mut by_song: BTreeMap<&str, Vec<&Issue>> = BTreeMap::new();
     for issue in &report.issues {
-        by_song.entry(&issue.song_name).or_default().push(issue);
+        by_song.entry(&issue.subject).or_default().push(issue);
     }
 
     let clean_count = songs
@@ -172,14 +254,14 @@ pub fn print_report(report: &VerificationReport, songs: &Songs) {
         .filter(|song| !by_song.contains_key(song.name()))
         .count();
 
-    for (song_name, issues) in &by_song {
+    for (subject, issues) in &by_song {
         let has_errors = issues.iter().any(|i| i.severity == Severity::Error);
         let icon = if has_errors {
             "\u{274c}"
         } else {
             "\u{26a0}\u{fe0f} "
         };
-        println!("{} {}", icon, song_name);
+        println!("{} {}", icon, subject);
         for issue in issues {
             let severity_icon = match issue.severity {
                 Severity::Warning => "\u{26a0}\u{fe0f} ",
@@ -196,11 +278,7 @@ pub fn print_report(report: &VerificationReport, songs: &Songs) {
         println!("\n\u{2705} {} song(s) passed all checks.", clean_count);
     }
 
-    println!(
-        "\nSummary: {} issue(s) found across {} song(s).",
-        report.issues.len(),
-        by_song.len()
-    );
+    println!("\nSummary: {} issue(s) found.", report.issues.len());
 }
 
 #[cfg(test)]
@@ -234,7 +312,7 @@ mod tests {
         let mappings = make_mappings(&["guitar", "bass"]);
         let issues = check_track_mappings(&song, &mappings);
         assert_eq!(issues.len(), 1);
-        assert_eq!(issues[0].song_name, "test-song");
+        assert_eq!(issues[0].subject, "test-song");
         assert!(issues[0].message.contains("click"));
         assert_eq!(issues[0].severity, Severity::Warning);
         assert_eq!(issues[0].category, Check::TrackMappings);
@@ -294,7 +372,7 @@ mod tests {
         let report = check_all_track_mappings(&songs, &mappings);
         // song-b has "click" unmapped
         assert_eq!(report.issues.len(), 1);
-        assert_eq!(report.issues[0].song_name, "song-b");
+        assert_eq!(report.issues[0].subject, "song-b");
     }
 
     #[test]
@@ -310,7 +388,7 @@ mod tests {
         report.issues.push(Issue {
             severity: Severity::Warning,
             category: Check::TrackMappings,
-            song_name: "song".to_string(),
+            subject: "song".to_string(),
             message: "warning".to_string(),
         });
         assert!(!report.has_errors());
@@ -318,7 +396,7 @@ mod tests {
         report.issues.push(Issue {
             severity: Severity::Error,
             category: Check::TrackMappings,
-            song_name: "song".to_string(),
+            subject: "song".to_string(),
             message: "error".to_string(),
         });
         assert!(report.has_errors());
@@ -330,14 +408,14 @@ mod tests {
         report_a.issues.push(Issue {
             severity: Severity::Warning,
             category: Check::TrackMappings,
-            song_name: "song".to_string(),
+            subject: "song".to_string(),
             message: "issue a".to_string(),
         });
         let mut report_b = VerificationReport::default();
         report_b.issues.push(Issue {
             severity: Severity::Error,
             category: Check::TrackMappings,
-            song_name: "song".to_string(),
+            subject: "song".to_string(),
             message: "issue b".to_string(),
         });
         report_a.merge(report_b);
@@ -410,7 +488,7 @@ mod tests {
         let report = check_loads(&songs);
         assert!(report.has_errors());
         assert_eq!(report.issues.len(), 1);
-        assert_eq!(report.issues[0].song_name, "Untimed");
+        assert_eq!(report.issues[0].subject, "Untimed");
         assert_eq!(report.issues[0].category, Check::Loads);
         assert!(
             report.issues[0]
@@ -435,7 +513,7 @@ mod tests {
             issues: vec![Issue {
                 severity: Severity::Warning,
                 category: Check::TrackMappings,
-                song_name: "song-a".to_string(),
+                subject: "song-a".to_string(),
                 message: "track \"guitar\" has no mapping".to_string(),
             }],
         };
@@ -449,7 +527,7 @@ mod tests {
             issues: vec![Issue {
                 severity: Severity::Error,
                 category: Check::TrackMappings,
-                song_name: "song-a".to_string(),
+                subject: "song-a".to_string(),
                 message: "track \"guitar\" has no mapping".to_string(),
             }],
         };
@@ -463,7 +541,7 @@ mod tests {
             issues: vec![Issue {
                 severity: Severity::Warning,
                 category: Check::TrackMappings,
-                song_name: "song-a".to_string(),
+                subject: "song-a".to_string(),
                 message: "unmapped track".to_string(),
             }],
         };
@@ -478,17 +556,38 @@ mod tests {
                 Issue {
                     severity: Severity::Warning,
                     category: Check::TrackMappings,
-                    song_name: "song-a".to_string(),
+                    subject: "song-a".to_string(),
                     message: "warning issue".to_string(),
                 },
                 Issue {
                     severity: Severity::Error,
                     category: Check::TrackMappings,
-                    song_name: "song-a".to_string(),
+                    subject: "song-a".to_string(),
                     message: "error issue".to_string(),
                 },
             ],
         };
         print_report(&report, &songs);
+    }
+
+    #[test]
+    fn check_ambient_reports_a_timing_that_is_not_a_duration() {
+        // Config loading refuses one, so only a config built by hand has it.
+        let lighting: Lighting = ::config::Config::builder()
+            .add_source(::config::File::from_str(
+                "ambient:\n  show: a.light\n  fade_in: soon\n",
+                ::config::FileFormat::Yaml,
+            ))
+            .build()
+            .unwrap()
+            .try_deserialize()
+            .unwrap();
+        let report = check_ambient(Path::new("/nowhere"), Some(&lighting), "the profile", &[]);
+        assert_eq!(report.issues.len(), 1);
+        let issue = &report.issues[0];
+        assert_eq!(issue.category, Check::Ambient);
+        assert_eq!(issue.severity, Severity::Error);
+        assert!(issue.message.contains("misconfigured"), "{}", issue.message);
+        assert!(issue.message.contains("fade_in"), "{}", issue.message);
     }
 }

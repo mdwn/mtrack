@@ -369,6 +369,47 @@ test.describe("Lighting hub", () => {
     ).toHaveAttribute("href", "#/songs/Esaweg/lighting");
   });
 
+  test("an ambient show that does not load needs attention on the Shows check and says why", async ({
+    page,
+  }) => {
+    await routeReadiness(page, (r) => {
+      r.ambient = {
+        show: "lighting/ambient.light",
+        error: "No such file or directory (os error 2)",
+      };
+      verdict(
+        r,
+        "shows",
+        "attention",
+        [
+          {
+            severity: "attention",
+            what: {
+              kind: "ambientFailed",
+              show: r.ambient.show,
+              reason: r.ambient.error!,
+            },
+            fix: { kind: "config" },
+            song: null,
+          },
+        ],
+        [{ kind: "attention", count: 1 }],
+      );
+    });
+    await page.goto("/#/lighting");
+    await expect(page.getByTestId("check-shows")).toHaveAttribute(
+      "data-state",
+      "attention",
+    );
+    const findings = page.getByTestId("findings-shows");
+    await expect(findings).toContainText(
+      "Ambient light lighting/ambient.light does not play: No such file or directory",
+    );
+    await expect(
+      findings.getByRole("link", { name: "Open DMX settings" }),
+    ).toBeVisible();
+  });
+
   test("lint that stops a cue needs attention; advisory lint is only listed", async ({
     page,
   }) => {

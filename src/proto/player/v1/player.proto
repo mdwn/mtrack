@@ -3239,6 +3239,17 @@ message LightingReadiness {
     ReadinessOutput output = 8;
     // The five checks, in the order a show needs them.
     repeated ReadinessCheck checks = 9;
+    // The ambient light the player would play now; absent with none.
+    ReadinessAmbient ambient = 10;
+}
+
+// ReadinessAmbient is the ambient light, and why it does not play.
+message ReadinessAmbient {
+    // The show, as written (relative to the project).
+    string show = 1;
+    // Why it does not load, or its timings do not read; absent when it
+    // plays.
+    optional string error = 2;
 }
 
 message ReadinessVenue {
@@ -3400,7 +3411,13 @@ message ReadinessWhat {
         ReadinessUniverse universe_unconfigured = 10;
         ReadinessNothing olad_unreachable = 11;
         ReadinessUniverse universe_unpatched = 12;
+        ReadinessAmbientFailed ambient_failed = 13;
     }
+}
+
+message ReadinessAmbientFailed {
+    string show = 1;
+    string reason = 2;
 }
 
 message ReadinessFixSong {

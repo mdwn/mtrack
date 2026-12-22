@@ -9,6 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A broken ambient light show is found before the gig, not in the log**: an ambient show that
+  would not load (a missing file, a parse error such as an effect with no `duration:`, an empty
+  file, a group the profile does not define) was met only when the player went idle, where it
+  logged "Ambient light failed to load; none will play." and played nothing. `mtrack verify` now
+  loads the ambient show of every profile, playlist and playlist entry as the player does (the
+  new `ambient` check, run by default and by `--check ambient`, and run for a project with no
+  songs too) and exits 1, naming the file, the setting that named it and the reason. The Lighting
+  Overview lists the ambient light the player would play now under **Shows**, with the reason it
+  does not (`GetLightingReadiness` carries it as `ambient`, and as an `ambient_failed` finding).
+  `mtrack verify` prints "Verification passed." for a project with no songs, and its summary no
+  longer counts issues "across N song(s)". mtrack-core's `lighting::ambient::load` is the one
+  loader the engine, `verify` and the Overview share, and `lighting::validation` moved to
+  mtrack-core: the Nonchord hub will have to follow.
+
 - **Raspberry Pi Imager offers its customisation for the mtrack image**: every release
   carries `mtrack-raspberrypi-arm64.rpi-imager-manifest`, and opening it in Imager (double-click
   it, or set

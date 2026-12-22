@@ -40,8 +40,22 @@ pub struct Readiness {
     /// song.
     pub shows: Vec<ReadinessShow>,
     pub output: ReadinessOutput,
+    /// The ambient light the player would play now (its profile's, over by
+    /// the current playlist's); `null` with none.
+    pub ambient: Option<ReadinessAmbient>,
     /// The five checks, in the order a show needs them.
     pub checks: Vec<Check>,
+}
+
+/// The ambient light, and why it does not play.
+#[cfg_attr(feature = "tsify", derive(tsify::Tsify), tsify(missing_as_null))]
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct ReadinessAmbient {
+    /// The show as written (relative to the project).
+    pub show: String,
+    /// Why it does not load, or its timings do not read; `null` when it
+    /// plays.
+    pub error: Option<String>,
 }
 
 #[cfg_attr(feature = "tsify", derive(tsify::Tsify), tsify(missing_as_null))]
@@ -211,6 +225,11 @@ pub enum FindingWhat {
     ShowError {
         song: String,
         detail: String,
+    },
+    /// The ambient light does not play.
+    AmbientFailed {
+        show: String,
+        reason: String,
     },
     Lint {
         detail: String,
@@ -493,6 +512,19 @@ impl Readiness {
     /// written.
     fn shows_check(&self) -> Check {
         let mut found = Vec::new();
+        // Songs still play without it: between them the rig does what it
+        // does with no ambient light (a song's end holds, a stop goes dark).
+        if let Some(ReadinessAmbient {
+            show,
+            error: Some(reason),
+        }) = &self.ambient
+        {
+            let what = FindingWhat::AmbientFailed {
+                show: show.clone(),
+                reason: reason.clone(),
+            };
+            found.push(Finding::new(Severity::Attention, what, Fix::Config));
+        }
         for show in &self.shows {
             let song = Some(show.song.clone());
             let in_song = || Fix::Song {
@@ -574,6 +606,7 @@ mod tests {
                 unconfigured: Vec::new(),
                 olad: None,
             },
+            ambient: None,
             checks: Vec::new(),
         }
     }
@@ -631,6 +664,33 @@ mod tests {
             reason: "did not load".to_string(),
         });
         assert_eq!(state(&r, CheckKey::Venue), Blocked);
+    }
+
+    #[test]
+    fn an_ambient_show_that_does_not_load_needs_attention_on_the_shows() {
+        let mut r = ready();
+        r.ambient = Some(ReadinessAmbient {
+            show: "lighting/ambient.light".to_string(),
+            error: None,
+        });
+        assert_eq!(state(&r, CheckKey::Shows), Ready);
+        r.ambient = Some(ReadinessAmbient {
+            show: "lighting/ambient.light".to_string(),
+            error: Some("the file has no show".to_string()),
+        });
+        let shows = &r.verdicts()[3];
+        assert_eq!(shows.state, Attention);
+        assert_eq!(
+            shows.findings[0].what,
+            FindingWhat::AmbientFailed {
+                show: "lighting/ambient.light".to_string(),
+                reason: "the file has no show".to_string()
+            }
+        );
+        assert_eq!(shows.findings[0].fix, Fix::Config);
+        // Shows are checked with no DMX too, and so is its ambient light.
+        r.dmx = false;
+        assert_eq!(r.verdicts()[3].state, Attention);
     }
 
     #[test]

@@ -64,7 +64,7 @@ to fix it](../images/lighting-overview.png)
 | 1. Fixture types | Every fixture in the current venue has a type that loaded. A type made from a GDTF file counts only if the file could be read. |
 | 2. Venue | A current venue is chosen and loaded. |
 | 3. Groups | Every group your songs' shows use finds at least one fixture in the current venue. |
-| 4. Shows | Every song's light shows load, and nothing stops a cue from doing what it says (for example, a strobe sent to fixtures that cannot strobe, or a cue aimed at a focus point the venue does not have). |
+| 4. Shows | Every song's light shows load, and nothing stops a cue from doing what it says (for example, a strobe sent to fixtures that cannot strobe, or a cue aimed at a focus point the venue does not have). The ambient light the player would play now (the profile's, under the current playlist's) loads too; one that does not needs attention, with the reason, since songs still play. |
 | 5. Output | Every universe the venue's fixtures use has an output under `dmx.universes`, and olad has an output port patched to each. |
 
 Each check is in one of four states, always written out in words and not only shown by colour:

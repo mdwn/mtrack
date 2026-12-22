@@ -275,6 +275,12 @@ function what(w: ReadinessWhat): FindingWhat {
   switch (k.case) {
     case "showError":
       return { kind: "showError", song: k.value.song, detail: k.value.detail };
+    case "ambientFailed":
+      return {
+        kind: "ambientFailed",
+        show: k.value.show,
+        reason: k.value.reason,
+      };
     case "lint":
     case "patch":
       return { kind: k.case, detail: k.value.detail };
@@ -402,6 +408,9 @@ export function mapReadiness(r: LightingReadiness): Readiness {
           }
         : null,
     },
+    ambient: r.ambient
+      ? { show: r.ambient.show, error: r.ambient.error ?? null }
+      : null,
     checks: r.checks.map((c): Check => ({
       key: named(CHECK_KEYS, c.key, "a check"),
       state: named(CHECK_STATES, c.state, "a check"),

@@ -1008,6 +1008,14 @@ impl Player {
         playlist.ambient_before(entry)
     }
 
+    /// The ambient light setting for the gap the player is in
+    /// ([`Player::waiting_ambient`]), for a report: it notes nothing.
+    pub fn ambient_setting(&self) -> Option<crate::config::ambient::PlaylistAmbient> {
+        let past_last_entry = self.transport.lock().past_last_entry;
+        let playlist = self.get_playlist();
+        playlist.ambient_before(waiting_entry_at(&playlist, past_last_entry))
+    }
+
     /// The entry whose gap the player is in: the one it is on, but for
     /// none after the last song has played to its end.
     pub(super) fn waiting_entry(&self, playlist: &crate::playlist::Playlist) -> Option<usize> {

@@ -16,6 +16,7 @@
 //! a song's shows and their lint. Sending the result to a rig is the player's.
 
 pub mod aim;
+pub mod ambient;
 pub mod analyze;
 pub mod arrange;
 pub(crate) mod capped_zip;
@@ -56,6 +57,7 @@ pub mod system;
 pub use crate::tempo;
 pub mod timeline;
 pub mod types;
+pub mod validation;
 pub mod venue_rows;
 pub mod writes;
 

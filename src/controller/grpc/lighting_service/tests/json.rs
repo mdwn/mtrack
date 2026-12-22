@@ -63,6 +63,7 @@ pub(in super::super) fn readiness(r: &proto::LightingReadiness) -> Value {
             "focus_points": v.focus_points,
         })),
         "venue_error": r.venue_error.as_ref().map(venue_error),
+        "ambient": r.ambient.as_ref().map(|a| json!({"show": a.show, "error": a.error})),
         "patch_warnings": r.patch_warnings.iter().map(warning).collect::<Vec<_>>(),
         "fixture_types": {
             "in_use": types.in_use,
@@ -155,6 +156,9 @@ fn what(w: &proto::ReadinessWhat) -> Value {
     use proto::readiness_what::Kind;
     match w.kind.as_ref().unwrap() {
         Kind::ShowError(e) => json!({"kind": "showError", "song": e.song, "detail": e.detail}),
+        Kind::AmbientFailed(a) => {
+            json!({"kind": "ambientFailed", "show": a.show, "reason": a.reason})
+        }
         Kind::Lint(d) => json!({"kind": "lint", "detail": d.detail}),
         Kind::NoDmx(_) => json!({"kind": "noDmx"}),
         Kind::TypeUnresolved(u) => {

@@ -36,25 +36,38 @@ pub struct ResolvedAmbient {
     pub fade_out: Duration,
 }
 
+/// The show ambient light plays, as written: a playlist's wins over the
+/// player's. `None` with no show, or when the playlist turns it off.
+pub fn show_named<'a>(
+    player: Option<&'a Ambient>,
+    playlist: Option<&'a PlaylistAmbient>,
+) -> Option<&'a str> {
+    let player = player.and_then(Ambient::show);
+    match playlist {
+        Some(PlaylistAmbient::Off) => None,
+        Some(PlaylistAmbient::On(ambient)) => ambient.show().or(player),
+        None => player,
+    }
+}
+
 /// Resolves ambient light from the player's settings and the playlist's: a
 /// playlist setting wins, a missing one falls back to the player's, then to
-/// the default. `None` with no show, or when the playlist turns it off.
+/// the default. `None` with no show ([`show_named`]).
 pub fn resolve(
     player: Option<&Ambient>,
     playlist: Option<&PlaylistAmbient>,
 ) -> Result<Option<ResolvedAmbient>, String> {
+    let Some(show) = show_named(player, playlist) else {
+        return Ok(None);
+    };
     let playlist = match playlist {
-        Some(PlaylistAmbient::Off) => return Ok(None),
         Some(PlaylistAmbient::On(ambient)) => Some(ambient),
-        None => None,
+        _ => None,
     };
     let pick = |get: fn(&Ambient) -> &Option<String>| {
         playlist
             .and_then(|a| get(a).as_deref())
             .or_else(|| player.and_then(|a| get(a).as_deref()))
-    };
-    let Some(show) = pick(|a| &a.show) else {
-        return Ok(None);
     };
     let timing = |field, get: fn(&Ambient) -> &Option<String>, default| {
         pick(get).map_or(Ok(default), |value| parse_duration(field, value))
@@ -178,6 +191,18 @@ mod tests {
             resolve(Some(&player), Some(&on)).unwrap().unwrap().show,
             "a.light"
         );
+    }
+
+    #[test]
+    fn the_show_named_is_the_playlists_over_the_players() {
+        let player = ambient("show: a.light");
+        assert_eq!(show_named(Some(&player), None), Some("a.light"));
+        assert_eq!(show_named(None, None), None);
+        let own = playlist("show: b.light");
+        assert_eq!(show_named(Some(&player), Some(&own)), Some("b.light"));
+        let timings = playlist("fade_in: 1s");
+        assert_eq!(show_named(Some(&player), Some(&timings)), Some("a.light"));
+        assert_eq!(show_named(Some(&player), Some(&playlist("false"))), None);
     }
 
     #[test]

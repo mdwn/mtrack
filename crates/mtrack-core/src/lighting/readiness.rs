@@ -359,10 +359,33 @@ pub fn gather(songs: &Songs, dmx: Option<Dmx<'_>>) -> Readiness {
             unconfigured,
             olad: None,
         },
+        ambient: None,
         checks: Vec::new(),
     };
     report.checks = report.verdicts();
     report
+}
+
+/// The ambient light `lighting` and `playlist` give, loaded as the player
+/// loads it ([`crate::lighting::ambient::load`]), and why it does not play
+/// when it does not. `None` with no ambient light.
+pub fn ambient_of(
+    base: Option<&Path>,
+    layers: &LayerSet,
+    lighting: Option<&crate::config::Lighting>,
+    playlist: Option<&crate::config::ambient::PlaylistAmbient>,
+) -> Option<ReadinessAmbient> {
+    match crate::lighting::ambient::load(base, layers, lighting, playlist) {
+        Ok(None) => None,
+        Ok(Some(loaded)) => Some(ReadinessAmbient {
+            show: loaded.settings.show,
+            error: None,
+        }),
+        Err(e) => Some(ReadinessAmbient {
+            error: Some(e.to_string()),
+            show: e.show,
+        }),
+    }
 }
 
 /// The readiness of a project's lighting from its files alone, with no
@@ -433,6 +456,56 @@ mod test {
         let mut system = LightingSystem::new();
         system.load(&config, dir).unwrap();
         system
+    }
+
+    #[test]
+    fn ambient_light_is_reported_with_why_it_does_not_load() {
+        let dir = tempfile::tempdir().unwrap();
+        let lighting = |show: &str| -> Lighting {
+            let yaml = format!(
+                "ambient:\n  show: {show}\ngroups:\n  wash:\n    name: wash\n    constraints:\n    - AllOf: [wash]\n"
+            );
+            ::config::Config::builder()
+                .add_source(::config::File::from_str(&yaml, ::config::FileFormat::Yaml))
+                .build()
+                .unwrap()
+                .try_deserialize()
+                .unwrap()
+        };
+        let report = |show: &str| {
+            ambient_of(
+                Some(dir.path()),
+                &LayerSet::default(),
+                Some(&lighting(show)),
+                None,
+            )
+        };
+        std::fs::write(
+            dir.path().join("good.light"),
+            "show \"Glow\" {\n    @00:00.000\n    wash: static color: \"blue\", duration: 5s\n}\n",
+        )
+        .unwrap();
+        assert_eq!(
+            report("good.light"),
+            Some(ReadinessAmbient {
+                show: "good.light".to_string(),
+                error: None
+            })
+        );
+        let missing = report("missing.light").unwrap();
+        assert_eq!(missing.show, "missing.light");
+        assert!(missing.error.unwrap().contains("No such file"));
+
+        let none: Lighting = ::config::Config::builder()
+            .add_source(::config::File::from_str("{}", ::config::FileFormat::Yaml))
+            .build()
+            .unwrap()
+            .try_deserialize()
+            .unwrap();
+        assert_eq!(
+            ambient_of(Some(dir.path()), &LayerSet::default(), Some(&none), None),
+            None
+        );
     }
 
     #[test]
