@@ -11,11 +11,17 @@
 // You should have received a copy of the GNU General Public License along with
 // this program. If not, see <https://www.gnu.org/licenses/>.
 //
-//! Where headless log lines are written.
+//! Where log lines go.
 //!
-//! To stderr: stdout is for what a command was asked for (`mtrack devices`,
+//! Headless, they go to stderr: stdout is for what a command was asked for (`mtrack devices`,
 //! `mtrack songs`), which scripts read, and under systemd the journal takes
 //! stderr just as it takes stdout.
+
+mod buffer;
+
+pub use buffer::{LogBuffer, LogEntry, LogLayer, init_log_buffer, log_buffer};
+#[cfg(test)]
+pub(crate) use buffer::{capture_layer, shared_test_buffer};
 
 use std::io::IsTerminal;
 

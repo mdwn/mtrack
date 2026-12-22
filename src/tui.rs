@@ -12,7 +12,6 @@
 // this program. If not, see <https://www.gnu.org/licenses/>.
 //
 mod app;
-pub mod logging;
 mod ui;
 
 use std::error::Error;

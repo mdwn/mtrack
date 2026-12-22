@@ -996,19 +996,26 @@ mod test {
                 .abort_handle()
         };
 
+        // Aborted, a task finishes when its runtime gets to it: under load,
+        // and under coverage on CI, that can be well past a fixed sleep.
+        let finishes = |handle: tokio::task::AbortHandle| async move {
+            let deadline = std::time::Instant::now() + crate::testutil::PATIENCE;
+            while !handle.is_finished() && std::time::Instant::now() < deadline {
+                tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+            }
+            handle.is_finished()
+        };
+
         let mut controller = super::Controller::new(vec![grpc()], player.clone());
         let grpc_task = task(&controller, 0);
         assert!(controller.update(vec![grpc(), mcp()], player.clone(), false));
         let mcp_task = task(&controller, 1);
         assert!(!controller.update(vec![grpc(), mcp()], player.clone(), false));
         assert!(controller.update(vec![mcp()], player.clone(), false));
-        // Aborted, it finishes when its runtime gets to it: under load, and
-        // under coverage on CI, that can be well past a fixed sleep.
-        let deadline = std::time::Instant::now() + crate::testutil::PATIENCE;
-        while !grpc_task.is_finished() && std::time::Instant::now() < deadline {
-            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
-        }
-        assert!(grpc_task.is_finished(), "the removed controller still runs");
+        assert!(
+            finishes(grpc_task).await,
+            "the removed controller still runs"
+        );
         assert!(
             !mcp_task.is_finished(),
             "an unchanged controller was restarted"
@@ -1016,8 +1023,7 @@ mod test {
         assert_eq!(controller.statuses().len(), 1);
 
         assert!(controller.update(vec![mcp()], player.clone(), true));
-        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
-        assert!(mcp_task.is_finished(), "a forced restart left it running");
+        assert!(finishes(mcp_task).await, "a forced restart left it running");
         controller.shutdown();
         Ok(())
     }

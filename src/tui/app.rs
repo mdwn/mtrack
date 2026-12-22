@@ -57,7 +57,7 @@ pub struct App {
     pub active_effects: Vec<String>,
 
     // Log buffer
-    pub log_lines: Vec<String>,
+    pub log_lines: Vec<crate::logging::LogEntry>,
 
     /// Where the rig stands with its deliveries, in one line, when there is
     /// anything to say.
@@ -157,10 +157,8 @@ impl App {
             }));
         }
 
-        // Update log buffer (acquire parking_lot mutex off the async runtime).
-        if let Some(buffer) = super::logging::get_log_buffer() {
-            let buffer = buffer.lock();
-            self.log_lines = buffer.iter().cloned().collect();
+        if let Some(buffer) = crate::logging::log_buffer() {
+            self.log_lines = buffer.entries_since(0).0;
         }
     }
 

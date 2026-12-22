@@ -1032,6 +1032,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The log view says why, and keeps going**: the web UI's log, the phone's and the terminal pane
+  showed only an event's message, so "Ambient light failed to load; none will play." came
+  without the show or the error behind it. They now show the event's other fields after the
+  message, as the journal does (`show=... err=...`). The web and phone logs also stopped
+  updating once 1000 lines had been logged, each new line pushing one out as the count stayed at
+  1000; they now keep up for as long as the player runs. A failed download from the hub no longer
+  puts the storage URL, whose query carries a signature, in the error the log shows.
+
 - **A click track's tempo is read to the sample, and its bars from every accent**: click analysis
   placed each click at the middle of the 512-sample window it was loudest in, so a beat was up to a
   hop (5.8ms at 44.1kHz) off its click, by a different amount each time, and mostly late: a song

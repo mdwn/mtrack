@@ -12,7 +12,6 @@
 // this program. If not, see <https://www.gnu.org/licenses/>.
 //
 use mtrack::cli;
-use mtrack::tui;
 
 #[tokio::main]
 async fn main() {
@@ -28,10 +27,10 @@ async fn main() {
         use tracing_subscriber::layer::SubscriberExt;
         use tracing_subscriber::util::SubscriberInitExt;
 
-        let tui_layer = tui::logging::init_tui_logging(1000);
+        let log_layer = mtrack::logging::init_log_buffer(1000);
         tracing_subscriber::registry()
             .with(filter)
-            .with(tui_layer)
+            .with(log_layer)
             .init();
     } else {
         // Headless: log to stderr (see `mtrack::logging`) AND capture in ring
@@ -39,14 +38,14 @@ async fn main() {
         use tracing_subscriber::layer::SubscriberExt;
         use tracing_subscriber::util::SubscriberInitExt;
 
-        let tui_layer = tui::logging::init_tui_logging(1000);
+        let log_layer = mtrack::logging::init_log_buffer(1000);
         let fmt_layer = tracing_subscriber::fmt::layer()
             .with_ansi(mtrack::logging::stderr_wants_colour())
             .with_writer(std::io::stderr);
         tracing_subscriber::registry()
             .with(filter)
             .with(fmt_layer)
-            .with(tui_layer)
+            .with(log_layer)
             .init();
     }
 
