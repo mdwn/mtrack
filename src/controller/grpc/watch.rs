@@ -878,10 +878,7 @@ mod tests {
     #[tokio::test(flavor = "multi_thread")]
     async fn log_lines_arrive_split_into_level_target_and_message() {
         let (_dir, player) = project().await;
-        let _ = std::panic::catch_unwind(|| {
-            crate::tui::logging::init_tui_logging(100);
-        });
-        let buffer = crate::tui::logging::get_log_buffer().expect("a log buffer");
+        let buffer = crate::logging::shared_test_buffer();
         let _hub = player.watch_hub().start(player.clone());
         let mut stream = open(&player, &[topic(WatchTopic::Logs)]).await;
         // Subscribed before the line is written: the poller sends what is
@@ -890,9 +887,11 @@ mod tests {
             || player.watch_hub().sender().receiver_count() == 1,
             "never subscribed",
         );
-        buffer
-            .lock()
-            .push_back("WARN watch::test: a line for Watch".to_string());
+        buffer.push(crate::logging::LogEntry {
+            level: tracing::Level::WARN,
+            target: "watch::test".to_string(),
+            message: "a line for Watch".to_string(),
+        });
         loop {
             let Event::Logs(logs) = next_event(&mut stream).await else {
                 panic!("only logs were asked for");

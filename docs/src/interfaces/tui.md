@@ -11,7 +11,8 @@ player state without requiring any external clients:
 - **Fixtures panel**: Shows real-time fixture colors from the lighting engine (when DMX is
   configured).
 - **Active Effects panel**: Lists currently running lighting effects.
-- **Log panel**: Displays tracing output (INFO/WARN/ERROR) inline, color-coded by severity.
+- **Log panel**: Displays tracing output (INFO/WARN/ERROR) inline, color-coded by severity,
+  each line with the details its event logged (`err=...`, `show=...`) after the message.
 - **Delivery line**: Above the key hints, while there is something to say: what has arrived
   in the project's arrivals folder, or a take waiting for the song to end, else the version the
   rig plays ([Delivering a Show to a Rig](../deployment/delivering.md)). Take it from the web

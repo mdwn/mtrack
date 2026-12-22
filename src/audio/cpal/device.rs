@@ -2901,7 +2901,7 @@ mod test {
         silenced_rx.recv().unwrap();
 
         let during = std_stream_targets();
-        let (layer, lines) = crate::tui::logging::capture_layer(10);
+        let (layer, lines) = crate::logging::capture_layer(10);
         {
             use tracing_subscriber::layer::SubscriberExt;
             let subscriber = tracing_subscriber::Registry::default().with(layer);
@@ -2914,9 +2914,10 @@ mod test {
         assert_eq!(during, before, "a walk swapped stdout or stderr");
         assert!(
             lines
-                .lock()
+                .entries_since(0)
+                .0
                 .iter()
-                .any(|l| l.contains("DMX engine initialized")),
+                .any(|l| l.message.contains("DMX engine initialized")),
             "the line was lost"
         );
     }

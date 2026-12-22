@@ -38,7 +38,7 @@ pub enum HubError {
         Some(cause) => format!("the hub can't be reached: {cause}"),
         None => format!("talking to the hub failed: {_0}"),
     })]
-    Http(#[from] reqwest::Error),
+    Http(reqwest::Error),
     /// An address the rig's token cannot be sent to.
     #[error("{0} is not an https address, and a rig's token is sent only over https")]
     NotHttps(String),
@@ -61,6 +61,15 @@ pub enum HubError {
     Corrupt(String),
     #[error(transparent)]
     Io(#[from] std::io::Error),
+}
+
+/// A reqwest error names the URL it failed on, and a file's URL is storage's
+/// own, signed in its query: the error is kept without it, since it reaches
+/// the log and the web UI.
+impl From<reqwest::Error> for HubError {
+    fn from(e: reqwest::Error) -> Self {
+        HubError::Http(e.without_url())
+    }
 }
 
 impl HubError {
@@ -368,5 +377,23 @@ impl Client {
         )
         .await?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A failure fetching a signed storage URL does not carry the signature
+    /// into the error text.
+    #[tokio::test]
+    async fn an_http_error_does_not_name_the_url() {
+        let error: HubError = reqwest::Client::new()
+            .get("http://127.0.0.1:1/blob?X-Signature=hunter2")
+            .send()
+            .await
+            .expect_err("nothing listens there")
+            .into();
+        assert!(!format!("{error} {error:?}").contains("hunter2"), "{error}");
     }
 }

@@ -25,8 +25,8 @@ use tracing::{info, warn};
 use rayon::prelude::*;
 
 use crate::audio::sample_source::traits::SampleSource;
+use crate::logging::log_buffer;
 use crate::player::Player;
-use crate::tui::logging::get_log_buffer;
 use crate::webui::wire::messages as wire;
 
 /// A song's waveform peaks, worked out by `mtrack-core` (`audio::peaks`).
@@ -349,8 +349,8 @@ pub async fn log_poller(tx: broadcast::Sender<wire::SocketMessage>) {
     let mut interval = time::interval(Duration::from_millis(500));
     interval.set_missed_tick_behavior(time::MissedTickBehavior::Skip);
 
-    // Track how many log lines we've already sent
-    let mut last_sent_count: usize = 0;
+    // The sequence of the next log entry to send.
+    let mut next_seq: u64 = 0;
 
     loop {
         interval.tick().await;
@@ -359,51 +359,29 @@ pub async fn log_poller(tx: broadcast::Sender<wire::SocketMessage>) {
             continue;
         }
 
-        let buffer = match get_log_buffer() {
+        let buffer = match log_buffer() {
             Some(buf) => buf,
             None => continue,
         };
 
-        // Acquire the log buffer lock on the blocking thread pool so we never
-        // block a tokio worker thread.  The TuiLogLayer acquires this same
-        // parking_lot::Mutex on every log event from any thread.
-        let skip_from = last_sent_count;
-        let (new_lines, new_count) = match tokio::task::spawn_blocking(move || {
-            let buf = buffer.lock();
+        // The buffer's lock is taken by every log event from any thread, so
+        // take it on the blocking pool rather than a tokio worker.
+        let since = next_seq;
+        let (entries, next) =
+            match tokio::task::spawn_blocking(move || buffer.entries_since(since)).await {
+                Ok(result) => result,
+                Err(_) => continue,
+            };
+        next_seq = next;
 
-            let current_len = buf.len();
-            let mut adjusted_skip = skip_from;
-            if current_len < adjusted_skip {
-                adjusted_skip = 0;
-            }
-            if current_len == adjusted_skip {
-                return (Vec::new(), adjusted_skip);
-            }
-
-            let lines: Vec<wire::LogLine> = buf
-                .iter()
-                .skip(adjusted_skip)
-                .map(|line| {
-                    // Parse "LEVEL target: message" format from TuiLogLayer
-                    let (level, rest) = line.split_once(' ').unwrap_or(("INFO", line));
-                    let (target, message) = rest.split_once(": ").unwrap_or(("", rest));
-                    wire::LogLine {
-                        level: level.to_string(),
-                        target: target.to_string(),
-                        message: message.to_string(),
-                    }
-                })
-                .collect();
-
-            (lines, current_len)
-        })
-        .await
-        {
-            Ok(result) => result,
-            Err(_) => continue,
-        };
-
-        last_sent_count = new_count;
+        let new_lines: Vec<wire::LogLine> = entries
+            .into_iter()
+            .map(|entry| wire::LogLine {
+                level: entry.level.to_string(),
+                target: entry.target,
+                message: entry.message,
+            })
+            .collect();
 
         if new_lines.is_empty() {
             continue;
@@ -1155,22 +1133,54 @@ metronome: {}
         handle.abort();
     }
 
+    fn push_log(buffer: &crate::logging::LogBuffer, message: &str) {
+        buffer.push(crate::logging::LogEntry {
+            level: tracing::Level::INFO,
+            target: "test".to_string(),
+            message: message.to_string(),
+        });
+    }
+
+    /// Once the ring buffer is full each new line evicts one and the length
+    /// stops changing; lines written then still reach the subscriber.
+    #[tokio::test]
+    async fn log_poller_keeps_sending_once_the_buffer_is_full() {
+        let buffer = crate::logging::shared_test_buffer();
+        for i in 0..200 {
+            push_log(&buffer, &format!("filler {i}"));
+        }
+
+        let (tx, mut rx) = broadcast::channel(16);
+        let handle = tokio::spawn(log_poller(tx));
+        tokio::time::timeout(crate::testutil::PATIENCE, rx.recv())
+            .await
+            .expect("timed out waiting for the buffer's lines")
+            .expect("recv error");
+
+        push_log(&buffer, "written after the buffer filled");
+        let found = tokio::time::timeout(crate::testutil::PATIENCE, async {
+            loop {
+                if let wire::SocketMessage::Logs { lines } = rx.recv().await.expect("recv error")
+                    && lines
+                        .iter()
+                        .any(|l| l.message == "written after the buffer filled")
+                {
+                    return;
+                }
+            }
+        })
+        .await;
+        handle.abort();
+        assert!(
+            found.is_ok(),
+            "the line written to a full buffer never arrived"
+        );
+    }
+
     #[tokio::test]
     async fn log_poller_sends_when_buffer_has_lines() {
-        // Initialize the global log buffer if not already initialized.
-        // init_tui_logging panics on double-init, so ignore errors.
-        let _ = std::panic::catch_unwind(|| {
-            crate::tui::logging::init_tui_logging(100);
-        });
-
-        let buffer =
-            crate::tui::logging::get_log_buffer().expect("log buffer should be initialized");
-
-        // Push some test lines
-        {
-            let mut buf = buffer.lock();
-            buf.push_back("INFO test: hello from log_poller test".to_string());
-        }
+        let buffer = crate::logging::shared_test_buffer();
+        push_log(&buffer, "hello from log_poller test");
 
         let (tx, mut rx) = broadcast::channel(16);
         let handle = tokio::spawn(log_poller(tx));
@@ -1190,24 +1200,13 @@ metronome: {}
 
     #[tokio::test]
     async fn log_poller_skips_when_no_new_lines() {
-        // Initialize the global log buffer
-        let _ = std::panic::catch_unwind(|| {
-            crate::tui::logging::init_tui_logging(100);
-        });
-
-        let buffer = match crate::tui::logging::get_log_buffer() {
-            Some(b) => b,
-            None => return,
-        };
+        let buffer = crate::logging::shared_test_buffer();
 
         let (tx, mut rx) = broadcast::channel(16);
         let handle = tokio::spawn(log_poller(tx));
 
         // Push a line and wait for it to be sent
-        {
-            let mut buf = buffer.lock();
-            buf.push_back("INFO test: first line".to_string());
-        }
+        push_log(&buffer, "first line");
         tokio::time::timeout(crate::testutil::PATIENCE, rx.recv())
             .await
             .expect("timed out waiting for the first line")

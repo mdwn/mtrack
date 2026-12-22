@@ -30,7 +30,7 @@ mod tests {
     /// no warning, so it cannot use up the one the loaded config gives.
     #[test]
     fn a_draft_gives_no_legacy_warning() {
-        let (layer, lines) = crate::tui::logging::capture_layer(10);
+        let (layer, lines) = crate::logging::capture_layer(10);
         {
             use tracing_subscriber::layer::SubscriberExt;
             let subscriber = tracing_subscriber::Registry::default().with(layer);
@@ -38,6 +38,7 @@ mod tests {
             let player = Player::deserialize_from_str(LEGACY_YAML).expect("config parses");
             assert!(player.status_events().is_some());
         }
-        assert!(lines.lock().is_empty(), "{:?}", lines.lock());
+        let logged = lines.entries_since(0).0;
+        assert!(logged.is_empty(), "{logged:?}");
     }
 }

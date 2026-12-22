@@ -188,7 +188,9 @@ The dashboard is the landing page, providing an at-a-glance view of the player s
 - **Log panel** — Streaming application logs with level filter pills
   (TRACE/DEBUG/INFO/WARN/ERROR), defaulting to INFO+. ERROR rows get a pink-tinted
   background and a left-edge stripe; WARN rows get the same treatment in amber, so they're
-  hard to miss while scanning during a show.
+  hard to miss while scanning during a show. A line carries the details its event logged after
+  the message, as the journal does: `Ambient light failed to load; none will play.
+  show=/var/lib/mtrack/lighting/ambient.light err=...` says which file and why.
 
 **Keyboard shortcuts** on the dashboard (inactive while a text field has focus): **Space**
 starts or stops playback, **→** goes to the next song and **←** to the previous one.

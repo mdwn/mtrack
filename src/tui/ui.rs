@@ -279,8 +279,8 @@ fn draw_log(frame: &mut Frame, app: &App, area: Rect) {
     let visible: Vec<Line> = app.log_lines[start..]
         .iter()
         .map(|line| {
-            let color = log_line_color(line);
-            Line::from(Span::styled(line.as_str(), Style::default().fg(color)))
+            let color = log_level_color(line.level);
+            Line::from(Span::styled(line.to_string(), Style::default().fg(color)))
         })
         .collect();
 
@@ -309,16 +309,12 @@ fn draw_key_hints(frame: &mut Frame, area: Rect) {
     frame.render_widget(paragraph, area);
 }
 
-/// Returns the color for a log line based on its level prefix.
-fn log_line_color(line: &str) -> Color {
-    if line.starts_with("ERROR") {
-        Color::Red
-    } else if line.starts_with("WARN") {
-        Color::Yellow
-    } else if line.starts_with("DEBUG") {
-        Color::DarkGray
-    } else {
-        Color::Gray
+fn log_level_color(level: tracing::Level) -> Color {
+    match level {
+        tracing::Level::ERROR => Color::Red,
+        tracing::Level::WARN => Color::Yellow,
+        tracing::Level::DEBUG => Color::DarkGray,
+        _ => Color::Gray,
     }
 }
 
@@ -326,51 +322,17 @@ fn log_line_color(line: &str) -> Color {
 mod tests {
     use super::*;
 
-    mod log_line_color_tests {
+    mod log_level_color_tests {
         use super::*;
+        use tracing::Level;
 
         #[test]
-        fn error_line_is_red() {
-            assert_eq!(log_line_color("ERROR something went wrong"), Color::Red);
-        }
-
-        #[test]
-        fn warn_line_is_yellow() {
-            assert_eq!(
-                log_line_color("WARN deprecated feature used"),
-                Color::Yellow
-            );
-        }
-
-        #[test]
-        fn debug_line_is_dark_gray() {
-            assert_eq!(log_line_color("DEBUG entering function"), Color::DarkGray);
-        }
-
-        #[test]
-        fn info_line_is_gray() {
-            assert_eq!(log_line_color("INFO server started"), Color::Gray);
-        }
-
-        #[test]
-        fn trace_line_is_gray() {
-            assert_eq!(log_line_color("TRACE detailed output"), Color::Gray);
-        }
-
-        #[test]
-        fn empty_line_is_gray() {
-            assert_eq!(log_line_color(""), Color::Gray);
-        }
-
-        #[test]
-        fn case_sensitive_error() {
-            // "error" (lowercase) should not match ERROR
-            assert_eq!(log_line_color("error lowercase"), Color::Gray);
-        }
-
-        #[test]
-        fn error_prefix_only() {
-            assert_eq!(log_line_color("ERROR"), Color::Red);
+        fn each_level_has_its_colour() {
+            assert_eq!(log_level_color(Level::ERROR), Color::Red);
+            assert_eq!(log_level_color(Level::WARN), Color::Yellow);
+            assert_eq!(log_level_color(Level::INFO), Color::Gray);
+            assert_eq!(log_level_color(Level::DEBUG), Color::DarkGray);
+            assert_eq!(log_level_color(Level::TRACE), Color::Gray);
         }
     }
 
@@ -464,11 +426,16 @@ mod tests {
         #[test]
         fn draw_with_log_lines() {
             let mut app = make_app();
+            let entry = |level, message: &str| crate::logging::LogEntry {
+                level,
+                target: "mtrack".to_string(),
+                message: message.to_string(),
+            };
             app.log_lines = vec![
-                "INFO mtrack: Started".to_string(),
-                "WARN mtrack: Low buffer".to_string(),
-                "ERROR mtrack: Device lost".to_string(),
-                "DEBUG mtrack: Tick".to_string(),
+                entry(tracing::Level::INFO, "Started"),
+                entry(tracing::Level::WARN, "Low buffer"),
+                entry(tracing::Level::ERROR, "Device lost"),
+                entry(tracing::Level::DEBUG, "Tick"),
             ];
 
             let backend = TestBackend::new(80, 24);
