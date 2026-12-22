@@ -439,6 +439,7 @@ export const READINESS = {
     unconfigured: [],
     olad: { reachable: true, unpatched: [] },
   },
+  ambient: null,
   checks: [
     {
       key: "fixtures",

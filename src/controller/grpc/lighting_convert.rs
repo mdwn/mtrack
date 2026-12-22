@@ -146,6 +146,10 @@ pub(super) fn readiness(r: &ready::Readiness) -> proto::LightingReadiness {
                 unpatched: u32s(&o.unpatched),
             }),
         }),
+        ambient: r.ambient.as_ref().map(|a| proto::ReadinessAmbient {
+            show: a.show.clone(),
+            error: a.error.clone(),
+        }),
         checks: r.checks.iter().map(check).collect(),
     }
 }
@@ -250,6 +254,12 @@ fn what(w: &ready::FindingWhat) -> proto::ReadinessWhat {
                 song: song.clone(),
                 detail: detail.clone(),
             }),
+            FindingWhat::AmbientFailed { show, reason } => {
+                Kind::AmbientFailed(proto::ReadinessAmbientFailed {
+                    show: show.clone(),
+                    reason: reason.clone(),
+                })
+            }
             FindingWhat::Lint { detail: d } => Kind::Lint(detail(d)),
             FindingWhat::NoDmx => Kind::NoDmx(nothing()),
             FindingWhat::TypeUnresolved {

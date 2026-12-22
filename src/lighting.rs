@@ -13,10 +13,10 @@
 //
 
 pub use mtrack_core::lighting::{
-    UNIVERSE_SIZE, analyze, channel_slot, channels, diff, distill, dsl_reference, effects, engine,
-    evaluate, export, files, findings, fixture_data, gdtf, geometry, import, library, lint, mvr,
-    mvr_types, names, parser, patch, preview, project_files, stage_model, system, timeline, types,
-    venue_rows, writes,
+    UNIVERSE_SIZE, ambient, analyze, channel_slot, channels, diff, distill, dsl_reference, effects,
+    engine, evaluate, export, files, findings, fixture_data, gdtf, geometry, import, library, lint,
+    mvr, mvr_types, names, parser, patch, preview, project_files, stage_model, system, timeline,
+    types, validation, venue_rows, writes,
 };
 
 pub mod asset_store;
@@ -38,7 +38,6 @@ pub mod render;
 // Tempo lives at the crate root (shared with the metronome and song config);
 // re-exported so `lighting::tempo::…` paths resolve.
 pub use crate::tempo;
-pub mod validation;
 #[cfg(test)]
 mod visual_consistency_tests;
 

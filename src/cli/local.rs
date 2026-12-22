@@ -709,8 +709,9 @@ pub fn verify(
     let songs = songs::get_all_songs_with_defaults(&songs_path, false, &player_config.layer_set())?;
 
     if songs.is_empty() && songs.failures().is_empty() {
+        // Not the end: an ambient-only rig has no songs, and its ambient
+        // light is still checked.
         println!("No songs found in {}.", songs_path.display());
-        return Ok(());
     }
 
     let run_all = check.is_none();
@@ -773,6 +774,14 @@ pub fn verify(
         }
     }
 
+    if run_all || checks.contains(&verify::Check::Ambient) {
+        report.merge(verify_ambient(
+            config_path,
+            &player_config,
+            hostname.as_deref(),
+        ));
+    }
+
     verify::print_report(&report, &songs);
 
     if report.has_errors() {
@@ -780,6 +789,66 @@ pub fn verify(
     }
 
     Ok(())
+}
+
+/// The ambient light every profile (those of `hostname`, when given) could
+/// play, checked against its own lighting config, with every playlist the
+/// player reads.
+fn verify_ambient(
+    config_path: &Path,
+    player_config: &config::Player,
+    hostname: Option<&str>,
+) -> verify::VerificationReport {
+    let sources = crate::player::SongSources::resolve(player_config, config_path, None);
+    let playlists = ambient_playlists(&sources);
+    let base = crate::util::project_dir_of(config_path);
+    let all_profiles = player_config.all_profiles();
+    let profiles: Vec<&config::Profile> = match hostname {
+        Some(h) => player_config.profiles(h),
+        None => all_profiles.iter().collect(),
+    };
+    let mut report = verify::VerificationReport::default();
+    for (i, profile) in profiles.iter().enumerate() {
+        let label = match (profile.hostname(), all_profiles.len()) {
+            (_, 0 | 1) => "the profile".to_string(),
+            (Some(h), _) => format!("profile {i} (hostname: {h})"),
+            (None, _) => format!("profile {i} (any host)"),
+        };
+        let lighting = profile.dmx().and_then(|dmx| dmx.lighting());
+        report.merge(verify::check_ambient(&base, lighting, &label, &playlists));
+    }
+    report
+}
+
+/// What the playlist files the player reads say of ambient light. A file
+/// that does not read is left out: the player skips it as well.
+fn ambient_playlists(sources: &crate::player::SongSources) -> Vec<verify::AmbientPlaylist> {
+    let files = crate::playlist::files_of(
+        sources.playlists_dir.as_deref(),
+        sources.legacy_playlist.as_deref(),
+    )
+    .unwrap_or_default();
+    let mut seen = std::collections::HashSet::new();
+    files
+        .into_iter()
+        .filter_map(|file| {
+            let legacy = sources.legacy_playlist.as_deref() == Some(file.path.as_path());
+            if legacy && !crate::playlist::legacy_wanted(seen.contains(&file.name)) {
+                return None;
+            }
+            let playlist = config::Playlist::deserialize(&file.path).ok()?;
+            seen.insert(file.name.clone());
+            Some(verify::AmbientPlaylist {
+                name: file.name,
+                ambient: playlist.ambient().cloned(),
+                entries: playlist
+                    .songs()
+                    .into_iter()
+                    .zip(playlist.entry_ambient())
+                    .collect(),
+            })
+        })
+        .collect()
 }
 
 /// Parses an "x,y,z" origin in millimeters.
@@ -2215,6 +2284,95 @@ dmx:
                 verify(
                     config_path.to_str().unwrap(),
                     Some(vec![verify::Check::TrackMappings]),
+                    None
+                )
+                .is_ok()
+            );
+        }
+
+        const WASH: &str =
+            "show \"Glow\" {\n    @00:00.000\n    wash: static color: \"blue\", duration: 5s\n}\n";
+
+        /// A project with no songs: a profile whose ambient light is `show`,
+        /// a `wash` group, and one playlist file `set.yaml` with `playlist`.
+        fn ambient_project(show: &str, playlist: &str) -> (tempfile::TempDir, PathBuf) {
+            let tmp = tempfile::tempdir().unwrap();
+            std::fs::create_dir_all(tmp.path().join("songs")).unwrap();
+            std::fs::create_dir_all(tmp.path().join("playlists")).unwrap();
+            std::fs::create_dir_all(tmp.path().join("lighting")).unwrap();
+            std::fs::write(tmp.path().join("lighting/good.light"), WASH).unwrap();
+            std::fs::write(tmp.path().join("playlists/set.yaml"), playlist).unwrap();
+            let config_path = tmp.path().join("mtrack.yaml");
+            std::fs::write(
+                &config_path,
+                format!(
+                    "songs: songs\ndmx:\n  universes:\n  - universe: 1\n    name: main\n  lighting:\n    groups:\n      wash:\n        name: wash\n        constraints:\n        - AllOf: [wash]\n    ambient:\n      show: {show}\n"
+                ),
+            )
+            .unwrap();
+            (tmp, config_path)
+        }
+
+        fn ambient_messages(config_path: &Path) -> Vec<String> {
+            let player_config = config::Player::deserialize(config_path).unwrap();
+            verify_ambient(config_path, &player_config, None)
+                .issues
+                .into_iter()
+                .map(|issue| {
+                    assert_eq!(issue.category, verify::Check::Ambient);
+                    issue.message
+                })
+                .collect()
+        }
+
+        #[test]
+        fn a_profiles_ambient_show_that_loads_passes() {
+            let (_tmp, config_path) = ambient_project("lighting/good.light", "songs: []\n");
+            assert_eq!(ambient_messages(&config_path), Vec::<String>::new());
+        }
+
+        #[test]
+        fn a_profiles_ambient_show_that_is_missing_is_an_error_naming_it() {
+            let (tmp, config_path) = ambient_project("lighting/ambient.light", "songs: []\n");
+            let messages = ambient_messages(&config_path);
+            assert_eq!(messages.len(), 1, "{messages:?}");
+            let path = tmp.path().join("lighting/ambient.light");
+            assert!(
+                messages[0].contains(&path.display().to_string()),
+                "{messages:?}"
+            );
+            assert!(
+                messages[0].contains("the profile's lighting settings"),
+                "{messages:?}"
+            );
+            assert!(messages[0].contains("No such file"), "{messages:?}");
+        }
+
+        #[test]
+        fn a_playlist_and_an_entry_with_a_broken_show_are_named() {
+            let playlist = "songs:\n- song: One\n  ambient:\n    show: lighting/entry.light\n- Two\nambient:\n  show: lighting/list.light\n";
+            let (_tmp, config_path) = ambient_project("lighting/good.light", playlist);
+            let messages = ambient_messages(&config_path);
+            assert_eq!(messages.len(), 2, "{messages:?}");
+            assert!(
+                messages[0].contains("playlist set:") && messages[0].contains("list.light"),
+                "{messages:?}"
+            );
+            assert!(
+                messages[1].contains("playlist set entry \"One\"")
+                    && messages[1].contains("entry.light"),
+                "{messages:?}"
+            );
+        }
+
+        #[test]
+        fn verify_checks_ambient_with_no_songs_and_passes_a_good_one() {
+            let (_tmp, config_path) = ambient_project("lighting/good.light", "songs: []\n");
+            assert!(verify(config_path.to_str().unwrap(), None, None).is_ok());
+            assert!(
+                verify(
+                    config_path.to_str().unwrap(),
+                    Some(vec![verify::Check::Ambient]),
                     None
                 )
                 .is_ok()

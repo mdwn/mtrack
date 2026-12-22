@@ -26,7 +26,7 @@
 
 use std::{
     borrow::Cow,
-    path::{Path, PathBuf},
+    path::PathBuf,
     time::{Duration, Instant},
 };
 
@@ -35,25 +35,15 @@ use tracing::{error, info};
 pub use super::ambient_mode::AmbientMode;
 use super::{Engine, timeline::Fired};
 use crate::{
-    config::ambient::{PlaylistAmbient, ResolvedAmbient},
+    config::ambient::PlaylistAmbient,
     lighting::{
         EffectEngine,
+        ambient::{AmbientError, AmbientShow, load},
         effects::{DmxCommand, EffectError},
         engine::StopScope,
-        parser::LightShow,
         timeline::LightingTimeline,
     },
 };
-
-/// Ambient light ready to play: its settings and its parsed shows.
-#[derive(Clone)]
-pub(super) struct LoadedAmbient {
-    settings: ResolvedAmbient,
-    path: PathBuf,
-    /// The file as read, to tell an edited show from the same one.
-    content: String,
-    shows: Vec<LightShow>,
-}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 enum Phase {
@@ -70,7 +60,7 @@ enum Phase {
 #[derive(Default)]
 pub(super) struct AmbientState {
     /// The ambient light the player's settings and the playlist's give.
-    ambient: Option<LoadedAmbient>,
+    ambient: Option<AmbientShow>,
     phase: Phase,
     mode: AmbientMode,
     stage: Stage,
@@ -91,7 +81,7 @@ enum Stage {
 }
 
 /// Ambient light's `fade_out`, or the default with none to play.
-fn fade_out(ambient: Option<&LoadedAmbient>) -> Duration {
+fn fade_out(ambient: Option<&AmbientShow>) -> Duration {
     ambient.map_or(crate::config::ambient::DEFAULT_AMBIENT_FADE_OUT, |a| {
         a.settings.fade_out
     })
@@ -156,7 +146,7 @@ impl Level {
 /// Ambient light playing over the main engine: its own engine and timeline
 /// on the wall clock, crossed with what is under it at its level.
 pub(super) struct Overlay {
-    ambient: LoadedAmbient,
+    ambient: AmbientShow,
     engine: EffectEngine,
     timeline: LightingTimeline,
     /// The start of this pass of the show.
@@ -174,7 +164,7 @@ pub(super) struct Overlay {
 }
 
 impl Overlay {
-    fn new(ambient: LoadedAmbient, mut engine: EffectEngine, now: Instant) -> Overlay {
+    fn new(ambient: AmbientShow, mut engine: EffectEngine, now: Instant) -> Overlay {
         let mut timeline = LightingTimeline::new(ambient.shows.clone());
         let length = timeline.show_end();
         timeline.start();
@@ -571,7 +561,7 @@ impl Engine {
     /// Fades ambient in to `ambient`: the overlay playing it rises from
     /// where it is, or a new one crosses in over whatever plays, over its
     /// `fade_in`.
-    fn raise_overlay(&self, ambient: &LoadedAmbient, now: Instant) {
+    fn raise_overlay(&self, ambient: &AmbientShow, now: Instant) {
         if let Some(o) = self
             .ambient_overlay
             .lock()
@@ -707,62 +697,45 @@ impl Engine {
         }
     }
 
+    /// The ambient light for `playlist` as the lighting overview reports it:
+    /// what [`Engine::idle_ambient`] would try to play, and why it would not.
+    pub fn ambient_readiness(
+        &self,
+        playlist: Option<&PlaylistAmbient>,
+    ) -> Option<crate::lighting::readiness::ReadinessAmbient> {
+        crate::lighting::readiness::ambient_of(
+            self.base_path.as_deref(),
+            &self.layers(),
+            self.lighting_config.as_ref(),
+            playlist,
+        )
+    }
+
     /// Resolves and reads the ambient light for `playlist`, `None` when there
     /// is none or it does not load (logged).
-    fn load_ambient(&self, playlist: Option<&PlaylistAmbient>) -> Option<LoadedAmbient> {
-        let player = self.lighting_config.as_ref().and_then(|l| l.ambient());
-        let settings = match crate::config::ambient::resolve(player, playlist) {
-            Ok(settings) => settings?,
-            Err(e) => {
-                error!(err = %e, "Ambient light is misconfigured; none will play.");
-                return None;
+    fn load_ambient(&self, playlist: Option<&PlaylistAmbient>) -> Option<AmbientShow> {
+        match load(
+            self.base_path.as_deref(),
+            &self.layers(),
+            self.lighting_config.as_ref(),
+            playlist,
+        ) {
+            Ok(loaded) => loaded,
+            Err(AmbientError {
+                path: None, reason, ..
+            }) => {
+                error!(err = %reason, "Ambient light is misconfigured; none will play.");
+                None
             }
-        };
-        let path = resolve_show_path(self.base_path.as_deref(), &settings.show);
-        match self.read_ambient_shows(&path) {
-            Ok((content, shows)) => Some(LoadedAmbient {
-                settings,
-                path,
-                content,
-                shows,
-            }),
-            Err(e) => {
-                error!(show = %path.display(), err = %e, "Ambient light failed to load; none will play.");
+            Err(AmbientError {
+                path: Some(path),
+                reason,
+                ..
+            }) => {
+                error!(show = %path.display(), err = %reason, "Ambient light failed to load; none will play.");
                 None
             }
         }
-    }
-
-    fn read_ambient_shows(&self, path: &Path) -> Result<(String, Vec<LightShow>), String> {
-        let content = crate::util::read_to_string(path).map_err(|e| e.to_string())?;
-        let shows =
-            crate::lighting::parser::parse_light_file(&self.layers(), &content, Some(path), None)
-                .map_err(|e| e.to_string())?;
-        if shows.is_empty() {
-            return Err("the file has no show".to_string());
-        }
-        if let Some(ref lighting_config) = self.lighting_config {
-            crate::lighting::validation::validate_light_shows(&shows, Some(lighting_config))
-                .map_err(|e| e.to_string())?;
-        }
-        // In the file's order, as a song's shows are.
-        Ok((content, shows.into_values().collect()))
-    }
-}
-
-impl LoadedAmbient {
-    /// The same settings and the same shows: nothing to cross into.
-    fn same_as(&self, other: &LoadedAmbient) -> bool {
-        self.settings == other.settings && self.path == other.path && self.content == other.content
-    }
-}
-
-/// A show path as written, relative to the project unless absolute.
-fn resolve_show_path(base: Option<&Path>, show: &str) -> PathBuf {
-    let path = Path::new(show);
-    match base {
-        Some(base) if path.is_relative() => base.join(path),
-        _ => path.to_path_buf(),
     }
 }
 

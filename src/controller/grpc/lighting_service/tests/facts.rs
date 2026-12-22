@@ -81,6 +81,19 @@ pub(super) fn rig_with_library(
     universes: &[u16],
     library: &[(&str, &[u8])],
 ) -> Rig {
+    rig_with_lighting(types, venue, songs, universes, library, "")
+}
+
+/// [`rig_with_library`], with `lighting_yaml` (lines indented two spaces)
+/// added to the profile's `lighting` section.
+pub(super) fn rig_with_lighting(
+    types: &[(&str, &str)],
+    venue: Option<&str>,
+    songs: &[(&str, &str)],
+    universes: &[u16],
+    library: &[(&str, &[u8])],
+    lighting_yaml: &str,
+) -> Rig {
     let project = tempfile::tempdir().unwrap();
     let root = project.path();
     std::fs::create_dir_all(root.join("lighting/library")).unwrap();
@@ -110,7 +123,7 @@ pub(super) fn rig_with_library(
     };
     let dmx_yaml = format!(
         "ola_http_port: {dead_port}\nuniverses:\n{universe_yaml}lighting:\n  directories:\n    \
-         fixture_types: types\n    venues: venues\n{current_venue}  groups:\n    washes:\n      \
+         fixture_types: types\n    venues: venues\n{current_venue}{lighting_yaml}  groups:\n    washes:\n      \
          name: washes\n      constraints:\n        - AllOf: [\"wash\"]\n"
     );
     let dmx: crate::config::Dmx = ::config::Config::builder()
@@ -222,6 +235,60 @@ async fn readiness_puts_patch_findings_on_the_venue_not_under_every_song() {
             "{report}"
         );
     }
+}
+
+#[tokio::test]
+async fn readiness_says_why_the_ambient_light_does_not_play() {
+    let rig = |ambient: &str| {
+        rig_with_lighting(
+            &[("par.light", TYPE_PAR)],
+            Some("venue \"v\" {\n  fixture \"A\" Par @ 1:1 tags [\"wash\"]\n}\n"),
+            &[],
+            &[1],
+            &[],
+            &format!("  ambient:\n    show: {ambient}\n"),
+        )
+    };
+    let missing = rig("lighting/ambient.light");
+    let report = readiness(&missing.p).await;
+    assert_eq!(
+        report["ambient"]["show"], "lighting/ambient.light",
+        "{report}"
+    );
+    assert!(
+        report["ambient"]["error"]
+            .as_str()
+            .unwrap()
+            .contains("No such file"),
+        "{report}"
+    );
+    let shows = report["checks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["key"] == "shows")
+        .unwrap();
+    assert_eq!(shows["state"], "attention", "{report}");
+    assert_eq!(
+        shows["findings"][0]["what"]["kind"], "ambientFailed",
+        "{report}"
+    );
+    assert_eq!(shows["findings"][0]["fix"]["kind"], "config", "{report}");
+
+    // Written where it points, it plays.
+    let good = rig("ambient.light");
+    std::fs::write(
+        good._project.path().join("ambient.light"),
+        "show \"Glow\" {\n    @00:00.000\n    washes: static color: \"blue\", duration: 5s\n}\n",
+    )
+    .unwrap();
+    let report = readiness(&good.p).await;
+    assert_eq!(report["ambient"]["show"], "ambient.light", "{report}");
+    assert!(report["ambient"]["error"].is_null(), "{report}");
+
+    // And with none, there is none.
+    let report = readiness(&super::facts::rig(&[], None, &[], &[1]).p).await;
+    assert!(report["ambient"].is_null(), "{report}");
 }
 
 #[tokio::test]

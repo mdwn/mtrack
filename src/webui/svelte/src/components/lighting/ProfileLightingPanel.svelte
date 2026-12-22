@@ -21,6 +21,7 @@
   import { fetchVenues } from "../../lib/api/config";
   import { latestLoad } from "../../lib/util/latest";
   import { layersProblem, MAX_LAYERS } from "../../lib/lighting/layers";
+  import { ambientTimings } from "../../lib/playlistEntry";
   import { rules } from "../../lib/rules";
 
   interface Props {
@@ -178,23 +179,11 @@
     onchange();
   }
 
-  const ambientTimings = [
-    {
-      key: "delay",
-      label: "lighting.ambientDelay",
-      placeholder: "lighting.ambientDelayPlaceholder",
-    },
-    {
-      key: "fade_in",
-      label: "lighting.ambientFadeIn",
-      placeholder: "lighting.ambientFadeInPlaceholder",
-    },
-    {
-      key: "fade_out",
-      label: "lighting.ambientFadeOut",
-      placeholder: "lighting.ambientFadeOutPlaceholder",
-    },
-  ];
+  /** The shared timing fields, each with its default as the placeholder. */
+  const timingFields = ambientTimings.map((timing) => ({
+    ...timing,
+    placeholder: `${timing.label}Placeholder`,
+  }));
 
   /** Why the last rename was refused, by the field it was typed in. */
   let renameError = $state<Record<string, string>>({});
@@ -529,7 +518,7 @@
         />
       </div>
       <div class="field-row-3">
-        {#each ambientTimings as timing (timing.key)}
+        {#each timingFields as timing (timing.key)}
           <div class="field">
             <label for={`lighting-ambient-${timing.key}`}>
               {$t(timing.label)}

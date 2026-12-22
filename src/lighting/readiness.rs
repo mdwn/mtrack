@@ -91,7 +91,10 @@ pub fn of_player(player: &crate::player::Player) -> Readiness {
             reachable: probed.reachable,
             unpatched: probed.unpatched,
         });
-        report.checks = report.verdicts();
     }
+    report.ambient = dmx
+        .as_ref()
+        .and_then(|d| d.ambient_readiness(player.ambient_setting().as_ref()));
+    report.checks = report.verdicts();
     report
 }
