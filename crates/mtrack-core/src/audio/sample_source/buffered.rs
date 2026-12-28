@@ -517,6 +517,18 @@ impl ChannelMappedSampleSource for BufferedSampleSource {
         Ok(frames_read)
     }
 
+    fn skip_frames(&mut self, max_frames: usize) -> usize {
+        let channels = self.channels as usize;
+        let frames = (self.consumer.slots() / channels).min(max_frames);
+        match self.consumer.read_chunk(frames * channels) {
+            Ok(chunk) => {
+                chunk.commit_all();
+                frames
+            }
+            Err(_) => 0,
+        }
+    }
+
     fn channel_mappings(&self) -> &[Vec<String>] {
         &self.channel_mappings
     }
@@ -528,8 +540,11 @@ impl ChannelMappedSampleSource for BufferedSampleSource {
     fn is_exhausted(&self) -> Option<bool> {
         // Decoder has produced all samples it ever will. The mixer only
         // consults this on short reads, at which point an empty ring plus a
-        // set finished_flag means truly end‑of‑source.
-        Some(self.finished_flag.load(Ordering::Relaxed))
+        // set finished_flag means truly end‑of‑source. One that failed has
+        // not ended: its next read is the failure, which stops the song.
+        Some(
+            self.finished_flag.load(Ordering::Acquire) && !self.failed_flag.load(Ordering::Acquire),
+        )
     }
 }
 

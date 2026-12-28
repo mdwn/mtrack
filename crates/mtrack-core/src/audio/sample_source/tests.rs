@@ -3652,7 +3652,36 @@ mod sample_source_tests {
             ),
             "{ended:?}"
         );
-        assert_eq!(buffered.is_exhausted(), Some(true));
+        assert_eq!(buffered.is_exhausted(), Some(false), "failed, not ended");
+    }
+
+    #[test]
+    fn test_buffered_source_failing_inside_a_read_has_not_ended() {
+        let inner = Box::new(ErrorAfterN::new(4, 1));
+        let pool = Arc::new(BufferFillPool::new(1).unwrap());
+        let mut buffered = BufferedSampleSource::new(inner, pool, 8);
+        let mut output = [0.0f32; 8];
+        // The mixer asks whether a short read was the track's end: it was
+        // not, and the next read says so.
+        assert_eq!(buffered.read_frames(&mut output, 8).unwrap(), 4);
+        assert_eq!(buffered.is_exhausted(), Some(false));
+        assert!(buffered.read_frames(&mut output, 8).is_err());
+    }
+
+    #[test]
+    fn test_buffered_source_skips_only_what_is_read_and_waiting() {
+        let samples: Vec<f32> = (0..20).map(|n| n as f32).collect();
+        let memory = MemorySampleSource::new(samples, 2, 44100);
+        let mappings = vec![vec!["l".to_string()], vec!["r".to_string()]];
+        let inner = Box::new(ChannelMappedSource::new(Box::new(memory), mappings, 2));
+        let pool = Arc::new(BufferFillPool::new(1).unwrap());
+        let mut buffered = BufferedSampleSource::new(inner, pool, 16);
+        assert_eq!(buffered.skip_frames(4), 4);
+        let mut output = [0.0f32; 4];
+        assert_eq!(buffered.read_frames(&mut output, 2).unwrap(), 2);
+        assert_eq!(output, [8.0, 9.0, 10.0, 11.0]);
+        assert_eq!(buffered.skip_frames(100), 4);
+        assert_eq!(buffered.skip_frames(100), 0);
     }
 
     // -----------------------------------------------------------------
