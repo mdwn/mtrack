@@ -23,7 +23,8 @@
 //! | `GET project` | The project this rig is paired to, the revision it is to be on, and the newest. |
 //! | `GET revisions/{id}/manifest` | A revision's files. |
 //! | `POST blobs/missing` | Which of these files the hub lacks, and where to send each. |
-//! | `PUT` (the URL given) | One file's bytes. |
+//! | `PUT` (the URL given) | One file's bytes, or one part's. |
+//! | `POST blobs/{sha256}/sent` | Every part of the file has been sent: 204 once the hub has it, 202 while it is still reading it, to be asked again. |
 //! | `POST revisions` | A new revision: a manifest whose files the hub now has. |
 //! | `GET blobs/{sha256}` | One file's bytes. |
 //! | `PUT rig` | Where this rig stands: the revision it plays, what has arrived, what it kept, its last take. |
@@ -193,6 +194,11 @@ impl ProjectState {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct MissingRequest {
     pub sha256: Vec<String>,
+    /// How long each file is, by its hash. A rig that says so can send a file
+    /// in parts ([`Upload::parts`]); a hub that does not know the field
+    /// ignores it.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub sizes: BTreeMap<String, u64>,
 }
 
 /// Where to send a file the hub lacks: a `PUT` of its bytes to `url` with
@@ -203,6 +209,22 @@ pub struct Upload {
     pub url: String,
     #[serde(default)]
     pub headers: BTreeMap<String, String>,
+    /// The parts of the file that have not come, each with an address of its
+    /// own, to be sent in place of the `PUT` to `url`; then the hub is told
+    /// (`POST blobs/{sha256}/sent`). Empty when all have come and the hub has
+    /// yet to be told. Their addresses are good for a while: asked for again,
+    /// the hub gives new ones, for what is left. Only for a file whose length
+    /// the rig said.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parts: Option<Vec<UploadPart>>,
+}
+
+/// A part of a file: a `PUT` to `url` of its `size` bytes from `at` on.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UploadPart {
+    pub at: u64,
+    pub size: u64,
+    pub url: String,
 }
 
 /// The answer to [`MissingRequest`].
@@ -334,6 +356,20 @@ pub struct DeclinedReport {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_rig_and_a_hub_that_know_no_parts_are_understood() {
+        let asked: MissingRequest = serde_json::from_str(r#"{"sha256":["aa"]}"#).unwrap();
+        assert!(asked.sizes.is_empty());
+        assert_eq!(
+            serde_json::to_value(&asked).unwrap(),
+            serde_json::json!({ "sha256": ["aa"] })
+        );
+        let whole = serde_json::json!({ "sha256": "aa", "url": "https://hub/aa", "headers": {} });
+        let upload: Upload = serde_json::from_value(whole.clone()).unwrap();
+        assert_eq!(upload.parts, None);
+        assert_eq!(serde_json::to_value(&upload).unwrap(), whole);
+    }
 
     #[test]
     fn a_report_without_a_hostname_reads_as_one_that_says_none() {
