@@ -1899,7 +1899,7 @@ mod tests {
             song_frame(&engine, 0.1);
             sleep(Duration::from_millis(1000));
             song_frame(&engine, 1.1);
-            let before = pan(&engine);
+            let (before, since) = (pan(&engine), Instant::now());
             engine.begin_loop_crossfade(
                 Some(timeline(GREEN)),
                 Duration::from_secs(1),
@@ -1917,7 +1917,13 @@ mod tests {
             }
             song_frame(&engine, 0.02);
             let after = pan(&engine);
-            assert!((after - before).abs() < 10.0, "{next}: {before} -> {after}");
+            // The break fade goes on meanwhile, from 80% to 20% of 255 in its
+            // three seconds, however long this thread was kept waiting.
+            let faded = since.elapsed().as_secs_f64() * 0.6 * 255.0 / 3.0;
+            assert!(
+                (after - before).abs() < 10.0 + faded,
+                "{next}: {before} -> {after}"
+            );
         }
         Ok(())
     }
