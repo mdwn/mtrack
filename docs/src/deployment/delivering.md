@@ -200,6 +200,7 @@ the exit code above.
   "would_set_aside": [],
   "undo": { "back_to": 14 },
   "waits_for_song": false,
+  "fetch_waits": null,
   "playing": null,
   "taken": { "at": "2026-12-09T18:05:00Z", "where": "phone", "device": "Moose's iPhone" },
   "refused": null,
@@ -218,6 +219,7 @@ the exit code above.
 | `would_set_aside` | Each unit a take would keep now, setting the arrival's copy aside. |
 | `undo` | What the last take's undo goes back to, `{ "back_to": 14 }` (`null` for the files from before the first take), or `null` when there is nothing to undo. |
 | `waits_for_song` | Whether a take waits for the player to be idle. |
+| `fetch_waits` | The hub's version a paired rig fetches nothing more of until the player is idle, or `null`. |
 | `playing` | The song playing, paused or fading out, or `null`. |
 | `taken` | When and where the version the rig plays was taken (`at`, `where`, `device`), or `null`. |
 | `refused` | Why what has arrived can't be taken, or `null`. |
@@ -239,7 +241,11 @@ the next comes after 30 seconds, then a minute, two, four, and five minutes from
    moves in the hub) and which is newest;
 3. fetches into the arrivals folder the target, when the rig does not play it, and otherwise the
    newest, from whatever of it is there already, a file cut part-way from where it stopped; a
-   fetch cut short carries on by itself;
+   fetch cut short carries on by itself. It fetches only while no song plays, is paused, fades out
+   or waits to start by itself: a fetch under way when a song starts stops there, and carries on
+   from there once the player has been idle for five seconds, so that nothing is written to the
+   disk a song plays from. The rig says "v15 waits at 130 of 240 MB until Hold On ends: nothing is
+   fetched while a song plays." A rig that never stops playing fetches nothing;
 4. takes the target once it has it whole, as any take is made: waiting for the song playing to
    end, keeping a song changed on the rig, and with one Undo. Its `where` is `hub`.
 
@@ -251,7 +257,8 @@ target was undone back to one, the target the hub named then. Nothing is
 fetched or taken in a round whose report the hub did not take. The hub does not replace an
 arrival that came from somewhere else: it waits until that one is taken or cleared.
 
-`mtrack hub pull` fetches the target and takes it as `mtrack take` does; `mtrack hub undo` is
+`mtrack hub pull` fetches the target when it is run, a song playing or not, and takes it as
+`mtrack take` does; `mtrack hub undo` is
 `mtrack undo`. Run with no player on the project, each tells the hub where the rig stands
 afterwards, as `mtrack take`, `mtrack undo`, `mtrack use-set-aside` and `mtrack use-rigs` do.
 

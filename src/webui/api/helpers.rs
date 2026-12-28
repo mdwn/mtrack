@@ -136,6 +136,7 @@ pub(crate) fn written(
 ///
 /// A path outside the project or blocked by a file is the operator's to fix, so
 /// it answers 400 rather than 500.
+#[allow(clippy::result_large_err)]
 pub(crate) async fn ensure_dir_within(
     dir: &std::path::Path,
     project: &std::path::Path,
@@ -176,6 +177,7 @@ pub(crate) fn make_configured_dir(
 /// mapping errors to HTTP responses.
 ///
 /// Both the join error (task panic) and the inner result error are handled.
+#[allow(clippy::result_large_err)]
 pub(crate) async fn spawn_blocking_io<F, T, E>(
     label: &str,
     f: F,

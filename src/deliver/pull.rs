@@ -34,6 +34,7 @@ use std::time::Duration;
 
 use mtrack_core::project::layout::{self, Published, VersionManifest};
 use mtrack_core::project::{FileEntry, Manifest, ScanError, file_at, hex};
+use mtrack_core::steady::SteadyWrites;
 use sha2::{Digest, Sha256};
 
 use super::arrival::{MARKER, Marker, Stopped};
@@ -99,6 +100,7 @@ pub(crate) enum Fail {
 /// so it is put in place only whole.
 struct Incoming<'a> {
     file: std::fs::File,
+    writes: SteadyWrites,
     hasher: Sha256,
     size: u64,
     entry: &'a FileEntry,
@@ -113,6 +115,7 @@ impl<'a> Incoming<'a> {
         let file = std::fs::File::create(at).map_err(|e| Fail::Again(local(at, &e)))?;
         Ok(Incoming {
             file,
+            writes: SteadyWrites::default(),
             hasher: Sha256::new(),
             size: 0,
             entry,
@@ -134,6 +137,7 @@ impl<'a> Incoming<'a> {
             .map_err(|e| Fail::Again(local(at, &e)))?;
         Ok(Incoming {
             file,
+            writes: SteadyWrites::default(),
             hasher: from.hasher,
             size: from.size,
             entry,
@@ -152,7 +156,13 @@ impl<'a> Incoming<'a> {
         self.hasher.update(bytes);
         self.file
             .write_all(bytes)
-            .map_err(|e| Fail::Again(local(at, &e)))
+            .map_err(|e| Fail::Again(local(at, &e)))?;
+        if self.writes.wrote(bytes.len()) {
+            self.file
+                .sync_data()
+                .map_err(|e| Fail::Again(local(at, &e)))?;
+        }
+        Ok(())
     }
 
     /// Whole when it ended at its length with its hash. Short is a stop

@@ -189,7 +189,7 @@ pub(super) fn add_included(
         }
     };
     for include in includes {
-        let path = include.target(from.path).map_err(&in_file)?;
+        let path = include.target(from.path).map_err(in_file)?;
         let Include { written, line } = include;
         let canonical = reader.resolve(&path).map_err(|e| {
             in_file(format!(

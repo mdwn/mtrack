@@ -162,7 +162,8 @@ async fn a_target_set_while_the_rig_was_offline_is_fetched_and_taken_on_reconnec
         done,
         Round {
             fetched: Some(v2),
-            took: Some((v2, false))
+            took: Some((v2, false)),
+            ..Round::default()
         }
     );
     assert!(show.neon().contains("v2"));
@@ -187,11 +188,12 @@ async fn a_target_set_while_the_rig_was_offline_is_fetched_and_taken_on_reconnec
 #[tokio::test(flavor = "multi_thread")]
 async fn a_target_set_mid_song_is_taken_on_stop() -> Fallible {
     let show = Show::start().await?;
-    to_a_long_song(&show.player).await?;
-    show.player.play().await?;
     let v2 = show
         .send(&[("songs/Neon/song.yaml", song("Neon", "v2"))])
         .await;
+    assert_eq!(show.round().await.fetched, Some(v2));
+    to_a_long_song(&show.player).await?;
+    show.player.play().await?;
     show.hub.set_target("club", v2);
 
     let done = show.round().await;
@@ -216,6 +218,126 @@ async fn a_target_set_mid_song_is_taken_on_stop() -> Fallible {
         Some("hub")
     );
     assert_eq!(report.waits_for_song, Some(false));
+    Ok(())
+}
+
+/// What the rig says of the version that waits.
+async fn waits(show: &Show) -> Option<String> {
+    let status = show.player.delivery_status().await.unwrap();
+    crate::deliver::words::one_line(&status)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn nothing_is_fetched_while_a_song_plays() -> Fallible {
+    let show = Show::start().await?;
+    to_a_long_song(&show.player).await?;
+    show.player.play().await?;
+    let v2 = show
+        .send(&[("songs/Neon/song.yaml", song("Neon", "v2"))])
+        .await;
+    show.hub.set_target("club", v2);
+    let waiting = Round {
+        waits: true,
+        ..Round::default()
+    };
+    let before = show.hub.downloads();
+    for _ in 0..2 {
+        assert_eq!(show.round().await, waiting);
+    }
+    assert_eq!(show.hub.downloads(), before);
+    assert_eq!(
+        waits(&show).await.as_deref(),
+        Some("v2 waits at the hub until Song 5 ends: nothing is fetched while a song plays.")
+    );
+
+    show.player.stop().await;
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(show.round().await.took, Some((v2, false)));
+    assert_eq!(show.player.delivery_status().await?.fetch_waits, None);
+    assert!(show.neon().contains("v2"));
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_song_started_while_a_file_arrives_stops_it_and_it_carries_on_after() -> Fallible {
+    let show = Show::start().await?;
+    let neon = song("Neon", &format!("v2{}", " and longer".repeat(400)));
+    let half = (neon.len() / 2) as u64;
+    let v2 = show.send(&[("songs/Neon/song.yaml", neon.clone())]).await;
+    show.hub.set_target("club", v2);
+    let file = hash_file(&show.studio_dir.path().join("songs/Neon/song.yaml"))?.sha256;
+    show.hub
+        .corrupt(&file, crate::standin::hub::Corruption::Stall);
+    to_a_long_song(&show.player).await?;
+
+    let staged = show.state().pulling().join(&file);
+    let (done, played) = tokio::join!(show.round(), async {
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
+        while std::fs::metadata(&staged).map_or(0, |m| m.len()) < half {
+            assert!(tokio::time::Instant::now() < deadline, "half never came");
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        show.player
+            .play()
+            .await
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    });
+    played?;
+    assert!(done.waits, "{done:?}");
+    assert_eq!((done.fetched, done.took), (None, None));
+    let said = waits(&show).await.unwrap();
+    assert!(
+        said.starts_with("v2 waits at 0.0 of 0.0 MB until Song 5 ends"),
+        "{said}"
+    );
+    let arrived = show
+        .last_report()
+        .arrived
+        .expect("the hub hears how much came");
+    assert!(!arrived.whole && arrived.have_bytes > 0, "{arrived:?}");
+
+    show.player.stop().await;
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    show.hub.uncorrupt(&file);
+    assert_eq!(show.round().await.took, Some((v2, false)));
+    assert_eq!(
+        show.hub.ranges(),
+        [(file, half)],
+        "only the rest was asked for"
+    );
+    assert_eq!(show.neon(), neon);
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_followed_hubs_version_comes_by_itself_once_the_song_has_ended() -> Fallible {
+    let show = Show::start().await?;
+    to_a_long_song(&show.player).await?;
+    show.player.play().await?;
+    let v2 = show
+        .send(&[("songs/Neon/song.yaml", song("Neon", "v2"))])
+        .await;
+    show.hub.set_target("club", v2);
+    let following = start(
+        show.player.clone(),
+        show.club_dir.path().join("mtrack.yaml"),
+    );
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
+    while show.player.delivery_status().await?.fetch_waits != Some(v2) {
+        assert!(tokio::time::Instant::now() < deadline, "never waited");
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert!(show.neon().contains("v1"));
+
+    show.player.stop().await;
+    // Well before the next five-minute round.
+    let deadline = tokio::time::Instant::now() + IDLE_FOR + Duration::from_secs(20);
+    while !show.neon().contains("v2") {
+        assert!(tokio::time::Instant::now() < deadline, "never came");
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    following.abort();
     Ok(())
 }
 
@@ -280,7 +402,8 @@ async fn the_newest_is_fetched_and_only_a_take_at_the_rig_takes_it() -> Fallible
         done,
         Round {
             fetched: Some(v2),
-            took: None
+            took: None,
+            ..Round::default()
         },
         "the target is still v1"
     );
@@ -337,6 +460,7 @@ async fn cancelled_at_the_rig(show: &Show) -> Result<u64, Box<dyn Error>> {
     let v2 = show
         .send(&[("songs/Neon/song.yaml", song("Neon", "v2"))])
         .await;
+    assert_eq!(show.round().await.fetched, Some(v2));
     to_a_long_song(&show.player).await?;
     show.player.play().await?;
     show.hub.set_target("club", v2);
@@ -408,7 +532,8 @@ async fn a_hub_that_names_no_newest_has_its_target_fetched_alone() -> Fallible {
         show.round().await,
         Round {
             fetched: Some(v2),
-            took: Some((v2, false))
+            took: Some((v2, false)),
+            ..Round::default()
         }
     );
     let status = show.player.delivery_status().await?;
@@ -508,7 +633,8 @@ async fn a_version_taken_at_the_rig_from_elsewhere_holds_the_target_back_until_t
         done,
         Round {
             fetched: Some(v2),
-            took: None
+            took: None,
+            ..Round::default()
         },
         "the newest arrives; the old target is not taken"
     );

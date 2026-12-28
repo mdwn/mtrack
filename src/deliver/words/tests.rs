@@ -47,6 +47,7 @@ fn plays_v14() -> Status {
         would_set_aside: Vec::new(),
         undo: None,
         waits_for_song: false,
+        fetch_waits: None,
         playing: None,
         taken: None,
         refused: None,
@@ -98,6 +99,49 @@ fn plays() {
         texts(&lines(&status)),
         ["This rig plays v15, with Hold On as changed here on the web page at 16:40."]
     );
+}
+
+#[test]
+fn a_fetch_that_waits_for_the_song() {
+    let mut status = plays_v14();
+    status.fetch_waits = Some(15);
+    status.playing = Some("Hold On".into());
+    assert_eq!(
+        texts(&lines(&status)),
+        [
+            "This rig plays v14.",
+            "v15 waits at the hub until Hold On ends: nothing is fetched while a song plays."
+        ]
+    );
+
+    // Part of it here, and why an earlier fetch stopped no longer the point.
+    status.arrived = Some(Arrived {
+        stopped: Some(crate::deliver::arrival::Stopped {
+            at: "2026-12-09T17:52:00Z".into(),
+            cause: "the connection dropped at 17:52".into(),
+        }),
+        ..v15(false)
+    });
+    assert_eq!(
+        one_line(&status).as_deref(),
+        Some(
+            "v15 waits at 130 of 240 MB until Hold On ends: nothing is fetched while a song \
+             plays."
+        )
+    );
+
+    // The song has just ended, and the fetch is about to begin.
+    status.playing = None;
+    assert!(
+        one_line(&status)
+            .unwrap()
+            .starts_with("v15 waits at 130 of 240 MB until the song ends:")
+    );
+
+    // An earlier version, here whole, can be taken all the same.
+    status.fetch_waits = Some(16);
+    status.arrived = Some(v15(true));
+    assert!(texts(&lines(&status))[1].starts_with("v15 has arrived."));
 }
 
 #[test]

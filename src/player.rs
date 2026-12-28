@@ -362,6 +362,9 @@ pub struct Player {
     /// The delivery as last read, answered when a read finds a command
     /// working on the project rather than refusing.
     last_delivery: Arc<parking_lot::Mutex<Option<crate::deliver::take::Status>>>,
+    /// The version a source has for the rig and fetches none of until the
+    /// player is idle.
+    fetch_waits: Arc<parking_lot::Mutex<Option<u64>>>,
     /// Told whenever the delivery moves: a take made or asked for, cancelled,
     /// undone or swapped, or Not now said. A source that reports where the
     /// rig stands (the hub) waits on it.
@@ -769,6 +772,7 @@ impl Player {
             waiting_take: Arc::new(parking_lot::Mutex::new(None)),
             take_refused: Arc::new(parking_lot::Mutex::new(None)),
             last_delivery: Arc::new(parking_lot::Mutex::new(None)),
+            fetch_waits: Arc::default(),
             delivery_changed: Arc::default(),
             deferred_reloads: Arc::default(),
             broadcast_tx: Arc::new(parking_lot::Mutex::new(Some(watch_hub.sender()))),

@@ -344,6 +344,27 @@ pub fn lines(status: &Status) -> Vec<Line> {
         lines.push(line(Part::Arrival, refused.clone()));
     }
 
+    if let Some(version) = status.fetch_waits
+        && status.arrived.as_ref().is_none_or(|arrived| !arrived.whole)
+    {
+        let clashes = clash(Some(version), Some(HUB), status.plays, plays_source);
+        let at = match &status.arrived {
+            Some(arrived) if arrived.version == version && arrived.have_bytes > 0 => {
+                format!("at {}", megabytes(arrived.have_bytes, arrived.total_bytes))
+            }
+            _ => "at the hub".to_string(),
+        };
+        lines.push(line(
+            Part::Arrival,
+            format!(
+                "{} waits {at} until {} ends: nothing is fetched while a song plays.",
+                said(version, Some(HUB), clashes),
+                status.playing.as_deref().unwrap_or("the song")
+            ),
+        ));
+        return lines;
+    }
+
     let Some(arrived) = &status.arrived else {
         return lines;
     };

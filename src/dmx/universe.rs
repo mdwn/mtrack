@@ -235,7 +235,7 @@ impl Universe {
         let index = channel_slot(channel)?;
         let _ =
             self.max_channels
-                .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |current_channel| {
+                .try_update(Ordering::SeqCst, Ordering::SeqCst, |current_channel| {
                     (channel >= current_channel).then_some(channel + 1)
                 });
         Some(index)

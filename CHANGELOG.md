@@ -40,7 +40,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   for the song playing to end, as any take does. It does this on start, every five minutes, and at
   once after a take, an undo, a swap or Not now; after a round that fails (the hub out of reach, a
   fetch cut short) the next comes after 30 seconds, then a minute, two, four, and five from then
-  on. The rig's status counts the part of a file fetched so far as arrived.
+  on. It fetches only while no song plays: a fetch under way when a song starts stops, carries on
+  part-way through the file five seconds after the song has ended, and the rig says so ("v15 waits
+  at 130 of 240 MB until Hold On ends"; gRPC and `mtrack status --json`: `fetch_waits`). On a rig
+  whose songs are on an SD card, writing an arrival to it made the song playing fall silent.
+  The rig's status counts the part of a file fetched so far as arrived.
   The newest version arrives and waits for a Take; it is never taken for being newest. A take
   carried out for the hub keeps a song changed on the rig, as any take does, and is said to be
   "because it was taken in the hub". An arrival from another source is left alone until it is
@@ -1031,6 +1035,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   did. See [gRPC](docs/src/interfaces/grpc.md).
 
 ### Fixed
+
+- **Large files are written to the disk a little at a time**: a show pulled with `mtrack pull` or
+  `mtrack hub pull`, an upload or a copy made in the web UI, and a published version go onto the
+  disk every four megabytes. The system saved them up and wrote them in one go, up to half a
+  minute later, and a song playing from the same SD card fell silent meanwhile.
 
 - **A click track's tempo is read to the sample, and its bars from every accent**: click analysis
   placed each click at the middle of the 512-sample window it was loudest in, so a beat was up to a

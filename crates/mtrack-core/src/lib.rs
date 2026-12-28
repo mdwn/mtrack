@@ -29,6 +29,7 @@ pub mod project;
 pub mod section_loop;
 pub mod song_cache;
 pub mod songs;
+pub mod steady;
 pub mod tempo;
 #[cfg(any(test, feature = "test-util"))]
 pub mod testutil;

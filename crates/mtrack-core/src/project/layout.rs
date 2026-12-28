@@ -38,6 +38,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use super::{FileEntry, Manifest, ManifestProblem, PathProblem, hex, valid_path};
+use crate::steady::SteadyWrites;
 
 /// The format this code reads and writes.
 pub const FORMAT: u64 = 1;
@@ -264,6 +265,7 @@ fn write_blob(from: &Path, to: &Path, entry: &FileEntry) -> Result<(), PublishEr
     let mut hasher = Sha256::new();
     let mut buffer = vec![0u8; 1 << 16];
     let mut size = 0u64;
+    let mut writes = SteadyWrites::default();
     loop {
         let read = file.read(&mut buffer).map_err(io(from))?;
         if read == 0 {
@@ -271,6 +273,9 @@ fn write_blob(from: &Path, to: &Path, entry: &FileEntry) -> Result<(), PublishEr
         }
         hasher.update(&buffer[..read]);
         staged.write_all(&buffer[..read]).map_err(io(to))?;
+        if writes.wrote(read) {
+            staged.as_file().sync_data().map_err(io(to))?;
+        }
         size += read as u64;
     }
     if size != entry.size || hex(&hasher.finalize()) != entry.sha256 {

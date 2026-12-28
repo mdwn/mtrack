@@ -121,6 +121,8 @@ pub enum Corruption {
     Long,
     /// Half of it sent, then the connection dropped.
     Cut,
+    /// Half of it sent, then nothing more, the connection left open.
+    Stall,
 }
 
 /// A running stand-in hub. It stops when dropped.
@@ -371,9 +373,10 @@ async fn get_blob(
         Some(Corruption::OtherBytes) => bytes.iter_mut().for_each(|byte| *byte ^= 0xff),
         Some(Corruption::Short) => bytes.truncate(bytes.len() / 2),
         Some(Corruption::Long) => bytes.push(b'!'),
-        Some(Corruption::Cut) => {
+        Some(how @ (Corruption::Cut | Corruption::Stall)) => {
             // The length of the whole, then half of it, then an error that
-            // ends the connection mid-body.
+            // ends the connection mid-body, or nothing.
+            let stalls = matches!(how, Corruption::Stall);
             let start = from.unwrap_or(0).min(total / 2);
             let half = Bytes::from(bytes[start..total / 2].to_vec());
             let length = total - start;
@@ -381,7 +384,10 @@ async fn get_blob(
             use futures_util::StreamExt;
             let body = axum::body::Body::from_stream(
                 futures_util::stream::iter([Ok::<_, std::io::Error>(half)]).chain(
-                    futures_util::stream::once(async {
+                    futures_util::stream::once(async move {
+                        if stalls {
+                            std::future::pending::<()>().await;
+                        }
                         tokio::time::sleep(std::time::Duration::from_millis(100)).await;
                         Err(std::io::Error::other("cut"))
                     }),
