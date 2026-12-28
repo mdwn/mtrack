@@ -289,10 +289,9 @@ impl Rig {
             return Ok(Uploaded::UpToDate(current.clone()));
         }
 
-        let mut hashes: Vec<String> = local.files.values().map(|e| e.sha256.clone()).collect();
-        hashes.sort();
-        hashes.dedup();
-        let missing = self.client.missing(hashes).await?;
+        let files = local.files.values();
+        let files = files.map(|e| (e.sha256.clone(), e.size)).collect();
+        let missing = self.client.missing(files).await?;
         let mut sent = 0;
         for upload in &missing {
             // Any file of that hash: they are the same bytes.

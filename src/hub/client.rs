@@ -13,6 +13,7 @@
 //
 //! The hub's requests ([`super::protocol`]), made.
 
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::time::Duration;
 
@@ -22,12 +23,12 @@ use mtrack_core::steady::SteadyWrites;
 use crate::deliver::pull::{carries_on, partial, range_from};
 use serde::{Serialize, de::DeserializeOwned};
 use sha2::{Digest, Sha256};
-use tokio::io::AsyncWriteExt;
+use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt};
 
 use super::protocol::{
     API, AUTHORIZATION_PENDING, ApiError, INVALID_PROJECT, MissingRequest, MissingResponse,
     NOT_CURRENT, NewRevision, Paired, PairingRequest, PairingStarted, ProjectState, Revision,
-    RigReport, SLOW_DOWN, TokenRequest, Upload,
+    RigReport, SLOW_DOWN, TokenRequest, Upload, UploadPart,
 };
 
 /// What went wrong talking to the hub.
@@ -103,6 +104,17 @@ const PATIENCE: Duration = Duration::from_secs(60);
 /// The slowest link a file is still sent over: an upload is given
 /// [`PATIENCE`] and its length at this many bytes a second.
 const SLOWEST_UPLOAD: u64 = 16 * 1024;
+
+/// How long the hub may go on reading a file it has been sent, and how often
+/// it is asked whether it has, at the most.
+const READ_WITHIN: Duration = Duration::from_secs(15 * 60);
+const ASK_EVERY: Duration = Duration::from_secs(1);
+
+/// How long a request sending `size` bytes may take: by its length, as a stem
+/// takes minutes on a venue's connection.
+fn upload_within(size: u64) -> Duration {
+    PATIENCE + Duration::from_secs(size / SLOWEST_UPLOAD)
+}
 
 /// A connection to one hub, as one rig once it has a token.
 #[derive(Clone)]
@@ -238,24 +250,106 @@ impl Client {
         .await
     }
 
-    /// Which of the files with these hashes the hub lacks, and where each
-    /// goes.
-    pub async fn missing(&self, sha256: Vec<String>) -> Result<Vec<Upload>, HubError> {
-        let answer: MissingResponse = self
-            .post("blobs/missing", &MissingRequest { sha256 })
-            .await?;
+    /// Which of these files, by hash and with their lengths, the hub lacks,
+    /// and where each goes.
+    pub async fn missing(&self, files: BTreeMap<String, u64>) -> Result<Vec<Upload>, HubError> {
+        let request = MissingRequest {
+            sha256: files.keys().cloned().collect(),
+            sizes: files,
+        };
+        let answer: MissingResponse = self.post("blobs/missing", &request).await?;
         Ok(answer.missing)
     }
 
-    /// Sends the file at `path` where the hub said to.
+    /// Sends the file at `path` where the hub said to: whole, or in parts,
+    /// after which the hub has read it and has it.
+    ///
+    /// A file cut off between parts carries on from the part it was cut in.
+    /// It is given up when nothing more of it could be sent twice running:
+    /// once may be only that the addresses, given before the files ahead of
+    /// this one were sent, are no longer good.
     pub async fn upload(&self, upload: &Upload, path: &Path, size: u64) -> Result<(), HubError> {
+        let Some(mut parts) = upload.parts.clone() else {
+            return self.upload_whole(upload, path, size).await;
+        };
+        let mut stuck = false;
+        loop {
+            let mut sent = 0;
+            let cut = async {
+                for part in &parts {
+                    self.upload_part(part, path).await?;
+                    sent += 1;
+                }
+                Ok::<_, HubError>(())
+            }
+            .await;
+            let Err(cut) = cut else {
+                return self.all_sent(&upload.sha256).await;
+            };
+            if sent == 0 && stuck {
+                return Err(cut);
+            }
+            stuck = sent == 0;
+            tracing::info!("Part of a file was not sent, and is sent again: {cut}");
+            let left = self
+                .missing(BTreeMap::from([(upload.sha256.clone(), size)]))
+                .await?;
+            let Some(left) = left.into_iter().next() else {
+                return Ok(());
+            };
+            match left.parts {
+                Some(left) => parts = left,
+                None => return self.upload_whole(&left, path, size).await,
+            }
+        }
+    }
+
+    /// Sends one part of the file at `path`. No token goes with it: its
+    /// address is enough, and need not be the hub's.
+    async fn upload_part(&self, part: &UploadPart, path: &Path) -> Result<(), HubError> {
+        let mut file = tokio::fs::File::open(path).await?;
+        file.seek(std::io::SeekFrom::Start(part.at)).await?;
+        let body = tokio_util::io::ReaderStream::with_capacity(file.take(part.size), 64 * 1024);
+        let sent = self
+            .http
+            .put(&part.url)
+            .timeout(upload_within(part.size))
+            .header(reqwest::header::CONTENT_LENGTH, part.size)
+            .body(reqwest::Body::wrap_stream(body))
+            .send()
+            .await
+            // The address is a key to the project's storage while it is good.
+            .map_err(reqwest::Error::without_url)?;
+        Self::accepted(sent).await?;
+        Ok(())
+    }
+
+    /// Tells the hub that all of a file's parts have been sent, and waits for
+    /// it to have read them.
+    async fn all_sent(&self, sha256: &str) -> Result<(), HubError> {
+        let since = tokio::time::Instant::now();
+        loop {
+            let request = self.request(reqwest::Method::POST, &format!("blobs/{sha256}/sent"));
+            let answer = Self::accepted(request.send().await?).await?;
+            if answer.status() != reqwest::StatusCode::ACCEPTED {
+                return Ok(());
+            }
+            if since.elapsed() > READ_WITHIN {
+                return Err(HubError::Io(std::io::Error::new(
+                    std::io::ErrorKind::TimedOut,
+                    "the hub has the file and has not finished reading it; upload again in a while",
+                )));
+            }
+            tokio::time::sleep(ASK_EVERY).await;
+        }
+    }
+
+    async fn upload_whole(&self, upload: &Upload, path: &Path, size: u64) -> Result<(), HubError> {
         let file = tokio::fs::File::open(path).await?;
-        // Bounded by the file's length, not by a fixed time: a stem takes
-        // minutes on a venue's connection.
         let mut request = self
             .http
             .put(&upload.url)
-            .timeout(PATIENCE + Duration::from_secs(size / SLOWEST_UPLOAD))
+            .timeout(upload_within(size))
             .header(reqwest::header::CONTENT_LENGTH, size);
         // The token goes to the hub alone: the URL may be storage's own.
         if upload.url.starts_with(&format!("{}/", self.base))
@@ -313,7 +407,10 @@ impl Client {
         if let Some(partial) = &partial {
             request = request.header(reqwest::header::RANGE, range_from(partial.size));
         }
-        let mut response = Self::accepted(request.send().await?).await?;
+        // Said without the address: storage's, which the hub sends a rig on
+        // to, is a key to the file while it is good.
+        let sent = request.send().await.map_err(reqwest::Error::without_url)?;
+        let mut response = Self::accepted(sent).await?;
         if let Some(parent) = to.parent() {
             tokio::fs::create_dir_all(parent).await?;
         }
@@ -334,7 +431,8 @@ impl Client {
                         "the hub stopped sending",
                     )));
                 };
-                let Some(chunk) = next? else { break };
+                let next = next.map_err(reqwest::Error::without_url)?;
+                let Some(chunk) = next else { break };
                 size += chunk.len() as u64;
                 if size > entry.size {
                     break;
