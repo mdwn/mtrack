@@ -34,7 +34,7 @@ static EFFECT_ID_COUNTER: AtomicU64 = AtomicU64::new(0);
 pub fn advance_effect_id_counter_short_of_power_of_ten(short_by: u64) -> u64 {
     let mut boundary = 0;
     EFFECT_ID_COUNTER
-        .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |current| {
+        .try_update(Ordering::Relaxed, Ordering::Relaxed, |current| {
             boundary = 10;
             while boundary - short_by < current {
                 boundary = boundary.checked_mul(10)?;

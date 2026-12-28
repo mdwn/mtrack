@@ -756,7 +756,7 @@ pub(super) mod test {
             let built = if self
                 .state
                 .fail_next
-                .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_sub(1))
+                .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_sub(1))
                 .is_ok()
             {
                 Err("device is not available".into())

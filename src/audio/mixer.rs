@@ -774,7 +774,7 @@ impl AudioMixer {
             );
             if let Some(cancel_at) = &source.cancel_at_sample {
                 let end = at + samples;
-                let _ = cancel_at.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |current| {
+                let _ = cancel_at.try_update(Ordering::Relaxed, Ordering::Relaxed, |current| {
                     (current == 0 || current > end).then_some(end)
                 });
             }

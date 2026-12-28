@@ -88,6 +88,7 @@ pub(crate) static PLAYLIST_WRITES: super::write_lock::WriteLock =
 /// `<name>.yaml` when the directory is not there yet. Nothing is made:
 /// [`write_playlist_file`] makes the directory, once the save is checked,
 /// so a refused save leaves none behind.
+#[allow(clippy::result_large_err)]
 pub(crate) async fn playlist_file_to_write(
     dir: &std::path::Path,
     name: &str,
@@ -170,6 +171,7 @@ pub(crate) fn check_playlist(
 /// holds a `..`. A new playlist is created as new (`config_io::write`): a
 /// file made since the lookup, or one the filesystem takes for this name,
 /// is refused (409), never written over. Answers the path written.
+#[allow(clippy::result_large_err)]
 pub(crate) async fn write_playlist_file(
     file: &crate::util::NamedFile,
     yaml: String,
