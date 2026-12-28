@@ -1041,6 +1041,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A track that falls silent comes back in time**: when a song's file could not be read in time (the
+  disk is slow, or busy with something else), its tracks carried on from where they had stopped, and
+  were late against the other tracks, the lights and MIDI for the rest of the song. They now pass over
+  what was missed. While the disk stays too busy to catch up, they stay silent rather than play late. The log warns when a track falls silent and when it is back, where it said nothing.
+- **A song stops when one of its files fails part-way, wherever in the file that is**: when the last
+  of what could be read did not fill an audio buffer, the track was taken to have ended, and the
+  song played on without it.
 - **Large files are written to the disk a little at a time**: a show pulled with `mtrack pull` or
   `mtrack hub pull`, an upload or a copy made in the web UI, and a published version go onto the
   disk every four megabytes. The system saved them up and wrote them in one go, up to half a

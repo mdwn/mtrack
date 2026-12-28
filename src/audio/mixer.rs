@@ -51,6 +51,10 @@ enum MixerEvent {
     FadedOut { source_id: u64 },
     /// It read short and is exhausted.
     Exhausted { source_id: u64 },
+    /// It had nothing to give when it was due, and is silent.
+    Starved { source_id: u64 },
+    /// It plays again, in time with the rest, having been silent for `frames`.
+    CaughtUp { source_id: u64, frames: u64 },
     /// A read error dropped it mid-playback.
     ReadError {
         source_id: u64,
@@ -93,6 +97,16 @@ impl MixerEvent {
             MixerEvent::Exhausted { source_id } => debug!(
                 source_id,
                 "mixer: source marked finished (read_frames returned fewer frames)"
+            ),
+            MixerEvent::Starved { source_id } => tracing::warn!(
+                source_id,
+                "A song's file could not be read in time, so its tracks are silent. The disk is \
+                 slow, or busy with something else"
+            ),
+            MixerEvent::CaughtUp { source_id, frames } => tracing::warn!(
+                source_id,
+                frames,
+                "The tracks that were silent play again, in time with the rest"
             ),
             // A read error drops just this source while the mix keeps going --
             // worth a warning, not just a debug line.
@@ -204,6 +218,12 @@ pub struct SourceEntry {
     start_at_sample: Option<u64>,
     gain_envelope: ArcSwapOption<GainEnvelope>,
     break_envelope: ArcSwapOption<GainEnvelope>,
+    /// Frames it was silent for because they had not been read when they were
+    /// due: passed over when they come, so that it stays in time with the
+    /// other sources, the lights and MIDI. The callback's alone.
+    behind: AtomicU64,
+    /// How long the silence it is in has been, for the log.
+    silent: AtomicU64,
     render: Mutex<ActiveSource>,
 }
 
@@ -218,6 +238,8 @@ impl SourceEntry {
             start_at_sample: source.start_at_sample,
             gain_envelope: ArcSwapOption::new(source.gain_envelope.take()),
             break_envelope: ArcSwapOption::new(source.break_envelope.take()),
+            behind: AtomicU64::new(0),
+            silent: AtomicU64::new(0),
             render: Mutex::new(source),
         }
     }
@@ -291,11 +313,13 @@ impl MixerLog {
         MixerLog { tx, dropped }
     }
 
-    /// Queues `event`, if debug logging is on for the mixer (a read error is
-    /// queued whatever the level), without waiting.
+    /// Queues `event`, without waiting: what an audience hears whatever the
+    /// level, the rest if debug logging is on for the mixer.
     fn send(&self, event: MixerEvent) {
-        let wanted = matches!(event, MixerEvent::ReadError { .. })
-            || tracing::enabled!(tracing::Level::DEBUG);
+        let wanted = matches!(
+            event,
+            MixerEvent::ReadError { .. } | MixerEvent::Starved { .. } | MixerEvent::CaughtUp { .. }
+        ) || tracing::enabled!(tracing::Level::DEBUG);
         if wanted && self.tx.try_send(event).is_err() {
             self.dropped.fetch_add(1, Ordering::Relaxed);
         }
@@ -1117,8 +1141,23 @@ impl AudioMixer {
                 }
                 let batch_buf = &mut buf[..batch_samples];
 
+                let mut behind = entry.behind.load(Ordering::Relaxed);
+                if behind > 0 {
+                    behind -= active_source.source.skip_frames(behind as usize) as u64;
+                    entry.behind.store(behind, Ordering::Relaxed);
+                }
+
                 match active_source.source.read_frames(batch_buf, frames_needed) {
                     Ok(frames_got) => {
+                        if behind == 0 && frames_got > 0 {
+                            let silent = entry.silent.swap(0, Ordering::Relaxed);
+                            if silent > 0 {
+                                self.log.send(MixerEvent::CaughtUp {
+                                    source_id: entry.id,
+                                    frames: silent,
+                                });
+                            }
+                        }
                         // Gain handling. The default crossfade (~240 samples at
                         // 5ms / 48k) is much shorter than a typical device
                         // buffer (1024 frames), so a single once-per-batch gain
@@ -1255,6 +1294,14 @@ impl AudioMixer {
                                 });
                                 entry.is_finished.store(true, Ordering::Relaxed);
                                 finished_source_ids.push(entry.id);
+                            } else {
+                                let missed = (frames_needed - frames_got) as u64;
+                                entry.behind.store(behind + missed, Ordering::Relaxed);
+                                if entry.silent.fetch_add(missed, Ordering::Relaxed) == 0 {
+                                    self.log.send(MixerEvent::Starved {
+                                        source_id: entry.id,
+                                    });
+                                }
                             }
                         }
                     }
@@ -2361,6 +2408,75 @@ mod tests {
         fn is_exhausted(&self) -> Option<bool> {
             Some(self.exhausted.load(Ordering::Relaxed))
         }
+    }
+
+    /// Frames 1, 2, 3, ... of which only `ready` have been read so far, as a
+    /// buffered source's are when the disk is slow.
+    struct SlowlyRead {
+        next: usize,
+        ready: Arc<AtomicUsize>,
+        mappings: Vec<Vec<String>>,
+    }
+
+    impl ChannelMappedSampleSource for SlowlyRead {
+        fn next_sample(
+            &mut self,
+        ) -> Result<Option<f32>, crate::audio::sample_source::error::SampleSourceError> {
+            if self.next == self.ready.load(Ordering::Relaxed) {
+                return Ok(None);
+            }
+            self.next += 1;
+            Ok(Some(self.next as f32))
+        }
+
+        fn skip_frames(&mut self, max_frames: usize) -> usize {
+            let skipped = max_frames.min(self.ready.load(Ordering::Relaxed) - self.next);
+            self.next += skipped;
+            skipped
+        }
+
+        fn channel_mappings(&self) -> &[Vec<String>] {
+            &self.mappings
+        }
+
+        fn source_channel_count(&self) -> u16 {
+            1
+        }
+
+        fn is_exhausted(&self) -> Option<bool> {
+            Some(false)
+        }
+    }
+
+    #[test]
+    fn a_track_that_fell_silent_plays_on_in_time_with_the_rest() {
+        let mixer = AudioMixer::new(1, 44100);
+        let ready = Arc::new(AtomicUsize::new(6));
+        let source = SlowlyRead {
+            next: 0,
+            ready: ready.clone(),
+            mappings: vec![vec!["test".to_string()]],
+        };
+        mixer.add_source(make_active_source(
+            1,
+            Box::new(source),
+            HashMap::from([("test".to_string(), vec![1])]),
+        ));
+        // Each frame it plays is the frame of the song that is due: the
+        // number of the frame, or silence.
+        let callback = |ready_now: usize| {
+            ready.store(ready_now, Ordering::Relaxed);
+            let mut output = [0.0f32; 4];
+            mixer.process_into_output(&mut output, 4);
+            output
+        };
+        assert_eq!(callback(6), [1.0, 2.0, 3.0, 4.0]);
+        assert_eq!(callback(6), [5.0, 6.0, 0.0, 0.0]);
+        assert_eq!(callback(6), [0.0; 4]);
+        // Some of what it missed has come, and none of what is due.
+        assert_eq!(callback(9), [0.0; 4]);
+        assert_eq!(callback(40), [17.0, 18.0, 19.0, 20.0]);
+        assert_eq!(callback(40), [21.0, 22.0, 23.0, 24.0]);
     }
 
     /// A track whose decoding has failed: every read is the failure.

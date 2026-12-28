@@ -129,6 +129,13 @@ pub trait ChannelMappedSampleSource: Send + Sync {
         Ok(frames_read)
     }
 
+    /// Passes over up to `max_frames` that are read and waiting, without
+    /// waiting for more. Returns how many. Called on the audio callback. A
+    /// source that is never behind (one that is not buffered) passes over none.
+    fn skip_frames(&mut self, _max_frames: usize) -> usize {
+        0
+    }
+
     /// Get the channel mappings for this source
     /// Returns a Vec where each element corresponds to a source channel
     /// Each `Vec<String>` contains the labels that source channel maps to
