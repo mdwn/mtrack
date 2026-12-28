@@ -308,7 +308,7 @@ pub fn open(state: &StateDir, project: &Manifest) -> std::io::Result<Opened> {
             continue;
         }
         opened.copied = true;
-        std::fs::copy(&from, &to)?;
+        mtrack_core::steady::copy_file(&from, &to)?;
         opened.files += 1;
         opened.bytes += entry.size;
     }

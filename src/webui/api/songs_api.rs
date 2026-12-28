@@ -504,7 +504,10 @@ pub(crate) async fn import_file_to_song(
     // filename is validated by validate_track_filename (no .. or / allowed).
     let dest_path = song_dir.join_filename(filename);
     let src = source.as_path().to_path_buf();
-    blocking_io("copy file", move || std::fs::copy(&src, &dest_path)).await?;
+    blocking_io("copy file", move || {
+        mtrack_core::steady::copy_file(&src, &dest_path)
+    })
+    .await?;
 
     let created = ensure_song_config(player, &songs_path, song_dir.as_path()).await?;
     reload_songs(player).await?;

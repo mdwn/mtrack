@@ -132,6 +132,7 @@ pub(crate) fn to_proto(status: &take::Status) -> Delivery {
             source: undo.source.clone(),
         }),
         waits_for_song: status.waits_for_song,
+        fetch_waits: status.fetch_waits,
         playing: status.playing.clone(),
         taken: status.taken.as_ref().map(|taken| DeliveryTaken {
             at: taken.at.clone(),
@@ -214,6 +215,7 @@ pub(crate) fn from_proto(delivery: Delivery) -> take::Status {
             source: undo.source,
         }),
         waits_for_song: delivery.waits_for_song,
+        fetch_waits: delivery.fetch_waits,
         playing: delivery.playing,
         taken: delivery.taken.map(|taken| take::TakenAt {
             at: taken.at,

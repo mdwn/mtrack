@@ -81,6 +81,19 @@ impl super::Player {
             || transport.fading_out().is_some()
     }
 
+    /// Whether a song plays, is paused or fades out, or one waits to start by
+    /// itself: when nothing big is to be written to the disk songs play from.
+    pub async fn is_busy(&self) -> bool {
+        let join = self.join.lock().await;
+        self.busy(&join)
+    }
+
+    /// Says which version waits for the player to be idle before any more of
+    /// it is fetched, or that none does.
+    pub fn set_fetch_waits(&self, version: Option<u64>) {
+        *self.fetch_waits.lock() = version;
+    }
+
     /// The song playing, when the player is busy.
     async fn playing_song(&self) -> Option<String> {
         let join = self.join.lock().await;
@@ -122,6 +135,7 @@ impl super::Player {
                 })?,
             };
         status.waits_for_song = self.waiting_take.lock().is_some();
+        status.fetch_waits = *self.fetch_waits.lock();
         status.playing = self.playing_song().await;
         if status.refused.is_none() {
             status.refused = self.take_refused.lock().clone();

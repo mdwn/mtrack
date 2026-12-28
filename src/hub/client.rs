@@ -17,6 +17,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use mtrack_core::project::{FileEntry, Manifest, hex};
+use mtrack_core::steady::SteadyWrites;
 
 use crate::deliver::pull::{carries_on, partial, range_from};
 use serde::{Serialize, de::DeserializeOwned};
@@ -324,6 +325,7 @@ impl Client {
             ),
             _ => (tokio::fs::File::create(to).await?, Sha256::new(), 0u64),
         };
+        let mut writes = SteadyWrites::default();
         let fetched: Result<(), HubError> = async {
             loop {
                 let Ok(next) = tokio::time::timeout(PATIENCE, response.chunk()).await else {
@@ -339,6 +341,9 @@ impl Client {
                 }
                 hasher.update(&chunk);
                 file.write_all(&chunk).await?;
+                if writes.wrote(chunk.len()) {
+                    file.sync_data().await?;
+                }
             }
             file.sync_all().await?;
             Ok(())

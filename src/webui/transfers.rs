@@ -613,7 +613,7 @@ impl Claimed {
     pub fn write_to(&self, destination: &Path) -> std::io::Result<u64> {
         let mut source = std::fs::File::open(self.path().map_err(std::io::Error::other)?)?;
         let mut target = std::fs::File::create(destination)?;
-        std::io::copy(&mut source, &mut target)
+        mtrack_core::steady::copy(&mut source, &mut target)
     }
 }
 

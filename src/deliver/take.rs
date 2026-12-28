@@ -708,6 +708,9 @@ pub struct Status {
     pub would_set_aside: Vec<String>,
     pub undo: Option<UndoTo>,
     pub waits_for_song: bool,
+    /// The hub's version the rig fetches nothing of until the player is
+    /// idle.
+    pub fetch_waits: Option<u64>,
     pub playing: Option<String>,
     pub taken: Option<TakenAt>,
     /// Why what has arrived can't be taken, when it can't.
@@ -721,7 +724,7 @@ fn rfc3339(time: std::time::SystemTime) -> Option<String> {
 }
 
 /// Where the rig whose state is `state` stands, read from its files alone.
-/// `waits_for_song` and `playing` are the player's to fill in.
+/// `waits_for_song`, `fetch_waits` and `playing` are the player's to fill in.
 pub fn status(state: &StateDir) -> Result<Status, DeliverError> {
     let record = state.delivered_record()?;
     let plays = record.as_ref().and_then(|r| r.version);
@@ -883,6 +886,7 @@ pub fn status(state: &StateDir) -> Result<Status, DeliverError> {
         would_set_aside,
         undo,
         waits_for_song: false,
+        fetch_waits: None,
         playing: None,
         taken,
         refused,

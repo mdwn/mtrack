@@ -32,6 +32,7 @@ use axum::{
     routing::{get, put},
 };
 use futures_util::StreamExt;
+use mtrack_core::steady::SteadyWrites;
 use serde_json::json;
 use tokio::io::AsyncWriteExt;
 
@@ -119,6 +120,7 @@ async fn put_upload(
         }
     };
     let mut received: u64 = 0;
+    let mut writes = SteadyWrites::default();
     let mut body = request.into_body().into_data_stream();
     loop {
         let next = match tokio::time::timeout(IDLE_BODY, body.next()).await {
@@ -146,7 +148,11 @@ async fn put_upload(
         if received > receive.size() {
             return too_long();
         }
-        if let Err(e) = file.write_all(&chunk).await {
+        let mut written = file.write_all(&chunk).await;
+        if written.is_ok() && writes.wrote(chunk.len()) {
+            written = file.sync_data().await;
+        }
+        if let Err(e) = written {
             return refusal(
                 StatusCode::INTERNAL_SERVER_ERROR,
                 format!("Failed to stage the upload: {e}"),

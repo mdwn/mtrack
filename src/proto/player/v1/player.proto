@@ -1045,6 +1045,9 @@ message Delivery {
     repeated DeliveryLine lines = 14;
     // PlaysSource is where the version it plays came from, as it is said.
     optional string plays_source = 15;
+    // FetchWaits is the hub's version a paired rig fetches nothing more of
+    // until the player is idle. Absent when none waits.
+    optional uint64 fetch_waits = 16;
 }
 
 // DeliveryChange is a unit changed on the rig.

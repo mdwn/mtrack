@@ -19,6 +19,12 @@
 //! a song to end as any take does. It never takes the newest for being
 //! newest.
 //!
+//! It fetches only while the player is idle: a fetch under way when a song
+//! starts is dropped, and carried on part-way through the file it was at once
+//! the song has ended. Songs and arrivals are on the same disk, often an SD
+//! card, and an arrival is never worth a song's going silent. What someone at
+//! the rig asks for (`mtrack hub pull`) is fetched when they ask.
+//!
 //! The report goes first, and nothing is fetched or taken in a round whose
 //! report the hub did not take: a take, an undo or Not now at the rig
 //! moves the rig's target at the hub, and a target asked for before the hub
@@ -60,6 +66,13 @@ fn wait_after(failed: u32) -> Duration {
 /// How often the hub is told how far a fetch has come.
 const PROGRESS_EVERY: Duration = Duration::from_secs(30);
 
+/// How often a fetch under way looks whether a song has started.
+const LOOK_EVERY: Duration = Duration::from_millis(200);
+
+/// How long the player is idle before a fetch that waited begins: a song
+/// started straight after another finds none begun.
+const IDLE_FOR: Duration = Duration::from_secs(5);
+
 /// What one round did.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Round {
@@ -68,6 +81,8 @@ pub struct Round {
     /// The target asked of the player, by its number, and whether the take
     /// waits for a song.
     pub took: Option<(u64, bool)>,
+    /// Whether there is something to fetch once the player is idle.
+    pub waits: bool,
 }
 
 /// Follows the hub the project at `config` is paired with, for as long as
@@ -84,6 +99,7 @@ pub fn start(player: Arc<Player>, config: PathBuf) -> tokio::task::JoinHandle<()
                 Ok(None) => Ok(None),
                 Err(e) => Err(e),
             };
+            let waits = matches!(&outcome, Ok(Some(round)) if round.waits);
             // A hub out of reach says so once, not every round.
             match outcome {
                 Err(e) => {
@@ -102,6 +118,7 @@ pub fn start(player: Arc<Player>, config: PathBuf) -> tokio::task::JoinHandle<()
             tokio::select! {
                 () = tokio::time::sleep(wait_after(failed)) => {}
                 () = changed.notified() => {}
+                () = idle(&player), if waits => {}
             }
         }
     })
@@ -217,6 +234,7 @@ pub async fn round(rig: &Rig, player: &Arc<Player>) -> Result<Round, SyncError> 
 
     let mut done = Round::default();
     let Some(want) = want else {
+        player.set_fetch_waits(None);
         return Ok(done);
     };
     // A take waiting for a song is of what has arrived: nothing replaces it
@@ -224,7 +242,18 @@ pub async fn round(rig: &Rig, player: &Arc<Player>) -> Result<Round, SyncError> 
     if status.waits_for_song {
         return Ok(done);
     }
-    let fetched = fetch_telling(rig, player, &want).await;
+    let fetched = if whole_in_arrivals(state, &want.id) {
+        Some(Ok(Fetched::There))
+    } else {
+        fetch_while_idle(rig, player, &want).await
+    };
+    let Some(fetched) = fetched else {
+        player.set_fetch_waits(Some(want.number));
+        done.waits = true;
+        tell(rig, player).await;
+        return Ok(done);
+    };
+    player.set_fetch_waits(None);
     match fetched {
         Ok(Fetched::Arrived(_)) => done.fetched = Some(want.number),
         Ok(Fetched::OtherWaits(source)) => {
@@ -263,21 +292,48 @@ fn whole_in_arrivals(state: &StateDir, id: &str) -> bool {
     })
 }
 
+/// Returns once the player has been idle for [`IDLE_FOR`].
+async fn idle(player: &Player) {
+    let mut since = tokio::time::Instant::now();
+    while since.elapsed() < IDLE_FOR {
+        tokio::time::sleep(LOOK_EVERY).await;
+        if player.is_busy().await {
+            since = tokio::time::Instant::now();
+        }
+    }
+}
+
+/// Returns once the player is busy.
+async fn busy(player: &Player) {
+    while !player.is_busy().await {
+        tokio::time::sleep(LOOK_EVERY).await;
+    }
+}
+
 /// Fetches `want`, telling the hub how far it has come every
-/// [`PROGRESS_EVERY`].
-async fn fetch_telling(
+/// [`PROGRESS_EVERY`]. None when the player is busy, or was before it had
+/// all come: what came is kept, for the next fetch to carry on from.
+async fn fetch_while_idle(
     rig: &Rig,
     player: &Arc<Player>,
     want: &Newest,
-) -> Result<Fetched, SyncError> {
+) -> Option<Result<Fetched, SyncError>> {
+    if player.is_busy().await {
+        return None;
+    }
+    player.set_fetch_waits(None);
     let mut progress = |_, _| {};
     let fetch = rig.fetch(want, false, &mut progress);
     tokio::pin!(fetch);
+    let busy = busy(player);
+    tokio::pin!(busy);
     let mut ticks = tokio::time::interval(PROGRESS_EVERY);
     ticks.tick().await;
     loop {
         tokio::select! {
-            fetched = &mut fetch => return fetched,
+            biased;
+            fetched = &mut fetch => return Some(fetched),
+            () = &mut busy => return None,
             _ = ticks.tick() => tell(rig, player).await,
         }
     }
