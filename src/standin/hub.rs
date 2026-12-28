@@ -37,7 +37,7 @@ use sha2::{Digest, Sha256};
 use crate::hub::protocol::{
     API, AUTHORIZATION_PENDING, ApiError, INVALID_PROJECT, MissingRequest, MissingResponse,
     NOT_CURRENT, Named, NewRevision, Newest, Paired, PairingRequest, PairingStarted, ProjectState,
-    Revision, RigReport, TokenRequest, Upload,
+    Revision, RigReport, TokenRequest, Upload, UploadPart,
 };
 
 #[derive(Default)]
@@ -91,6 +91,21 @@ struct Inner {
     storage: Option<String>,
     /// Whether a file sent to storage came with a rig's token.
     storage_saw_token: bool,
+    /// How long a part is, when files longer than one are sent in parts.
+    part: Option<u64>,
+    /// The parts that have come, by project and hash, and where each begins.
+    parts: HashMap<(String, String), BTreeMap<u64, Vec<u8>>>,
+    /// Every part taken: its file's hash and where it begins, in order.
+    parts_taken: Vec<(String, u64)>,
+    /// How many times it was asked where files go: a part's address names the
+    /// time it was given.
+    asks: u64,
+    /// Addresses given up to this ask are no longer good.
+    stale_until: u64,
+    /// How many more parts are taken before every one is refused.
+    parts_left: Option<u64>,
+    /// Files said to have been sent, and still being read.
+    being_read: std::collections::HashSet<String>,
     /// A file to write when the next file is fetched: something else on the
     /// rig writing to the project while a pull is under way.
     write_on_download: Option<(std::path::PathBuf, String)>,
@@ -288,17 +303,35 @@ async fn missing(
     headers: HeaderMap,
     Json(request): Json<MissingRequest>,
 ) -> Response {
-    let inner = inner.lock();
+    let mut inner = inner.lock();
     let Some((_, project)) = rig_of(&inner, &headers) else {
         return unauthorized();
     };
+    inner.asks += 1;
     let held = &inner.projects[&project].blobs;
+    let parts_of = |sha256: &String| {
+        let (part, size) = (inner.part?, *request.sizes.get(sha256)?);
+        let storage = inner.storage.as_ref()?;
+        let come = inner.parts.get(&(project.clone(), sha256.clone()));
+        (size > part).then(|| {
+            (0..size)
+                .step_by(part as usize)
+                .filter(|at| come.is_none_or(|come| !come.contains_key(at)))
+                .map(|at| UploadPart {
+                    at,
+                    size: part.min(size - at),
+                    url: format!("{storage}/part/{}/{project}/{sha256}/{at}", inner.asks),
+                })
+                .collect()
+        })
+    };
     Json(MissingResponse {
         missing: request
             .sha256
             .into_iter()
             .filter(|sha256| !held.contains_key(sha256))
             .map(|sha256| Upload {
+                parts: parts_of(&sha256),
                 url: match &inner.storage {
                     Some(storage) => format!("{storage}/store/{project}/{sha256}"),
                     None => format!("{}{API}/blobs/{sha256}", inner.address),
@@ -540,6 +573,53 @@ async fn store(
     }
 }
 
+/// Storage taking one part of a file.
+async fn store_part(
+    State(inner): Shared,
+    headers: HeaderMap,
+    Path((ask, project, sha256, at)): Path<(u64, String, String, u64)>,
+    body: Bytes,
+) -> Response {
+    let mut inner = inner.lock();
+    if headers.contains_key("authorization") {
+        inner.storage_saw_token = true;
+    }
+    if ask <= inner.stale_until {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    if let Some(left) = &mut inner.parts_left {
+        if *left == 0 {
+            return StatusCode::SERVICE_UNAVAILABLE.into_response();
+        }
+        *left -= 1;
+    }
+    inner.parts_taken.push((sha256.clone(), at));
+    let parts = inner.parts.entry((project, sha256)).or_default();
+    parts.insert(at, body.to_vec());
+    StatusCode::OK.into_response()
+}
+
+/// A file's parts have all been sent: it is being read the first time this is
+/// said, and the project's the second.
+async fn sent(State(inner): Shared, headers: HeaderMap, Path(sha256): Path<String>) -> Response {
+    let mut inner = inner.lock();
+    let Some((_, project)) = rig_of(&inner, &headers) else {
+        return unauthorized();
+    };
+    if inner.being_read.insert(sha256.clone()) {
+        return StatusCode::ACCEPTED.into_response();
+    }
+    let parts = inner.parts.remove(&(project.clone(), sha256.clone()));
+    let body: Vec<u8> = parts.into_iter().flatten().flat_map(|(_, p)| p).collect();
+    if hex(&Sha256::digest(&body)) != sha256 {
+        return refuse(StatusCode::UNPROCESSABLE_ENTITY, "hash_mismatch", None);
+    }
+    inner.uploads.push(sha256.clone());
+    let project = inner.projects.get_mut(&project).expect("a paired project");
+    project.blobs.insert(sha256, body);
+    StatusCode::NO_CONTENT.into_response()
+}
+
 impl StandIn {
     /// Starts a hub with one empty project, named `project`.
     pub async fn start(project: &str) -> StandIn {
@@ -564,6 +644,7 @@ impl StandIn {
             .route("/revisions/{id}/manifest", get(manifest))
             .route("/blobs/missing", post(missing))
             .route("/blobs/{sha256}", put(put_blob).get(get_blob))
+            .route("/blobs/{sha256}/sent", post(sent))
             .route("/revisions", post(create_revision))
             .route("/rig", put(report))
             .layer(axum::extract::DefaultBodyLimit::disable())
@@ -586,11 +667,33 @@ impl StandIn {
         self.inner.lock().storage = Some(format!("http://{}", listener.local_addr().unwrap()));
         let app = Router::new()
             .route("/store/{project}/{sha256}", put(store))
+            .route("/part/{ask}/{project}/{sha256}/{at}", put(store_part))
             .layer(axum::extract::DefaultBodyLimit::disable())
             .with_state(self.inner.clone());
         self.servers.push(tokio::spawn(async move {
             axum::serve(listener, app).await.unwrap();
         }));
+    }
+
+    /// From now on a file longer than `part` is sent in parts that long, to
+    /// where [`Self::store_elsewhere`] has files sent.
+    pub fn take_parts(&self, part: u64) {
+        self.inner.lock().part = Some(part);
+    }
+
+    /// The addresses given for parts at the first `asks` asks are not good.
+    pub fn stale_until(&self, asks: u64) {
+        self.inner.lock().stale_until = asks;
+    }
+
+    /// Takes `parts` more parts and refuses every one after.
+    pub fn take_only(&self, parts: Option<u64>) {
+        self.inner.lock().parts_left = parts;
+    }
+
+    /// Every part taken: its file's hash and where it begins, in order.
+    pub fn parts_taken(&self) -> Vec<(String, u64)> {
+        self.inner.lock().parts_taken.clone()
     }
 
     /// Whether a file sent to storage came with a rig's token.

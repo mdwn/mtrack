@@ -509,6 +509,64 @@ async fn the_token_goes_to_the_hub_and_not_to_where_files_are_sent() {
     assert!(!hub.storage_saw_token());
 }
 
+/// A rig with [`a_project`], whose hub takes files over 8000 bytes in parts;
+/// the project's track, 17708 bytes long, is the one that is.
+async fn sending_in_parts() -> (StandIn, tempfile::TempDir, Rig, String) {
+    let mut hub = StandIn::start("The show").await;
+    hub.store_elsewhere().await;
+    hub.take_parts(8000);
+    let dir = a_project();
+    let rig = paired(&hub, &dir, "first").await;
+    let track = files(&dir).files["songs/one/click.wav"].clone();
+    assert_eq!(track.size, 17708);
+    (hub, dir, rig, track.sha256)
+}
+
+#[tokio::test]
+async fn a_long_file_is_sent_in_parts_with_no_token() {
+    let (hub, dir, rig, track) = sending_in_parts().await;
+    assert!(matches!(
+        rig.upload().await.unwrap(),
+        Uploaded::Saved { sent: 4, .. }
+    ));
+    let parts = [0, 8000, 16000].map(|at| (track.clone(), at));
+    assert_eq!(hub.parts_taken(), parts);
+    assert!(!hub.storage_saw_token());
+
+    let other_dir = tempfile::tempdir().unwrap();
+    let other = paired(&hub, &other_dir, "second").await;
+    pull(&other).await.unwrap();
+    assert_eq!(files(&other_dir), files(&dir));
+}
+
+#[tokio::test]
+async fn a_file_cut_off_carries_on_from_the_part_it_was_cut_in() {
+    let (hub, _dir, rig, track) = sending_in_parts().await;
+    hub.take_only(Some(1));
+    let refused = rig.upload().await.unwrap_err();
+    assert!(
+        matches!(
+            refused,
+            SyncError::Hub(HubError::Refused { status: 503, .. })
+        ),
+        "{refused}"
+    );
+    assert_eq!(hub.parts_taken(), [(track.clone(), 0)]);
+
+    hub.take_only(None);
+    rig.upload().await.unwrap();
+    let parts = [0, 8000, 16000].map(|at| (track.clone(), at));
+    assert_eq!(hub.parts_taken(), parts, "none sent twice");
+}
+
+#[tokio::test]
+async fn addresses_that_ran_out_are_asked_for_again() {
+    let (hub, _dir, rig, _) = sending_in_parts().await;
+    hub.stale_until(1);
+    rig.upload().await.unwrap();
+    assert_eq!(hub.parts_taken().len(), 3);
+}
+
 #[tokio::test]
 async fn a_hub_that_is_not_https_is_not_given_a_token() {
     for hub in [

@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A rig sends a show's long files to the hub in parts, straight to where the hub keeps them**: with
+  a hub that takes them so, `mtrack hub upload` sends a file of more than a megabyte to storage
+  itself, 32 MB at a time. An upload cut off carries on from the part it was cut in, where it used to
+  send the whole file again. With a hub from before this, files go through the hub as they did.
+
 - **Raspberry Pi Imager offers its customisation for the mtrack image**: every release
   carries `mtrack-raspberrypi-arm64.rpi-imager-manifest`, and opening it in Imager (double-click
   it, or set
