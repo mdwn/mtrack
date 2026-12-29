@@ -2619,6 +2619,131 @@ mod test {
         Ok(())
     }
 
+    /// A player whose songs are "Q", with no audio and one 1s section
+    /// (240 BPM: a bar is 1s), or with none when `sections` is false, and
+    /// "T" after it. With `audio` the profile has a (mock) audio device.
+    async fn quiet_player(
+        audio: bool,
+        sections: bool,
+    ) -> Result<(tempfile::TempDir, Arc<Player>), Box<dyn Error>> {
+        let dir = tempfile::tempdir()?;
+        let songs_dir = dir.path().join("songs");
+        for name in ["Q", "T"] {
+            let song_dir = songs_dir.join(name);
+            fs::create_dir_all(&song_dir)?;
+            let sections = if sections {
+                "sections:\n  - name: a\n    start_measure: 1\n    end_measure: 2\n"
+            } else {
+                ""
+            };
+            fs::write(
+                song_dir.join("song.yaml"),
+                format!("name: {name}\ntracks: []\ntempo:\n  bpm: 240\n{sections}"),
+            )?;
+        }
+        let playlist_path = dir.path().join("playlist.yaml");
+        fs::write(&playlist_path, "songs:\n- Q\n- T\n")?;
+        let songs = songs::get_all_songs(&songs_dir)?;
+        let playlist = Playlist::new(
+            "playlist",
+            &config::Playlist::deserialize(&playlist_path)?,
+            songs.clone(),
+        )?;
+        let player = Player::new(
+            test_playlists(playlist, songs),
+            "playlist".to_string(),
+            &config::Player::new(
+                vec![],
+                audio.then(|| config::Audio::new("mock-device")),
+                None,
+                None,
+                HashMap::new(),
+                songs_dir.to_str().unwrap(),
+            ),
+            None,
+        )?;
+        player.await_hardware_ready().await;
+        Ok((dir, player))
+    }
+
+    /// A song with no audio, and nothing that sounds, lasts its sections on
+    /// a host with an audio device and on one without.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_song_with_no_audio_lasts_its_length_with_nothing_sounding()
+    -> Result<(), Box<dyn Error>> {
+        for audio in [true, false] {
+            let (_dir, player) = quiet_player(audio, true).await?;
+            assert_eq!(
+                player.get_playlist().current().unwrap().length().as_secs(),
+                1
+            );
+            let started = std::time::Instant::now();
+            player.play().await?;
+            tokio::time::sleep(Duration::from_millis(400)).await;
+            assert!(player.is_playing().await, "audio {audio}: over after 400ms");
+            assert_eq!(current_name(&player).await, "Q");
+            let elapsed = player.elapsed().await?.expect("elapsed");
+            assert!(elapsed > Duration::from_millis(200), "{elapsed:?}");
+            eventually_async(
+                || async { current_name(&player).await != "Q" },
+                "the playlist never moved on",
+            )
+            .await;
+            assert!(
+                started.elapsed() >= Duration::from_millis(950),
+                "audio {audio}: ended after {:?}",
+                started.elapsed()
+            );
+        }
+        Ok(())
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_stop_cuts_a_song_with_no_audio_at_once() -> Result<(), Box<dyn Error>> {
+        let (_dir, player) = quiet_player(false, true).await?;
+        player.play().await?;
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        assert!(player.is_playing().await);
+        let stopping = std::time::Instant::now();
+        player.stop().await;
+        assert!(stopping.elapsed() < Duration::from_millis(150));
+        assert!(!player.is_playing().await);
+        assert_eq!(current_name(&player).await, "Q");
+        Ok(())
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_song_with_no_audio_started_midway_ends_at_its_length() -> Result<(), Box<dyn Error>>
+    {
+        let (_dir, player) = quiet_player(true, true).await?;
+        player.seek_to(Duration::from_millis(700)).await?;
+        let started = std::time::Instant::now();
+        player.play().await?;
+        eventually_async(
+            || async { current_name(&player).await != "Q" },
+            "the playlist never moved on",
+        )
+        .await;
+        let took = started.elapsed();
+        assert!(
+            took >= Duration::from_millis(250) && took < Duration::from_millis(700),
+            "{took:?}"
+        );
+        Ok(())
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_song_with_no_audio_and_no_length_ends_at_once() -> Result<(), Box<dyn Error>> {
+        let (_dir, player) = quiet_player(true, false).await?;
+        player.play().await?;
+        eventually_async(
+            || async { current_name(&player).await != "Q" },
+            "the playlist never moved on",
+        )
+        .await;
+        Ok(())
+    }
+
     #[tokio::test(flavor = "multi_thread")]
     async fn test_natural_finish_clears_play_state() -> Result<(), Box<dyn Error>> {
         let player = make_test_player().await?;

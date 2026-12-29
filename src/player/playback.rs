@@ -515,7 +515,12 @@ impl Player {
         let has_midi = song.midi_playback().is_some() && midi_device.is_some();
         let has_dmx = dmx_engine.is_some();
 
-        if !has_audio && !has_midi && !has_dmx {
+        // A song with no audio files still lasts its length (its sections
+        // and lights), whatever sounds it has: nothing that plays holds it,
+        // so the playback does, below.
+        let holds_for_length = song.duration().is_zero() && !song.length().is_zero();
+
+        if !has_audio && !has_midi && !has_dmx && !holds_for_length {
             info!(
                 song = song.name(),
                 "No playback subsystems active for this song; completing immediately"
@@ -737,6 +742,15 @@ impl Player {
             && let Err(e) = midi_join_handle.join()
         {
             error!("Error waiting for MIDI to stop playing: {:?}", e)
+        }
+
+        // The jump publisher plays the song out to its end, section loops
+        // and whole-song looping included, and closes the log there; a stop
+        // or a failure cancels instead.
+        if holds_for_length {
+            while !cancel_handle.is_cancelled() && !loop_control.section_jumps.is_closed() {
+                thread::sleep(Duration::from_millis(5));
+            }
         }
 
         subsystems_done.store(true, Ordering::Relaxed);

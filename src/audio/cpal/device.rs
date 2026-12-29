@@ -1891,7 +1891,7 @@ impl AudioDevice for Device {
         });
         // How the song goes round as a whole when no section loop is armed:
         // passes the trigger times as it times a section's jumps.
-        let whole_song = crate::section_loop::WholeSongLoop::of(&song, song.duration());
+        let whole_song = crate::section_loop::WholeSongLoop::of(&song, song.length());
         // The tracks a pass switches over at its crossfade's midpoint: every
         // build of the song's sources keeps them apart, a section loop's
         // too, so a pass after one crosses each group its own way.
@@ -2218,7 +2218,7 @@ impl AudioDevice for Device {
                     mixer_sample_rate,
                 )
                 .saturating_add(audio_clock_skew_samples),
-                pass_len: samples(song.duration()),
+                pass_len: samples(song.length()),
                 overlap: song_loop.as_ref().map_or(0, |l| samples(l.overlap)),
                 sample_rate: mixer_sample_rate,
             };

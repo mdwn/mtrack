@@ -88,7 +88,7 @@ impl App {
                 .unwrap_or_default(),
             current_song_duration: current
                 .as_ref()
-                .map(|s| s.duration())
+                .map(|s| s.length())
                 .unwrap_or(std::time::Duration::ZERO),
             current_song_tracks: current
                 .as_ref()

@@ -276,6 +276,9 @@ pub struct Song {
     sample_format: SampleFormat,
     /// The duration of the song's audio: zero for a song with none.
     duration: Duration,
+    /// Where the last of the sections ends, for a song with no audio and a
+    /// `tempo:`; zero otherwise. [`Self::length`] counts it.
+    sections_end: Duration,
     tracks: Vec<Track>,
     samples_config: config::SamplesConfig,
     /// The explicit tempo map from the song config, when present.
@@ -410,11 +413,19 @@ impl Song {
             ),
             None => None,
         };
-        let beat_grid = if let Some(tempo_map) = &tempo_map {
-            Some(crate::audio::click_analysis::BeatGrid::from_tempo_map(
-                tempo_map,
-                max_duration,
-            ))
+        // A song with no audio has no duration to cut the grid at: its
+        // sections, and then its lights, say how far the grid has to reach.
+        let no_audio = max_duration.is_zero();
+        let sections_end = match &tempo_map {
+            Some(tempo_map) if no_audio => sections_end(tempo_map, config.sections()),
+            _ => Duration::ZERO,
+        };
+        let mut beat_grid = if let Some(tempo_map) = &tempo_map {
+            Some(if no_audio {
+                grid_covering(tempo_map, sections_end)
+            } else {
+                crate::audio::click_analysis::BeatGrid::from_tempo_map(tempo_map, max_duration)
+            })
         } else {
             Self::analyze_click_track(start_path, &tracks)
         };
@@ -433,6 +444,11 @@ impl Song {
                 .collect::<Result<Vec<DslLightingShow>, Box<dyn Error>>>()?,
             None => Vec::new(),
         };
+
+        let lights_end = lighting_end(&dsl_lighting_shows);
+        if let (Some(tempo_map), true) = (&tempo_map, no_audio) {
+            beat_grid = Some(grid_covering(tempo_map, sections_end.max(lights_end)));
+        }
 
         let loop_crossfade =
             Self::resolve_loop_crossfade(config, max_duration, lighting_tempo.as_ref())?;
@@ -467,12 +483,13 @@ impl Song {
             midi_event: config.midi_event()?,
             midi_playback,
             light_shows,
-            lighting_end: parking_lot::Mutex::new((0, lighting_end(&dsl_lighting_shows))),
+            lighting_end: parking_lot::Mutex::new((0, lights_end)),
             dsl_lighting_shows,
             num_channels,
             sample_rate,
             sample_format: sample_format.unwrap_or(SampleFormat::Int),
             duration: max_duration,
+            sections_end,
             tracks,
             samples_config: config.samples_config(),
             tempo_map,
@@ -852,9 +869,10 @@ impl Song {
     }
 
     /// How long the song plays: its audio's duration, or, for a song with no
-    /// audio, when its last lighting effect ends — which is when the DMX
-    /// engine ends such a song. This is what a progress bar and a seek
-    /// bound want; the audio pipeline keeps sizing itself by [`Self::duration`].
+    /// audio, when its last section ends or its last lighting effect does
+    /// (which is when the DMX engine ends such a song), whichever is later.
+    /// This is what a progress bar, a seek bound and the click's end want;
+    /// the audio files' own pipeline keeps sizing itself by [`Self::duration`].
     pub fn length(&self) -> Duration {
         if self.duration.is_zero() {
             let version = self
@@ -866,7 +884,7 @@ impl Song {
             if end.0 != version {
                 *end = (version, lighting_end(&self.dsl_lighting_shows));
             }
-            end.1
+            end.1.max(self.sections_end)
         } else {
             self.duration
         }
@@ -1246,52 +1264,23 @@ impl Song {
     /// [`Self::resolve_section`] for the section at place `at` among the
     /// song's sections, of whatever name.
     pub fn section_times(&self, at: usize) -> Option<(Duration, Duration)> {
-        let section = self.sections.get(at)?;
-        let grid = self.beat_grid.as_ref()?;
+        section_bounds(
+            self.beat_grid.as_ref()?,
+            self.sections.get(at)?,
+            self.length(),
+        )
+    }
 
-        // Measures are 1-indexed in config, 0-indexed in beat grid. Beats
-        // are 1-based within their measure and may be fractional; omitted
-        // beats mean the measure boundary.
-        let start_measure = section.start_measure.checked_sub(1)?;
-        let end_measure = section.end_measure.checked_sub(1)?;
-
-        let start_secs = grid.beat_time(start_measure, section.start_beat.unwrap_or(1.0))?;
-        // The end bound is exclusive: by default the start of the end
-        // measure; with an end_beat, that beat's time within it.
-        let end_secs = if end_measure < grid.measure_starts.len() {
-            grid.beat_time(end_measure, section.end_beat.unwrap_or(1.0))?
-        } else {
-            // End measure is past the last measure: the end of the last one,
-            // a beat on from its last beat (no later than the song's end), so
-            // a section can end on the song's end.
-            let last = *grid.beats.last()?;
-            let beat = match grid.beats.len() {
-                n if n >= 2 => last - grid.beats[n - 2],
-                _ => 0.0,
-            };
-            let end = last + beat.max(0.0);
-            let duration = self.length().as_secs_f64();
-            if duration > last {
-                end.min(duration)
-            } else {
-                end
-            }
-        };
-
-        // Config validation orders boundaries without the grid in hand, so
-        // it cannot always tell that two positions resolve to the same time
-        // or in the wrong order. Here the grid is available, and a section
-        // that is not a forward range is no section at all: better an
-        // honest "cannot be resolved" from seek and loop_section than a
-        // zero-length range that arms silently and never fires.
-        if start_secs >= end_secs {
-            return None;
+    /// The beat grid the click plays by. A song with no audio takes it from
+    /// its `tempo:` out to its current length, which its lights may have moved
+    /// since it loaded; a song with audio, the one cut at its audio's end.
+    fn click_grid(&self) -> Option<std::borrow::Cow<'_, crate::audio::click_analysis::BeatGrid>> {
+        match &self.tempo_map {
+            Some(tempo_map) if self.duration.is_zero() => Some(std::borrow::Cow::Owned(
+                grid_covering(tempo_map, self.length()),
+            )),
+            _ => self.beat_grid.as_ref().map(std::borrow::Cow::Borrowed),
         }
-
-        Some((
-            Duration::from_secs_f64(start_secs),
-            Duration::from_secs_f64(end_secs),
-        ))
     }
 
     pub fn needs_transcoding(&self, target_format: &TargetFormat) -> bool {
@@ -1324,9 +1313,9 @@ impl Song {
         })
     }
 
-    /// The duration as `M:SS`, as every surface formats one.
+    /// [`Self::length`] as `M:SS`, as every surface formats one.
     pub fn duration_string(&self) -> String {
-        crate::util::duration_minutes_seconds(self.duration)
+        crate::util::duration_minutes_seconds(self.length())
     }
 
     /// Creates ChannelMappedSampleSource instances for each track in the song, starting from a specific time.
@@ -1434,15 +1423,15 @@ impl Song {
         if let Some(metronome) = &self.metronome
             && track_mappings.contains_key(&metronome.track)
         {
-            if let Some(grid) = &self.beat_grid {
+            if let Some(grid) = self.click_grid() {
                 let metronome_source = crate::audio::metronome::MetronomeSource::new(
-                    grid,
+                    &grid,
                     metronome,
                     context.metronome_defaults.as_ref(),
                     &self.base_path,
                     context.target_format.sample_rate,
                     start_time,
-                    self.duration,
+                    self.length(),
                 )?;
                 let source = create_channel_mapped_sample_source(
                     Box::new(metronome_source),
@@ -1481,7 +1470,7 @@ impl Song {
                     &clips,
                     context.target_format.sample_rate,
                     start_time,
-                    self.duration,
+                    self.length(),
                 )?;
                 let source = create_channel_mapped_sample_source(
                     Box::new(pilot_source),
@@ -1503,6 +1492,95 @@ impl Song {
             sections: self.sections.clone(),
         }
     }
+}
+
+/// Where `section` starts and ends on `grid`, a song `length` long: the
+/// resolution [`Song::section_times`] gives, for a song still being built.
+fn section_bounds(
+    grid: &crate::audio::click_analysis::BeatGrid,
+    section: &config::Section,
+    length: Duration,
+) -> Option<(Duration, Duration)> {
+    // Measures are 1-indexed in config, 0-indexed in beat grid. Beats
+    // are 1-based within their measure and may be fractional; omitted
+    // beats mean the measure boundary.
+    let start_measure = section.start_measure.checked_sub(1)?;
+    let end_measure = section.end_measure.checked_sub(1)?;
+
+    let start_secs = grid.beat_time(start_measure, section.start_beat.unwrap_or(1.0))?;
+    // The end bound is exclusive: by default the start of the end
+    // measure; with an end_beat, that beat's time within it.
+    let end_secs = if end_measure < grid.measure_starts.len() {
+        grid.beat_time(end_measure, section.end_beat.unwrap_or(1.0))?
+    } else {
+        // End measure is past the last measure: the end of the last one,
+        // a beat on from its last beat (no later than the song's end), so
+        // a section can end on the song's end.
+        let last = *grid.beats.last()?;
+        let beat = match grid.beats.len() {
+            n if n >= 2 => last - grid.beats[n - 2],
+            _ => 0.0,
+        };
+        let end = last + beat.max(0.0);
+        let duration = length.as_secs_f64();
+        if duration > last {
+            end.min(duration)
+        } else {
+            end
+        }
+    };
+
+    // Config validation orders boundaries without the grid in hand, so
+    // it cannot always tell that two positions resolve to the same time
+    // or in the wrong order. Here the grid is available, and a section
+    // that is not a forward range is no section at all: better an
+    // honest "cannot be resolved" from seek and loop_section than a
+    // zero-length range that arms silently and never fires.
+    if start_secs >= end_secs {
+        return None;
+    }
+
+    Some((
+        Duration::from_secs_f64(start_secs),
+        Duration::from_secs_f64(end_secs),
+    ))
+}
+
+/// The beat grid a `tempo:` makes for a song with no audio, reaching
+/// `length` and a whole bar or two past it: a section or a click that ends
+/// inside a bar still finds the beats it is cut from.
+fn grid_covering(
+    tempo_map: &crate::tempo::TempoMap,
+    length: Duration,
+) -> crate::audio::click_analysis::BeatGrid {
+    if length.is_zero() {
+        return crate::audio::click_analysis::BeatGrid::from_tempo_map(tempo_map, length);
+    }
+    let (measure, _) = tempo_map.time_to_measure_beat(length);
+    let until = tempo_map
+        .measure_to_time_with_offset(measure.saturating_add(2), 1.0, 0, 0.0)
+        .unwrap_or(length);
+    crate::audio::click_analysis::BeatGrid::from_tempo_map(tempo_map, until)
+}
+
+/// Where the last of `sections` ends under `tempo_map`; zero without any
+/// that resolve.
+fn sections_end(tempo_map: &crate::tempo::TempoMap, sections: &[config::Section]) -> Duration {
+    let Some(last) = sections.iter().map(|section| section.end_measure).max() else {
+        return Duration::ZERO;
+    };
+    let last = u32::try_from(last).unwrap_or(u32::MAX);
+    let Some(until) = tempo_map.measure_to_time_with_offset(last.saturating_add(2), 1.0, 0, 0.0)
+    else {
+        return Duration::ZERO;
+    };
+    let grid = crate::audio::click_analysis::BeatGrid::from_tempo_map(tempo_map, until);
+    sections
+        .iter()
+        .filter_map(|section| section_bounds(&grid, section, Duration::MAX))
+        .map(|(_, end)| end)
+        .max()
+        .unwrap_or(Duration::ZERO)
 }
 
 /// The shows a song registers: every show its `.light` files hold, in file
@@ -1586,6 +1664,7 @@ impl Default for Song {
             sample_rate: Default::default(),
             sample_format: SampleFormat::Int,
             duration: Default::default(),
+            sections_end: Duration::ZERO,
             tracks: Default::default(),
             samples_config: config::SamplesConfig::default(),
             tempo_map: None,
@@ -5188,6 +5267,277 @@ metronome: {}
         let peak = buf.iter().fold(0.0f32, |max, s| max.max(s.abs()));
         assert!(peak > 0.1, "metronome should click at t=0, peak was {peak}");
         Ok(())
+    }
+
+    /// A song with no audio plays its generated click for as long as the
+    /// song is: its last section, or its last lighting effect if later.
+    mod click_without_audio {
+        use super::*;
+        use std::time::Duration;
+
+        const RATE: usize = 44100;
+
+        /// A song in a folder of its own: `yaml` is its `song.yaml`, `light`
+        /// the text of a `show.light` it names.
+        fn song(
+            yaml: &str,
+            light: Option<&str>,
+        ) -> Result<(tempfile::TempDir, super::super::Song), Box<dyn Error>> {
+            let dir = tempfile::tempdir()?;
+            let mut yaml = format!("name: Click\ntracks: []\nmetronome: {{}}\n{yaml}");
+            if let Some(light) = light {
+                fs::write(dir.path().join("show.light"), light)?;
+                yaml.push_str("lighting:\n  - file: show.light\n");
+            }
+            fs::write(dir.path().join("song.yaml"), yaml)?;
+            let config = crate::config::Song::deserialize(dir.path().join("song.yaml").as_path())?;
+            let song = super::super::Song::new(dir.path(), &config)?;
+            Ok((dir, song))
+        }
+
+        /// What the click track plays from `start` on, the whole of it.
+        fn click(song: &super::super::Song, start: Duration) -> Result<Vec<f32>, Box<dyn Error>> {
+            let target =
+                crate::audio::TargetFormat::new(RATE as u32, crate::audio::SampleFormat::Int, 16)?;
+            let context =
+                crate::audio::PlaybackContext::new(target, 1024, None, Default::default());
+            let mut mappings = std::collections::HashMap::new();
+            mappings.insert("metronome".to_string(), vec![1_u16]);
+            let mut sources =
+                song.create_channel_mapped_sources_from(&context, start, &mappings)?;
+            let mut out = Vec::new();
+            let Some(source) = sources.first_mut() else {
+                return Ok(out);
+            };
+            let mut buf = vec![0.0f32; 4096];
+            loop {
+                let frames = source.read_frames(&mut buf, 4096)?;
+                if frames == 0 {
+                    return Ok(out);
+                }
+                out.extend_from_slice(&buf[..frames]);
+            }
+        }
+
+        /// The loudest sample in `[from, to)` seconds of `samples`.
+        fn peak(samples: &[f32], from: f64, to: f64) -> f32 {
+            let (from, to) = ((from * RATE as f64) as usize, (to * RATE as f64) as usize);
+            samples[from..to.min(samples.len())]
+                .iter()
+                .fold(0.0, |max, s| max.max(s.abs()))
+        }
+
+        fn secs(samples: &[f32]) -> f64 {
+            samples.len() as f64 / RATE as f64
+        }
+
+        const FOUR_BARS: &str = "tempo:\n  bpm: 120\nsections:\n  - name: verse\n    start_measure: 1\n    end_measure: 2\n  - name: chorus\n    start_measure: 2\n    end_measure: 3\n";
+
+        #[test]
+        fn the_click_sounds_to_the_end_of_the_last_section_and_no_further()
+        -> Result<(), Box<dyn Error>> {
+            // 120 BPM in 4/4 is bars of 2s: two bars, 4s, the last click on
+            // beat 4 at 3.5s.
+            let (_dir, song) = song(FOUR_BARS, None)?;
+            assert_eq!(song.duration(), Duration::ZERO);
+            assert_eq!(song.length(), Duration::from_secs(4));
+            let samples = click(&song, Duration::ZERO)?;
+            assert_eq!(samples.len(), 4 * RATE);
+            assert!(peak(&samples, 0.0, 0.05) > 0.1, "the first click");
+            assert!(peak(&samples, 3.5, 3.55) > 0.1, "the last bar's last click");
+            assert!(peak(&samples, 3.8, 4.0) < 1e-6, "silence after the click");
+            Ok(())
+        }
+
+        #[test]
+        fn the_click_follows_a_tempo_change() -> Result<(), Box<dyn Error>> {
+            // Two bars at 120 BPM (4s), then at 60 BPM bars of 4s: sections
+            // to bar 5 end at 12s. Beats at 60 BPM fall on whole seconds.
+            let (_dir, song) = song(
+                "tempo:\n  bpm: 120\n  changes:\n    - measure: 3\n      bpm: 60\nsections:\n  - name: all\n    start_measure: 1\n    end_measure: 5\n",
+                None,
+            )?;
+            assert_eq!(song.length(), Duration::from_secs(12));
+            let samples = click(&song, Duration::ZERO)?;
+            assert_eq!(samples.len(), 12 * RATE);
+            assert!(peak(&samples, 4.0, 4.05) > 0.1, "bar 3's downbeat");
+            assert!(
+                peak(&samples, 4.45, 4.6) < 1e-6,
+                "no click at 120 BPM's off beat"
+            );
+            assert!(peak(&samples, 5.0, 5.05) > 0.1, "a beat a second on");
+            assert!(peak(&samples, 11.0, 11.05) > 0.1, "the last click");
+            Ok(())
+        }
+
+        #[test]
+        fn the_click_follows_an_odd_meter() -> Result<(), Box<dyn Error>> {
+            // 7/8 at 120 quarter notes a minute: an eighth is 0.25s, a bar
+            // 1.75s, two bars 3.5s; the last eighth is at 3.25s.
+            let (_dir, song) = song(
+                "tempo:\n  bpm: 120\n  time_signature: 7/8\nsections:\n  - name: all\n    start_measure: 1\n    end_measure: 3\n",
+                None,
+            )?;
+            assert_eq!(song.length(), Duration::from_secs_f64(3.5));
+            let samples = click(&song, Duration::ZERO)?;
+            assert!((secs(&samples) - 3.5).abs() < 1e-3);
+            assert!(peak(&samples, 1.75, 1.8) > 0.1, "bar 2's downbeat");
+            assert!(peak(&samples, 3.25, 3.3) > 0.1, "the last eighth");
+            Ok(())
+        }
+
+        #[test]
+        fn a_section_ending_inside_a_bar_ends_the_song_there() -> Result<(), Box<dyn Error>> {
+            // Bar 2 starts at 2s; beat 2.5 of it is 2.75s.
+            let (_dir, song) = song(
+                "tempo:\n  bpm: 120\nsections:\n  - name: all\n    start_measure: 1\n    end_measure: 2\n    end_beat: 2.5\n",
+                None,
+            )?;
+            assert_eq!(song.length(), Duration::from_secs_f64(2.75));
+            assert_eq!(
+                song.resolve_section("all"),
+                Some((Duration::ZERO, Duration::from_secs_f64(2.75)))
+            );
+            let samples = click(&song, Duration::ZERO)?;
+            assert!((secs(&samples) - 2.75).abs() < 1e-3);
+            assert!(peak(&samples, 2.5, 2.55) > 0.1, "the click of beat 2");
+            Ok(())
+        }
+
+        #[test]
+        fn a_seek_plays_the_click_from_there_to_the_end() -> Result<(), Box<dyn Error>> {
+            let (_dir, song) = song(FOUR_BARS, None)?;
+            let samples = click(&song, Duration::from_secs(2))?;
+            assert_eq!(samples.len(), 2 * RATE);
+            assert!(peak(&samples, 0.0, 0.05) > 0.1, "bar 2's downbeat, at once");
+            assert!(peak(&samples, 1.5, 1.55) > 0.1, "the last click");
+            Ok(())
+        }
+
+        #[test]
+        fn a_section_loop_has_the_click_to_loop_over() -> Result<(), Box<dyn Error>> {
+            // A section loop starts the click again at the section's start:
+            // the second bar's is the click of that bar, to the song's end.
+            let (_dir, song) = song(FOUR_BARS, None)?;
+            let (start, end) = song.resolve_section("chorus").expect("resolves");
+            assert_eq!((start, end), (Duration::from_secs(2), song.length()));
+            let samples = click(&song, start)?;
+            assert_eq!(samples.len(), 2 * RATE);
+            Ok(())
+        }
+
+        #[test]
+        fn without_sections_a_song_is_as_long_as_its_lights() -> Result<(), Box<dyn Error>> {
+            let light =
+                "show \"s\" {\n    @00:00.000\n    spots: static color: \"red\", duration: 5s\n}\n";
+            let (_dir, song) = song("tempo:\n  bpm: 120\n", Some(light))?;
+            assert_eq!(song.length(), Duration::from_secs(5));
+            let samples = click(&song, Duration::ZERO)?;
+            assert_eq!(samples.len(), 5 * RATE);
+            assert!(
+                peak(&samples, 4.5, 4.55) > 0.1,
+                "a click in the last second"
+            );
+            Ok(())
+        }
+
+        #[test]
+        fn without_sections_or_lights_a_song_has_no_length() -> Result<(), Box<dyn Error>> {
+            let (_dir, song) = song("tempo:\n  bpm: 120\n", None)?;
+            assert_eq!(song.length(), Duration::ZERO);
+            assert!(song.beat_grid().expect("grid").beats.is_empty());
+            assert!(click(&song, Duration::ZERO)?.is_empty());
+            Ok(())
+        }
+
+        #[test]
+        fn lights_that_outlast_the_sections_keep_the_click_going() -> Result<(), Box<dyn Error>> {
+            let light =
+                "show \"s\" {\n    @00:00.000\n    spots: static color: \"red\", duration: 7s\n}\n";
+            let (_dir, song) = song(FOUR_BARS, Some(light))?;
+            assert_eq!(song.length(), Duration::from_secs(7));
+            // The sections are where they were.
+            assert_eq!(
+                song.resolve_section("chorus"),
+                Some((Duration::from_secs(2), Duration::from_secs(4)))
+            );
+            let samples = click(&song, Duration::ZERO)?;
+            assert_eq!(samples.len(), 7 * RATE);
+            assert!(peak(&samples, 6.5, 6.55) > 0.1, "a click past the sections");
+            Ok(())
+        }
+
+        #[test]
+        fn sections_that_outlast_the_lights_are_the_length() -> Result<(), Box<dyn Error>> {
+            let light =
+                "show \"s\" {\n    @00:00.000\n    spots: static color: \"red\", duration: 1s\n}\n";
+            let (_dir, song) = song(FOUR_BARS, Some(light))?;
+            assert_eq!(song.length(), Duration::from_secs(4));
+            Ok(())
+        }
+
+        #[test]
+        fn a_song_with_audio_is_the_length_of_its_audio() -> Result<(), Box<dyn Error>> {
+            let dir = tempfile::tempdir()?;
+            crate::testutil::write_wav(
+                dir.path().join("track.wav"),
+                vec![vec![0_i32; 2 * RATE]],
+                44100,
+            )?;
+            // Sections run well past the 2s of audio.
+            fs::write(
+                dir.path().join("song.yaml"),
+                "name: Audio\ntracks:\n  - name: track\n    file: track.wav\nmetronome: {}\ntempo:\n  bpm: 120\nsections:\n  - name: all\n    start_measure: 1\n    end_measure: 9\n",
+            )?;
+            let config = crate::config::Song::deserialize(dir.path().join("song.yaml").as_path())?;
+            let song = super::super::Song::new(dir.path(), &config)?;
+            assert_eq!(song.length(), Duration::from_secs(2));
+            let grid = song.beat_grid().expect("grid");
+            assert_eq!(grid.beats.len(), 4, "the grid is cut at the audio's end");
+            let samples = click(&song, Duration::ZERO)?;
+            // The track is not mapped, so the click is the only source.
+            assert_eq!(samples.len(), 2 * RATE);
+            Ok(())
+        }
+
+        #[test]
+        fn pilot_hints_by_measure_resolve_and_sound_to_the_end() -> Result<(), Box<dyn Error>> {
+            let dir = tempfile::tempdir()?;
+            crate::testutil::write_wav(
+                dir.path().join("cue.wav"),
+                vec![vec![1_000_000_000_i32; 22050]],
+                44100,
+            )?;
+            fs::write(
+                dir.path().join("song.yaml"),
+                format!(
+                    "name: Click\ntracks: []\nmetronome: {{}}\n{FOUR_BARS}pilot:\n  hints:\n    - at: {{ measure: 2 }}\n      label: chorus\n      file: cue.wav\n"
+                ),
+            )?;
+            let config = crate::config::Song::deserialize(dir.path().join("song.yaml").as_path())?;
+            let song = super::super::Song::new(dir.path(), &config)?;
+            assert_eq!(song.pilot_hints().len(), 1);
+            assert!((song.pilot_hints()[0].at_secs - 2.0).abs() < 1e-6);
+            let target =
+                crate::audio::TargetFormat::new(RATE as u32, crate::audio::SampleFormat::Int, 16)?;
+            let context =
+                crate::audio::PlaybackContext::new(target, 1024, None, Default::default());
+            let mut mappings = std::collections::HashMap::new();
+            mappings.insert("pilot".to_string(), vec![1_u16]);
+            let mut sources =
+                song.create_channel_mapped_sources_from(&context, Duration::ZERO, &mappings)?;
+            let mut buf = vec![0.0f32; 4096];
+            let mut frames_total = 0;
+            loop {
+                let frames = sources[0].read_frames(&mut buf, 4096)?;
+                if frames == 0 {
+                    break;
+                }
+                frames_total += frames;
+            }
+            assert_eq!(frames_total, 4 * RATE);
+            Ok(())
+        }
     }
 
     #[test]

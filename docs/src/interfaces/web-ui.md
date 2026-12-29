@@ -122,7 +122,7 @@ The dashboard is the landing page, providing an at-a-glance view of the player s
   end, **Undo the take**, and the swaps of a set-aside song. Its sentences are the player's own,
   the same as the terminal UI's and `mtrack status`'s.
 - **Playback card** — Play/stop/next/prev with a progress bar showing elapsed and total time
-  (for a song with no audio, the total is when its last lighting effect ends).
+  (for a song with no audio, the total is when its last section or lighting effect ends, whichever is later).
   While a song waits out its playlist entry's [auto play](../getting-started/playlists.md#auto-play)
   gap, the card counts it down ("Opener starts in 2s"); Stop cancels it. While a looping song
   [ends over its fade-out](../getting-started/playlists.md#ending-a-looping-song) the card says
