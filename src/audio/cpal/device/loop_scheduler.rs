@@ -176,7 +176,7 @@ impl<'a> LoopScheduler<'a> {
         song_loop: Option<SongLoopCrossfade>,
         finish_flags: Vec<Arc<AtomicBool>>,
     ) -> Self {
-        let pass_end = ctx.song.duration();
+        let pass_end = ctx.song.length();
         LoopScheduler {
             ctx,
             trigger: SectionLoopTrigger::new(),
@@ -231,7 +231,7 @@ impl<'a> LoopScheduler<'a> {
         if let (Some(song_loop), Some(section)) = (self.sources.song_loop.as_mut(), effective)
             && !section.is_whole_song()
             && section.bounds.end_time + PASS_PREBUILD_AHEAD + song_loop.overlap
-                >= self.ctx.song.duration()
+                >= self.ctx.song.length()
         {
             Device::prebuild_pass(
                 self.ctx.song,
@@ -315,7 +315,7 @@ impl<'a> LoopScheduler<'a> {
     fn committed(&mut self, commit: Commit<u64>) -> Poll {
         match commit {
             Commit::Made(jump, start_sample) => {
-                self.pass_end = self.ctx.song.duration() + self.trigger.consumed();
+                self.pass_end = self.ctx.song.length() + self.trigger.consumed();
                 Poll::Scheduled(ScheduledJump { jump, start_sample })
             }
             Commit::NotReady => Poll::Idle,

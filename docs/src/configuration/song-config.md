@@ -99,8 +99,10 @@ tracks:
     file: Keys.wav
     file_channel: 1
 
-# A song does not need tracks. One with lighting and no audio plays for as long as
-# its lighting does: until its last effect ends, counting any `clear`.
+# A song does not need tracks. One with no audio plays until its last section ends or
+# its last lighting effect does (counting any `clear`), whichever is later. Sections
+# count only with a `tempo:`. A `metronome:` that is routed clicks for that whole time,
+# so a new song can be rehearsed from its tempo and sections alone.
 
 # (Optional) Loop the song indefinitely. Audio crossfades seamlessly at loop
 # boundaries. Press Play or Next to break out and advance the playlist.
@@ -392,6 +394,11 @@ metronome:
   the click with your preferred sound. Song-level sound fields override the defaults per field.
 - The metronome track name must not collide with a real track. A beat grid (tempo map or
   analyzed click track) is required.
+- A song with no audio clicks for as long as it plays: until its last section ends, or its
+  last lighting effect ends if that is later, following every tempo and meter change. Seeking
+  and section loops work as they do over audio. With no `sections:` and no lighting, such a song
+  has no length and the click has nothing to play; add a section to rehearse a song from its
+  `tempo:` alone.
 
 ## Pilot Hints
 
@@ -435,6 +442,9 @@ progress bar plus the current hint's label.
 Sections define named regions of a song by measure boundaries. They enable section looping
 during playback — activating a section loop causes playback to repeat that section until
 stopped.
+
+A song with no audio runs until its last section ends, or until its last lighting effect ends if
+that is later.
 
 Sections require a beat grid — from an explicit `tempo:` block or from click track
 analysis — so that measure boundaries can be resolved to audio positions. Click track analysis

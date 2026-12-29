@@ -498,16 +498,15 @@ pub(crate) fn publish_step(
 }
 
 /// Where a song played without audio ends, for [`publish_jumps`] to close
-/// the log there: its lights' end, or, with none, its MIDI's last event.
+/// the log there: its length (its sections and lights), or its MIDI's last
+/// event if that is later, so a MIDI file is not cut off by a shorter song.
 fn end_without_audio(song: &crate::songs::Song) -> Duration {
-    let length = song.length();
-    if !length.is_zero() {
-        return length;
-    }
-    song.midi_playback()
+    let midi_end = song
+        .midi_playback()
         .and_then(|midi| midi.midi_sheet().ok())
         .and_then(|sheet| sheet.precomputed.events().last().map(|event| event.time))
-        .unwrap_or_default()
+        .unwrap_or_default();
+    song.length().max(midi_end)
 }
 
 /// Commits a playback's loop jumps when it plays no audio, which otherwise
@@ -610,6 +609,40 @@ mod tests {
             start_time: Duration::from_secs(start_secs),
             end_time: Duration::from_secs(end_secs),
         }
+    }
+
+    /// A song with no audio ends where its sections do, but not before its
+    /// MIDI file does.
+    #[test]
+    fn a_song_with_no_audio_ends_with_the_later_of_its_sections_and_its_midi() {
+        // A note on at 10s: 1920 ticks of 96 to the beat, at 120 BPM.
+        let midi: Vec<u8> = vec![
+            0x4D, 0x54, 0x68, 0x64, 0x00, 0x00, 0x00, 0x06, 0x00, 0x00, 0x00, 0x01, 0x00, 0x60,
+            0x4D, 0x54, 0x72, 0x6B, 0x00, 0x00, 0x00, 0x10, 0x00, 0xFF, 0x51, 0x03, 0x07, 0xA1,
+            0x20, 0x8F, 0x00, 0x90, 0x3C, 0x40, 0x00, 0xFF, 0x2F, 0x00,
+        ];
+        let song = |sections: u32| {
+            let dir = tempfile::tempdir().unwrap();
+            std::fs::write(dir.path().join("song.mid"), &midi).unwrap();
+            std::fs::write(
+                dir.path().join("song.yaml"),
+                format!(
+                    "name: Quiet\ntracks: []\nmidi_playback:\n  file: song.mid\ntempo:\n  bpm: 120\nsections:\n  - name: all\n    start_measure: 1\n    end_measure: {sections}\n"
+                ),
+            )
+            .unwrap();
+            let config =
+                crate::config::Song::deserialize(dir.path().join("song.yaml").as_path()).unwrap();
+            let song = crate::songs::Song::new(dir.path(), &config).unwrap();
+            (dir, song)
+        };
+        // Two bars are 4s: the note at 10s is later.
+        let (_dir, short) = song(3);
+        assert_eq!(short.length(), Duration::from_secs(4));
+        assert_eq!(end_without_audio(&short), Duration::from_secs(10));
+        // Eight bars are 14s: the sections are later.
+        let (_dir, long) = song(8);
+        assert_eq!(end_without_audio(&long), Duration::from_secs(14));
     }
 
     /// Trigger times stay locked to the ideal metronomic grid over many

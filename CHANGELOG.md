@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A song with no audio plays its click, for as long as its sections last**: a song with a
+  `tempo:`, sections and a routed `metronome:` but no tracks runs until its last section ends (or its
+  last lighting effect, if that is later), the click sounding throughout and following its tempo and
+  meter changes. The progress bar, seeking, section loops, a looping song and the move to the next
+  playlist entry all use that length, so a new song can be rehearsed from its tab alone. The pilot
+  track plays for as long too, and a MIDI file longer than the sections still plays to its end. A song with no audio, no sections and no lights is as long as it was, and a
+  song with audio plays exactly as before.
+
 - **A rig sends a show's long files to the hub in parts, straight to where the hub keeps them**: with
   a hub that takes them so, `mtrack hub upload` sends a file of more than a megabyte to storage
   itself, 32 MB at a time. An upload cut off carries on from the part it was cut in, where it used to
