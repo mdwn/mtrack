@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   last lighting effect, if that is later), the click sounding throughout and following its tempo and
   meter changes. The progress bar, seeking, section loops, a looping song and the move to the next
   playlist entry all use that length, so a new song can be rehearsed from its tab alone. The pilot
-  track plays for as long too, and a MIDI file longer than the sections still plays to its end. A song with no audio, no sections and no lights is as long as it was, and a
+  track plays for as long too, and a MIDI file longer than the sections still plays to its end. The song lasts that long whatever sounds: with no metronome, one the profile does not route, or no audio device at all, it still runs to the end of its sections (the playlist moves on then, and Stop cuts it at once). A song with no audio, no sections and no lights is as long as it was, and a
   song with audio plays exactly as before.
 
 - **A rig sends a show's long files to the hub in parts, straight to where the hub keeps them**: with

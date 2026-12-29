@@ -396,7 +396,9 @@ metronome:
   analyzed click track) is required.
 - A song with no audio clicks for as long as it plays: until its last section ends, or its
   last lighting effect ends if that is later, following every tempo and meter change. Seeking
-  and section loops work as they do over audio. With no `sections:` and no lighting, such a song
+  and section loops work as they do over audio. The song lasts that long even where nothing
+  sounds (no metronome, one the profile does not route, or no audio device): it plays out its
+  length silently, then the playlist moves on. With no `sections:` and no lighting, such a song
   has no length and the click has nothing to play; add a section to rehearse a song from its
   `tempo:` alone.
 
