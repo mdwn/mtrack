@@ -230,7 +230,8 @@ The rig's web page, its terminal UI and the gRPC `GetDelivery` say the same, in 
 ## The hub
 
 A rig paired with the mtrack hub (`mtrack hub pair`) is one more source. While its player runs,
-on start, every five minutes, and whenever a take, an undo, a swap or Not now moves it, the rig
+on start, within seconds of being paired, every five minutes, and whenever a take, an undo, a swap
+or Not now moves it, the rig
 (after a round that fails, such as one whose fetch was cut short or that could not reach the hub,
 the next comes after 30 seconds, then a minute, two, four, and five minutes from then on):
 

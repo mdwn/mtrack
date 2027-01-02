@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A rig paired while its player runs follows the hub within seconds**: `mtrack hub pair` needs no
+  restart after it. Pairing the project again, with another hub or project, is taken up as quickly.
+
 - **A song with no audio plays its click, for as long as its sections last**: a song with a
   `tempo:`, sections and a routed `metronome:` but no tracks runs until its last section ends (or its
   last lighting effect, if that is later), the click sounding throughout and following its tempo and

@@ -33,7 +33,7 @@
 //! names another, for a hub that does not move the target on it; so does a
 //! version taken at the rig from another source, which the hub can't name.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -63,6 +63,14 @@ fn wait_after(failed: u32) -> Duration {
         .min(EVERY)
 }
 
+/// How often the project's pairing is read for a new one. `mtrack hub pair` is
+/// another process, so its file is all the player hears of it by.
+const PAIRING_EVERY: Duration = if cfg!(test) {
+    Duration::from_millis(20)
+} else {
+    Duration::from_secs(2)
+};
+
 /// How often the hub is told how far a fetch has come.
 const PROGRESS_EVERY: Duration = Duration::from_secs(30);
 
@@ -86,14 +94,15 @@ pub struct Round {
 }
 
 /// Follows the hub the project at `config` is paired with, for as long as
-/// the player runs. A project that is not paired is looked at again each
-/// round, so pairing it while the player runs is taken up.
+/// the player runs. Pairing it, or pairing it with another, while the player
+/// runs is taken up at once.
 pub fn start(player: Arc<Player>, config: PathBuf) -> tokio::task::JoinHandle<()> {
     tokio::spawn(async move {
         let changed = player.delivery_changed();
         let mut said: Option<String> = None;
         let mut failed = 0u32;
         loop {
+            let pairing = Pairing::read(&config);
             let outcome = match Rig::paired(&config) {
                 Ok(Some(rig)) => round(&rig, &player).await.map(Some),
                 Ok(None) => Ok(None),
@@ -118,10 +127,35 @@ pub fn start(player: Arc<Player>, config: PathBuf) -> tokio::task::JoinHandle<()
             tokio::select! {
                 () = tokio::time::sleep(wait_after(failed)) => {}
                 () = changed.notified() => {}
+                () = pairing.replaced(&config) => failed = 0,
                 () = idle(&player), if waits => {}
             }
         }
     })
+}
+
+/// Which pairing a project has, by its token: each pairing has its own. None
+/// when it is not paired, or its file can't be read.
+#[derive(PartialEq, Eq)]
+struct Pairing(Option<String>);
+
+impl Pairing {
+    fn read(config: &Path) -> Pairing {
+        let credentials = super::state::credentials(&StateDir::of_config(config));
+        Pairing(credentials.ok().flatten().map(|it| it.token))
+    }
+
+    /// Waits until the project at `config` has another pairing than this one.
+    /// Losing it is not one: there is no hub to follow.
+    async fn replaced(&self, config: &Path) {
+        loop {
+            tokio::time::sleep(PAIRING_EVERY).await;
+            let now = Pairing::read(config);
+            if now.0.is_some() && now != *self {
+                return;
+            }
+        }
+    }
 }
 
 /// The revision to fetch: the target when the rig does not play it and
