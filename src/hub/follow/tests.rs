@@ -605,6 +605,34 @@ async fn a_following_rig_takes_its_target_on_start_and_tells_the_hub_of_an_undo_
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_project_paired_while_its_player_runs_is_followed_at_once_and_so_is_another_pairing()
+-> Fallible {
+    let show = Show::start().await?;
+    let config = show.club_dir.path().join("mtrack.yaml");
+    let pairing = show.state().hub().join("rig.json");
+    std::fs::remove_file(&pairing)?;
+    let following = start(show.player.clone(), config.clone());
+    tokio::time::sleep(PAIRING_EVERY * 5).await;
+    let reports = |rig: &str| show.hub.reports(rig).len();
+
+    pair(&config, &show.hub.url, "foyer", |_| show.hub.approve_all()).await?;
+    eventually(|| reports("foyer") > 0, "the pairing was not taken up");
+
+    // Paired again, as another rig: no round is due for minutes.
+    pair(&config, &show.hub.url, "stage", |_| show.hub.approve_all()).await?;
+    eventually(|| reports("stage") > 0, "the second pairing was not");
+
+    // Not paired any more: nothing is asked of anyone.
+    std::fs::remove_file(&pairing)?;
+    tokio::time::sleep(PAIRING_EVERY * 5).await;
+    let before = reports("stage");
+    tokio::time::sleep(PAIRING_EVERY * 5).await;
+    assert_eq!(reports("stage"), before);
+    following.abort();
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_version_taken_at_the_rig_from_elsewhere_holds_the_target_back_until_the_hub_names_another()
 -> Fallible {
     let show = Show::start().await?;
